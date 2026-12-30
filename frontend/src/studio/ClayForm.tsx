@@ -10,10 +10,14 @@ import { paramOf } from '../frame/params'
 import { useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import type { ClayWho } from '../suites/stage/clayPicture'
-import { inOrder, useCast, type Member, type MemberVersion } from './castStore'
+import { itsWords } from './actions'
+import { useBoard } from './boardStore'
+import { inOrder, showsWords, useCast, type Basis, type Member, type MemberVersion } from './castStore'
 import { startWith } from './castActions'
-import { aroundFrom, behind, cannot, claySettings, clayNow, drawAgain, drawingOf, facesGo, hasClay, look, noClay, notNamed, ofArrangement, openClay, readArrangements, saysPictures, setClay, takeFrom, useClay, withoutFaces, type Clay } from './clay'
+import { aroundFrom, behind, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, setClay, sideIntoBasis, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
 import { Head } from './RedoForm'
+import { seenWords } from './sides'
+import { show } from './studioStore'
 
 const ClayAround = lazy(() => import('./ClayAround'))
 const TURNED: Record<string, string> = { side: ', from the side', behind: ', from behind' }
@@ -63,8 +67,10 @@ function Which({ c }: { c: Clay | null }) {
 function From({ c }: { c: Clay }) {
   const p = useGenerate((g) => g.panel), pic = useClay((s) => s.picture), { drawing, error } = useClay(), all = useClay((s) => s.arrangements), members = useCast((s) => s.view?.members)
   const a = all?.find((x) => x.id === c.taken?.stage_id), m = members?.find((x) => x.id === c.taken?.member), of = drawingOf(p), aspect = p.width / p.height
+  const kept = useBoard((s) => s.view?.keyframes.find((k) => !!a && k.arrangement === a.id)?.picture)
   if (c.asset_id) return <><img className="st-clay-pic" src={api.thumbUrl(c.asset_id, 512)} alt="the clay as it was" /><div className="st-row"><span className="st-facts">The very picture the earlier one was made with.</span>{c.taken && <button type="button" onClick={drawAgain}>Draw it again</button>}</div></>
   return <>
+    {a && a.keyframe > 0 && kept && <div className="st-row"><button type="button" title="What its picture was made with comes into the bar again; this clay stays behind it" onClick={() => void itsWords(kept)}>Keyframe {a.keyframe}’s words and model again</button></div>}
     {a && a.cameras.length > 1 && <><label htmlFor="st-clay-camera">Camera</label>
       <select id="st-clay-camera" value={c.taken?.camera_id ?? ''} onChange={(e) => takeFrom({ camera_id: e.target.value })}>{a.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></>}
     {a && a.last > a.first && <><label htmlFor="st-clay-frame">Frame</label><div className="st-row"><input id="st-clay-frame" type="range" min={a.first} max={a.last} value={c.taken?.frame ?? a.first} onChange={(e) => takeFrom({ frame: Number(e.target.value) })} />
@@ -78,15 +84,30 @@ function From({ c }: { c: Clay }) {
   </>
 }
 
+const shown = (bs: Basis[]) => bs.map((b) => showsWords(b.shows)).join(', ')
+/** Somebody in it: which of their basis pictures show another side, and whether one shows this one. One sentence, one row of buttons. */
+function Away({ x }: { x: Turned }) {
+  const n = x.m.name, k = x.go.length, clay = hasClay(x.m, x.v) && !x.v.final
+  if (!k && !x.lacks && !x.out.length) return null
+  const others = k === 1 ? 'one basis picture shows another side' : `${k} basis pictures show another side`
+  return <div className="st-away" data-member={n}>
+    {k || x.lacks ? <p>{n} is seen {seenWords[x.side]}: {k ? `${others}${x.lacks ? ', none shows this one' : ''}` : 'no basis picture shows that'}.</p> : <p className="st-facts">Left out of {n}’s: {shown(x.out)}</p>}
+    <div className="st-row">
+      {k > 0 && <button type="button" title={shown(x.go)} aria-label={`leave ${n}’s other sides out`} onClick={() => onlyTheir(x)}>Leave {k === 1 ? 'it' : 'them'} out</button>}
+      {!k && x.out.length > 0 && <button type="button" title={shown(x.out)} aria-label={`take ${n}’s other sides along`} onClick={() => onlyTheir(x, true)}>Take {x.out.length === 1 ? 'it' : 'them'} along</button>}
+      {x.lacks && (clay ? <button type="button" title={`${n}’s clay as this camera sees it goes into the basis`} aria-label={`take one from ${n}’s clay`} onClick={() => void sideIntoBasis(x)}>Take one from the clay</button>
+        : <button type="button" title={x.v.final ? 'this version is final: its basis stays as it is' : 'there is no clay to take it from; add a picture there'} onClick={() => { useCast.getState().show(x.m.id, x.v.id); show('cast') }}>Show in the Cast</button>)}</div>
+  </div>
+}
 /** Who is in it, and what the words do not say about them yet: said, with a click that puts it right. */
 function InIt({ c }: { c: Clay }) {
   const p = useGenerate((g) => g.panel), all = useCast((s) => s.view?.members) ?? []
-  const missing = notNamed(p, all), faces = facesGo(p, all)
+  const missing = notNamed(p, all), away = seenFrom(p, all)
   return <>
     <label>In it, from left to right</label>
     <p className="st-words" data-testid="clay-who">{c.who?.length ? list(c.who) : 'nobody'}</p>
     {missing.map((m) => <div key={m.id} className="st-row st-older"><span>The words do not name {m.name}.</span><button type="button" onClick={() => startWith(m, c.taken?.member === m.id ? c.taken.version ?? null : null)}>Name {m.name}</button></div>)}
-    {faces.map((x) => <div key={x.m.id} className="st-row st-older"><span>{x.m.name} is seen from behind.</span><button type="button" onClick={() => withoutFaces(x)}>Leave {x.m.name}’s face pictures out</button></div>)}
+    {away.map((x) => <Away key={x.m.id} x={x} />)}
   </>
 }
 

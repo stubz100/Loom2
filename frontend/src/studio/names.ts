@@ -89,6 +89,8 @@ export const leaveOut = (member: string, id: string, out: boolean, bar = MAKING)
   const rest = (r.without ?? []).filter((x) => x !== id), without = out ? [...rest, id] : rest
   return { ...bare(r), ...(r.version ? { version: r.version } : {}), ...(without.length ? { without } : {}) }
 })
+/** All that is left out of this picture of theirs, at once. */
+export const leaveOutOnly = (member: string, without: string[], bar = MAKING): void => change(bar, member, (r) => ({ ...bare(r), ...(r.version ? { version: r.version } : {}), ...(without.length ? { without } : {}) }))
 /** Another version of them in this picture; a picture both versions have stays left out. */
 export const inVersion = (member: string, vid: string, bar = MAKING): void => change(bar, member, (r) => {
   const m = members().find((x) => x.id === member), v = versionOf(m, vid)

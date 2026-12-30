@@ -28,7 +28,7 @@ import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
 import { shellRigBind } from './shellRig'
 import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, type FootShapes, type Landmark, type Proxy } from './proxy'
-import { turnedTo, type Box, type ClayLook, type Seen } from './around'
+import { seenAt, turnedTo, type Box, type ClayLook, type Seen } from './around'
 import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, projectPoints, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageStore'
 import { sizedExtent } from './meshSize'
@@ -1781,7 +1781,7 @@ export class StageEngine {
       if (!e.doc.visible || !e.holder.visible) continue
       if (e.figure) {
         const ps = e.figure.markers.map((m) => m.getWorldPosition(new THREE.Vector3())), on = projectPoints([ps], camera, w, h)[0].filter(inside)
-        if (on.length) out.push({ id: e.doc.id, x: on.reduce((a, p) => a + p[0], 0) / on.length, turned: turnedTo(ps[5].toArray(), ps[2].toArray(), cam.pos) })
+        if (on.length) out.push({ id: e.doc.id, x: on.reduce((a, p) => a + p[0], 0) / on.length, turned: turnedTo(ps[5].toArray(), ps[2].toArray(), cam.pos), ...seenAt(ps[5].toArray(), ps[2].toArray(), (Math.min(...ps.map((p) => p.y)) + Math.max(...ps.map((p) => p.y))) / 2, cam.pos) })
       } else if (e.doc.kind === 'mesh') {
         const b = new THREE.Box3().setFromObject(e.body)
         if (b.isEmpty()) continue
@@ -1790,7 +1790,7 @@ export class StageEngine {
         if (on.some(inside)) out.push({ id: e.doc.id, x: on[0][0], turned: null })
       }
     }
-    return out.sort((a, b) => a.x - b.x).map(({ id, turned }) => ({ id, turned }))
+    return out.sort((a, b) => a.x - b.x).map(({ x: _x, ...o }) => o)
   }
   /** The box round a thing as it is drawn, for a camera that goes round it. */
   boxOf(id: string): Box | null {

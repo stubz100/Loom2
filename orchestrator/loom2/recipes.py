@@ -141,6 +141,8 @@ class ClayWho(BaseModel):
     name: str = Field(max_length=120)
     profile_id: str | None = None
     turned: Literal["front", "side", "behind"] | None = None      # which side of them the camera sees; None: a thing
+    turn: float | None = None                                     # … in degrees from their front (90: their left side), and
+    tilt: float | None = None                                     # how far above them it stands: 3c takes a basis picture from there
 
 
 class ClayFrom(BaseModel):

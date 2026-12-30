@@ -82,6 +82,7 @@ ALLOW: dict[str, str] = {
     "Clay.ground": "drawn by the client (D295 2f): the colour behind the clay in the picture the job is given",
     "Clay.behind": "drawn by the client (D295 2f): the arrangement's own background in that picture, or not",
     "ClayWho.profile_id": "provenance (D295 2f): who it is — the client says who is in the clay and not in the words",
+    **{f"ClayWho.{f}": "provenance (D300 3c): from where the camera sees them — the client takes a basis picture of their clay from there" for f in ("turn", "tilt")},
     "Mention.sheet": "provenance (D295): the version's words when the mention was resolved, stamped by mentions.py — cast.py tells by it whether a picture was made with an older one",
     "Inpaint.image_blob": "10 §13 blob-fed request shape kept for compatibility; unused when document_id is given",
     "Inpaint.mask_blob": "10 §13 blob-fed request shape kept for compatibility; unused when document_id is given",

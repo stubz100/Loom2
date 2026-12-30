@@ -9295,6 +9295,10 @@ export interface components {
             name: string;
             /** Profile Id */
             profile_id?: string | null;
+            /** Tilt */
+            tilt?: number | null;
+            /** Turn */
+            turn?: number | null;
             /** Turned */
             turned?: ("front" | "side" | "behind") | null;
         };

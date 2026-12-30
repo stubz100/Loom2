@@ -112,6 +112,8 @@
 .st-part-foot:empty { display: none; }
 .st-part-foot em { font-style: normal; color: #ffc766; }
 .st-older { margin-top: 10px; gap: 8px; }
+.st-away { margin-top: 10px; }
+.st-away p { margin: 0 0 6px; }
 .st-also { margin-top: 12px; color: var(--fg2); }
 .st-also .st-its { margin-top: 8px; }
 .st-also-one { position: relative; overflow: hidden; height: 64px; }

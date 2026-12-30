@@ -255,7 +255,7 @@ The reading by eye is the agent's; the author's decides.
 - **Which picture it happens to changes with every small change of the request.** Keyframe 6 painted over was wrong, then right with the names said once, then wrong again with the trial's words; keyframe 2 painted over had been right twice before. So one seed per keyframe is too few to tell 8 of 8 (the trial) from 6 of 8 (now),
   and wording is not the thing to turn any further. How often it really happens painted over needs several seeds of each keyframe: 24 pictures, about an hour and a quarter.
 - **loom2 finds it.** The count found every double in these 19 pictures and the trial's 48, and noted nobody wrongly. 67 pictures took 28 s, about 0.4 s each. So a double can be seen at a glance and made again; counting after each new picture is a switch, off for now.
-- **From the side** the form says so but offers nothing. *Leave Mara's face pictures out* is only offered for somebody seen from behind. The same click for somebody seen from the side is the first thing to try; not built, not tried.
+- **From the side** the form says so but offers nothing. *Leave Mara's face pictures out* is only offered for somebody seen from behind. The same click for somebody seen from the side is the first thing to try; not built, not tried. (Built and tried in wave 3, step 3c: [12 §5](12-the-clay.md#5-how-the-steps-came-out).)
 - 95 to 548 s a picture, most of them 2 to 4 minutes.
 
 ### The clay's hands and feet (D296, 2026-12-29)

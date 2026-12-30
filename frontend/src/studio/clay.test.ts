@@ -3,7 +3,7 @@ import type { Capabilities } from '../api/types'
 import { useSession } from '../store/session'
 import { DEFAULT_PANEL, panelFromRecipe, recipeFromPanel, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { useCast, type CastView, type Member } from './castStore'
-import { behind, cannot, clayForRun, clayNow, drawAgain, drawingOf, facesGo, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, saysPictures, setClay, sideways, takeFrom, turnClay, useClay, withoutFaces } from './clay'
+import { behind, cannot, clayForRun, clayNow, drawAgain, drawingOf, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, sideIntoBasis, sideways, takeFrom, turnClay, seenFrom, useClay } from './clay'
 import { followWords } from './names'
 import { useStudio } from './studioStore'
 
@@ -91,15 +91,39 @@ describe('an arrangement', () => {
 })
 
 describe('who is in the clay', () => {
-  it('says whom the words do not name, and whose face pictures go although they are seen from behind', () => {
-    behind(from); useGenerate.getState().set({ clay: { ...clayNow()!, who: both }, text: '@Walter at the counter' }); followWords()
-    expect(notNamed(now(), all).map((m) => m.name)).toEqual(['Mara']); expect(facesGo(now(), all)).toEqual([])
-    useGenerate.getState().set({ text: '@Mara and @Walter' }); followWords()
+  const said = (text: string) => { useGenerate.getState().set({ text }); followWords() }, without = () => now().mentions!.find((m) => m.profile_id === 'm1')!.without
+  const seen = (who: unknown[]) => { behind(from); useGenerate.getState().set({ clay: { ...clayNow()!, who: who as never } }) }
+  it('says whom the words do not name, and which basis pictures show another side of those they do', () => {
+    seen(both); said('@Walter at the counter')
+    expect(notNamed(now(), all).map((m) => m.name)).toEqual(['Mara']); expect(seenFrom(now(), all).map((x) => [x.m.name, x.go, x.lacks])).toEqual([['Walter', [], true]])     // he has no basis picture at all
+    said('@Mara and @Walter')
     expect(notNamed(now(), all)).toEqual([])
-    const f = facesGo(now(), all)
-    expect(f.map((x) => [x.m.name, x.ids])).toEqual([['Mara', ['a', 'b']]])
-    withoutFaces(f[0])
-    expect(now().mentions!.find((m) => m.profile_id === 'm1')!.without).toEqual(['a', 'b']); expect(facesGo(now(), all)).toEqual([])
+    const [x, ...rest] = seenFrom(now(), all)
+    expect(rest.map((y) => y.m.name)).toEqual(['Walter']); expect([x.m.name, x.side, x.go.map((b) => b.asset_id), x.out, x.lacks]).toEqual(['Mara', 'behind', ['a', 'b'], [], false])
+    onlyTheir(x)
+    expect(without()).toEqual(['a', 'b'])
+    expect(seenFrom(now(), [mara]).map((y) => [y.go.length, y.out.map((b) => b.asset_id)])).toEqual([[0, ['a', 'b']]])
+    onlyTheir(x, true); expect(without()).toBeUndefined()
+  })
+  it('offers a picture of the side nobody has taken yet, from their own clay just as the camera sees it', async () => {
+    seen([{ name: 'Mara', profile_id: 'm1', turned: 'side', turn: -84, tilt: 12 }]); said('@Mara by the shelf')
+    const [x] = seenFrom(now(), all)
+    expect([x.go.length, x.lacks, x.view]).toEqual([3, true, { turn: -84, tilt: 12, reach: 1 }])
+    const setBasis = vi.fn().mockResolvedValue(true), was = useCast.getState().setBasis
+    useCast.setState({ setBasis }); drawn.drawClay.mockResolvedValue({}); drawn.keepClay.mockResolvedValue({ id: 'ast_side' })
+    await sideIntoBasis(x)
+    expect(drawn.drawClay.mock.calls[0][0]).toEqual({ member: 'm1', version: 'v1', view: { turn: -84, tilt: 12, reach: 1 } })
+    expect(setBasis.mock.calls[0][2].at(-1)).toEqual({ asset_id: 'ast_side', shows: 'side', cut_from: null })
+    expect(useClay.getState().turned['m1/v1'].turn).toBe(-84)
+    useSession.getState().toasts.at(-1)!.action!.run()
+    expect(setBasis.mock.calls[1][2].map((b: { asset_id: string }) => b.asset_id)).toEqual(mara.versions[0].basis.map((b) => b.asset_id))
+    useCast.setState({ setBasis: was })
+  })
+  it('says it of somebody who faces the camera too, whose picture from behind goes along; and the clay of one alone lacks nothing', () => {
+    seen([{ name: 'Mara', profile_id: 'm1', turned: 'front' }]); said('@Mara')
+    expect(seenFrom(now(), all).map((x) => [x.go.map((b) => b.asset_id), x.lacks])).toEqual([[['c'], false]])
+    behind({ member: 'm1', version: 'v1' }); useGenerate.getState().set({ clay: { ...clayNow()!, who: [{ name: 'Mara', profile_id: 'm1', turned: 'side' }] } })
+    expect(seenFrom(now(), all)[0].lacks).toBe(false)
   })
 })
 

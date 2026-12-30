@@ -31,9 +31,9 @@ export async function memberAlone(member: string, version: string | null): Promi
 /** The names, as the words use them: the cast's own; a figure nobody of the cast stands for by the name it has in the arrangement. */
 export function named(doc: StageDoc, seen: Seen[]): ClayWho[] {
   const profiles = useStory.getState().profiles
-  return seen.flatMap(({ id, turned }) => {
+  return seen.flatMap(({ id, turned, turn, tilt }) => {
     const o = doc.objects.find((x) => x.id === id), p = o?.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
-    return o && (p || o.kind === 'mannequin') ? [{ name: p?.name ?? o.name, profile_id: p?.id ?? null, turned: turned ?? null }] : []
+    return o && (p || o.kind === 'mannequin') ? [{ name: p?.name ?? o.name, profile_id: p?.id ?? null, turned: turned ?? null, ...(turn === undefined ? {} : { turn, tilt }) }] : []
   })
 }
 

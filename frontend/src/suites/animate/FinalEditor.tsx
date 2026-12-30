@@ -11,7 +11,7 @@ import { paramOf } from '../../frame/params'
 import { useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
-import { showMenu } from '../../frame/ContextMenu'
+import { showMenu, useMenu } from '../../frame/ContextMenu'
 import { addLayerMenu, layerMenu } from './layerMenu'
 import { Help } from '../../frame/Help'
 import { onlyAssets, useDropTarget } from '../../frame/drag'
@@ -424,13 +424,13 @@ function LayerEditor({ l }: { l: CompLayer }) {
 }
 
 /** D118 (AE4b): the shot's voiced lines as a picker — a menu at the pointer; a line attaches at the playhead, bound to its speaker's layer. */
-async function pickLine(at: { clientX: number; clientY: number }): Promise<void> {
+async function pickLine(at: { x: number; y: number }, button: Element): Promise<void> {
   const lines = await cp().loadLines()
   const items: MenuItem[] = lines.length
     ? lines.map((ln) => ({ label: `${ln.speaker_name ?? 'someone'}: "${ln.text.length > 40 ? `${ln.text.slice(0, 40)}…` : ln.text}"${ln.duration_s ? ` · ${ln.duration_s.toFixed(1)} s` : ''}${ln.layer_id ? '' : ' · no layer of theirs here'}`,
         run: () => { void cp().attachLine(ln) } }))
     : [{ label: "No voiced line in this shot — voice one in Story's Flow (Voice all lines)", disabled: true, run: () => {} }]
-  showMenu(at, items)
+  useMenu.getState().show(at.x, at.y, items, button)
 }
 
 /** PO0 (D204, proto02 08 §3.1): the layer's switches at the head of its lane — shown, solo, locked (a spoken line: 🔊, it plays where its bar
@@ -458,7 +458,7 @@ export function LayerVerbs() {
       <button type="button" className="quiet" data-add-layer title="Add a layer right above the picked one (the top when none): an adjustment layer, a solid, a still or a clip of the Bin, a duplicate — not a part of the draft"
         onClick={(e) => showMenu({ clientX: e.clientX, clientY: e.clientY }, addLayerMenu())}>Add layer ▾</button>
       <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"
-        onClick={(e) => { const at = { clientX: e.clientX, clientY: e.clientY }; void pickLine(at) }}>Attach a line…</button>
+        onClick={(e) => { const m = useMenu.getState(); if (m.open?.opener === e.currentTarget) m.hide(); else void pickLine({ x: e.clientX, y: e.clientY }, e.currentTarget) }}>Attach a line…</button>
       <Help text="The timeline under the viewer is the layer stack, top to bottom as composited: a lane's switches show, solo or lock it; a click picks it for the Inspector (Layer · Properties · Masks · Effects · Passes); its right-click orders it. A line attached here is an audio layer: it plays where its bar sits, and the lip-sync pass reads it." /></div>
   )
 }

@@ -86,6 +86,14 @@ export async function moreLikeThis(id: string): Promise<void> {
     toWords()
   } catch (e) { failed('Not read', e) }
 }
+/** What a picture was made with, once more, under the clay that is behind the next picture now (3c). */
+export async function itsWords(id: string): Promise<void> {
+  const g = useGenerate.getState(), clay = g.panel.clay
+  try {
+    if ((((await assetOf(id)).params ?? {}) as { recipe?: { kind?: string } }).recipe?.kind !== 't2i') { toast('Its picture was not made from words here', 'info'); return }
+    await moreLikeThis(id); g.set({ clay })
+  } catch (e) { failed('Not read', e) }
+}
 /** The picture as the only basis, in its shape, and the words empty for what should be different. */
 export async function changeByWords(id: string): Promise<void> {
   try {

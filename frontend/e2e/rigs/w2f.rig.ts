@@ -60,7 +60,7 @@ test('w2f prepare: every picture asked for in the form, left waiting', async ({ 
     const clicked: string[] = []
     await words.fill(''); await expect(page.locator('.st-with')).toHaveCount(0)                 // what was left out for the last one is forgotten
     await words.fill(s.words); await expect(page.locator('.st-with').first()).toBeVisible(); await page.waitForTimeout(400)
-    const offer = form.locator('button', { hasText: 'face pictures out' })
+    const offer = form.locator('button[aria-label$="other sides out"]')
     if (faces) while (await offer.count()) { clicked.push((await offer.first().textContent())!); await offer.first().click(); await page.waitForTimeout(150) }
     for (const id of s.out) { await page.locator(`.st-with-one.goes[data-id="${id}"]`).click(); await expect(page.locator(`.st-with-one.out[data-id="${id}"]`)).toBeVisible(); clicked.push(`left out ${id}`) }
     return clicked

@@ -1,10 +1,10 @@
 // proto05 wave 2, step 2e (D295): the form of *Redo in the picked keyframes…* and of *Make this one …* — the version, the basis pictures that go,
 // the sentence as the model gets it, the model and every setting of the painting — and the form of *Find them…*. Only a form's own button
 // starts anything (redo.ts).
-import { X } from 'lucide-react'
+import { ListFilter, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { api } from '../api/client'
-import { CommandButton } from '../frame/CommandButton'
+import { CommandButton, MenuButton } from '../frame/CommandButton'
 import { Help } from '../frame/Help'
 import { defaultFirstItems, imageModelItems } from '../frame/modelCardItems'
 import { declaredDefaults, paramOf } from '../frame/params'
@@ -18,6 +18,7 @@ import { numberOf, useBoard } from './boardStore'
 import { showsWords, useCast, versionOf } from './castStore'
 import { noCast, usePick } from './pick'
 import { rows } from './rows'
+import { sideItems } from './sides'
 import { asked, find, findSettings, lookIn, openForm, plan, redo, redoSettings, setFind, setRedo, target, useRedo, type FindSettings, type RedoPlan, type RedoSettings } from './redo'
 
 const PAINT = ['count', 'seed', 'expand', 'ref_max_px', 'prompt_mode', 'max_pixels', 'min_size', 'margin_pct', 'feather', 'blend', 'te_device']
@@ -35,12 +36,13 @@ function Pictures({ versions, p }: { versions: string[]; p: RedoPlan | null }) {
   if (!t) return null
   return <>{versions.map((id) => {
     const v = versionOf(t.m, id), full = new Set(p?.items.find((i) => i.version === id)?.no_room)
-    const there = v?.basis.filter((b) => b.state === 'here') ?? []
+    const there = v?.basis.filter((b) => b.state === 'here') ?? [], outOf = (out: string[]) => useRedo.setState({ without: [...without.filter((x) => !there.some((b) => b.asset_id === x)), ...out] })
     return <div key={id} className="st-with" data-version={id}>{versions.length > 1 && <span>{v?.label}</span>}
       {there.map((b) => { const out = without.includes(b.asset_id), state = out ? 'out' : full.has(b.asset_id) ? 'room' : 'goes', shows = showsWords(b.shows)
         return <button key={b.asset_id} type="button" className={`st-with-one ${state}`} data-id={b.asset_id} aria-pressed={state === 'goes'} aria-label={shows || 'a basis picture'}
           title={`${shows ? `${shows} · ` : ''}${out ? 'left out this time — click to take it along' : state === 'room' ? `no room: this model takes ${p?.max_refs}` : 'click to leave it out this time'}`}
           onClick={() => useRedo.setState({ without: out ? without.filter((x) => x !== b.asset_id) : [...without, b.asset_id] })}><img src={api.thumbUrl(b.asset_id, 256)} alt="" /></button> })}
+      {there.length > 1 && <MenuButton label="which of them go" icon={ListFilter} size={13} items={() => [{ label: 'All of them', disabled: !without.some((x) => there.some((b) => b.asset_id === x)), run: () => outOf([]) }, { heading: 'Only those that show them' }, ...sideItems(there, without.filter((x) => there.some((b) => b.asset_id === x)), outOf)]} />}
       {!there.length && <small>no basis picture yet: the sentence only</small>}</div>
   })}</>
 }

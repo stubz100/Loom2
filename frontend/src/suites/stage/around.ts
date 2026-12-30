@@ -9,7 +9,7 @@ export type Box = { min: number[]; max: number[] }
 export interface ClayLook { ground: string; behind: boolean }
 export type Turned = components['schemas']['ClayWho']['turned']
 /** Somebody or something in the picture, by the arrangement's own id. */
-export interface Seen { id: string; turned: Turned }
+export interface Seen { id: string; turned: Turned; turn?: number; tilt?: number }
 
 /** How one looks at a thing: `turn` in degrees from its front (90: its left side, 180: from behind), `tilt` in degrees above it, and `reach`,
  *  how far away: 1 has all of it in the picture. */
@@ -46,6 +46,13 @@ export function turnedTo(left: number[], right: number[], camera: number[]): Tur
   if (f < 1e-4 || c < 1e-4 || Math.abs(cy) > 2 * c) return null
   const a = deg(Math.acos(Math.max(-1, Math.min(1, (fx * cx + fz * cz) / (f * c)))))
   return a < 60 ? 'front' : a > 120 ? 'behind' : 'side'
+}
+/** From where the camera sees them, as `Around` says it: how far round from the way their chest faces, and how far above their middle. */
+export function seenAt(left: number[], right: number[], middle: number, camera: number[]): { turn: number; tilt: number } | null {
+  const ax = right[0] - left[0], az = right[2] - left[2], f = Math.hypot(ax, az), cx = camera[0] - (left[0] + right[0]) / 2, cz = camera[2] - (left[2] + right[2]) / 2
+  if (f < 1e-4 || Math.hypot(cx, cz) < 1e-4) return null
+  const whole = (r: number) => Math.round(deg(r)) + 0                                                              // never −0
+  return { turn: whole(Math.atan2(-(cx * ax + cz * az) / f, (cx * az - cz * ax) / f)), tilt: whole(Math.atan2(camera[1] - middle, Math.hypot(cx, cz))) }
 }
 /** What a picture of them from there shows, as the basis names it; null: say it yourself. */
 export function showsOf(a: Around): 'front' | 'side' | 'back' | null {

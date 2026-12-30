@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aroundOf, cameraAround, FRONT, showsOf, turnedTo } from './around'
+import { aroundOf, cameraAround, FRONT, seenAt, showsOf, turnedTo } from './around'
 
 const box = { min: [-0.3, 0, -0.2], max: [0.3, 1.8, 0.2] }
 
@@ -32,6 +32,16 @@ describe('which side of a figure the camera sees', () => {
     expect(turnedTo(left, right, [3, 1.6, 0])).toBe('side'); expect(turnedTo(left, right, [-3, 1.6, -0.5])).toBe('side')
     expect(turnedTo(left, right, [0.5, 1.6, -3])).toBe('behind')
     expect(turnedTo(right, left, [0, 1.6, 3])).toBe('behind')                                                 // turned about
+  })
+  it('knows from where, as a camera going round them would say it', () => {
+    expect(seenAt(left, right, 0.9, [0, 0.9, 3])).toEqual({ turn: 0, tilt: 0 }); expect(seenAt(left, right, 0.9, [3, 0.9, 0])).toEqual({ turn: 90, tilt: 0 })
+    expect(seenAt(left, right, 0.9, [0, 3.9, -3])).toEqual({ turn: 180, tilt: 45 }); expect(seenAt(left, left, 0.9, [0, 1, 3])).toBeNull()
+    for (const a of [{ turn: 30, tilt: 10, reach: 1 }, { turn: -110, tilt: 40, reach: 2 }, { turn: 160, tilt: -5, reach: 1 }]) {          // there and back
+      const c = cameraAround(box, a, 0.8)
+      expect(seenAt(left, right, 0.9, c.pos)).toEqual({ turn: a.turn, tilt: a.tilt })
+    }
+    const quarter = seenAt([0, 1.4, -0.2], [0, 1.4, 0.2], 0.9, [3, 0.9, 0])!                                   // they face +x now: the camera stands before them
+    expect(quarter.turn).toBe(0)
   })
   it('says nothing from straight above, or without shoulders', () => {
     expect(turnedTo(left, right, [0.1, 6, 0.2])).toBeNull(); expect(turnedTo(left, left, [0, 1, 3])).toBeNull()

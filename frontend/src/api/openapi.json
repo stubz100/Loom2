@@ -5065,6 +5065,28 @@
             ],
             "title": "Profile Id"
           },
+          "tilt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilt"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
           "turned": {
             "anyOf": [
               {

@@ -11,9 +11,10 @@ import { useSession } from '../store/session'
 import { panelModelOf, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { FRONT, REACH, showsOf, type Around } from '../suites/stage/around'
 import type { Drawn } from '../suites/stage/clayPicture'
-import { basisWith, memberOf, plain, shown, useCast, versionOf, type Member, type MemberVersion } from './castStore'
+import { basisWith, memberOf, plain, shown, useCast, versionOf, type Basis, type Member, type MemberVersion } from './castStore'
 import { useBoard } from './boardStore'
-import { leaveOut, namesIn } from './names'
+import { leaveOutOnly, namesIn } from './names'
+import { hasSide, others, outFor, showsFrom, type Side } from './sides'
 import { setBand, useStudio } from './studioStore'
 
 type S = components['schemas']
@@ -141,14 +142,21 @@ export const notNamed = (p: Panel, all: Member[]): Member[] => {
   const said = new Set(p.prompt_mode === 'text' ? namesIn(p.text, all).map((m) => m.id) : (p.mentions ?? []).map((m) => m.profile_id))
   return [...new Set((clayNow(p)?.who ?? []).map((w) => w.profile_id))].flatMap((id) => all.find((m) => m.id === id && !said.has(m.id)) ?? [])
 }
-const FACES = ['face', 'front']
-/** Seen from behind, while pictures of their face still go along. */
-export const facesGo = (p: Panel, all: Member[]): { m: Member; ids: string[] }[] => (clayNow(p)?.who ?? []).filter((w) => w.turned === 'behind').flatMap((w) => {
-  const r = (p.mentions ?? []).find((x) => x.profile_id === w.profile_id), m = all.find((x) => x.id === w.profile_id)
-  const ids = r && m ? (versionOf(m, r.version)?.basis ?? []).filter((b) => b.state === 'here' && FACES.includes(b.shows) && !r.without?.includes(b.asset_id)).map((b) => b.asset_id) : []
-  return m && ids.length ? [{ m, ids }] : []
+/** Somebody in the clay who is named in the words, from which side the camera sees them, and how their basis pictures fit that (3c, sides.ts). */
+export interface Turned { m: Member; v: MemberVersion; side: Side; go: Basis[]; out: Basis[]; lacks: boolean; view: Around }
+/** `go`: of another side, and they go along; `out`: of another side, left out; `lacks`: nothing in the basis shows this one. Somebody alone in the clay lacks nothing: the clay is that very view. */
+export const seenFrom = (p: Panel, all: Member[]): Turned[] => (clayNow(p)?.who ?? []).flatMap((w) => {
+  const r = (p.mentions ?? []).find((x) => x.profile_id === w.profile_id), m = all.find((x) => x.id === w.profile_id), v = r && versionOf(m, r.version), side = w.turned
+  if (!r || !m || !v || !side) return []
+  const not = others(side, v.basis), left = new Set(r.without ?? [])
+  return [{ m, v, side, go: not.filter((b) => !left.has(b.asset_id)), out: not.filter((b) => left.has(b.asset_id)), lacks: clayNow(p)?.taken?.member !== m.id && !hasSide(side, v.basis),
+    view: { ...FRONT, turn: w.turn ?? { front: 0, side: 90, behind: 180 }[side], tilt: w.tilt ?? FRONT.tilt } }]
 })
-export const withoutFaces = (x: { m: Member; ids: string[] }): void => { for (const id of x.ids) leaveOut(x.m.id, id, true) }
+/** Only the basis pictures that fit the side they are seen from; `all`: every one again. */
+export const onlyTheir = (x: Pick<Turned, 'm' | 'v' | 'side'>, all = false): void => {
+  const r = (useGenerate.getState().panel.mentions ?? []).find((y) => y.profile_id === x.m.id), not = others(x.side, x.v.basis).map((b) => b.asset_id)
+  leaveOutOnly(x.m.id, all ? (r?.without ?? []).filter((id) => !not.includes(id)) : outFor(x.side, x.v.basis, r?.without ?? []))
+}
 
 // ---- one member's clay, turned ----------------------------------------------------------------------------------------------------------------
 /** The clay in view: the form's, when it is about one member, or the Cast's; with both in view, the one touched last. */
@@ -173,16 +181,28 @@ export function memberBehind(): void {
   behind({ member: c.m.id, version: c.v.id, view: { ...(useClay.getState().turned[`${c.m.id}/${c.v.id}`] ?? FRONT) } })
   useStudio.getState().set({ beside: 'clay', making: 'new' }); setBand(true, 'clay')
 }
-/** The view as a picture of their basis, saying what it shows. */
-export async function memberIntoBasis(size = { width: 832, height: 1024 }): Promise<void> {
-  const c = shown()
-  if (!c || !hasClay(c.m, c.v) || c.v.final) return
-  const s = claySettings(), view = useClay.getState().turned[`${c.m.id}/${c.v.id}`] ?? FRONT, from: ClayFrom = { member: c.m.id, version: c.v.id, view: { ...view } }
+/** Their clay from there as a picture of their basis. True: it is one more. */
+async function intoBasis(c: { m: Member; v: MemberVersion }, view: Around, shows: string, size = { width: 832, height: 1024 }): Promise<boolean> {
+  const s = claySettings(), from: ClayFrom = { member: c.m.id, version: c.v.id, view: { ...view } }
   try {
     const m = await draws(), at = { ground: s.ground!, behind: s.behind! }, a = await m.keepClay(await m.drawClay(from, size.width, size.height, at), from, at)
     const v = versionOf(memberOf(c.m.id), c.v.id)
-    if (!v) return
-    if (v.basis.some((b) => b.asset_id === a.id)) { toast('It is in the basis already', 'info'); return }
-    await useCast.getState().setBasis(c.m.id, c.v.id, basisWith(v.basis.map(plain), [a.id]).map((b) => (b.asset_id === a.id ? { ...b, shows: showsOf(view) ?? '' } : b)))
-  } catch (e) { toast(`Not taken: ${says(e)}`, 'error') }
+    if (!v) return false
+    if (v.basis.some((b) => b.asset_id === a.id)) { toast('It is in the basis already', 'info'); return false }
+    return await useCast.getState().setBasis(c.m.id, c.v.id, basisWith(v.basis.map(plain), [a.id]).map((b) => (b.asset_id === a.id ? { ...b, shows } : b)))
+  } catch (e) { toast(`Not taken: ${says(e)}`, 'error'); return false }
+}
+/** The view as a picture of their basis, saying what it shows. */
+export async function memberIntoBasis(): Promise<void> {
+  const c = shown()
+  if (!c || !hasClay(c.m, c.v) || c.v.final) return
+  const view = useClay.getState().turned[`${c.m.id}/${c.v.id}`] ?? FRONT
+  await intoBasis(c, view, showsOf(view) ?? '')
+}
+/** The side they are seen from, taken from their own clay just as the camera sees it; the Cast shows their clay turned that way too. */
+export async function sideIntoBasis(x: Turned): Promise<void> {
+  const had = x.v.basis.map(plain), chosen = x.v.chosen
+  if (!hasClay(x.m, x.v) || x.v.final || !(await intoBasis(x, x.view, showsFrom[x.side]))) return
+  useClay.setState({ turned: { ...useClay.getState().turned, [`${x.m.id}/${x.v.id}`]: x.view } })
+  toast(`One more basis picture of ${x.m.name}`, 'success', { label: 'Undo', run: () => void useCast.getState().setBasis(x.m.id, x.v.id, chosen ? had : null) })
 }

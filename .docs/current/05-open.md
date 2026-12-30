@@ -12,8 +12,8 @@ And a look's picture brings its place along with its light, so the look's words 
 
 **The author's first own project in it** (2026-12-30) changed how pictures are made: the bar at the foot is a band with a selector and three columns (D298), and a picture can be looked at large (D299).
 
-**Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), and *Read from the picture* (3b).
-Next, in this order: basis pictures that fit the side somebody is seen from (3c), the clay of the cast made in the Cast (3d), a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).
+**Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), *Read from the picture* (3b), and the basis pictures that fit the side somebody is seen from (3c).
+Next, in this order: the clay of the cast made in the Cast (3d), a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). Not tried
@@ -38,9 +38,11 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **The clay's own hands and feet do not bend** (D296): the models keep them as they were made, so fingers, ankles and the ball of the foot stand still in an animation. The fitted ones are two settings, switched off. A way to have both,
   the model's own hand on finger bones fitted into it, is not built. A guide video's pose still carries the mannequin's resting hand, so its hands and the clay's can differ.
 - **The words about somebody cannot be left out of one picture**, only their basis pictures can. On the card (2026-12-29) *a sneaky look … piercing eyes* turned a woman's face to the camera in a picture that shows her from behind, and a long list of a pump's parts pulled it into a panel of its own; shorter words mended both, though they brought her twice into another picture.
-  A click beside *Leave Mara's face pictures out* could do the same for the words. Proposed, not built.
+  A click beside *Leave them out* could do the same for the words. Proposed, not built.
+- **A second press on *Add layer ▾* opens its menu again** instead of closing it (Post, today's version). *Attach a line…* beside it did the same and was repaired on 2026-12-30; this one was left as it is.
 - **A drag round the place's picture is lost when a new picture lands under it** (World ▸ Place ▸ Clay ▸ All round, today's version): the strip is built anew for the new picture and forgets the drag that is under way. Found on 2026-12-30 by a browser scenario that dragged 40 ms after the picture came; one drags again and it works. Not mended.
 - **A close-up with the clay as a guide** still showed the same man twice (keyframe 5; painted over it was right). The trial had already seen that a guide steps back from a close picture.
+- **A lead on somebody standing there twice.** With all their basis pictures, two people seen from the side stood there a second time in 2 of 3 pictures, from behind, much as a basis picture shows them; with those pictures left out in none of 6 (3c, [12 §5](../proto05/12-the-clay.md)). Few pictures, one arrangement; 3f tries both ways again.
 - **A model's arms can be longer than its skeleton's** (Walter's are): the skeleton is read from a flat picture, and arms reaching forward look short in it. The clay is bound where the arms really are; the skeleton itself was left as it is.
 - **Words from a look's pictures.** The words bring the look, and today the author writes them. loom2 has a small model that rewrites a prompt from a picture (*Enhance words*, D201); whether it can write down the light and the colours of a look's pictures was not looked at. Proposed, not built.
 - **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.

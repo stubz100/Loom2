@@ -54,7 +54,7 @@ Each step can be used by itself and is tested before the next.
 | **3a**, built | the record, the switch, the view, the ways to begin (without reading) | offline and browser tests, pictures |
 | **T1** | can the figures of a finished picture be read into poses? | on the card, §4 |
 | **3b**, built | *Read from the picture* (T1 passed), and one person's pose for a figure picked in the clay | T1's pictures again, through the room |
-| **3c** | *Draw over it…*: the keyframe's own clay behind the next picture in one click, and the basis pictures that fit the side somebody is seen from | browser tests |
+| **3c**, built | *Draw over it…*: the keyframe's own clay behind the next picture in one click, and the basis pictures that fit the side somebody is seen from | browser tests, §4 on the card |
 | **3d** | the clay of the cast, made in the Cast: a character's *3D body* (standing pictures, body, skeleton, poses), a prop's *3D model*, a place's *Set*, *All round* and *Sky* | browser tests, pictures |
 | **3e** | a keyframe's picture cast onto its place's set, and kept with the place; a basis picture from any side of a place or a prop too | browser tests |
 | **3f** | the whole way once on the card: a keyframe from behind and one from above, of the trial's bookshop, that agree with the others | on the card, §4 |
@@ -84,6 +84,12 @@ The 8-bit weights read as well as the large ones, are smaller and load faster, s
 **The same joints on loom2's own figure** (3b, 2026-12-30; beside the mark): the twelve pictures read once more by loom2 itself, and its plain grey figure put where *Read from the picture* puts it. The middle error is 2.7 % of the figure's height; 84 % of the 195 joints lie within 5 % and 99 % within 10 %.
 By T1's rule 6 of 12 pictures would pass. The figure has loom2's proportions, not the person's; the hips are off most (5.7 % in the middle), hand-set marks and joints not meaning quite the same point there.
 
+**3c, from the side** (marks written 2026-12-30 before the run). In 2f a woman whose clay is seen from the side faced the camera ([11 §3](11-the-cast.md)). FLUX.2 dev, the clay as a guide, the bookshop:
+
+- *The one that failed*, her clay alone, made once more with the same seed and her other sides left out: she is turned as the clay is.
+- *Both seen from the side*: she and Walter face each other in profile; three seeds, three ways: all their basis pictures, only what fits (none of theirs shows a side, so the words alone), and a side view taken from their own clay with the rest left out.
+  Turned as the clay is, within about 30°: at least 5 of 6 figures for each of the last two. The first way is counted beside them; if it does as well, the click is not needed.
+- The same person in the same clothes: at least 5 of 6 with the view from the clay. With the words alone it is counted.
 
 **3f, the whole way.** Two keyframes, one from behind and one from above, three seeds each, FLUX.2 dev with the clay as a guide, the place standing there as its set with a keyframe's picture cast on it.
 
@@ -110,6 +116,30 @@ already. Its body model (MHR) is Apache 2.0. The weights are 2.8 GB, or 2.0 GB i
 Laid over the picture, the clay lies well on all six: an arm that points, crossed arms, from behind, from above, a man half cut by the frame. Everybody was found in all six.
 
 **What it does not do:** fingers (the clay keeps a model's own hands, D296), what people hold, and furniture; a prop of the cast stands where its outline is, if it has a 3D model.
+
+### 3c, the basis pictures that fit the side somebody is seen from (2026-12-30)
+
+- **Which picture fits which side** goes by what it says it shows. From the front: the front and the face. From the side: the side. From behind: from behind. A detail, or words of the author's own, fits every side.
+- **The form of the clay says it in one line** for everybody in it whom the words name: how many of their basis pictures show another side, and whether one shows this one. Two buttons stand beside it. *Leave them out* takes the other sides out of this picture, and the same place then
+  offers *Take them along*. *Take one from the clay* draws their own clay just as this camera sees it, turned and from above or below, and puts it into the basis of that version, with Undo. Somebody without clay, or a version that is final, gets *Show in the Cast* there.
+- **Without clay it is the same choice**: a click on the name over the basis pictures, *Only those that show them ▸ from the front (2) · from the side (1) · from behind (1)*, with how many go. *Redo in the picked keyframes* has it beside its pictures, and so has *Change it…*.
+- **Nothing is left out or added by itself**, and each picture can still be clicked in or out alone.
+- ***Draw over it…*** was in 3a already: one click puts the keyframe's own clay behind the next picture. The form now also offers *Keyframe 3's words and model again*: what its picture was made with comes back into the band, and the clay stays behind it.
+
+**On the card** (2026-12-30, 18:03 to 18:18; FLUX.2 dev, the clay as a guide, no look, one job at a time, no fault). All three marks of §4 are met. The reading is mine, by eye; the sheets are for the author to judge.
+
+| Way | Turned as the clay is | Somebody there twice | The same people and clothes | Seconds a picture |
+| --- | --- | --- | --- | --- |
+| *2f's picture again*, her clay alone, the same seed, the other sides left out | 1 of 1; in 2f she faced the camera | no | yes | 77 |
+| both from the side, all their basis pictures | 5 of 6 figures | **in 2 of 3 pictures** | not counted | 144 to 151 |
+| both from the side, only what fits: here the words alone | 6 of 6 | none of 3 | 6 of 6 | 56 to 62 |
+| both from the side, a side view from their own clay | 6 of 6 | none of 3 | 6 of 6 | 78 to 85 |
+
+- **The clay already turned them.** With every basis picture going along, 5 of 6 were turned as well. What went wrong there was something else: they stood in the picture a second time, from behind, much as their basis picture *from behind* shows them.
+- **So the same line is said about somebody who faces the camera**, when a picture from behind goes along. That was added after the run and was not itself run.
+- **It is a lead, not a proof.** Three seeds of one arrangement say little about other keyframes; 3f runs both ways again.
+- In *2f's picture again* her head is turned a little towards the viewer; her body stands as the clay does.
+- The first two runs were spoiled: the look of the copied project went along with the request. Their pictures are kept apart and count for nothing; the script now stops when a look goes along.
 
 ## 6. What this wave leaves alone
 

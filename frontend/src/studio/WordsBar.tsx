@@ -9,7 +9,8 @@ import { useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import { useAiPanel } from '../suites/edit/aiPanelStore'
 import { useCast, versionOf } from './castStore'
-import { allWords, along, bareName, CHANGE, changeTakes, follow, followWords, hush, inVersion, leaveOut, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
+import { allWords, along, bareName, CHANGE, changeTakes, follow, followWords, hush, inVersion, leaveOut, leaveOutOnly, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
+import { sideItems } from './sides'
 import { show } from './studioStore'
 
 /** The list stands over whatever holds the words, which may scroll and would cut it off: above them, or below where there is more room. */
@@ -65,7 +66,8 @@ export function ChangeWords({ placeholder }: { placeholder: string }) {
 
 const menuOf = (w: Who, bar: Bar): MenuItem[] => [
   ...(w.m.versions.length > 1 ? [{ heading: 'In this picture they are' } as MenuItem, ...w.m.versions.map((v) => ({ label: v.label, checked: v.id === w.v.id, run: () => inVersion(w.m.id, v.id, bar) })), sep] : []),
-  { label: 'Take all their pictures along', disabled: !w.ref.without?.length, run: () => { for (const id of w.ref.without ?? []) leaveOut(w.m.id, id, false, bar) } },
+  { label: 'Take all their pictures along', disabled: !w.ref.without?.length, run: () => leaveOutOnly(w.m.id, [], bar) },
+  { label: 'Only those that show them', items: sideItems(w.v.basis, w.ref.without ?? [], (out) => leaveOutOnly(w.m.id, out, bar)) },
   { label: 'Only the name, without them', run: () => bareName(w.ref, bar) },
   sep, { label: 'Show in the Cast', run: () => { useCast.getState().show(w.m.id, w.v.id); show('cast') } }]
 

@@ -21534,3 +21534,34 @@ Mended on the way: the count's refresh after an upload had slipped into the new 
 A complete run after 3a had two failures, both the tests' own: the list of addresses lacked the new one, and a scenario asked the server once for something the room writes a moment later. **The complete run on the final code is clean**: server 1423, unit 1281 passed and 4 skipped, browser 192 of 192; build, lint, CSP, settings, exposure, model literals, versions and the API contract too.
 
 Next: 3c, the basis pictures that fit the side somebody is seen from.
+
+## 2026-12-30 18:46 — Wave 3, step 3c: the basis pictures that fit the side somebody is seen from (D300)
+
+**Asked for:** "I shut down loom2, start 3c", then "journal, commit and push 3c once the full run is clean".
+
+**Built** (D300, `.docs/proto05/12-the-clay.md` §5):
+
+- *Which picture fits which side* goes by what a basis picture says it shows (`frontend/src/studio/sides.ts`): from the front the front and the face, from the side the side, from behind the back; a detail and words of the author's own fit every side.
+- *Clay behind the picture* says it in one line for everybody in it whom the words name, with *Leave them out* / *Take them along* and *Take one from the clay*: their own clay drawn as this camera sees it (turn and tilt are kept with the clay picture now, `ClayWho.turn`, `.tilt`) goes into the basis of that version, with Undo.
+- The same choice without clay: *Only those that show them ▸ …* on the name over the basis pictures, in *Redo* and in *Change it…*.
+- *Keyframe N's words and model again* in the form of the clay: what its picture was made with comes back into the band and the clay stays behind it.
+- Nothing is left out or added by itself.
+
+**On the card**, 18:03 to 18:18, FLUX.2 dev, the clay as a guide, no look, one job at a time, no fault; marks written before the run, all met:
+
+| Way | Turned as the clay is | Somebody there twice | The same people and clothes | Seconds |
+| --- | --- | --- | --- | --- |
+| 2f's failed picture again, the same seed, the other sides left out | 1 of 1 (in 2f she faced the camera) | no | yes | 77 |
+| both from the side, all basis pictures | 5 of 6 | 2 of 3 pictures | not counted | 144 to 151 |
+| both from the side, only what fits (the words alone) | 6 of 6 | 0 of 3 | 6 of 6 | 56 to 62 |
+| both from the side, a side view from their own clay | 6 of 6 | 0 of 3 | 6 of 6 | 78 to 85 |
+
+The clay turned them in every way; what all the basis pictures brought was the two standing there a second time, from behind. Three seeds of one arrangement: a lead, not a proof (3f tries both ways again). After the run the line was given to people who face the camera as well, when a picture from behind goes along; that was not itself run on the card. Read by eye by the agent; the author has the sheets.
+
+**Mistakes on the way:** two runs were spoiled because the copied project's look went along with the request; the pictures are kept apart and count for nothing, and `scripts/w3_clay_rig.py` stops now when a look goes along.
+
+**A fault of today's version, found by the first complete run** (1 of 193 browser scenarios): in Post, a second press on *Attach a line…* closed its menu and the click opened it again as soon as the lines were read. The scenario had passed only because it looked in between. The button closes it for good, and the scenario looks again after 0.6 s. *Add layer ▾* beside it does the same and was left (05-open).
+
+**Complete runs**, alone on the machine: the first had that one failure; the second, on the final code, is clean: server 1423, unit 1288 passed and 4 skipped, browser 193 of 193; build, lint, CSP, settings, exposure, model literals, versions and the API contract too.
+
+Next: 3d, the clay of the cast made in the Cast.

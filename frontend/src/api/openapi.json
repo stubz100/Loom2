@@ -262,6 +262,11 @@
       },
       "AnimRefPick": {
         "properties": {
+          "alone": {
+            "default": false,
+            "title": "Alone",
+            "type": "boolean"
+          },
           "asset_id": {
             "anyOf": [
               {
@@ -65357,7 +65362,7 @@
     },
     "/story/profiles/{pid}/versions/{vid}/body/fit": {
       "post": {
-        "description": "CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body\n(the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and\nthe job runs with them.",
+        "description": "CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body\n(the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and\nthe job runs with them. `alone` (D300, 3d): no 3D body is queued after it.",
         "operationId": "profile_body_fit_story_profiles__pid__versions__vid__body_fit_post",
         "parameters": [
           {
@@ -65376,6 +65381,16 @@
             "schema": {
               "title": "Vid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "alone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Alone",
+              "type": "boolean"
             }
           }
         ],

@@ -5,6 +5,7 @@
 // rows and the defaults are `SetRun`'s declarations (orchestrator/loom2/story.py).
 import { useState, type ReactNode } from 'react'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import type { Profile } from '../../api/types'
 import { declaredDefaults, paramFields } from '../../frame/params'
 import { Rack, type RackGroups } from '../../frame/Rack'
@@ -61,9 +62,9 @@ const SET_RACK: RackGroups = [
 export function SetRack({ p, v }: { p: Profile; v: Version }) {
   const params = useSession((s) => s.capabilities?.params?.set_run)
   const open = v.state === 'open'
-  return <Rack testId="set-rack" title="the set's calculation" params={params} groups={SET_RACK} values={runOf(v) as never} editable={open} why="the version is final"
+  return <Rack testId="set-rack" title={say("the set's calculation", "what it is worked out with")} params={params} groups={SET_RACK} values={runOf(v) as never} editable={open} why={say('the version is final')}
     onChange={(k, x) => { if (open) keep(p, v, { [k]: x } as Partial<SetRun>) }} onReset={(d) => { if (open) keep(p, v, d as Partial<SetRun>) }}
-    help="Everything the set's jobs calculate with, each at the value it runs now: how the set is fitted to the picture's depth (what counts as a wall, the floor, a street or a corridor, the snap to square), the sizes taken when the picture does not show them, the bake's texel per kind, what the Fill takes (unseen or too coarse a texel, the least worth filling, the seam's tone match), how the picture's letterbox bars are found, and the things' clean, thin parts, distance and shadows. Build the set, Bake, Fill and Clean use them at once." />
+    help={say("Everything the set's jobs calculate with, each at the value it runs now: how the set is fitted to the picture's depth (what counts as a wall, the floor, a street or a corridor, the snap to square), the sizes taken when the picture does not show them, the bake's texel per kind, what the Fill takes (unseen or too coarse a texel, the least worth filling, the seam's tone match), how the picture's letterbox bars are found, and the things' clean, thin parts, distance and shadows. Build the set, Bake, Fill and Clean use them at once.", "What the set is worked out with, each at the value it has now: how it is fitted to the depth of the picture (what counts as a wall, the floor, a street or a corridor, when a wall is square), the sizes taken where the picture does not show them, how fine a face is, which parts of a face are painted, how black bars in the picture are found, and what belongs to a thing taken out of it.")} />
 }
 
 /** JF4 (review J12): why the last Fill cannot run again now — its place gone, its set busy (a Fill or fit still on its way), its faces gone. */
@@ -104,8 +105,8 @@ export function SetWords({ p, v }: { p: Profile; v: Version }) {
   }
   return (
     <section className="set-words" data-testid="set-words">
-      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} The words the jobs add{own ? ` · ${own} yours` : ''}</button>
-      <Help text="Every Fill and clean adds a sentence of its own to its prompt — these. Each is shown with what it says now; rewrite one and the next job of its kind runs yours ({what} is the face's material or name, {it} 'it' or 'them'). Empty it to run the default again." />
+      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} {say('The words the jobs add', 'The sentences added to the words')}{own ? ` · ${own} yours` : ''}</button>
+      <Help text={say("Every Fill and clean adds a sentence of its own to its prompt — these. Each is shown with what it says now; rewrite one and the next job of its kind runs yours ({what} is the face's material or name, {it} 'it' or 'them'). Empty it to run the default again.", "Painting a face, and taking a thing out of the picture, adds a sentence of its own to the words: these. Each shows what it says now; written anew, the next one says that instead ({what} is what the face is made of or the thing's name, {it} is 'it' or 'them'). Emptied, it says what it said before.")} />
       {open && list.map((w) => (
         <label key={w.key} className="set-word" data-word={w.key}><span>{w.label}</span>
           <textarea key={`${w.key}:${run.words?.[w.key] ?? ''}`} rows={2} defaultValue={run.words?.[w.key] ?? w.default} aria-label={w.label} disabled={v.state !== 'open'}

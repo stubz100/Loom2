@@ -28,7 +28,7 @@ export function RoundCentre({ v, look }: { p: Profile; v: Version; look: ReactNo
   )
 }
 
-function Strip({ asset, band }: { asset: string; band: { at: number; deg: number } }) {
+export function Strip({ asset, band }: { asset: string; band: { at: number; deg: number } }) {
   const heading = useRound((s) => s.heading)
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; heading: number } | null>(null)

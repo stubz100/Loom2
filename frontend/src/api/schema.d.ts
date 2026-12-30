@@ -5270,7 +5270,7 @@ export interface paths {
          * Profile Body Fit
          * @description CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body
          *     (the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and
-         *     the job runs with them.
+         *     the job runs with them. `alone` (D300, 3d): no 3D body is queued after it.
          */
         post: operations["profile_body_fit_story_profiles__pid__versions__vid__body_fit_post"];
         delete?: never;
@@ -7349,6 +7349,11 @@ export interface components {
         };
         /** AnimRefPick */
         AnimRefPick: {
+            /**
+             * Alone
+             * @default false
+             */
+            alone?: boolean;
             /** Asset Id */
             asset_id?: string | null;
             /**
@@ -37432,7 +37437,9 @@ export interface operations {
     };
     profile_body_fit_story_profiles__pid__versions__vid__body_fit_post: {
         parameters: {
-            query?: never;
+            query?: {
+                alone?: boolean;
+            };
             header?: never;
             path: {
                 pid: string;

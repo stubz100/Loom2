@@ -2,6 +2,7 @@
 // command marked as mouse-reachable for the dev audit (07 §3c).
 import { command, isEnabled, markUsed, runCommand, titleFor, whyTitle, type IconType, type MenuItem } from './commands'
 import { openPressMenu } from './ContextMenu'
+import { say } from './say'
 import { useKeymap } from './keymap'
 
 /** A toolbar button that opens a menu (e.g. "add adjustment ▾") — a press menu (D55): press, drag onto an item, release; or click
@@ -23,8 +24,8 @@ export function CommandButton({ id, active, text, size = 16, className = '', lab
   markUsed(id)
   const Icon = c.icon
   return (
-    <button type="button" className={`cmd-btn${active ? ' active' : ''}${c.danger ? ' danger' : ''} ${className}`} title={whyTitle(c, label)} aria-label={label ?? c.label} disabled={!isEnabled(c)} data-drop={drop} onClick={() => runCommand(id)}>
-      {Icon ? <Icon size={size} /> : null}{(text || !Icon) && <span>{label ?? c.label}</span>}
+    <button type="button" className={`cmd-btn${active ? ' active' : ''}${c.danger ? ' danger' : ''} ${className}`} title={say(whyTitle(c, label))} aria-label={label ?? say(c.label)} disabled={!isEnabled(c)} data-drop={drop} onClick={() => runCommand(id)}>
+      {Icon ? <Icon size={size} /> : null}{(text || !Icon) && <span>{label ?? say(c.label)}</span>}
     </button>
   )
 }

@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { create } from 'zustand'
 import { command, isEnabled, keyLabel, markUsed, type IconType, type MenuItem } from './commands'
+import { say } from './say'
 import './menu.css'
 
 interface MenuState { open: { x: number; y: number; items: MenuItem[]; opener?: Element | null } | null; show: (x: number, y: number, items: MenuItem[], opener?: Element | null) => void; hide: () => void }
@@ -50,7 +51,7 @@ function resolve(it: MenuItem): Resolved | null {
     const on = it.on ?? (<T,>(f: () => T) => f())                      // D93 (A2): a per-item entry sets its item around `when` and `run`
     const disabled = !on(() => isEnabled(c))
     const why = disabled ? on(() => { try { return c.why?.() ?? undefined } catch { return undefined } }) : undefined   // K7d: a greyed item says why, as its button's tooltip does (W49)
-    return { kind: 'item', label: it.label ?? c.label, icon: c.icon, keys: c.keys, run: () => on(c.run), disabled, danger: c.danger, checked: it.checked, why }
+    return { kind: 'item', label: it.label ?? say(c.label), icon: c.icon, keys: c.keys, run: () => on(c.run), disabled, danger: c.danger, checked: it.checked, why: why && say(why) }
   }
   return { kind: 'item', label: it.label, icon: it.icon, keys: it.keys, run: it.run, disabled: !!it.disabled, danger: it.danger, checked: it.checked }
 }

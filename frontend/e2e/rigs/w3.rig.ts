@@ -1,6 +1,6 @@
 // Wave 3 rig (D300, .docs/proto05/12-the-clay.md): the screens of a keyframe's own clay with real people, a real place and real 3D models.
 // Driven by scripts/w3_clay_rig.py look; it draws on the processor and asks for no picture.
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { api, appUrl, expect, test } from '../fixtures'
 
@@ -111,4 +111,61 @@ test('w3 sides: every picture asked for in the form, left waiting', async ({ pag
   while (await take.count()) { const n = await take.count(); await take.first().click(); await expect(take).toHaveCount(n - 1, { timeout: 120_000 }) }
   await expect(page.locator('.st-with .st-with-one.goes')).toHaveCount(2); await page.waitForTimeout(800)
   await shot(page, 'sides_taken'); await three('side')
+})
+
+/** Step 3d: the clay of the cast in the Cast. Every part of a real character, a prop, and a place, one picture each. */
+async function theirs(page: Page, name: string) {
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await page.locator('.st-member', { hasText: name }).first().click()
+  await page.locator('.st-side-switch button', { hasText: 'Clay' }).click()
+  const parts = page.getByTestId('member-parts')
+  await expect(parts).toBeVisible()
+  return async (part: string, file: string, wait = 5_000) => {
+    const at = parts.locator(`[data-part="${part}"]`)
+    if (!((await at.getAttribute('class')) ?? '').includes('open')) await at.locator('.st-part-head').click()
+    await page.waitForTimeout(wait); await shot(page, `cast_${file}`)
+  }
+}
+test('w3 cast people: the parts of a character and of a prop', async ({ page }) => {
+  test.setTimeout(560_000)
+  await open(page)
+  const her = await theirs(page, 'char01')
+  await her('standing', 'standing'); await her('sizes', 'sizes', 9_000); await her('body', 'body', 9_000); await her('skeleton', 'joints', 9_000)
+  await page.locator('[data-part="skeleton"] .segmented button', { hasText: 'Surface' }).click(); await page.waitForTimeout(12_000); await shot(page, 'cast_surface')
+  await her('poses', 'poses', 6_000)
+  const pump = await theirs(page, 'Pump 2136')
+  await pump('model', 'prop', 9_000); await pump('sides', 'sides')
+})
+
+type Full = { revision: number; versions: { place_set: { faces: { baked_asset_id: string | null }[] } | null }[] }
+test('w3 cast place: a set of the bookshop with its picture cast on it, the picture all round, a sky', async ({ page }) => {
+  test.setTimeout(560_000)
+  // a place of its own for the set: Bookshop all round is one picture all round already
+  const all = (await api<{ items: { id: string; name: string }[] }>('GET', '/story/profiles')).items, NAME = 'Old bookshop'
+  const id = (all.find((x) => x.name === NAME) ?? await api<{ id: string }>('POST', '/story/profiles', { name: NAME, cls: 'place', appearance: 'an old second-hand bookshop' })).id
+  const round = all.find((x) => x.name.startsWith('Bookshop all round'))!.id
+  if ((await api<Full>('GET', `/story/profiles/${round}`)).versions[0].place_set) await api('DELETE', `/story/profiles/${round}/versions/v1/set`)
+  const pic = (JSON.parse(readFileSync(`${out}/../w2f/state.json`, 'utf-8')) as { places: Record<string, string> }).places['1']
+  const now = () => api<Full>('GET', `/story/profiles/${id}`)
+  await open(page)
+  if ((await now()).versions[0].place_set) await api('DELETE', `/story/profiles/${id}/versions/v1/set`)
+  await api('PUT', `/story/profiles/${id}/versions/v1/anim-ref`, { side: 'front', asset_id: null, alone: true })
+  const set = await theirs(page, NAME)
+  await set('set', 'place_none', 1_500)
+  await api('PUT', `/story/profiles/${id}/versions/v1/anim-ref`, { side: 'front', asset_id: pic, alone: true })
+  // as a reading of the picture leaves it: no model runs here, so the room's sizes and its camera are given by hand
+  await api('PUT', `/story/profiles/${id}/versions/v1/set`, { revision: (await now()).revision, place_set: { kind: 'room', sizes: { width: 5, depth: 7, height: 3 }, parts: {}, faces: [], baked_key: null,
+    sources: [{ asset_id: pic, camera: { pos: [0, 1.6, 3], target: [0, 1.5, -3], roll: 0, focal_mm: 24, sensor_mm: 36 }, relief_asset_id: null, assumed: ['front', 'height'], lens_deg: 73.7 }] } })
+  await expect.poll(async () => (await now()).versions[0].place_set?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 90_000 }).toBe(5)
+  await set('set', 'place_set')
+  await page.locator('.st-clay-row .segmented button', { hasText: '3D' }).click(); await set('set', 'place_3d', 9_000)
+  const shop = await theirs(page, 'Bookshop all round')
+  await shop('round', 'place_round', 500)
+  await page.locator('.st-clay-row .segmented button', { hasText: 'Picture' }).click()
+  await shop('round', 'place_round'); await page.locator('.st-clay-row .segmented button', { hasText: '3D' }).click(); await shop('round', 'place_round_3d', 9_000)
+  const moor = await theirs(page, 'Moor sky')
+  await moor('sky', 'place_sky', 500)
+  await page.locator('.st-clay-row .segmented button', { hasText: 'Picture' }).click()
+  await moor('sky', 'place_sky')
+  await page.locator('.st-clay-row .segmented button', { hasText: '3D' }).click(); await moor('sky', 'place_sky_3d', 9_000)
 })

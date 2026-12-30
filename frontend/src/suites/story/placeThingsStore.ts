@@ -4,6 +4,7 @@
 // As SC3's thingsStore, for a place's set.
 import { create } from 'zustand'
 import { ApiError, api, http, unwrap } from '../../api/client'
+import { plainly } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { storeProfile, useStory } from './storyStore'
 
@@ -88,14 +89,14 @@ export const usePlaceThings = create<PlaceThingsState>()((set, get) => ({
   model: async (pid, vid, tid) => {
     try {
       await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/things/{tid}/model', { params: { path: { pid, vid, tid } } }))
-      toast('Its 3D model is queued — some minutes on the GPU; it lands on the thing, and Clay places it', 'info')
+      if (!plainly()) toast('Its 3D model is queued — some minutes on the GPU; it lands on the thing, and Clay places it', 'info')
       await useStory.getState().loadProfiles()
     } catch (e) { toast(`Make its 3D model: ${detail(e)}`) }
   },
   clean: async (pid, vid) => {
     try {
       const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/things/clean', { params: { path: { pid, vid } } }))
-      toast(`The set picture is cleaned under ${r.things.length} thing${r.things.length === 1 ? '' : 's'} — about a minute on the GPU; the faces are baked from it again, their Fills kept`, 'info')
+      if (!plainly()) toast(`The set picture is cleaned under ${r.things.length} thing${r.things.length === 1 ? '' : 's'} — about a minute on the GPU; the faces are baked from it again, their Fills kept`, 'info')
       await useStory.getState().loadProfiles()
     } catch (e) { toast(`Clean the set picture: ${detail(e)}`) }
   },

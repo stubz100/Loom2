@@ -150,7 +150,7 @@ export function MemberClay({ m, v, cell }: { m: Member; v: MemberVersion; cell: 
   const h = Math.max(200, cell * 0.9)
   return (
     <section className="st-cast-part" aria-label="clay">
-      <h3>Clay <Help text={`${m.name} in the clay, in their own colours. Turned to a side, it can be a picture of the basis, or stand behind a new picture so the model draws ${m.name} from there.`} /> <CommandButton id="studio.cast.clay.show" text label={open ? 'Hide' : 'Show'} /></h3>
+      <h3>A picture from the clay <Help text={`${m.name} in the clay, in their own colours. Turned to a side, it can be a picture of the basis, or stand behind a new picture so the model draws ${m.name} from there.`} /> <CommandButton id="studio.cast.clay.show" text label={open ? 'Hide' : 'Show'} /></h3>
       {open && <div className="st-clay-own" {...touched('cast')}><Suspense fallback={<div className="st-facts">reading …</div>}>
         <ClayAround key={`${m.id}/${v.id}`} member={m.id} version={v.id} view={aroundFrom(view as never)} onView={(x) => useClay.setState({ turned: { ...useClay.getState().turned, [`${m.id}/${v.id}`]: x } })} ground={ground ?? claySettings().ground ?? '#b8b8b8'} aspect={832 / 1024} width={h * 832 / 1024} name={m.name} /></Suspense>
         <div className="st-col"><div className="st-row">{TURN.map((id) => <CommandButton key={id} id={id} />)}</div><CommandButton id="studio.cast.clay.basis" text /><CommandButton id="studio.cast.clay.use" text /></div></div>}

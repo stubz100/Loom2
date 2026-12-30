@@ -4,6 +4,7 @@
 // the default adult behind it for scale. Saved like the rest of the sheet (setSheet); read-only on a final version.
 import { Plus, X } from 'lucide-react'
 import { Help } from '../../frame/Help'
+import { plainly, say } from '../../frame/say'
 import type { Profile, ProfileVersion } from '../../api/types'
 import { BUILD_WIDTH, DEFAULT_BODY, ELBOW_AT, KNEE_AT, bodyDims, rangeOf, type Body } from '../stage/body'
 import { HumanoidSwitch } from '../stage/HumanoidSwitch'
@@ -28,11 +29,11 @@ export function CastBody({ p, v }: { p: Profile; v: ProfileVersion }) {
   const set = (patch: Partial<Body>) => b && setSheet({ body: { ...b, ...patch } as never })
   if (!b) return (
     <>
-      <label>body</label>
+      {!plainly() && <label>body</label>}
       <div className="cast-body empty">
-        <span className="hint">The default dummy (a 1.75 m adult). <Help text={`A body shapes ${p.name}'s figure on the stage: height, build, proportions, a tail or horns.`} /></span>
-        {open && <button type="button" className="quiet" onClick={() => setSheet({ body: DEFAULT_BODY as never })} title="Give this version a body of its own (starts as the default adult)"><Plus size={12} /> body</button>}
-        {open && v.anim_ref_asset_id && <CommandButton id="story.cast.fitBody" text size={12} />}
+        <span className="hint">{say('The default dummy (a 1.75 m adult).', 'As tall as anybody: an adult of 1.75 m.')} <Help text={say(`A body shapes ${p.name}'s figure on the stage: height, build, proportions, a tail or horns.`, `Sizes of their own shape ${p.name} in the clay: how tall, how broad, the proportions, a tail or horns.`)} /></span>
+        {open && <button type="button" className="quiet" onClick={() => setSheet({ body: DEFAULT_BODY as never })} title={say('Give this version a body of its own (starts as the default adult)', 'Sizes to set by hand, beginning with those of an adult')}><Plus size={12} /> {say('body', 'sizes of their own')}</button>}
+        {open && !plainly() && v.anim_ref_asset_id && <CommandButton id="story.cast.fitBody" text size={12} />}
       </div>
     </>
   )
@@ -40,8 +41,8 @@ export function CastBody({ p, v }: { p: Profile; v: ProfileVersion }) {
   const setAtt = (k: number, patch: Partial<Body['attachments'][number]>) => set({ attachments: atts.map((a, j) => (j === k ? { ...a, ...patch } : a)) })
   return (
     <>
-      <label>body</label>
-      <div className="cast-body" role="group" aria-label={`${p.name}'s body`}>
+      {!plainly() && <label>body</label>}
+      <div className="cast-body" role="group" aria-label={say(`${p.name}'s body`, `${p.name}’s sizes`)}>
         <div className="body-fields">
           <div className="body-row">
             <span>height</span>
@@ -55,10 +56,10 @@ export function CastBody({ p, v }: { p: Profile; v: ProfileVersion }) {
             </span>
           </div>
           <div className="body-row">
-            <span>figure <Help text={"The Detailed mannequin this character's figures are on every stage (the Simple dummy is retired, proto01_UIcast U18)."} /></span>
+            <span>figure <Help text={say("The Detailed mannequin this character's figures are on every stage (the Simple dummy is retired, proto01_UIcast U18).", 'The figure they are measured on, and drawn as while there is no 3D body.')} /></span>
             <span className="segmented" role="group" aria-label="figure">
               {(['female', 'male'] as const).map((k) => <button key={k} type="button" disabled={!open} className={(b.figure ?? 'female') === k ? 'active' : ''} aria-pressed={(b.figure ?? 'female') === k} onClick={() => set({ figure: k })}
-                aria-label={`${k} figure`} title={`A ${k === 'female' ? 'woman' : 'man'}'s figure: the mannequin the body is drawn on and the proportions its fit starts from (D168 seeds it from the sheet's words)`}>{k === 'female' ? '♀' : '♂'}</button>)}
+                aria-label={`${k} figure`} title={`A ${k === 'female' ? 'woman' : 'man'}'s figure: the mannequin the body is drawn on and the proportions its fit starts from${say(" (D168 seeds it from the sheet's words)", '')}`}>{k === 'female' ? '♀' : '♂'}</button>)}
             </span>
           </div>
           <div className="body-row"><span>kind <Help text={"A humanoid, not a human — a ghoul, a dwarf, a troll: its parts range wider (arms to ×1.8, legs from ×0.4, the head to ×3), its fit may go there, and nothing warns of an adult's range."} /></span><HumanoidSwitch b={b} open={open} set={set} /></div>{/* RG4 */}
@@ -70,13 +71,13 @@ export function CastBody({ p, v }: { p: Profile; v: ProfileVersion }) {
             </div>
           ))}
           <div className="body-row">
-            <span>hands at rest <Help text={"How the hands are held when a pose does not turn the fingers: every figure of this character starts from it (a hand preset keyed in Clay still turns them)."} /></span>
+            <span>hands at rest <Help text={say("How the hands are held when a pose does not turn the fingers: every figure of this character starts from it (a hand preset keyed in Clay still turns them).", 'How the hands of the plain figure are held. A 3D body keeps its own hands as they were made.')} /></span>
             <select aria-label="hands at rest" disabled={!open} value={b.hand_rest?.preset ?? 'relaxed'} onChange={(e) => set({ hand_rest: { ...DEFAULT_BODY.hand_rest, ...b.hand_rest, preset: e.target.value as Body['hand_rest']['preset'] } })}>
               {HAND_RESTS.map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
           </div>
           <div className="body-row attachments">
-            <span>attachments</span>
+            <span>{say('attachments', 'attached')}</span>
             <div>
               {atts.map((a, k) => (
                 <div key={k} className="body-att">
@@ -89,19 +90,19 @@ export function CastBody({ p, v }: { p: Profile; v: ProfileVersion }) {
                   {open && <button type="button" className="quiet x" aria-label={`remove attachment ${k + 1}`} title="Remove this attachment" onClick={() => set({ attachments: atts.filter((_, j) => j !== k) })}><X size={11} /></button>}
                 </div>
               ))}
-              {open && atts.length < MAX_ATTACHMENTS && <button type="button" className="quiet" title="A rigid part that follows the figure — on the stage dummy and in its clay and depth passes, not in the pose pass"
-                onClick={() => set({ attachments: [...atts, { kind: 'tail', joint: null, size: 1, note: '' }] })}><Plus size={12} /> attachment</button>}
+              {open && atts.length < MAX_ATTACHMENTS && <button type="button" className="quiet" title={say('A rigid part that follows the figure — on the stage dummy and in its clay and depth passes, not in the pose pass', 'Something stiff that goes with them: a tail, a hat, a backpack')}
+                onClick={() => set({ attachments: [...atts, { kind: 'tail', joint: null, size: 1, note: '' }] })}><Plus size={12} /> {say('attachment', 'something attached')}</button>}
             </div>
           </div>
-          {v.body_fit_from && <div className="body-row"><span /><span className="hint">{v.body_fit_from === v.anim_ref_asset_id ? 'Proportions fitted to the animation reference' : 'Proportions fitted to an earlier animation reference'}</span></div>}
+          {v.body_fit_from && <div className="body-row"><span /><span className="hint">{v.body_fit_from === v.anim_ref_asset_id ? say('Proportions fitted to the animation reference', 'Read from the picture from the front') : say('Proportions fitted to an earlier animation reference', 'Read from an earlier picture from the front')}</span></div>}
           {open && <div className="body-row">
             <span />
             <span>
-              {v.anim_ref_asset_id && <CommandButton id="story.cast.fitBody" text size={12} />}
+              {!plainly() && v.anim_ref_asset_id && <CommandButton id="story.cast.fitBody" text size={12} />}
 
-              <ShellState v={v} />
+              {!plainly() && <ShellState v={v} />}
               <button type="button" className="quiet" title="Proportions and build back to the default adult (the height and attachments stay)" onClick={() => set({ build: 'average', head: 1, neck: 1, torso: 1, shoulders: 1, hips: 1, arms: 1, elbow: ELBOW_AT, legs: 1, knee: KNEE_AT, hands: 1, feet: 1 })}>Reset proportions</button>
-              <button type="button" className="quiet" title="No body of its own: the default 1.75 m dummy" onClick={() => setSheet({ body: null as never })}>Remove the body</button>
+              <button type="button" className="quiet" title={say('No body of its own: the default 1.75 m dummy', 'As tall as anybody again: an adult of 1.75 m')} onClick={() => setSheet({ body: null as never })}>{say('Remove the body', 'No sizes of their own')}</button>
             </span>
           </div>}
         </div>

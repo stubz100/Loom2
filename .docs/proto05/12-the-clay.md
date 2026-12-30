@@ -55,11 +55,35 @@ Each step can be used by itself and is tested before the next.
 | **T1** | can the figures of a finished picture be read into poses? | on the card, §4 |
 | **3b**, built | *Read from the picture* (T1 passed), and one person's pose for a figure picked in the clay | T1's pictures again, through the room |
 | **3c**, built | *Draw over it…*: the keyframe's own clay behind the next picture in one click, and the basis pictures that fit the side somebody is seen from | browser tests, §4 on the card |
-| **3d** | the clay of the cast, made in the Cast: a character's *3D body* (standing pictures, body, skeleton, poses), a prop's *3D model*, a place's *Set*, *All round* and *Sky* | browser tests, pictures |
+| **3d**, built | the clay of the cast, made in the Cast: a character's *3D body* (standing pictures, body, skeleton, poses), a prop's *3D model*, a place's *Set*, *All round* and *Sky* | browser tests, pictures |
 | **3e** | a keyframe's picture cast onto its place's set, and kept with the place; a basis picture from any side of a place or a prop too | browser tests |
 | **3f** | the whole way once on the card: a keyframe from behind and one from above, of the trial's bookshop, that agree with the others | on the card, §4 |
 
 T1 runs beside 3a, because a wait on the card costs no work.
+
+### 3d in detail (written 2026-12-30, before the building)
+
+**A member of the cast gets the switch an open keyframe has: *Pictures · Clay*.** *Pictures* is the page as it is. With *Clay* the list of the cast stays at the left, so the next one is a click away; the member's 3D stands in the middle; at the right are its parts, one under the other **in the order they are made**.
+
+| Kind | The parts, in order |
+| --- | --- |
+| a character | *Standing pictures* (front; from behind and from the side if there are any) · *Sizes* (height, build, proportions, things attached; read from the front picture, or by hand) · *3D body* (made from the front picture) · *Skeleton* (the joints, and how the surface follows them: painted, cut, cleaned, smoothed) · *Poses* of their own |
+| a prop | *3D model* (from one picture, from four, or from a file; its height) · *Four sides* |
+| a place | *Set* (its picture, its kind and sizes, faces, blocks, surfaces, pieces, things that move) · *All round* · *Sky* |
+
+- **One part is open at a time**, and the middle shows what belongs to it: the set drawn over its picture, the skeleton over the standing picture, the four sides, the picture all round. A closed part says in two or three words what it has: *front, from behind*, *1.72 m, fitted*, *none yet*.
+- **A part that cannot be used yet says what it needs**, with a button that leads there. It takes one line, no empty boxes.
+- **Every setting stays in a fold beside the button that uses it** (D269). No button starts more than one job, and no part starts the next one.
+- **A picture for a part is always got the same way:** from the basis, the board or the Sketches with a click, from the Bin by dragging, or made: the band opens on *Character* or *Prop* with the way of showing them that the part needs. Nothing is made by choosing.
+- **The same records as today.** What is made here shows in today's version and the other way round. Today's forms are used where their words are right; headings, order and state lines are the new version's own.
+- **Words** ([08](08-dictionary.md)): *3D body* for today's *shell*, *standing picture* for *animation reference*, *3D view* for *bench*. Today's forms say both: today's word in today's version, the new one here.
+
+**In two halves**, each usable by itself: **3d1** the switch, characters and props; **3d2** places.
+
+**Left out on purpose:** the turn test, the trying of motions, the guide a model of motion gets and how a figure moves, which are about clips (wave 4); the fitted hands and feet with their numbers, given up on 2026-12-30 (D296), which show here only when somebody's fitted ones are switched on; mouth shapes, voice and LoRA training, which are not clay. They stay reachable where they are.
+
+**Checked by:** a list of every button and setting today's World has under *Clay*, held against the new parts by a test, so that nothing is lost without being named here; browser scenarios for a character, a prop and a place from nothing to a clay that stands in a keyframe; pictures of every part, for the author.
+The jobs themselves are today's and were measured then; the way through this room is run on the card in 3f.
 
 ## 4. The trials, with their marks written before the run
 
@@ -140,6 +164,27 @@ Laid over the picture, the clay lies well on all six: an arm that points, crosse
 - **It is a lead, not a proof.** Three seeds of one arrangement say little about other keyframes; 3f runs both ways again.
 - In *2f's picture again* her head is turned a little towards the viewer; her body stands as the clay does.
 - The first two runs were spoiled: the look of the copied project went along with the request. Their pictures are kept apart and count for nothing; the script now stops when a look goes along.
+
+### 3d, the clay of the cast made in the Cast (2026-12-30)
+
+- **The switch *Pictures · Clay*** stands beside the name of a character, a prop or a place, and *Its clay* on the page leads there. The list of the cast stays at the left, the 3D in the middle, the parts at the right in the order they are made, one open at a time.
+  A closed part says in a few words what it has; one that cannot be used yet says what it needs, and its button leads there.
+- **A character**: *Standing pictures* · *Sizes* · *3D body* · *Skeleton*, with *Joints* and *Surface* · *Poses*.
+  **A prop**: *3D model*, from one picture, from its four sides or from a file · *Four sides*.
+  **A place**: *Set* · *All round* · *Sky*, with *Picture · 3D* over the middle. *From inside* stands where the picture's camera stood, or at the near end of a set without a picture.
+- **A place's set begins with a picture or without one.** Without one it is laid out of blocks: a room, a corridor, a street, open ground. A picture can be cast on it later. Its faces, blocks, surfaces, pieces and things that move are all there, each in its fold.
+- **A picture for a part is got the same way everywhere**: *Choose* opens a row under the 3D with what was made here, the basis, the board and the Sketches; one from the Bin is dragged there. *Make one* opens the band with the way of showing that the part needs.
+- **One button, one job.** Choosing a picture starts nothing. Reading the sizes starts no 3D body, as it does in today's version. One thing follows by itself, without a model: a set just built from a picture, or whose picture was cleaned, gets that picture cast on it once, as in today's version.
+- **The same records as today.** What is made here stands in today's World and in every arrangement at once; taking a set or a model out can be undone.
+- **Today's forms in the new words**: they say *3D body*, *standing picture*, *3D view* and *basis* here, and what they always said in today's version (`frontend/src/frame/say.ts`).
+- **Nothing was lost without being named**: a test holds every command and every tab of today's *World ▸ Clay* against the new parts, with the reason beside each that is not here. Not here: trying out how somebody moves (wave 4), voice and LoRA training (not clay).
+
+Two small repairs reach today's version as well: the frame of a camera no longer shows in a view of one thing alone, and a wall with nothing on it yet is grey clay instead of black.
+
+**Looked at with real members** (the scratch copy: two characters, a pump, a bookshop, a moor). It showed four things the tests' small stand-in had hidden, all mended: the 3D view was framed before the model had come, so a head and most of the pump were cut off;
+*All round* in 3D began at the set's camera instead of in the middle of the picture; members without basis pictures were empty grey boxes in the list, which now shows a picture of their clay, or the icon of their kind; and a lone standing picture stood at the left instead of in the middle.
+
+No model ran for this step; the jobs are today's. The way through this room is run on the card in 3f.
 
 ## 6. What this wave leaves alone
 

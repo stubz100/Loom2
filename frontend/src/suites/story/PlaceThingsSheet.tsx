@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { useSession } from '../../store/session'
 import type { PlaceSet } from './setBuilder'
 import { containedRect, pointIn, setPicture, usePlaceThings } from './placeThingsStore'
@@ -104,7 +105,7 @@ export function PlaceThingsSheet() {
     <div className="modal-backdrop" onClick={close}>
       <div className="modal things-sheet" role="dialog" aria-label="Things that move" onClick={(e) => e.stopPropagation()}>
         <div className="head">Things that move
-          <Help text="A part of the set that should move — the ferry, a cart, a door: click it and SAM 3 finds it; a right-click — or Not it — marks a part that is not it. Kept, it is cut out and stands where the picture shows it; its row below the set makes its 3D model, and Clay places the card or the model as an object you can key." />
+          <Help text={say("A part of the set that should move — the ferry, a cart, a door: click it and SAM 3 finds it; a right-click — or Not it — marks a part that is not it. Kept, it is cut out and stands where the picture shows it; its row below the set makes its 3D model, and Clay places the card or the model as an object you can key.", "A part of the set that should move by itself, a ferry, a cart, a door: click it and it is found; Not it, or a right-click, marks a part that does not belong to it. Kept, it is cut out and stands where the picture shows it. A 3D model can be made of it, and in a keyframe's clay it is a thing of its own.")} />
           <span className="spacer" /><button className="quiet" onClick={close} title="Close (Esc)" aria-label="Close"><X size={16} /></button></div>
         <div className="body">
           <div className="things-bar">
@@ -139,7 +140,7 @@ export function ThingRows({ pid, vid, ps }: { pid: string; vid: string; ps: Plac
   const mesh = useSession((s) => s.capabilities?.mesh)
   return (
     <div className="place-things" data-testid="place-things">
-      <h4>Things that move <Help text="Parts of the set picked to move on their own (the ferry, a cart). Clay places each as an object you can key: its 3D model when it has one, else its card (the cut-out, facing the picture's camera)." /></h4>
+      <h4>Things that move <Help text={say("Parts of the set picked to move on their own (the ferry, a cart). Clay places each as an object you can key: its 3D model when it has one, else its card (the cut-out, facing the picture's camera).", "Parts of the set picked to move by themselves, a ferry, a cart. In a keyframe's clay each is a thing of its own: its 3D model when it has one, else the piece cut out of the picture, facing its camera.")} /></h4>
       {ps.things.map((t) => {
         const making = !!t.mesh_job_id && ['queued', 'running'].includes(jobs[t.mesh_job_id]?.status ?? 'queued')
         return (
@@ -148,8 +149,8 @@ export function ThingRows({ pid, vid, ps }: { pid: string; vid: string; ps: Plac
             <span className="name">{t.name}<small> · {t.width_m.toFixed(1)} × {t.height_m.toFixed(1)} m{t.cleaned ? ' · gone from the picture' : ''}</small></span>
             {t.mesh_asset_id ? <span className="hint">3D model ✓</span>
               : making ? <span className="hint">3D model: making…</span>
-                : mesh?.model_id ? <button type="button" className="quiet" title={`Its cut-out made a 3D model (${mesh.label ?? mesh.model_id}, about ${Math.round((mesh.seconds ?? 300) / 60)} min) — else Clay places its card`}
-                  onClick={() => void usePlaceThings.getState().model(pid, vid, t.id)}>Make a 3D model ▶</button> : null}
+                : mesh?.model_id ? <button type="button" className="quiet" title={say(`Its cut-out made a 3D model (${mesh.label ?? mesh.model_id}, about ${Math.round((mesh.seconds ?? 300) / 60)} min) — else Clay places its card`, `Its cut-out made a 3D model (${mesh.label ?? mesh.model_id}, about ${Math.round((mesh.seconds ?? 300) / 60)} min). Without one it stands there as the piece cut out.`)}
+                  onClick={() => void usePlaceThings.getState().model(pid, vid, t.id)}>{say('Make a 3D model ▶')}</button> : null}
             <button type="button" className="quiet" aria-label={`remove ${t.name}`} title="Remove it from the set's things (what was made of it stays in the Bin)" onClick={() => void usePlaceThings.getState().remove(pid, vid, t.id)}>✕</button>
           </div>
         )

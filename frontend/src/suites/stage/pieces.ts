@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import type { StageObject } from '../../api/types'
 import { copiesOf } from './repeat'
 import { plainTurn } from './turn'
+import { say } from '../../frame/say'
 
 type T = StageObject['transform']
 export const PIECE_KINDS: readonly StageObject['kind'][] = ['set', 'prop', 'mesh', 'plane']
@@ -54,4 +55,4 @@ export function originOf(things: readonly StageObject[]): T {
 }
 
 const KIND: Record<string, string> = { prop: 'block', mesh: '3D model', plane: 'image plane', scatter: 'scatter' }
-export const pieceKind = (p: StageObject): string => (p.ground ? 'ground' : p.sky ? 'sky' : p.kind === 'set' ? (p.preset === 'image' ? "a picture's relief" : "a place's set") : KIND[p.kind] ?? p.kind)
+export const pieceKind = (p: StageObject): string => (p.ground ? 'ground' : p.sky ? 'sky' : p.kind === 'set' ? (p.preset === 'image' ? say("a picture's relief", 'a picture in depth') : "a place's set") : p.kind === 'plane' ? say(KIND.plane, 'picture') : p.kind === 'scatter' ? say(KIND.scatter, 'many of one thing') : KIND[p.kind] ?? p.kind)

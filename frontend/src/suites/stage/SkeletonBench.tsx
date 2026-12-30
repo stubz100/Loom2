@@ -18,6 +18,7 @@ import { api } from '../../api/client'
 import type { GuideSettings, Profile, StageCamera, StageDoc, StageObject } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { plainly, say } from '../../frame/say'
 import { askConfirm, useSession } from '../../store/session'
 import { fitBlocked, shellBlocked, shellFromArmsDown, useStory, versionPointsOfShell, versionOfShell } from '../story/storyStore'
 import { DEFAULT_BODY, ENDS, placedCount, rangeOf, resetPlaced, type Body, type End } from './body'
@@ -35,7 +36,7 @@ import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, se
 import { FeetParts, HandOnShell, HandParts, ShoeOnShell } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
 import { ShellBench } from './ShellBench'
-import { MotionRack, ShellWeightsRack } from './RigRacks'
+import { MotionRack, ShellWeightsRack, useShellRig } from './RigRacks'
 import { showMenu } from '../../frame/ContextMenu'
 import { cellOf } from '../story/coverage'
 import { HAND_EDGES } from './passes'
@@ -136,6 +137,7 @@ export default function SkeletonBench() {
   const p = useStory((s) => s.profile())
   const v = useStory((s) => s.version())
   const u = useUi()
+  const rig = useShellRig(p, v), fitted_hands = rig?.own_hands === false, fitted_feet = rig?.own_feet === false   // D300 (3d): the new version shows the fitted ones only where they are switched on
   const [side, setSide] = useState<'front' | 'back'>('front')
   const key = p && v ? `${p.id}/${v.id}` : null
   const fitted = v?.body_points ?? null
@@ -153,35 +155,37 @@ export default function SkeletonBench() {
   const stance = useMemo(() => stanceOf((u.pts ?? fitted) as never, fit), [u.pts, fitted, fit])
   if (!p || !v) return <div className="story-empty"><div>Pick a character on the left.</div></div>
   const vp = withFit(v.body_points ?? null, v.fit) as Points | null
+  const views = ([['shell', say('shell', 'surface'), say("the shell's weights: painted, cut, faces removed", 'how the surface follows the joints: painted, cut, pieces taken away')], ['hand', 'hand', say("the clay hand on the shell's arm, its wrist placed")],
+    ['shoe', 'shoe', say("the shoe on the shell's foot, its heel, ball and toe placed")]] as const).filter(([k]) => !plainly() || k === 'shell' || (k === 'hand' ? fitted_hands : fitted_feet))
+  const shellView = views.some(([k]) => k === u.shellView) ? u.shellView : 'shell'
   return (
     <div className="skel-bench" data-profile={p.id}>
       <div className="skel-strip">
-        <b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'shell' ? 'shell' : 'skeleton'}</span>{/* D190: the part is switched in the panel */}
-        {u.part === 'shell' && <span className="segmented" role="group" aria-label="the shell's view" data-testid="shell-view">{/* D230 (SB5): the hand and the shoe moved here */}
-          {([['shell', 'shell', "the shell's weights: painted, cut, faces removed"], ['hand', 'hand', "the clay hand on the shell's arm, its wrist placed"], ['shoe', 'shoe', "the shoe on the shell's foot, its heel, ball and toe placed"]] as const).map(([k, label, title]) =>
-            <button key={k} type="button" className={u.shellView === k ? 'active' : ''} aria-pressed={u.shellView === k} data-view={k} title={title} onClick={() => setUi({ shellView: k })}>{label}</button>)}
+        {!plainly() && <><b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'shell' ? 'shell' : 'skeleton'}</span></>}{/* D190: the part is switched in the panel */}
+        {u.part === 'shell' && views.length > 1 && <span className="segmented" role="group" aria-label={say("the shell's view")} data-testid="shell-view">{/* D230 (SB5): the hand and the shoe moved here */}
+          {views.map(([k, label, title]) =>
+            <button key={k} type="button" className={shellView === k ? 'active' : ''} aria-pressed={shellView === k} data-view={k} title={title} onClick={() => setUi({ shellView: k })}>{label}</button>)}
         </span>}
-        {u.part === 'body' && <span className="segmented" role="group" aria-label="the reference's side">
+        {u.part === 'body' && (!plainly() || v.anim_ref_back_asset_id) && <span className="segmented" role="group" aria-label={say("the reference's side", 'which picture')}>
           {(['front', 'back'] as const).map((k) => <button key={k} type="button" className={side === k ? 'active' : ''} disabled={k === 'back' && !v.anim_ref_back_asset_id} onClick={() => setSide(k)}>{k}</button>)}
         </span>}
         <span className="spacer" />
       </div>
       {u.part === 'shell' ? <div className="skel-panes" data-part="shell">
-          {u.shellView === 'hand' ? <HandOnShell key={`h${p.id}/${v.id}`} v={v} body={body} /> : u.shellView === 'shoe' ? <ShoeOnShell key={`f${p.id}/${v.id}`} v={v} body={body} />
+          {shellView === 'hand' ? <HandOnShell key={`h${p.id}/${v.id}`} v={v} body={body} /> : shellView === 'shoe' ? <ShoeOnShell key={`f${p.id}/${v.id}`} v={v} body={body} />
             : <ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} />}</div>
         : <div className="skel-panes">
         <RefPane key={`${p.id}/${v.id}`} v={v} body={body} stance={stance} side={side} />
-        <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={(u.pts ? withFit(u.pts, v.fit) : vp) as Points | null} shell={v.shell_asset_id ?? null} guide={v.guide ?? null} />
+        {!plainly() && <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={(u.pts ? withFit(u.pts, v.fit) : vp) as Points | null} shell={v.shell_asset_id ?? null} guide={v.guide ?? null} />}
       </div>}
       {u.part === 'body' && <div className="skel-foot">
-        <CommandButton id="cast.skeleton.sdpose" text />
-        <CommandButton id="cast.skeleton.closer" text />
+        <CommandButton id="cast.skeleton.sdpose" text label={plainly() ? 'Back to the points as read' : undefined} />
+        <CommandButton id="cast.skeleton.closer" text label={plainly() ? 'Read the hands closer' : undefined} />
         <CommandButton id="cast.skeleton.mirror" text />
-        <CommandButton id="cast.skeleton.test" text />
-        <CommandButton id="cast.shell.make" text />
+        {!plainly() && <><CommandButton id="cast.skeleton.test" text /><CommandButton id="cast.shell.make" text /></>}
         <span className="spacer" />
-        <span className="muted" data-testid="skel-kept">{u.moved.length ? `${u.moved.length} point${u.moved.length === 1 ? '' : 's'} moved by hand` : 'SDPose\'s points'}{body.locks?.length ? ` · ${body.locks.length} locked` : ''}</span>
-        <ShellState v={v} />
+        <span className="muted" data-testid="skel-kept">{u.moved.length ? `${u.moved.length} point${u.moved.length === 1 ? '' : 's'} moved by hand` : say('SDPose\'s points', 'the points as read')}{body.locks?.length ? ` · ${body.locks.length} locked` : ''}</span>
+        {!plainly() && <ShellState v={v} />}
       </div>}
     </div>
   )
@@ -230,7 +234,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
       return f && url ? { key, url, x: f.x, y: f.y, w: f.w * f.step, h: f.h * f.step } : null
     }).filter((f): f is NonNullable<typeof f> => !!f)
   }, [over.frame, pts, dragHand?.key, dragHand?.k, dragHand?.at])
-  if (!id) return <div className="skel-pane"><span className="hint">No animation reference yet — Cast's *Make an animation reference*.</span></div>
+  if (!id) return <div className="skel-pane"><span className="hint">{say("No animation reference yet — Cast's *Make an animation reference*.", side === 'back' ? 'There is no picture from behind.' : 'There is no picture from the front yet.')}</span></div>
   const open = v.state === 'open'                                          // review K113: a final version's points are not dragged (they looked kept)
   const at = (e: React.PointerEvent): XY => zoom.toPic(e.clientX, e.clientY)
   const r = zoom.view[3] / 110                                               // D227: in the view's pixels, so a ring keeps its size on screen
@@ -277,8 +281,8 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     <div className="tools">
       <span className="segmented" role="group" aria-label="over the picture">
         {(['shell', 'figure', 'none'] as const).map((k) => <button key={k} type="button" className={look === k ? 'active' : ''} disabled={k === 'shell' && !shell}
-          title={k === 'shell' ? (shell ? 'the shell in x-ray, the skeleton inside' : 'no shell yet — Make the shell ▶') : k === 'figure' ? 'the Detailed figure in x-ray, the skeleton inside' : 'the points alone'}
-          onClick={() => setLook(k)}>{k === 'none' ? 'points' : k}</button>)}
+          title={k === 'shell' ? (shell ? say('the shell in x-ray, the skeleton inside') : say('no shell yet — Make the shell ▶', 'no 3D body yet')) : k === 'figure' ? say('the Detailed figure in x-ray, the skeleton inside', 'the plain figure seen through, the skeleton inside') : 'the points alone'}
+          onClick={() => setLook(k)}>{k === 'none' ? 'points' : k === 'shell' ? say('shell') : k}</button>)}
       </span>
       <span className="segmented" role="group" aria-label="the view">
         {(['front', 'side'] as const).map((k) => <button key={k} type="button" className={view === k ? 'active' : ''} onClick={() => setView(k)}
@@ -287,29 +291,30 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     </div>
   )
   if (view === 'side') return (
-    <div className="skel-pane ref" aria-label="the reference">
-      <span className="lab" title="D183: drag a joint (blue) or a hand's or foot's end (green) to place it on the shell — the shell is bound again from the placed skeleton; right-click a placed one to reset it, Reset puts them all back where the fitted body has them">the figure · side</span>
+    <div className="skel-pane ref" aria-label={say('the reference')}>
+      <span className="lab" title={say("D183: drag a joint (blue) or a hand's or foot's end (green) to place it on the shell — the shell is bound again from the placed skeleton; right-click a placed one to reset it, Reset puts them all back where the fitted body has them",
+        "Drag a joint (blue) or the end of a hand or foot (green) to where it is in the 3D body; the surface follows. A right-click puts one back, Reset all of them.")}>the figure · side</span>
       {tools}
       <FigurePane body={body} stance={stance} shell={shell} look={look} points={withFit(v.body_points ?? null, v.fit) as Points | null} open={v.state === 'open'} guide={v.guide ?? null} />
     </div>
   )
   return (
-    <div className="skel-pane ref" aria-label="the reference" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose' }, { cmd: 'story.cast.refitBody' }, { cmd: 'cast.skeleton.closer' }, { cmd: 'cast.skeleton.mirror' }, { cmd: 'cast.shell.make' },
+    <div className="skel-pane ref" aria-label={say('the reference')} onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose', ...(plainly() ? { label: 'Back to the points as read' } : {}) }, { cmd: 'story.cast.refitBody' }, { cmd: 'cast.skeleton.closer' }, { cmd: 'cast.skeleton.mirror' }, ...(plainly() ? [] : [{ cmd: 'cast.shell.make' }]),
       ...(crop ? [{ sep: true as const }, { label: 'Fit the picture', run: zoom.fit }, ...frames.map(([, , title, b]) => ({ label: `Zoom to ${title.replace(/ \(.*\)$/, '')}`, run: () => { if (b) zoom.frame(b) }, disabled: !b }))] : [])]) }}>
-      <span className="lab">the reference · SDPose's points ○ · the figure's ●</span>
+      <span className="lab">{say("the reference · SDPose's points ○ · the figure's ●", "the picture · its points ○ · the figure's ●")}</span>
       {tools}
       <div className="skel-ref" ref={host}>
-        {!crop && <img src={api.assetUrl(id)} alt="the animation reference" draggable={false} />}
+        {!crop && <img src={api.assetUrl(id)} alt={say('the animation reference')} draggable={false} />}
         {crop && <svg ref={zoomRef} viewBox={zoom.view.join(' ')} data-testid="skel-ref-svg" onPointerDown={zoom.down} onPointerMove={move} onPointerUp={() => { if (!zoom.up()) drop() }} onPointerLeave={drop}>
-          <image href={api.assetUrl(id)} x={0} y={0} width={w} height={h}><title>the animation reference</title></image>
+          <image href={api.assetUrl(id)} x={0} y={0} width={w} height={h}><title>{say('the animation reference')}</title></image>
           {over.url && <image href={over.url} x={0} y={0} width={w} height={h} className="xray" />}
           {look === 'shell' && show.hands && folds.map((f) => <image key={f.key} href={f.url} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" className="fold" data-fold={f.key}>
-            <title>the model's own hand is cut off here — the hand rig's hand is drawn instead</title></image>)}
+            <title>{say("the model's own hand is cut off here — the hand rig's hand is drawn instead", "their own hand is cut off here and the fitted one drawn")}</title></image>)}
           {map && look !== 'none' && BONES.map(([a, b]) => { const p = end(a), q = end(b)
             return <line key={`${a}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} className="bone" /> })}
           {map && look !== 'none' && JOINTS.map((j) => { const p = toPic(skel.joints[j]), out = over.outside.includes(j), sel = (ROW_JOINTS[u.row as RowKey] ?? []).includes(j)
             return <circle key={j} cx={p[0]} cy={p[1]} r={r * (out ? 0.75 : 0.45)} className={`joint${out ? ' out' : ''}${sel ? ' sel' : ''}`} data-joint={j}
-              onClick={() => { if (JOINT_ROW[j]) setUi({ row: JOINT_ROW[j]! }) }}><title>{`${j}${out ? ' — outside the shell' : ''}: click for its row`}</title></circle> })}
+              onClick={() => { if (JOINT_ROW[j]) setUi({ row: JOINT_ROW[j]! }) }}><title>{`${j}${out ? say(' — outside the shell') : ''}: click for its row`}</title></circle> })}
           {ticks.map((t) => <line key={`t${t.k}`} x1={t.at[0]} y1={t.at[1]} x2={t.fig[0]} y2={t.fig[1]} className="tick" />)}
           {show.hands && (['hand_left', 'hand_right'] as const).flatMap((key) => {   // D227: the hands' chains in the Hands view's colours
             const hp = rows(key), pos = (k: number) => (drag?.kind === 'white' && drag.key === key && drag.k === k ? drag.at : hp[k])
@@ -322,18 +327,18 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
             const name = nameOf(key, k)
             return <circle key={`${key}${k}`} cx={q[0]} cy={q[1]} r={key === 'pose' ? r : small} className={`white${key === 'pose' && ui.moved.includes(k) ? ' moved' : ''}`} data-k={k} data-key={key}
               style={key === 'hand_left' || key === 'hand_right' ? { stroke: handPointColour(k, HAND_EDGES) } : undefined} {...named(name)}
-              onPointerDown={(e) => press(e, { kind: 'white', key, k })}><title>{`${name} — SDPose's${open ? ': drag where it is; the body is fitted and kept when you let go' : ' (a final version)'}`}</title></circle>
+              onPointerDown={(e) => press(e, { kind: 'white', key, k })}><title>{`${name} — ${say("SDPose's", 'as read')}${open ? ': drag where it is; the body is fitted and kept when you let go' : ` (${say('a final version')})`}`}</title></circle>
           }))}
           {map && show.body && fig.map((f, k) => { const q = drag?.kind === 'blue' && drag.k === k ? drag.at : map.toPic(f)
             return <circle key={`b${k}`} cx={q[0]} cy={q[1]} r={r * 0.5} className="blue" data-k={k} {...named(`${pointName('pose', k)} · the figure's`)}
-              onPointerDown={(e) => press(e, { kind: 'blue', key: 'pose', k })}><title>{`${COCO[k]} — the figure's${open ? ': drag to set the part it ends (locked)' : ' (a final version)'}`}</title></circle> })}
+              onPointerDown={(e) => press(e, { kind: 'blue', key: 'pose', k })}><title>{`${COCO[k]} — the figure's${open ? ': drag to set the part it ends (locked)' : ` (${say('a final version')})`}`}</title></circle> })}
         </svg>}
         {crop && drag?.moved && <Loupe src={api.assetUrl(id)} w={w} h={h} at={drag.at} anchor={drag.cl} rect={drag.lp?.rect ?? null} perUnit={drag.lp?.perUnit ?? 0} />}
         <div className="skel-hints">{/* D191: over the picture's foot — a line coming or going no longer rescales the picture under a drag */}
           {(drag || hover) && <span className="hint named" data-testid="skel-point">{drag ? nameOf(drag.kind === 'blue' ? 'pose' : drag.key as PointKey, drag.k) : hover}</span>}{/* D227: over the picture — the zoom line keeps its height */}
-          {!pts && <span className="hint">Fit the body first: its points come from the reference (Cast's body section).</span>}
+          {!pts && <span className="hint">{say("Fit the body first: its points come from the reference (Cast's body section).", 'The sizes are read from the picture first: its points come from there.')}</span>}
           {ticks.length > 0 && <span className="hint warn">{ticks.length} point{ticks.length === 1 ? '' : 's'} apart from the figure's</span>}
-          {look === 'shell' && over.outside.length > 0 && <span className="hint warn" title={over.outside.join(', ')}>{over.outside.length} joint{over.outside.length === 1 ? '' : 's'} outside the shell</span>}
+          {look === 'shell' && over.outside.length > 0 && <span className="hint warn" title={over.outside.join(', ')}>{over.outside.length} joint{over.outside.length === 1 ? '' : 's'} {say('outside the shell')}</span>}
         </div>
       </div>
       {crop && <ZoomBar zoom={zoom.zoom} fit={zoom.fit} testId="skel-zoom">
@@ -552,10 +557,10 @@ function FigurePane({ body, stance, shell, look, points, open, guide }: { body: 
   return (
     <>
       <div ref={host} className="skel-3d" />
-      <div className="skel-motions" role="group" aria-label="try the shell" data-testid="skel-try">{/* FD3 (D228): the shell tried in place */}
+      <div className="skel-motions" role="group" aria-label={say('try the shell', 'bend it')} data-testid="skel-try">{/* FD3 (D228): the shell tried in place */}
         {TRIES.map(([k, label, title]) => <button key={k} type="button" className={tryPose === k ? 'active' : ''} aria-pressed={tryPose === k} data-try={k} title={title} onClick={() => setTry(k)}>{label}</button>)}
       </div>
-      {look === 'shell' && outside.length > 0 && <span className="hint warn" title={outside.join(', ')}>{outside.length} joint{outside.length === 1 ? '' : 's'} outside the shell</span>}
+      {look === 'shell' && outside.length > 0 && <span className="hint warn" title={outside.join(', ')}>{outside.length} joint{outside.length === 1 ? '' : 's'} {say('outside the shell')}</span>}
       {placedCount(body) > 0 && <span className="hint" data-testid="placed-joints">{placedCount(body)} placed by hand · <button type="button" className="quiet" disabled={!open} title="The joints and ends back where the fitted body puts them (right-click one on the figure to reset it alone)" onClick={() => saveBody(resetPlaced(body, null))}>Reset</button></span>}
     </>
   )
@@ -639,11 +644,13 @@ export function SkeletonParts() {
   const u = useUi()
   const [busy, setBusy] = useState(false)
   const refPage = useStory((s) => s.refPage)
+  const rig = useShellRig(p, v)
   if (!p || !v) return null
-  if (u.part === 'shell' && u.shellView === 'hand') return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3 → D230: beside the hand on the shell
-  if (u.part === 'shell' && u.shellView === 'shoe') return <div className="story-insp skel-parts"><h4>{p.name}'s feet</h4><FeetParts v={v} /></div>
-  if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{p.name}'s shell <Help text="The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene." /></h4>
-    <div className="hint">{v.shell_asset_id ? 'the tools are on the bench' : 'no shell yet'}</div>
+  const fitted = { hands: !plainly() || rig?.own_hands === false, feet: !plainly() || rig?.own_feet === false }
+  if (u.part === 'shell' && u.shellView === 'hand' && fitted.hands) return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3 → D230: beside the hand on the shell
+  if (u.part === 'shell' && u.shellView === 'shoe' && fitted.feet) return <div className="story-insp skel-parts"><h4>{p.name}'s feet</h4><FeetParts v={v} /></div>
+  if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{say(`${p.name}'s shell`, 'How the surface follows')} <Help text={say("The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene.")} /></h4>
+    <div className="hint">{v.shell_asset_id ? say('the tools are on the bench', 'The tools are over the view.') : say('no shell yet')}</div>
     <div className="rig-sec"><ShellWeightsRack p={p} v={v} /></div></div>
   const b = bodyOf(v)
   const open = v.state === 'open'
@@ -661,11 +668,11 @@ export function SkeletonParts() {
   }
   const pictures = Object.values(refPage?.assets ?? {}).sort((x, y) => (x.id === v.hero_asset_id ? -1 : y.id === v.hero_asset_id ? 1 : x.created_at < y.created_at ? -1 : 1))
   const pictureMenu = (e: React.MouseEvent) => showMenu(e, pictures.length
-    ? pictures.slice(0, 20).map((a) => { const c = cellOf(a); return { label: a.id === v.hero_asset_id ? 'the hero' : c ? `${c.shot} · ${c.angle}` : `a reference (${a.created_at.slice(0, 10)})`, run: () => void fromPicture(a.id) } })
-    : [{ label: 'no pictures in the reference set yet', disabled: true, run: () => undefined }])
+    ? pictures.slice(0, 20).map((a) => { const c = cellOf(a); return { label: a.id === v.hero_asset_id ? say('the hero', 'the first one') : c ? `${c.shot} · ${c.angle}` : `${say('a reference', 'a picture')} (${a.created_at.slice(0, 10)})`, run: () => void fromPicture(a.id) } })
+    : [{ label: say('no pictures in the reference set yet', 'no pictures yet'), disabled: true, run: () => undefined }])
   return (
     <div className="story-insp skel-parts">
-      <h4>{p.name}'s skeleton <Help text={"Each part as a length at the figure's height, the factor of the default adult in its tooltip. The grey band is an adult's range: outside it the row turns amber — a child or a creature is yours to decide. A lock keeps a part through the fit (a point moved on the reference fits the body again); unlocked, the fit takes it back at once."} /></h4>
+      <h4>{say(`${p.name}'s skeleton`, 'Joints')} <Help text={say("Each part as a length at the figure's height, the factor of the default adult in its tooltip. The grey band is an adult's range: outside it the row turns amber — a child or a creature is yours to decide. A lock keeps a part through the fit (a point moved on the reference fits the body again); unlocked, the fit takes it back at once.")} /></h4>
       <div className="kv">
         <span>height</span><span className="mono">{b.height_m.toFixed(2)} m</span>
         <span>figure</span><span className="segmented" role="group" aria-label="figure">{(['female', 'male'] as const).map((k) => <button key={k} type="button" disabled={!open} className={b.figure === k ? 'active' : ''} onClick={() => set({ figure: k })}
@@ -703,7 +710,7 @@ export function SkeletonParts() {
             <span className="mono">{unit === '×' ? `×${Number(b[k] ?? 1).toFixed(2)}` : `${Math.round(Number(b[k] ?? 0))}°`}</span><span /></div>))}
       </div>
       <div className="skel-group">
-        <div className="grp">Hands at rest <Help text={"How the hands are held where a pose turns no finger — every figure of this character starts from it. From a picture reads one of the reference set's pictures — pick one that shows the hands (the animation reference's are always open and spread) — and picks the preset and curl nearest them."} /></div>
+        <div className="grp">Hands at rest <Help text={say("How the hands are held where a pose turns no finger — every figure of this character starts from it. From a picture reads one of the reference set's pictures — pick one that shows the hands (the animation reference's are always open and spread) — and picks the preset and curl nearest them.")} /></div>
         <div className="hands">
           <button type="button" className="quiet" disabled={!open || busy} onClick={pictureMenu} title="read the hands of one of the character's pictures (SDPose, a short job)">{busy ? 'reading the hands…' : 'From a picture ▾'}</button>
           {HAND_PRESETS.map((h) => <button key={h} type="button" disabled={!open} className={b.hand_rest.preset === h ? 'active' : ''} onClick={() => set({ hand_rest: { ...b.hand_rest, preset: h } })}>{h}</button>)}
@@ -713,9 +720,9 @@ export function SkeletonParts() {
             <input type="range" min={lo} max={hi} step={step} value={b.hand_rest[k]} disabled={!open} aria-label={`the hand's ${k}`} onChange={(e) => set({ hand_rest: { ...b.hand_rest, [k]: Number(e.target.value) } })} />
             <span className="mono">{unit === '×' ? `×${b.hand_rest[k].toFixed(2)}` : `${Math.round(b.hand_rest[k])}°`}</span><span /></div>))}
       </div>
-      <HandParts v={v} />{/* D230 (SB5): the hand's and the foot's numbers beside the body's */}
-      <FeetParts v={v} />
-      <div className="rig-sec"><MotionRack b={b} open={open} set={set} /></div>{/* D236: the figure in scenes */}
+      {fitted.hands && <HandParts v={v} />}{/* D230 (SB5): the hand's and the foot's numbers beside the body's */}
+      {fitted.feet && <FeetParts v={v} />}
+      {!plainly() && <><div className="rig-sec"><MotionRack b={b} open={open} set={set} /></div>{/* D236: the figure in scenes */}
       <div className="skel-group" data-group="poses">
         <div className="grp">Poses <Help text={`${p.name}'s own poses, fitted to this body in Animate › Clay: Pose the figure, pin what must stay, then Save for ${p.name}… One named as a starter pose (crouch, sit …) stands in for it on ${p.name}'s figures.`} /></div>
         {Object.keys(v.poses ?? {}).length ? Object.entries(v.poses).map(([n, x]) => {
@@ -727,7 +734,7 @@ export function SkeletonParts() {
                 onClick={() => void askConfirm({ title: `Delete ${p.name}'s "${n}"?`, okLabel: 'Delete', danger: true }).then((ok) => { if (ok) void useStory.getState().deleteCharacterPose(p.id, v.id, n) })}><Trash2 size={12} /></button>
             </div>)
         }) : <div className="hint">none yet</div>}
-      </div>
+      </div></>}
       {b.humanoid ? <div className="skel-status" data-status="humanoid">a humanoid — no adult's ranges</div>
         : first ? <div className="skel-status warn">{first.label} {Number(b[first.factor]) > first.band[1] ? 'long' : 'short'} for an adult — check its points</div> : <div className="skel-status">every part in an adult's range</div>}
       {others.length > 0 && open && <div className="kv"><span>copy from</span>

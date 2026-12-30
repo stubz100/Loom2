@@ -10,6 +10,7 @@ import { setFaces, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../sta
 import { addBlock, withoutBlock, type BlockPart } from '../stage/setBlocks'
 import { setBusyFor, storeProfile, sy, useStory } from './storyStore'
 import { adjustKey, ranOn } from '../../frame/adjustLast'
+import { plainly, say } from '../../frame/say'
 
 type Version = Profile['versions'][number]
 export type PlaceSet = NonNullable<Version['place_set']>
@@ -43,16 +44,17 @@ export function setStatus(v: Version, jobs: Record<string, Job>, pid: string, ba
   const err = (fit?.result as { set_error?: string } | null)?.set_error
   if (fit?.status === 'done' && err && (!ps || ps.sources[0]?.made_at < fit.created_at)) return { text: `not fitted: ${err}`, warn: true }
   if (fit?.status === 'failed' && !ps) return { text: `the fit failed: ${fit.error ?? 'see the job'}`, warn: true }
-  if (!ps) return { text: setPicture(v) ? 'no set yet' : 'no set picture yet' }
-  if (baking) return { text: 'baking the faces…' }
-  if (cleanBusy(jobs, pid, v.id)) return { text: 'cleaning the set picture under its things…' }
+  if (!ps) return { text: setPicture(v) ? 'no set yet' : say('no set picture yet', 'no picture yet') }
+  if (baking) return { text: say('baking the faces…', 'casting the picture on the faces …') }
+  if (cleanBusy(jobs, pid, v.id)) return { text: say('cleaning the set picture under its things…', 'taking the things out of its picture …') }
   const filling = ps.faces.filter((f) => f.fill_job_id).length
-  if (filling || fillBusy(jobs, pid, v.id)) return { text: `filling ${ps.faces.filter((f) => f.filled).length + 1} of ${ps.faces.filter((f) => f.filled || (f.bad ?? 0) >= 0.002).length} faces…` }
-  if (!ps.faces.some((f) => f.baked_asset_id)) return { text: 'fitted · not baked yet' }
-  if (!bakedFresh(ps)) return { text: 'changed since the bake', warn: true }
+  if (filling || fillBusy(jobs, pid, v.id)) return { text: `${say('filling', 'painting')} ${ps.faces.filter((f) => f.filled).length + 1} of ${ps.faces.filter((f) => f.filled || (f.bad ?? 0) >= 0.002).length} faces…` }
+  if (plainly() && !ps.sources.length) { const blank = setFaces(ps as PlaceSetDoc).length - ps.faces.filter((f) => f.filled).length; return { text: blank > 0 ? `laid out of blocks; ${blank} face${blank === 1 ? ' is' : 's are'} blank` : 'laid out of blocks, its faces painted' } }
+  if (!ps.faces.some((f) => f.baked_asset_id)) return { text: say('fitted · not baked yet', 'fitted; its picture is not on it yet') }
+  if (!bakedFresh(ps)) return { text: say('changed since the bake', 'changed since the picture was cast on it'), warn: true }
   const toFill = ps.faces.filter((f) => !f.filled && (f.bad ?? 0) >= 0.002)
-  if (toFill.length) return { text: `${toFill.length} face${toFill.length === 1 ? '' : 's'} to fill · ${Math.round(100 * unseenShare(ps))} % of the set` }
-  return { text: ps.faces.some((f) => f.filled) ? 'baked and filled' : 'baked' }
+  if (toFill.length) return { text: say(`${toFill.length} face${toFill.length === 1 ? '' : 's'} to fill · ${Math.round(100 * unseenShare(ps))} % of the set`, `the picture does not show ${Math.round(100 * unseenShare(ps))} % of it, on ${toFill.length} face${toFill.length === 1 ? '' : 's'}`) }
+  return { text: ps.faces.some((f) => f.filled) ? say('baked and filled', 'its picture is on it, the rest is painted') : say('baked', 'its picture is on it') }
 }
 
 /** The share of the set's area the picture did not see well and no Fill has painted yet. */
@@ -70,7 +72,7 @@ export async function buildSet(cameraHeight = EYE_HEIGHT_M): Promise<void> {
   const c = current(); if (!c) return
   try {
     await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fit', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { camera_height_m: cameraHeight } }))
-    toast(`Fitting ${c.p.name}'s set to its picture — the faces are baked when it lands`, 'info')
+    if (!plainly()) toast(`Fitting ${c.p.name}'s set to its picture — the faces are baked when it lands`, 'info')
   } catch (e) { toast(`Build the set: ${detail(e)}`) }
 }
 
@@ -97,7 +99,7 @@ export function saveSetOf(pid: string, vid: string, next: PlaceSet | SetEdit | n
         : await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set', { params: { path: { pid, vid } }, body: { revision: p.revision, place_set: ps } })))
       return true
     } catch (e) {
-      if ((e as ApiError).status === 409) { await sy().loadProfiles(); toast('The set changed meanwhile (a Fill landed) — shown as it is now; edit again', 'info') }
+      if ((e as ApiError).status === 409) { await sy().loadProfiles(); toast(say('The set changed meanwhile (a Fill landed) — shown as it is now; edit again', 'The set changed meanwhile: a face was painted. This is how it is now; change it again.'), 'info') }
       else toast(`The set: ${detail(e)}`)
       return false
     }
@@ -142,7 +144,7 @@ export async function bakeSet(): Promise<boolean> {
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
     put(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/bake', { params: { path: { pid: c.p.id, vid: c.v.id } }, body })))
     return true
-  } catch (e) { toast(`Bake the set: ${detail(e)}`); return false }
+  } catch (e) { toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
   finally { useSetBuilder.setState({ baking: false }) }
 }
 
@@ -152,12 +154,12 @@ export async function fillSet(faces: string[] | null = null, target?: { pid: str
   const cur = current()
   const c = target ?? (cur ? { pid: cur.p.id, vid: cur.v.id, name: cur.p.name } : null)
   if (!c) return
-  if (setBusyFor(c.pid, c.vid)) { toast(`Fill the set: ${c.name}'s set is still being fitted, filled or cleaned — wait for it`); return }   // JF4 (review J12)
+  if (setBusyFor(c.pid, c.vid)) { toast(say(`Fill the set: ${c.name}'s set is still being fitted, filled or cleaned — wait for it`, `${c.name}: something is still being made on this set`)); return }   // JF4 (review J12)
   try {
     const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fill', { params: { path: { pid: c.pid, vid: c.vid } }, body: { faces } }))
-    toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
+    if (!plainly()) toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
     ranOn(adjustKey.setPaint(c.pid, c.vid), r.faces)                              // JF4 (review J13, J14): remembered once it ran, with the faces it filled
-  } catch (e) { toast(`Fill the set: ${detail(e)}`) }
+  } catch (e) { toast(`${say('Fill the set', 'Painting the set')}: ${detail(e)}`) }
 }
 
 /** K8d (D215): a block added to the set (its own blocks from now on), picked so its row shows. */
@@ -190,7 +192,7 @@ export async function bakeBlankSet(): Promise<boolean> {
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
     put(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/bake', { params: { path: { pid: c.p.id, vid: c.v.id } }, body })))
     return true
-  } catch (e) { toast(`Bake the set: ${detail(e)}`); return false }
+  } catch (e) { toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
   finally { useSetBuilder.setState({ baking: false }) }
 }
 

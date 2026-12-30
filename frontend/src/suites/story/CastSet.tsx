@@ -1,13 +1,15 @@
 // proto01_UIcast CW6 (04 §3–6; D143): a place's set builder on its Cast page — the set picture (the empty place), the set fitted to it and
 // drawn over it from the picture's camera (a wall's foot or top dragged fits it, the guessed ones dashed), its kind in one click, its sizes,
 // parts and the camera's height as fields, its faces baked (with what the picture saw) and filled, each with its material named.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Paintbrush } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { api } from '../../api/client'
 import type { Profile } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
-import { markUsed, sep } from '../../frame/commands'
+import { markUsed, sep, type MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
+import { plainly, say } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { isGround, setBlocks, setFaces, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetBlock, type SetKind } from '../stage/placeSet'
 import { withBlock } from '../stage/setBlocks'
@@ -26,14 +28,14 @@ import { defaultFirstItems, imageModelItems } from '../../frame/modelCardItems'
 import { defaultModel } from '../../store/modelCaps'
 
 /** D186: the set's painting model — the one card: the FLUX.2-family models that Fill (its Fills and cleans), the Fill default first; the default picked clears the set's own. Saved with the set (`PlaceSet.model_id`). */
-function SetModel({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
+export function SetModel({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
   const caps = useSession((s) => s.capabilities)
   const def = defaultModel('inpaint', caps)
   const items = defaultFirstItems(imageModelItems(caps, (c) => ['flux2', 'klein'].includes(c.family) && Array.isArray(c.recipes.inpaint) && c.recipes.inpaint.includes('fill')), def)
   if (!items.length) return null
   return (
     <div className="kv tall set-model" data-testid="set-models">
-      <span>painting model <Help text="The model that paints the set: Fill what the picture never saw and the clean under its things. The Fill default first; FLUX.2 dev follows the faces' words more closely at its Turbo settings, ≈ 3× slower a face." /></span>
+      <span>painting model <Help text={say("The model that paints the set: Fill what the picture never saw and the clean under its things. The Fill default first; FLUX.2 dev follows the faces' words more closely at its Turbo settings, ≈ 3× slower a face.", "The model that paints what the picture does not show, and what stood behind a thing that was taken out. FLUX.2 dev follows the words of a face more closely and takes about three times as long.")} /></span>
       <ModelCards label="painting model" items={items} value={ps.model_id ?? def} onPick={(id) => onEdit((cur) => ({ ...cur, model_id: id === def ? null : id }))} />
     </div>
   )
@@ -58,6 +60,29 @@ const geometry = (fn: (ps: PlaceSetDoc, cam: SourceCam) => { set: PlaceSetDoc; c
   return withCamera(r.set as PlaceSet, r.camera)
 }
 
+/** The kind, the sizes, the parts and the camera's height: what lays the set while it has no blocks of its own. */
+export function SetLayout({ ps, cam, onEdit: edit }: { ps: PlaceSet; cam: SourceCam; onEdit: (edit: SetEdit) => void }) {
+  const s = { ...SET_KIND_SIZES[ps.kind], ...ps.sizes }, parts = { ...SET_KIND_PARTS[ps.kind], ...(ps.parts ?? {}) }
+  return (
+    <fieldset className="set-layout" disabled={!!ps.blocks} data-own={ps.blocks ? 'yes' : 'no'}>{/* K8d: its own blocks lay it — these lay nothing until laid from the kind again */}
+      {ps.blocks && <span className="hint">its own blocks <Help text="The set keeps its own blocks (moved, sized, added or removed below): its kind, sizes and parts lay nothing while it does. Lay from the kind again (Blocks) goes back to them." /></span>}
+      <div className="segmented set-kind" role="group" aria-label="the set's kind">
+        {KINDS.map(([k, label]) => <button key={k} type="button" className={ps.kind === k ? 'active' : ''} aria-pressed={ps.kind === k}
+          onClick={() => edit(geometry((set, c) => changeKind(set, c, k)))}>{label}</button>)}
+      </div>
+      <div className="kv set-sizes">
+        {Object.keys(SET_KIND_SIZES[ps.kind]).map((k) => <Field key={`${k}${s[k]}`} label={SIZE_LABEL[k] ?? k} value={s[k]} min={0.5} onSet={(x) => edit((cur) => ({ ...cur, sizes: { ...cur.sizes, [k]: x } }))} />)}
+        <Field key={`cam${cam.pos[1]}`} label="camera height" value={cam.pos[1]} min={0.2} title="The picture's camera above the floor: the whole fit scales with it (eye level is 1.6 m)"
+          onSet={(x) => edit(geometry((set, c) => rescale(set, c, x)))} />
+      </div>
+      <div className="set-parts">
+        {Object.keys(SET_KIND_PARTS[ps.kind]).map((k) => <label key={k} className="chip-toggle"><input type="checkbox" checked={parts[k] !== false}
+          onChange={(e) => { const on = e.target.checked; edit((cur) => ({ ...cur, parts: { ...cur.parts, [k]: on } })) }} /> {PART_LABEL[k] ?? k}</label>)}
+      </div>
+    </fieldset>
+  )
+}
+
 export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
   const jobs = useSession((s) => s.jobs)
   const baking = useSetBuilder((s) => s.baking)
@@ -68,8 +93,6 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
   useEffect(() => { if (ps) autoBake(p.id, v.id, ps) }, [ps, p.id, v.id])
   markUsed('cast.place.fillFace')
   const edit = (next: SetEdit) => void saveSet(next)                       // K78: each edit made from the set the last one left
-  const s = ps ? { ...SET_KIND_SIZES[ps.kind], ...ps.sizes } : {}
-  const parts = ps ? { ...SET_KIND_PARTS[ps.kind], ...(ps.parts ?? {}) } : {}
   return (
     <section className="place-set">
       <h3>The set <Help text={"A room, a corridor, a street or open ground fitted to the set picture (the place empty, from eye level): MoGe reads the picture's depth, the set's walls and the camera come from it, scaled by the camera's height. Drag a wall's foot or its top on the picture to fit it (the dashed ones were guessed). The picture is then baked onto the faces; Fill paints what it never saw, face by face, with each face's material. The picture looks down the place; the side a shot faces is painted square on here — name what stands along a street's fronts and what its ground is."} /></h3>
@@ -79,22 +102,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
         <div className="place-set-side">
           <span className={`hint${status.warn ? ' warn' : ''}`} data-status>{status.text}</span>
           {ps && <SetModel ps={ps} onEdit={edit} />}{/* D186: the set's painting model */}
-          {ps && cam && <fieldset className="set-layout" disabled={!!ps.blocks} data-own={ps.blocks ? 'yes' : 'no'}>{/* K8d: its own blocks lay it — these lay nothing until laid from the kind again */}
-            {ps.blocks && <span className="hint">its own blocks <Help text="The set keeps its own blocks (moved, sized, added or removed below): its kind, sizes and parts lay nothing while it does. Lay from the kind again (Blocks) goes back to them." /></span>}
-            <div className="segmented set-kind" role="group" aria-label="the set's kind">
-              {KINDS.map(([k, label]) => <button key={k} type="button" className={ps.kind === k ? 'active' : ''} aria-pressed={ps.kind === k}
-                onClick={() => edit(geometry((set, c) => changeKind(set, c, k)))}>{label}</button>)}
-            </div>
-            <div className="kv set-sizes">
-              {Object.keys(SET_KIND_SIZES[ps.kind]).map((k) => <Field key={`${k}${s[k]}`} label={SIZE_LABEL[k] ?? k} value={s[k]} min={0.5} onSet={(x) => edit((cur) => ({ ...cur, sizes: { ...cur.sizes, [k]: x } }))} />)}
-              <Field key={`cam${cam.pos[1]}`} label="camera height" value={cam.pos[1]} min={0.2} title="The picture's camera above the floor: the whole fit scales with it (eye level is 1.6 m)"
-                onSet={(x) => edit(geometry((set, c) => rescale(set, c, x)))} />
-            </div>
-            <div className="set-parts">
-              {Object.keys(SET_KIND_PARTS[ps.kind]).map((k) => <label key={k} className="chip-toggle"><input type="checkbox" checked={parts[k] !== false}
-                onChange={(e) => { const on = e.target.checked; edit((cur) => ({ ...cur, parts: { ...cur.parts, [k]: on } })) }} /> {PART_LABEL[k] ?? k}</label>)}
-            </div>
-          </fieldset>}
+          {ps && cam && <SetLayout ps={ps} cam={cam} onEdit={edit} />}
           {/* RS2b (D197 G2): each run under its form — the fit's, then the painting's */}
           <SetFitForm p={p} v={v}>{!ps && <CommandButton id="cast.place.picture" text />}<CommandButton id="cast.place.editPicture" text /><CommandButton id="cast.place.build" text /></SetFitForm>{/* D273: the picture edited before it is modelled */}
           {!ps && <div className="verbs set-starter"><span className="w-val">or lay one with no picture <Help text="Lay a kind's blocks with no picture, their faces blank — name each face's material, then Fill ▶ paints it whole. Its blocks are moved and sized below." /></span>
@@ -129,7 +137,7 @@ function Field({ label, value, min, title, onSet }: { label: string; value: numb
 }
 
 /** The picture with the set drawn over it from its camera; a handle dragged previews the set and saves it on release. */
-function SetOverlay({ pic, ps, cam, assumed, onEdit }: { pic: string; ps: PlaceSet | null; cam: SourceCam | null; assumed: string[]; onEdit: (edit: SetEdit) => void }) {
+export function SetOverlay({ pic, ps, cam, assumed, onEdit, menu }: { pic: string; ps: PlaceSet | null; cam: SourceCam | null; assumed: string[]; onEdit: (edit: SetEdit) => void; menu?: () => MenuItem[] }) {
   const [size, setSize] = useState<[number, number] | null>(null)
   const [drag, setDrag] = useState<{ h: Handle; set: PlaceSetDoc; camera: SourceCam } | null>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -147,8 +155,8 @@ function SetOverlay({ pic, ps, cam, assumed, onEdit }: { pic: string; ps: PlaceS
     setDrag(null)
   }
   return (
-    <div className="set-view" style={size ? { aspectRatio: `${size[0]} / ${size[1]}` } : undefined} data-set={ps?.kind ?? 'none'}
-      onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.build' }, { cmd: 'cast.place.picture' }, { cmd: 'cast.place.bake' }, { cmd: 'cast.place.fill' }, sep, { cmd: 'cast.place.clear' }])}>
+    <div className="set-view" style={size ? { aspectRatio: `${size[0]} / ${size[1]}`, '--wide': size[0] / size[1] } as CSSProperties : undefined} data-set={ps?.kind ?? 'none'}
+      onContextMenu={(e) => showMenu(e, menu?.() ?? [{ cmd: 'cast.place.build' }, { cmd: 'cast.place.picture' }, { cmd: 'cast.place.bake' }, { cmd: 'cast.place.fill' }, sep, { cmd: 'cast.place.clear' }])}>
       <img src={api.thumbUrl(pic, 1024)} alt="the set picture" draggable={false} onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} />
       {size && <svg ref={svg} className="set-overlay" viewBox={`0 0 ${size[0]} ${size[1]}`} preserveAspectRatio="none"
         onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={() => setDrag(null)}>
@@ -172,22 +180,22 @@ function SetOverlay({ pic, ps, cam, assumed, onEdit }: { pic: string; ps: PlaceS
 /** The baked faces: what the picture saw of each, filled or to fill, and the material each Fill names (D143). D170: a facade is filled as a
  *  flat elevation of its material; unnamed, the place's words paint a view down the street (E46c), so it is marked until named. D172: the
  *  ground outside a room is filled from above; unnamed, its noun paints the wrong ground (a road as asphalt, E48), so it is marked too. */
-function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
+export function FaceRows({ ps, onEdit, menu, paint }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void; menu?: (face: string) => MenuItem[]; paint?: (face: string) => (() => void) | null }) {
   const order = [...ps.faces].sort((a, b) => (a.bad ?? 0) - (b.bad ?? 0))
   return (
     <div className="set-faces" role="list" aria-label="the set's faces">
       {order.map((f) => { const facade = f.id.split('_')[0] === 'facade', ground = isGround(f.id, ps.kind); return (
         <div key={f.id} role="listitem" className={`set-face${f.filled ? ' filled' : ''}`} data-face={f.id}
-          onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.fillFace', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.fill' }, { cmd: 'cast.place.bake' }])}>
+          onContextMenu={(e) => showMenu(e, menu?.(f.id) ?? [{ cmd: 'cast.place.fillFace', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.fill' }, { cmd: 'cast.place.bake' }])}>
           {f.texture_asset_id ? <img src={api.thumbUrl(f.texture_asset_id, 256)} alt="" /> : <span className="thumb" />}
           <span className="name">{faceLabel(f.id)}</span>
-          <span className="muted">{f.fill_job_id ? 'filling…' : f.filled ? 'filled' : (f.bad ?? 0) >= 0.002 ? `${Math.round((f.bad ?? 0) * 100)} % to fill` : 'seen'}</span>
-          <input type="text" defaultValue={f.material} key={`${f.id}${f.material}`} maxLength={200} aria-label={`${f.id}: its material for the Fill`}
+          <span className="muted">{f.fill_job_id ? say('filling…', 'being painted') : f.filled ? say('filled', 'painted') : (f.bad ?? 0) >= 0.002 ? `${Math.round((f.bad ?? 0) * 100)} % ${say('to fill', 'not seen')}` : 'seen'}{paint?.(f.id) && <button type="button" className="quiet" aria-label={`paint the ${faceLabel(f.id)}`} title="Paint this one, as what is written beside it" onClick={() => paint(f.id)?.()}><Paintbrush size={13} /></button>}</span>
+          <input type="text" defaultValue={f.material} key={`${f.id}${f.material}`} maxLength={200} aria-label={plainly() ? `${faceLabel(f.id)}: what it is made of` : `${f.id}: its material for the Fill`}
             className={(facade || ground) && !f.material.trim() ? 'want' : undefined}
             placeholder={facade ? 'what stands along it: shop fronts, doors below, windows above' : ground ? 'what it is: worn stone paving slabs' : faceNoun(f.id)}
-            title={facade ? "Filled as a flat elevation of what you name here, seen square on. Unnamed, the place's words paint a view down the street"
-              : ground ? `Filled from above as what you name here. Unnamed, it is painted as ${faceNoun(f.id)}`
-              : "The face's material, named for its Fill (pale ochre plaster, worn terracotta tiles)"}
+            title={facade ? say("Filled as a flat elevation of what you name here, seen square on. Unnamed, the place's words paint a view down the street", "Painted as what you write here, seen square on. With nothing written the words of the place paint a view down the street.")
+              : ground ? say(`Filled from above as what you name here. Unnamed, it is painted as ${faceNoun(f.id)}`, `Painted from above as what you write here; with nothing written, as ${faceNoun(f.id)}.`)
+              : say("The face's material, named for its Fill (pale ochre plaster, worn terracotta tiles)", 'What it is made of: pale ochre plaster, worn terracotta tiles.')}
             onBlur={(e) => { const m = e.target.value.trim(); if (m !== f.material) onEdit((cur) => ({ ...cur, faces: cur.faces.map((x) => (x.id === f.id ? { ...x, material: m } : x)) })) }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         </div>
@@ -198,7 +206,7 @@ function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
 
 /** PW2a (D273, D269): every face of the set (baked or not) and what it shows over its bake — clay (the bake, the Fill), a colour, or a
  *  Bin picture tiled. Also: in Clay, a picture dragged from the Bin onto the set's face. */
-function SetSurfaces({ ps, onEdit, name }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void; name: string }) {
+export function SetSurfaces({ ps, onEdit, name }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void; name: string }) {
   const faces = setFaces(ps as PlaceSetDoc)
   const surfaces = ps.surfaces ?? {}
   const own = faces.filter((f) => surfaces[f.id]).length
@@ -206,7 +214,7 @@ function SetSurfaces({ ps, onEdit, name }: { ps: PlaceSet; onEdit: (edit: SetEdi
   return (
     <details className="set-surfaces" data-testid="set-surfaces" open={own > 0 || undefined}>
       <summary className="set-run-head">Surfaces <span className="hint">{own ? `${own} of ${faces.length}` : 'none'}</span>
-        <Help text="What a face shows over its bake and its Fill: a colour, or a Bin picture tiled at a size in metres — a floor's boards, a wall's paper. Every scene that shows the set follows. Clay (nothing) shows the bake again. In Clay, a picture dragged from the Bin onto a face does the same." /></summary>
+        <Help text={say("What a face shows over its bake and its Fill: a colour, or a Bin picture tiled at a size in metres — a floor's boards, a wall's paper. Every scene that shows the set follows. Clay (nothing) shows the bake again. In Clay, a picture dragged from the Bin onto a face does the same.", "What a face shows instead of the picture that was cast on it: a colour, or a picture tiled at a size in metres, a floor's boards, a wall's paper. Wherever the place stands it shows this. Clay takes it off again.")} /></summary>
       {faces.map((f) => (
         <details key={f.id} className="surface-face" data-face={f.id} open={!!surfaces[f.id] || undefined}>
           <summary>{faceLabel(f.id)} <span className="hint">· {surfaceLine(surfaces[f.id] ?? null)} · {+f.w.toFixed(2)}×{+f.h.toFixed(2)} m</span></summary>
@@ -224,7 +232,7 @@ const blockLabel = (b: SetBlock): string => faceLabel(b.id)
 /** K8d (D215, proto03 18 §4.2): the set's blocks — each one's place, size and turn as fields (metres, degrees); the first edit writes the
  *  set's own blocks. Added from the head (a wall, a slab, a row of fronts), removed from a row's right-click; *Lay from the kind again*
  *  drops the set's own. While the set keeps its own, its kind, sizes and parts above lay nothing. */
-function BlockRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
+export function BlockRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
   const open = useSetBuilder((s) => s.block)
   const blocks = setBlocks(ps as PlaceSetDoc)
   const own = !!ps.blocks
@@ -235,7 +243,7 @@ function BlockRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => vo
   return (
     <div className="set-blocks" data-testid="set-blocks" data-own={own ? 'yes' : 'no'}>
       <h4 className="set-run-head">Blocks <span className="hint">{blocks.length} · {own ? 'its own' : 'laid from its kind'}</span>
-        <Help text="The set is made of blocks: each part a box whose side facing the space is a face — baked, filled and named as one. Move, size and turn a block by its fields, add a wall, a slab or a row of fronts, or remove one from its right-click; the first change makes the blocks the set's own (its kind and sizes then lay nothing). Lay from the kind again goes back." />
+        <Help text={say("The set is made of blocks: each part a box whose side facing the space is a face — baked, filled and named as one. Move, size and turn a block by its fields, add a wall, a slab or a row of fronts, or remove one from its right-click; the first change makes the blocks the set's own (its kind and sizes then lay nothing). Lay from the kind again goes back.", "Every part of the set is a block, and its side that faces the space is a face with a name. A block can be moved, sized, turned, added, and removed with a right-click. After the first change the blocks are the set's own: its kind and sizes no longer lay them, until they are laid from the kind again.")} />
         <MenuButton label="Add a block" text items={() => [{ cmd: 'cast.place.block.add.wall' }, { cmd: 'cast.place.block.add.slab' }, { cmd: 'cast.place.block.add.front' }]} />
         {own && <CommandButton id="cast.place.blocks.relay" text />}</h4>
       {blocks.map((b) => (

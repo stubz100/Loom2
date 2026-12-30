@@ -12,8 +12,8 @@ And a look's picture brings its place along with its light, so the look's words 
 
 **The author's first own project in it** (2026-12-30) changed how pictures are made: the bar at the foot is a band with a selector and three columns (D298), and a picture can be looked at large (D299).
 
-**Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), *Read from the picture* (3b), and the basis pictures that fit the side somebody is seen from (3c).
-Next, in this order: the clay of the cast made in the Cast (3d), a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).
+**Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), *Read from the picture* (3b), the basis pictures that fit the side somebody is seen from (3c), and the clay of the cast made in the Cast (3d).
+Next, in this order: a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). Not tried
@@ -47,6 +47,7 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **Words from a look's pictures.** The words bring the look, and today the author writes them. loom2 has a small model that rewrites a prompt from a picture (*Enhance words*, D201); whether it can write down the light and the colours of a look's pictures was not looked at. Proposed, not built.
 - **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.
 - **The large look at a picture everywhere.** The small icon is on the pictures of the Storyboard room and its Cast. The Bin, today's World, Shots and Post do not have it yet; the author wants it there later (D299).
+- **Saving a picture shows its file's number** (*a new version in the Bin (ast_…)*), in both versions. It says nothing to a person; left as it is.
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 

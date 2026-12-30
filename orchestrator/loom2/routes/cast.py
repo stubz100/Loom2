@@ -63,7 +63,7 @@ class MemberView(BaseModel):
     cls: ProfileClass
     current: str
     revision: int
-    picture: str | None = None                     # the one that stands for it: its first basis picture
+    picture: str | None = None                     # the one that stands for it: its first basis picture, else one of its clay
     voice_id: str | None = None
     versions: list[VersionView]
 
@@ -276,6 +276,12 @@ def _made_from(rec: AssetRecord) -> set[str]:
     return {x["asset_id"] for x in r.get("refs") or [] if isinstance(x, dict) and x.get("asset_id")} | {a for m in r.get("mentions") or [] if isinstance(m, dict) for a in m.get("asset_ids") or []}
 
 
+def _of_its_clay(v) -> str | None:
+    """What a member without a basis is known by in a list: the picture its clay stands on (a character's or prop's front, a place's set, its picture all round, its sky)."""
+    set_of, side, pano = (v.place_set.sources if v.place_set else []), v.sides.front if v.sides else None, v.pano
+    return v.anim_ref_asset_id or (side.asset_id if side else None) or (set_of[0].asset_id if set_of else None) or ((pano.picture_asset_id or pano.sky_asset_id) if pano else None)
+
+
 class _Reader:
     """One pass over the project for a view: each version's basis is resolved once."""
 
@@ -323,7 +329,7 @@ class _Reader:
                                         clay=v.shell_asset_id or v.model_asset_id, body=v.body if p.cls == "character" else None, has_set=v.place_set is not None or bool(v.pieces)))
         now = next(x for x in versions if x.id == p.current)
         return MemberView(id=p.id, name=p.name, cls=p.cls, current=p.current, revision=p.revision, versions=versions, voice_id=p.voice_id,
-                          picture=next((b.asset_id for b in now.basis if b.state == "here"), None) or p.version().hero_asset_id)
+                          picture=next((b.asset_id for b in now.basis if b.state == "here"), None) or p.version().hero_asset_id or _of_its_clay(p.version()))
 
 
 def _view(svc) -> CastView:

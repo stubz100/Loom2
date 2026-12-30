@@ -43,6 +43,7 @@ export function showSide(side: Side): void {
 let before: { id: string; project: string } | null = null                      // what today's Clay had open
 let holding = false
 let wanted: string | null = null
+const ours = new Set<string>()                                                 // what was opened from here: never what today's Clay had
 let line: Promise<unknown> = Promise.resolve()
 const inLine = (fn: () => Promise<void>): Promise<void> => { const p = line.then(fn, fn); line = p; return p }
 /** The project's shape, which is the framing's; an arrangement made before the project's shape changed takes it. */
@@ -50,17 +51,38 @@ function fit(): void {
   const d = stage().current, f = useSession.getState().project?.format
   if (d && f && Math.abs(d.size.w / d.size.h - f.width / f.height) > 0.005) stage().setSize({ w: f.width, h: f.height })
 }
-/** Show this arrangement, and remember what today's Clay had open. */
+/** Show something of the new version in today's 3D view, and remember what today's Clay had open. `open` runs in line, unless something else is wanted by then. */
+function take(key: string | null, open: () => Promise<void>): Promise<void> {
+  if (!holding) { holding = true; const c = stage().current; if (!c || !ours.has(c.id)) before = c ? { id: c.id, project: path() } : null }
+  wanted = key
+  return inLine(async () => { if (wanted === key) await open() })
+}
+/** A keyframe's arrangement. */
 export function hold(id: string | null): Promise<void> {
-  if (!holding) { holding = true; const c = stage().current; if (c?.purpose !== 'keyframe') before = c ? { id: c.id, project: path() } : null }
-  wanted = id
-  return inLine(async () => {
-    if (wanted !== id || (stage().current?.id ?? null) === id) return
+  if (id) ours.add(id)
+  return take(id, async () => {
+    if ((stage().current?.id ?? null) === id) return
     await stage().open(id)
     if (!id || stage().current?.id !== id) return
     useStage.setState({ mode: 'build', view: 'camera', tool: 'select', posing: false })
     fit()
   })
+}
+/** Somebody of the cast alone on a floor, as their clay is now; a character's figure is picked. False: it could not be opened, or something else is wanted by then. */
+export async function holdAlone(member: string, version: string): Promise<boolean> {
+  const key = `${member}/${version}`
+  let ok = false
+  await take(key, async () => {
+    if (!(await stage().openBench(member, version, false, () => undefined))) return
+    const c = stage().current
+    if (!c) return
+    ours.add(c.id)
+    useStage.setState({ mode: 'build', tool: 'select', posing: false })
+    const who = c.objects.find((o) => o.kind === 'mannequin' && o.profile_id === member)
+    if (who) stage().select(who.id)
+    ok = wanted === key
+  })
+  return ok
 }
 /** The clay is left: what was changed is saved, and today's Clay has its own scene again. */
 export function letGo(): Promise<void> {

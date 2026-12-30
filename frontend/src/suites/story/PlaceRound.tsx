@@ -6,6 +6,7 @@ import { api } from '../../api/client'
 import type { Profile } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { imageModelItems } from '../../frame/modelCardItems'
 import { paramFields, paramOf, type Over } from '../../frame/params'
 import { RunForm } from '../../frame/RunForm'
@@ -56,7 +57,6 @@ export function PlaceRound({ p, v }: { p: Profile; v: Version }) {
   const setPic = v.place_set?.sources[0]?.asset_id ?? v.anim_ref_asset_id ?? v.hero_asset_id
   const stale = !!pano.relief_asset_id && pano.relief_from !== pano.picture_asset_id
   const stands = !!v.pieces?.some((x) => x.id === pano.piece_id)
-  const dep = known.depth_model
   return (
     <section className="place-round" data-testid="place-round" data-busy={busy.join(' ') || undefined}>
       <h3>All round <Help text="The place as one picture all round you, twice as wide as high, its two ends meeting — then its depth read into a surface you can stand in. Each fold is one tool with its own settings: make the picture from words, or paint round a photograph (or pick any such picture); paint a band again where its ends do not meet; read its depth; stand it. The surface is one picture's depth: look round and take a step or two — behind what stands in the room it stretches." /></h3>
@@ -84,16 +84,31 @@ export function PlaceRound({ p, v }: { p: Profile; v: Version }) {
       </Fold>
       <Fold id="depth" title="Read its depth" note={on('depth') ?? (stale ? 'read from another picture' : pano.relief_asset_id ? 'read' : undefined)}
         help="How far everything stands from the middle, read from twelve flat views of the picture and made into a surface with the picture on it. Read it again when the picture changes.">
-        <RunForm testId="round-depth-form" models={dep ? [{ id: dep.id, label: dep.short, hint: dep.hint }] : []} model={dep?.id ?? null} onModel={() => undefined}
-          fields={paramFields(caps?.params?.pano_depth, DEPTH, pano.depth.relief === 'sheet' ? { cut_at: { fixed: 'a sheet is not cut' } } : {})} values={shown(pano.depth, DEPTH)} cost="≈ 1 min"
-          onChange={(k, x) => void patchStep(p.id, v.id, 'depth', { [k]: x })}><CommandButton id="cast.place.round.depth" className="primary" text /></RunForm>
+        <DepthForm p={p} v={v} pano={pano}><CommandButton id="cast.place.round.depth" className="primary" text /></DepthForm>
       </Fold>
       <Fold id="stand" title="Stand it in the place" note={stale ? 'its picture changed since' : stands ? 'standing' : undefined}
         help="The surface becomes one of the place's pieces, its ground on the floor and its middle ahead, sized by the eye height. Every scene that shows the place shows it. Standing it again moves the same piece.">
-        <RunForm testId="round-stand-form" models={[]} model={null} onModel={() => undefined} fields={paramFields(caps?.params?.pano_stand, STAND)} values={shown(pano.stand, STAND)}
-          onChange={(k, x) => void patchStep(p.id, v.id, 'stand', { [k]: kept(k, x) })}><CommandButton id="cast.place.round.stand" className="primary" text label={stands ? 'Stand it again' : undefined} /></RunForm>
+        <StandForm p={p} v={v} pano={pano}><CommandButton id="cast.place.round.stand" className="primary" text label={stands ? 'Stand it again' : undefined} /></StandForm>
       </Fold>
     </section>
+  )
+}
+
+/** How the depth of the picture is read, and how the surface stands: each with its own button inside. */
+type Step = { p: Profile; v: Version; pano: PlacePano; children: ReactNode }
+export function DepthForm({ p, v, pano, children }: Step) {
+  const caps = useSession((s) => s.capabilities), dep = panoCaps(caps)?.depth_model
+  return (
+    <RunForm testId="round-depth-form" models={dep ? [{ id: dep.id, label: dep.short, hint: dep.hint }] : []} model={dep?.id ?? null} onModel={() => undefined}
+      fields={paramFields(caps?.params?.pano_depth, DEPTH, pano.depth.relief === 'sheet' ? { cut_at: { fixed: 'a sheet is not cut' } } : {})} values={shown(pano.depth, DEPTH)} cost="≈ 1 min"
+      onChange={(k, x) => void patchStep(p.id, v.id, 'depth', { [k]: x })}>{children}</RunForm>
+  )
+}
+export function StandForm({ p, v, pano, children }: Step) {
+  const caps = useSession((s) => s.capabilities)
+  return (
+    <RunForm testId="round-stand-form" models={[]} model={null} onModel={() => undefined} fields={paramFields(caps?.params?.pano_stand, STAND)} values={shown(pano.stand, STAND)}
+      onChange={(k, x) => void patchStep(p.id, v.id, 'stand', { [k]: kept(k, x) })}>{children}</RunForm>
   )
 }
 
@@ -112,7 +127,7 @@ export function PanoForm({ p, v, pano, step, children }: { p: Profile; v: Versio
   const gguf = !!(encoders.find((e) => e.id === run.te_id) ?? encoders.find((e) => e.default))?.gguf
   const maxRefs = (cap?.max_refs ?? 0) - (step !== 'words' && run.source_ref ? 1 : 0)
   const put = (patch: Partial<PanoRun>) => void patchStep(p.id, v.id, step, patch)
-  const label = (k: string) => paramOf(params, k)?.label ?? k, help = (k: string) => paramOf(params, k)?.help ?? ''
+  const label = (k: string) => say(paramOf(params, k)?.label ?? k), help = (k: string) => say(paramOf(params, k)?.help ?? '')
   const keys = [...OWN[step], ...EVERY]
   const over: Record<string, Over> = {
     ...(cap?.distilled ? { steps: { fixed: `${cap.steps}, fixed — a distilled model` }, cfg: { fixed: `${cap.cfg}, fixed — a distilled model` }, negative: { fixed: 'this model reads none' } } : cap ? { steps: { note: `This model's own: ${cap.steps}.` }, cfg: { note: `This model's own: ${cap.cfg}.` } } : {}),
@@ -131,13 +146,13 @@ export function PanoForm({ p, v, pano, step, children }: { p: Profile; v: Versio
       {text('prompt_text', 3, step === 'seam' ? 'what runs through the band: the same shelves, the same floor' : step === 'sky' ? 'towering storm clouds at dusk, a red line of light in the west' : `the place's own words, unless you write some here`)}
       <RunForm testId={`round-${step}-form`} models={items} model={model} onModel={(id) => put({ model_id: id === def ? null : id })} fields={paramFields(params, keys, over)} values={shown(run, keys)}
         onChange={(k, x) => put({ [k]: kept(k, x) } as Partial<PanoRun>)} cost={cost ? `≈ ${cost < 90 ? `${Math.round(cost)} s` : `${Math.round(cost / 60)} min`} at its own steps` : undefined}>{children}</RunForm>
-      <details className="round-more"><summary>Sentence, references, sampler, LoRAs</summary>
+      <details className="round-more"><summary>{say('Sentence, references, sampler, LoRAs', 'The sentence before the words, pictures it looks at, sampler, LoRA files')}</summary>
         {text('lead', 2)}
         {maxRefs > 0 && <div className="round-refs"><span>{label('refs')} <Help text={help('refs')} /></span>
           {(run.refs ?? []).map((r, i) => <span key={`${r.asset_id}:${i}`} className="round-ref">{r.asset_id && <img src={api.thumbUrl(r.asset_id, 256)} alt="" />}
-            <input type="text" defaultValue={r.note ?? ''} placeholder="what it shows" aria-label={`reference ${i + 1}: what it shows`} onBlur={(e) => put({ refs: run.refs.map((x, j) => (j === i ? { ...x, note: e.target.value.trim() || null } : x)) })} />
-            <button type="button" className="quiet" aria-label={`remove reference ${i + 1}`} onClick={() => put({ refs: run.refs.filter((_, j) => j !== i) })}>✕</button></span>)}
-          {(run.refs ?? []).length < maxRefs && <button type="button" className="cmd-btn text" onClick={() => askPicture(`A reference for ${p.name}`, (id) => put({ refs: [...(run.refs ?? []), { asset_id: id, blob: null, note: null, mention: null }] }), 'the picture follows its look')}>Add a reference…</button>}</div>}
+            <input type="text" defaultValue={r.note ?? ''} placeholder="what it shows" aria-label={say(`reference ${i + 1}: what it shows`)} onBlur={(e) => put({ refs: run.refs.map((x, j) => (j === i ? { ...x, note: e.target.value.trim() || null } : x)) })} />
+            <button type="button" className="quiet" aria-label={say(`remove reference ${i + 1}`)} onClick={() => put({ refs: run.refs.filter((_, j) => j !== i) })}>✕</button></span>)}
+          {(run.refs ?? []).length < maxRefs && <button type="button" className="cmd-btn text" onClick={() => askPicture(say(`A reference for ${p.name}`), (id) => put({ refs: [...(run.refs ?? []), { asset_id: id, blob: null, note: null, mention: null }] }), 'the picture follows its look')}>{say('Add a reference…', 'Add a picture…')}</button>}</div>}
         {picks('sampler', cap?.sampler, caps?.samplers)}{picks('scheduler', cap?.scheduler, caps?.schedulers)}
         <LoraSlotsView opts={loras} loras={(run.loras ?? []).map((l) => ({ model_id: l.model_id, strength: l.strength ?? 1 }))} onChange={(l) => put({ loras: l as PanoRun['loras'] })} title={label('loras').toUpperCase()} help={help('loras')} />
         {encoders.length > 1 && <label className="kv"><span>{label('te_id')} <Help text={help('te_id')} /></span>

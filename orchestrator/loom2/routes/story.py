@@ -392,6 +392,7 @@ class AnimRefBody(BaseModel):
 class AnimRefPick(BaseModel):
     side: Literal["front", "back", "side", "hand", "feet"] = "front"
     asset_id: str | None = None                   # None clears it
+    alone: bool = False                           # D300 (3d): only the pick; nothing is queued after it (the new version, D269)
 
 
 class AnimRefQueued(BaseModel):
@@ -446,10 +447,10 @@ class BodyFitQueued(BaseModel):
 
 
 @router.post("/story/profiles/{pid}/versions/{vid}/body/fit", response_model=BodyFitQueued)
-async def profile_body_fit(svc: Svc, pid: str, vid: str, body: FitSettings | None = None):
+async def profile_body_fit(svc: Svc, pid: str, vid: str, body: FitSettings | None = None, alone: bool = False):
     """CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body
     (the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and
-    the job runs with them."""
+    the job runs with them. `alone` (D300, 3d): no 3D body is queued after it."""
     ws, _, _ = svc.require_project()
     if svc.queue is None:
         raise HTTPException(409, "no queue")
@@ -470,7 +471,7 @@ async def profile_body_fit(svc: Svc, pid: str, vid: str, body: FitSettings | Non
         v = p.version(v.id)
         _changed(svc, p)
     try:
-        jobs = svc.queue.submit(body_fit_recipe(v, v.anim_ref_asset_id or ""), origin=body_fit_origin(p.id, v.id, v.fit))
+        jobs = svc.queue.submit(body_fit_recipe(v, v.anim_ref_asset_id or ""), origin=body_fit_origin(p.id, v.id, v.fit, alone))
     except ValueError as e:
         raise HTTPException(422, str(e))
     await svc.queue.flush()
@@ -1278,7 +1279,7 @@ async def profile_anim_ref_pick(svc: Svc, pid: str, vid: str, body: AnimRefPick)
     except ValueError as e:
         raise HTTPException(422, str(e))
     assert p is not None
-    if body.asset_id and body.side == "front":
+    if body.asset_id and body.side == "front" and not body.alone:
         try:
             await asyncio.to_thread(fit_if_untouched, svc.queue, p, vid, body.asset_id)
         except Exception:  # noqa: BLE001 — the reference stands; the fit is offered by hand (Build's Fit the body)

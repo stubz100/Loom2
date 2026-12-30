@@ -31,6 +31,7 @@ import { quiet } from './actions'
 import { Board } from './Board'
 import { followBoard, useBoard } from './boardStore'
 import { Cast, CastHead } from './Cast'
+import { PARTS, useMemberClay } from './memberClay'
 import { followCast, useCast } from './castStore'
 import { followRedo, useRedo } from './redo'
 import { followCounts, loadCounts, useCounts } from './counts'
@@ -48,6 +49,7 @@ import './studioCommands'
 import './castCommands'
 import './clayCommands'
 import './ownClayCommands'
+import './memberClayCommands'
 import './lookCommands'
 import '../frame/frame.css'
 import '../ui2/shell.css'
@@ -60,6 +62,7 @@ const today = (layer: 'clay' | 'episode') => { useStudio.setState({ on: false })
 
 function Storyboard() {
   const view = useStudio((s) => s.view), form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), grade = useStudio((s) => s.grade), graded = useLooks((s) => someGrade(s.view)), beside = useStudio((s) => s.beside)
+  const clay = useMemberClay((s) => s.on), kind = useCast((s) => s.view?.members.find((m) => m.id === s.member)?.cls), parts = clay && !!kind && PARTS[kind].length > 0
   return (
     <div className="st-room">
       {view === 'picture' ? <Suspense fallback={<div className="st-empty">Opening…</div>}><PictureView /></Suspense> : <div className="st-two">
@@ -68,7 +71,7 @@ function Storyboard() {
             {view === 'cast' ? <CastHead /> : <><span className="spacer" />{view === 'board' && graded && <CommandButton id="studio.grade" active={grade} />}<CommandButton id="studio.bringIn" /><CommandButton id="studio.blank" /><CommandButton id="studio.print" /></>}<CommandButton id="studio.smaller" /><CommandButton id="studio.larger" /></div>
           {view === 'sketches' ? <Wall /> : view === 'board' ? <Board /> : <Cast />}
         </section>
-        <aside className={`st-side${beside || (view === 'cast' && (form || onLook)) ? ' wide' : ''}`}>{beside ? <Beside /> : <Side />}</aside>
+        <aside className={`st-side${beside || (view === 'cast' && (form || onLook || parts)) ? ' wide' : ''}`}>{beside ? <Beside /> : <Side />}</aside>
       </div>}
       <MakeBar />
     </div>
@@ -112,7 +115,7 @@ export function StudioShell() {
     if (shown !== path) {
       if (shown) useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, side: 'picture', beginning: false })
       shown = path
-      useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, onLook: null }); useLooks.setState({ view: null, error: null }); useLookRedo.setState({ look: null, plan: null, error: null }); useCounts.setState({ counts: {} }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
+      useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, onLook: null }); useMemberClay.setState({ on: false, part: {}, asking: null }); useLooks.setState({ view: null, error: null }); useLookRedo.setState({ look: null, plan: null, error: null }); useCounts.setState({ counts: {} }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
     }
     if (!path) return
     landing = performance.now() + 1500

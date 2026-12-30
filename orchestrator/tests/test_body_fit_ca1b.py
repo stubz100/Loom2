@@ -196,6 +196,13 @@ def test_the_fit_route(tmp_path: Path):
         assert cl.post(f"/story/profiles/{p['id']}/versions/v9/body/fit").status_code == 404
         prop = cl.post("/story/profiles", json={"name": "Box", "cls": "prop"}).json()
         assert cl.post(f"/story/profiles/{prop['id']}/versions/v1/body/fit").status_code == 422
+        # D300 (3d): picked alone, nothing is queued; the fit asked for alone says so to its finisher
+        q = cl.post("/story/profiles", json={"name": "Olga", "cls": "character", "appearance": "Olga"}).json()
+        before = len(cl.get("/jobs").json()["items"])
+        assert cl.put(f"/story/profiles/{q['id']}/versions/v1/anim-ref", json={"side": "front", "asset_id": ref, "alone": True}).json()["versions"][0]["anim_ref_asset_id"] == ref
+        assert len(cl.get("/jobs").json()["items"]) == before
+        jid = cl.post(f"/story/profiles/{q['id']}/versions/v1/body/fit?alone=true").json()["job_id"]
+        assert next(x for x in cl.get("/jobs").json()["items"] if x["id"] == jid)["origin"]["payload"]["alone"] is True
 
 
 @pytest.mark.asyncio
@@ -343,5 +350,26 @@ async def test_a_landed_fit_queues_the_shell_by_itself(tmp_path: Path, object_in
         q = st.create_profile("Nobody", "character", groups, appearance="a courier")
         assert not shell_after_fit(rig.queue, st.profile(q.id), "v1", "full")                     # no reference, no fit
         assert len([j for j in rig.queue.jobs.values() if j.kind == "image_to_mesh"]) == 1
+    finally:
+        await rig.close()
+
+
+@pytest.mark.asyncio
+async def test_a_fit_asked_for_alone_queues_nothing_after_it(tmp_path: Path, object_info: dict):
+    """D300 (3d): the new version has a button for each job (D269): the fit lands, and the character's 3D body waits for its own."""
+    rig = Rig(tmp_path, object_info)
+    try:
+        groups = rig.queue.groups = GroupStore(rig.ws, rig.catalogue)
+        st = StoryStore(rig.ws)
+        ref = rig.catalogue.ingest_file(_png(tmp_path / "ref.png")).id
+        p = st.create_profile("Ines", "character", groups, appearance="a dancer")
+        st.set_anim_ref(p.id, "v1", "front", ref)
+        rig.fake.people = [fake_person({"head_neck": 0.167, "shoulders": 0.234, "torso": 0.334, "leg": 0.499, "arm": 0.344, "palm": 0.06})]
+        rig.queue.load()
+        await rig.queue.start()
+        done = await rig.wait(rig.queue.submit({"kind": "keypoints", "asset_id": ref}, origin=body_fit_origin(p.id, "v1", alone=True))[0].id)
+        assert done.status == "done", done.error
+        assert st.profile(p.id).version("v1").body_fit_from == ref                                 # it was fitted …
+        assert not [j for j in rig.queue.jobs.values() if j.kind == "image_to_mesh"]                # … and that is all
     finally:
         await rig.close()

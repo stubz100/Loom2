@@ -23,6 +23,7 @@ import { strengthItems } from './keyStrength'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
+import { plainly } from '../../frame/say'
 import { create } from 'zustand'
 import { PresetIcons, type PresetIcon } from '../../frame/PresetIcons'
 import { Aperture, DiamondPlus, Rows3, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
@@ -869,10 +870,10 @@ export function PosesTab() {
   const frame = useStage((s) => s.frame)
   const profiles = useStory((s) => s.profiles)
   const shown = useMemo(() => (o && current ? sampleDoc(current, frame).objects.find((x) => x.id === o.id) ?? o : null), [current, frame, o])   // AP1b: the pins at the playhead
-  const modelHands = useOwnHands(o ?? null, current?.purpose === 'keyframe')
+  const modelHands = useOwnHands(o ?? null, current?.purpose === 'keyframe' || plainly())
   if (!current) return <span className="hint">Open or make a stage in the Shot section.</span>
   markUsed('stage.pose.mirror'); markUsed('stage.pose.reset'); markUsed('stage.pose.save'); markUsed('stage.pose.unpin'); markUsed('stage.pose.saveForCharacter')
-  const still = current.purpose === 'keyframe'                                   // D300: no clips, no trail
+  const still = current.purpose === 'keyframe' || plainly()                      // D300: no clips, no trail
   if (!o || o.kind !== 'mannequin') return still ? null : <><MotionLibrary /><div className="stage-panel"><div className="head"><b>Poses</b></div><span className="hint">No figure selected. <Help text="Select a figure, then Pose (over the viewport, or its right-click): click a joint for the rotate gizmo, or drag a hand / foot handle." /></span></div></>
   const joints = effectiveJoints(shown ?? o)                                      // C2 (P8): from the figure as it is at the playhead, so a second joint keeps the first
   const v = joint ? (joints[joint] ?? [0, 0, 0]) : null
@@ -915,7 +916,7 @@ export function PosesTab() {
         {o.profile_id && <CommandButton id="stage.pose.saveForCharacter" text label={`Save for ${profiles.find((p) => p.id === o.profile_id)?.name ?? 'the character'}…`} />}</div>
       <Pins id={o.id} pose={shown?.pose ?? null} doc={current} />
       <h4>Joint <CommandButton id="stage.pose.mode" text label={posing ? 'Done posing' : 'Pose'} active={posing} /></h4>
-      <div className="kv"><span>joint</span><select value={joint ?? ''} onChange={(e) => st().selectJoint(e.target.value || null)}><option value="">— click one in the viewport —</option>{JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
+      <div className="kv"><span>joint</span><select value={joint ?? ''} onChange={(e) => st().selectJoint(e.target.value || null)}><option value="">{plainly() ? '— click one in the view —' : '— click one in the viewport —'}</option>{JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
       {v && <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />}
       {o.detail && !modelHands && <FingerRow o={o} />}
       {!still && <TrailRow o={o} />}
@@ -1209,7 +1210,8 @@ function useStageKeys(): void {
       if (useSession.getState().ui.suite !== 'stage') return
       if (document.querySelector('.ctx-menu')) return                     // D90: an open menu owns the arrows, Space and Enter
       if (inField(e)) { primaryInField(e, ['stage.shot.passes']); return }   // D90 (B1): a key typed into a field never reaches the tools (Delete deleted the object)
-      if (st().current?.purpose === 'keyframe') { handleKeyFor('stage', e); return }   // D300: nothing moves in it: no transport
+      if (viewport.alone) { handleKeyFor('stage', e, (c) => ['stage.undo', 'stage.redo', 'stage.pose.mirror', 'stage.frameAll'].includes(c.id)); return }   // 3d: only what a pose needs
+      if (st().current?.purpose === 'keyframe' || plainly()) { handleKeyFor('stage', e); return }   // D300: nothing moves in it: no transport
       handleKeysAt('stage', e)                                           // D121: Clay's reach — the stage's keys, then the one transport and the mode keys (animateCommands.ts)
     }
     window.addEventListener('keydown', h)
@@ -1602,8 +1604,9 @@ function LensReadout() {
 
 // ------------------------------------------------------------------ Stage · the viewport
 /** D300: the view as a keyframe's clay has it in the Storyboard room — its own menus, no recording, something laid over what the camera sees,
- *  and, asked for, the camera moved with the mouse while one looks through it. */
-export interface ViewOwn { over?: React.ReactNode; steer?: boolean; menu: (on: 'thing' | 'floor' | 'camera') => MenuItem[] }
+ *  and, asked for, the camera moved with the mouse while one looks through it. `alone` (3d): one member of the cast by itself — a click takes
+ *  a joint and nothing else, nothing is dropped into it, and no camera shows. */
+export interface ViewOwn { over?: React.ReactNode; steer?: boolean; alone?: boolean; menu: (on: 'thing' | 'floor' | 'camera') => MenuItem[] }
 /** What the new version calls a thing in an arrangement. */
 export const kindWord = (o: StageObject): string => (o.ground ? 'ground' : o.sky ? 'sky' : ({ mannequin: 'somebody', set: o.preset === 'image' ? 'picture in depth' : 'place', prop: 'block', mesh: '3D model', plane: 'picture', light: 'light', scatter: 'scattered' } as Record<string, string>)[o.kind] ?? o.kind)
 
@@ -1642,7 +1645,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
   const shotCam = useShotCamera()
   const mode = useStage((s) => s.mode)
   const rec = mode === 'record'                                                                                        // C1 (D181): Record — the chrome away, the view locked
-  const { ref: dropRef, over } = useDropTarget((d) => !!useStage.getState().current && useStage.getState().mode !== 'record' && ((onlyAssets(d) && d.items.some((i) => i.media !== 'video')) || d.items.some((i) => i.kind === 'preset')),
+  const { ref: dropRef, over } = useDropTarget((d) => !own?.alone && !!useStage.getState().current && useStage.getState().mode !== 'record' && ((onlyAssets(d) && d.items.some((i) => i.media !== 'video')) || d.items.some((i) => i.kind === 'preset')),
     (d, info) => { const e = engineRef.current; if (!e) return
       const at = e.place(info.x, info.y) ?? e.centre()                                                                 // C1: by raycast, where the mouse points
       const pr = d.items.find((i) => i.kind === 'preset')
@@ -1686,7 +1689,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
     }
     host.addEventListener('wheel', onWheel, { passive: false })
     viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which); viewport.drawnModel = (id) => engine.drawnModel(id)
-    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
+    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.settled = () => engine.settled(); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
     viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
     if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240
@@ -1695,8 +1698,9 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
       frameTime: (n: number, on: boolean) => { const was = useStage.getState().pip; engine.setPip(on); const t = engine.measureFrame(n); engine.setPip(was); return t }, meshes: () => ({ loaded: [...engine.meshesLoaded], failed: Object.fromEntries(engine.meshesFailed) }) })   // the smoke test aims the mouse at joints and handles; P18 asks which props loaded
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
     ro.observe(host)
+    engine.setAlone(!!ownRef.current?.alone); viewport.alone = !!ownRef.current?.alone
     engine.start()
-    return () => { host.removeEventListener('wheel', onWheel); if (rolled) window.clearTimeout(rolled); ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }) }
+    return () => { viewport.alone = false; host.removeEventListener('wheel', onWheel); if (rolled) window.clearTimeout(rolled); ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.settled = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }) }
   }, [])
   useEffect(() => { const e = engineRef.current; if (!e) return; if (active) e.start(); else e.stop() }, [active])
   const frame = useStage((s) => s.frame)
@@ -1876,12 +1880,14 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
       if (s.tool === 'rotate') st().selectJoint(CHAINS[p.ik].lower)                     // viewport check: under Rotate a hand / foot turns its elbow / knee
       else { st().selectJoint(null); eng.startIk(p.id, p.ik) }                          // a translate handle on the hand / foot (IK)
     }
+    else if (own?.alone) { if (s.posing) { st().selectJoint(null); eng.dropHandle() } }
     else if (p.camera) st().selectCamera(p.camera)                                      // D119 (SC1): a camera's body — the camera as the selection
     else if (s.posing && s.selected && !p.id) { st().selectJoint(null); eng.dropHandle() }   // viewport check: a near miss drops the joint, not the figure and its pose mode
     else if ((e.ctrlKey || e.shiftKey) && p.id) st().pickAlso(p.id)                      // PW1 (D272): one more picked (Align, Distribute)
     else st().select(p.id)
   }
   const onDouble = (e: React.MouseEvent) => {                                           // D119 (SC1): a double-click on a camera's body looks through it
+    if (own?.alone) return
     const eng = engineRef.current
     const p = eng ? eng.pick(e.clientX, e.clientY) : null
     if (p?.camera) { st().selectCamera(p.camera); st().setView('camera') }
@@ -1891,6 +1897,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
     const rd = rightDown.current; rightDown.current = null
     if (rd && Math.hypot(e.clientX - rd.x, e.clientY - rd.y) > 4) return                // the end of a pan: no menu, the selection kept
     if (st().mode === 'record') return
+    if (own?.alone) { showMenu(e, own.menu('thing')); return }
     const eng = engineRef.current
     const p = eng ? eng.pick(e.clientX, e.clientY) : { id: null }
     if (p.camera) { st().selectCamera(p.camera); showMenu(e, own ? own.menu('camera') : cameraMenu()); return }
@@ -1923,7 +1930,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
         <CommandRow ids={['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.tool.path', 'gap', 'stage.tool.draw', 'stage.tool.erase', 'gap', 'stage.snap', 'gap', 'stage.undo', 'stage.redo']} active={`stage.tool.${tool}`} />
         {snap && <span className="hint">snap</span>}
       </div>}
-      {current && figure && !rec && <div className="pose-pill" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>{/* D121: pose mode by the figure, ArtCraft's Enter Pose Mode / Done */}
+      {current && figure && !rec && !own?.alone && <div className="pose-pill" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>{/* D121: pose mode by the figure, ArtCraft's Enter Pose Mode / Done */}
         <CommandButton id="stage.pose.mode" text active={poseMode} label={poseMode ? `Done posing ${figure.name}` : `Pose ${figure.name}`} />
         {poseMode && <Help text="Orange spheres are joints: click one for its rotate gizmo. Blue cubes are hands and feet: click one for its move handle and drag it — the elbow or knee follows; under Rotate a cube turns its elbow or knee. A click beside the figure drops the joint; Done ends pose mode." />}
       </div>}

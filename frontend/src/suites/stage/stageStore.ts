@@ -30,6 +30,7 @@ import { instancesOf } from './scatter'
 import { keyable, propKeysOf, withoutPropKey, withoutPropKeysAt, withPropEase, withPropKey, withPropKeyMoved, type PropEase, type PropValue } from './propKeys'
 import { clampLength, sceneLength, sceneSeconds } from './sceneLength'
 import { profilesForMentions, useStory, versionPointsOfShell, versionOfShell } from '../story/storyStore'
+import { say } from '../../frame/say'
 import { navigate, type Layer } from '../../frame/router'
 import { contextSlot } from '../../store/contexts'
 import { blockRuns, blocksReady, type MotionBlock } from './blocks'
@@ -501,7 +502,7 @@ interface StageState {
   /** D93 (C8): bind a figure to a Cast character (at a version — a costume; null = the current one), or unbind it (`null`). */
   bindFigure: (id: string, profileId: string | null, version?: string | null) => void
   /** D142: Clay opened for a Cast version — its bench stage (made once, kept); `back` is where *← Back* goes (Cast on the version). */
-  openBench: (profileId: string, version?: string | null, layer?: Layer, back?: () => void) => Promise<boolean>
+  openBench: (profileId: string, version?: string | null, layer?: Layer | false, back?: () => void) => Promise<boolean>   // D300 (3d): `false` — opened where one is, no way to go
   /** CW5: Clay opened on the line-up of these Cast versions and ideas (made again each time); `back` returns to the board it came from. */
   openLineup: (items: { profile_id?: string; version?: string | null; idea_id?: string }[], back?: () => void, layer?: Layer) => Promise<boolean>
   /** D142: *← Back* from a bench or the line-up. */
@@ -1772,9 +1773,9 @@ export const useStage = create<StageState>()((set, get) => ({
       const r = await ask
       await get().open(r.stage.id)
       benchBack = back ?? (() => libraryOf(profileId, r.stage.bound?.version ?? version))              // C0 (D181): the Library's page
-      navigate({ suite: 'stage', ...(layer ? { layer } : {}) })                     // U3f: World's See in clay stays on the World layer
+      if (layer !== false) navigate({ suite: 'stage', ...(layer ? { layer } : {}) })   // U3f: World's See in clay stays on the World layer
       return true
-    } catch (e) { useSession.getState().toast(`The bench: ${(e as ApiError).detail ?? e}`, 'error'); return false }
+    } catch (e) { useSession.getState().toast(`${say('The bench', 'The 3D view')}: ${(e as ApiError).detail ?? e}`, 'error'); return false }
   },
   openLineup: async (items, back, layer) => {
     try {

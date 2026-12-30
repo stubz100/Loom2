@@ -1502,9 +1502,10 @@ def queue_part_fit(queue: Any, p: Any, vid: str, part: str) -> Any:
     return queue.submit(recipe, origin=part_fit_origin(p.id, v.id, part, recipe["asset_id"]))[0]
 
 
-def body_fit_origin(pid: str, vid: str, fit: FitSettings | None = None) -> JobOrigin:
-    """D232: the settings the fit runs with travel with the job (the finisher fits with what the form showed when it was queued)."""
-    return JobOrigin(suite="story", surface=BODY_FIT_SURFACE, ref=pid, payload={"version": vid, "fit": (fit or FitSettings()).model_dump()})
+def body_fit_origin(pid: str, vid: str, fit: FitSettings | None = None, alone: bool = False) -> JobOrigin:
+    """D232: the settings the fit runs with travel with the job (the finisher fits with what the form showed when it was queued). `alone`
+    (D300, 3d): no 3D body is queued after it; the new version has a button of its own for that (D269)."""
+    return JobOrigin(suite="story", surface=BODY_FIT_SURFACE, ref=pid, payload={"version": vid, "fit": (fit or FitSettings()).model_dump(), **({"alone": True} if alone else {})})
 
 
 def body_fit_recipe(v: "ProfileVersion", asset_id: str) -> dict[str, Any]:

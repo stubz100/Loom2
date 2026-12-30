@@ -1,5 +1,6 @@
 // D227 (proto01_rig 01 FD1, FD2): the skeleton bench's zoom line under a picture pane, and the loupe — the picture under a dragged point at
 // 4× beside the pointer. The view's arithmetic and the zoom hook are pictureView.ts's.
+import { say } from '../../frame/say'
 import type { ReactNode } from 'react'
 import { Help } from '../../frame/Help'
 import type { XY } from './pictureView'
@@ -8,7 +9,7 @@ import type { XY } from './pictureView'
 export function ZoomBar({ zoom, fit, children, testId }: { zoom: number; fit: () => void; children?: ReactNode; testId?: string }) {
   return (
     <div className="skel-zoom" data-testid={testId}>
-      <button type="button" className={zoom <= 1.001 ? 'active' : ''} onClick={fit} title="The picture whole, as the pane frames it">Fit</button>
+      <button type="button" className={zoom <= 1.001 ? 'active' : ''} onClick={fit} title={say('The picture whole, as the pane frames it', 'The whole picture')}>Fit</button>
       <span className="mono zoom-of" data-testid="zoom-of">×{zoom.toFixed(1)}</span>
       <Help text="The wheel zooms about the pointer; drag the picture (not a point) to move it; Fit shows it whole. Rings keep their size on screen. While a point is dragged, the loupe beside the pointer shows the picture under it at 4×." />
       {children}

@@ -7,6 +7,7 @@
 // counts; the figure's calibration; the pull's targets; a human's limits; the solver; the checks; the sole), *defaults* puts them back.
 import { useState, type ReactNode } from 'react'
 import { Rack } from '../../frame/Rack'
+import { say } from '../../frame/say'
 import type { FitSettings, Profile } from '../../api/types'
 import { paramDefaults, paramFields } from '../../frame/params'
 import { RunForm } from '../../frame/RunForm'
@@ -57,9 +58,9 @@ export function FitRunForm({ p, v, children }: { p: Profile; v: Version; childre
     <>
       <RunForm testId="fit-run-form" models={models} model={f.model_id ?? caps?.model_id ?? null} onModel={(id) => set('model_id', id)}
         fields={paramFields(params, FIT_PARAMS)} values={Object.fromEntries(FIT_PARAMS.map((k) => [k, f[k] as number | boolean]))} onChange={set}>{children}</RunForm>
-      <Rack testId="fit-rack" title="the calculation" params={params} groups={FIT_RACK} values={f as never} onChange={set} editable={open} why="the version is final"
+      <Rack testId="fit-rack" title="the calculation" params={params} groups={FIT_RACK} values={f as never} onChange={set} editable={open} why={say('the version is final')}
         onReset={(d) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, ...d } as FitSettings) }}
-        help="Everything the fit calculates with, each at the value it runs now: how the people are boxed, how sure a hand or foot point must be, how much each measure counts (0 leaves it out: its part keeps the body's own size), what a measure means on the stage figure, where the pull draws the elbow and knee, a human's limits, the solver's step and iterations, the checks that refuse a fit (arms held close, several figures) and the shoes' sole. Fit again uses them at once; Fit the body reads the picture again with them." />
+        help={say("Everything the fit calculates with, each at the value it runs now: how the people are boxed, how sure a hand or foot point must be, how much each measure counts (0 leaves it out: its part keeps the body's own size), what a measure means on the stage figure, where the pull draws the elbow and knee, a human's limits, the solver's step and iterations, the checks that refuse a fit (arms held close, several figures) and the shoes' sole. Fit again uses them at once; Fit the body reads the picture again with them.")} />
       <FitReport v={v} />
     </>
   )
@@ -74,7 +75,7 @@ function FitReport({ v }: { v: Version }) {
   const worst = rows.reduce((m, r) => Math.max(m, Math.abs(r.off)), 0)
   return (
     <div className="fit-report" data-testid="fit-report">
-      <button type="button" className="quiet" aria-expanded={shown} onClick={() => setShown(!shown)} title="each measure of the reference against the fitted figure's (shares of the nose-to-ankle height)">
+      <button type="button" className="quiet" aria-expanded={shown} onClick={() => setShown(!shown)} title={say("each measure of the reference against the fitted figure's (shares of the nose-to-ankle height)")}>
         the fit's measures · worst {Math.round(worst * 100)} % off {shown ? '▴' : '▾'}</button>
       {shown && <table className="mono"><tbody>{rows.map((r) => <tr key={r.k} className={Math.abs(r.off) > 0.05 ? 'off' : ''}>
         <td>{MEASURE[r.k] ?? r.k}</td><td>{r.a.toFixed(3)}</td><td>{r.b.toFixed(3)}</td><td>{r.off >= 0 ? '+' : ''}{Math.round(r.off * 100)} %</td></tr>)}</tbody></table>}
@@ -88,7 +89,7 @@ export function CloserRack({ p, v }: { p: Profile; v: Version }) {
   const params = useSession.getState().capabilities?.params?.body_fit
   const f = fitValues(v)
   const open = v.state === 'open'
-  return <Rack testId="closer-rack" title="reading the hands closer" params={params} groups={CLOSER_RACK} values={f as never} editable={open} why="the version is final"
+  return <Rack testId="closer-rack" title="reading the hands closer" params={params} groups={CLOSER_RACK} values={f as never} editable={open} why={say('the version is final')}
     onChange={(k, x) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, [k]: x } as FitSettings) }}
     onReset={(d) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, ...d } as FitSettings) }}
     help="Read the hands closer crops each hand of the A-pose round its points (× the margin, never smaller than the smallest crop), reads the crop at the size set on the engine, first at the first read's size and, when it saw fewer points than enough, again at the second; a read with at least the points to take it replaces the first read's hand (a point it does not see keeps the first read's). A hand whose first read has fewer points than needed is not tried." />

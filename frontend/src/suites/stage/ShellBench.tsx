@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import type { Profile, ShellRig } from '../../api/types'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { askConfirm, useSession } from '../../store/session'
 import type { Body } from './body'
 import { applyPose, JOINTS, mannequin, POSES, type Joint, type Mannequin } from './builders'
@@ -95,7 +96,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   useEffect(() => {                                                          // SB4: the tidying kept, and the shell bound again with it
     if (!rigRef.current || !open || (tidied.current.clean === tidy.clean && tidied.current.smooth === tidy.smooth)) return
     const t = window.setTimeout(() => { tidied.current = tidy; void changeShellRig(p.id, v.id, () => ({ ...tidy, ...edits.current }))
-      .then((out) => { setRig(out); setBindKey((x) => x + 1) }).catch((e) => useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error')) }, 400)
+      .then((out) => { setRig(out); setBindKey((x) => x + 1) }).catch((e) => useSession.getState().toast(`${say('The shell rig was not kept', 'Not kept')}: ${(e as { detail?: string }).detail ?? e}`, 'error')) }, 400)
     return () => window.clearTimeout(t)
   }, [tidy, open, p.id, v.id])
 
@@ -326,7 +327,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
       const out = await changeShellRig(p.id, v.id, () => ({ ...edits.current }))
       setRig(out)
       if (rebind) setBindKey((x) => x + 1)
-    } catch (e) { useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+    } catch (e) { useSession.getState().toast(`${say('The shell rig was not kept', 'Not kept')}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
 
   /** The picked joint's weight as a heat map (blue none … red whole), or every joint's region in its colour; and the torso's share the upper
@@ -427,7 +428,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
         w.cam.position.set(0, H * 0.62, H * 2.6); w.orbit.target.set(0, H * 0.55, 0); w.orbit.update()
       }
       setBinding(false); setBound(true)
-    })().catch((e) => { setBinding(false); useSession.getState().toast(`The shell could not be bound: ${e instanceof Error ? e.message : e}`, 'error') })
+    })().catch((e) => { setBinding(false); useSession.getState().toast(`${say('The shell could not be bound', 'The 3D body could not follow the skeleton')}: ${e instanceof Error ? e.message : e}`, 'error') })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shell, rig?.method, rig?.shell_asset_id, bindKey, body, points])
@@ -474,10 +475,10 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const setMethod = async (m: ShellRig['method']) => {
     if (!rigRef.current || !open) return
     try { setRig(await changeShellRig(p.id, v.id, (cur) => cur.method === m ? null : { method: m, ...edits.current })) }
-    catch (e) { useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+    catch (e) { useSession.getState().toast(`${say('The shell rig was not kept', 'Not kept')}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
   const doUndo = () => { const prev = undo.current.pop(); if (!prev) return; edits.current = prev; void keep(true) }
-  const reset = () => void askConfirm({ title: `Clear the weights painted and the faces removed on ${p.name}'s shell?`, okLabel: 'Clear', danger: true }).then((ok) => {
+  const reset = () => void askConfirm({ title: say(`Clear the weights painted and the faces removed on ${p.name}'s shell?`), okLabel: 'Clear', danger: true }).then((ok) => {
     if (!ok) return
     undo.current.push(JSON.parse(JSON.stringify(edits.current))); edits.current = { weights: {}, removed: {} }; void keep(true) })
   useEffect(() => {                                                          // the driver's Grow / Shrink and Rest, as the buttons
@@ -489,44 +490,44 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const jointName = JOINT_LABEL[u.shellJoint as Joint] ?? u.shellJoint
   const grabName = grabbed ? (JOINT_LABEL[grabbed as Joint] ?? ENDS.find(([c]) => c === grabbed)?.[1] ?? grabbed) : null
 
-  if (!shell) return <div className="hint rig-none">No shell yet — make it from the A-pose (Body › Make the shell ▶)</div>
+  if (!shell) return <div className="hint rig-none">{say('No shell yet — make it from the A-pose (Body › Make the shell ▶)', 'There is no 3D body yet.')}</div>
   return (
     <div className="skel-pane shell-bench" data-testid="shell-bench" data-bound={binding || !bound ? '0' : '1'} data-posed={posed ? '1' : '0'}>
-      <span className="lab">the shell as scenes bind it · {u.shellShow === 'regions' ? 'every joint\'s region' : `${jointName}'s weight`}{binding ? ' · binding…' : ''}</span>
-      <div className="shell-tools" role="toolbar" aria-label="the shell's tools">
+      <span className="lab">{say('the shell as scenes bind it', 'the 3D body')} · {u.shellShow === 'regions' ? 'every joint\'s region' : `${jointName}'s weight`}{binding ? ' · binding…' : ''}</span>
+      <div className="shell-tools" role="toolbar" aria-label={say("the shell's tools", 'tools for the surface')}>
         <span className="segmented" role="group" aria-label="the weighting" data-testid="shell-method">
-          {METHODS.map(([m, label, title]) => <button key={m} type="button" className={rig?.method === m ? 'active' : ''} aria-pressed={rig?.method === m} disabled={!open} title={title} data-method={m} onClick={() => void setMethod(m)}>{label}</button>)}
+          {METHODS.map(([m, label, title]) => <button key={m} type="button" className={rig?.method === m ? 'active' : ''} aria-pressed={rig?.method === m} disabled={!open} title={say(title)} data-method={m} onClick={() => void setMethod(m)}>{label}</button>)}
         </span>
-        <Help text="How the shell follows the skeleton. The hybrid (default) keeps an arm from pulling the chest; heat, visibility and transfer are the other ways (E84). Pose moves the skeleton by hand: click a joint (a dot) and turn it with the handle, or a hand or foot (a square) and move it — the arm or leg follows; Rest puts it back. Paint in any pose: Pick takes the joint under the brush, Draw paints the picked joint toward the weight set (1: the region is that joint's), Add, Subtract and Smooth change it; Regions shows every joint's region in its colour; Grow and Shrink move the picked region's edge a ring over the surface. Cut parts the picked joint's limb from the body along the stroke; Remove faces takes faces away (it leaves an opening). Clean and Smooth all tidy the whole shell. Mirror does the other side too. Each stroke is kept as it is let go." />
+        <Help text={say("How the shell follows the skeleton. The hybrid (default) keeps an arm from pulling the chest; heat, visibility and transfer are the other ways (E84). Pose moves the skeleton by hand: click a joint (a dot) and turn it with the handle, or a hand or foot (a square) and move it — the arm or leg follows; Rest puts it back. Paint in any pose: Pick takes the joint under the brush, Draw paints the picked joint toward the weight set (1: the region is that joint's), Add, Subtract and Smooth change it; Regions shows every joint's region in its colour; Grow and Shrink move the picked region's edge a ring over the surface. Cut parts the picked joint's limb from the body along the stroke; Remove faces takes faces away (it leaves an opening). Clean and Smooth all tidy the whole shell. Mirror does the other side too. Each stroke is kept as it is let go.")} />
         <span className="sep" />
         <select aria-label="the joint" value={u.shellJoint} onChange={(e) => setUi({ shellJoint: e.target.value })} data-testid="shell-joint">
           {JOINTS.map((j) => <option key={j} value={j}>{JOINT_LABEL[j] ?? j}</option>)}
         </select>
-        <span className="segmented" role="group" aria-label="what the shell shows" data-testid="shell-show">
+        <span className="segmented" role="group" aria-label={say('what the shell shows')} data-testid="shell-show">
           <button type="button" className={u.shellShow === 'joint' ? 'active' : ''} aria-pressed={u.shellShow === 'joint'} data-show="joint" title="the picked joint's weight: blue none … red whole" onClick={() => setUi({ shellShow: 'joint' })}>weight</button>
           <button type="button" className={u.shellShow === 'regions' ? 'active' : ''} aria-pressed={u.shellShow === 'regions'} data-show="regions" title="every joint's region in its own colour, the picked one brighter" onClick={() => setUi({ shellShow: 'regions' })}>regions</button>
         </span>
         <span className="segmented" role="group" aria-label="the tool" data-testid="shell-tool">
           {TOOLS.map(([t, label, title]) => <button key={t} type="button" className={u.shellTool === t ? 'active' : ''} aria-pressed={u.shellTool === t} disabled={!open && t !== 'view' && t !== 'pose'} data-tool={t}
-            title={title} onClick={() => setUi({ shellTool: t })}>{label}</button>)}
+            title={say(title)} onClick={() => setUi({ shellTool: t })}>{label}</button>)}
         </span>
-        <label className="shell-num" title="the brush's radius">r <input type="range" min={0.01} max={0.15} step={0.005} value={u.shellRadius} onChange={(e) => setUi({ shellRadius: Number(e.target.value) })} aria-label="the brush's radius" /><span className="mono">{Math.round(u.shellRadius * 100)} cm</span></label>
-        <label className="shell-num" title="the brush's strength">s <input type="range" min={0.05} max={1} step={0.05} value={u.shellStrength} onChange={(e) => setUi({ shellStrength: Number(e.target.value) })} aria-label="the brush's strength" /><span className="mono">{u.shellStrength.toFixed(2)}</span></label>
-        {u.shellTool === 'draw' && <label className="shell-num" title="the weight Draw paints the picked joint toward (1: the region is that joint's; 0: none of it)">w <input type="range" min={0} max={1} step={0.05} value={u.shellWeight} onChange={(e) => setUi({ shellWeight: Number(e.target.value) })} aria-label="the weight drawn" data-testid="shell-weight" /><span className="mono">{u.shellWeight.toFixed(2)}</span></label>}
+        <label className="shell-num" title="the brush's radius">{say('r', 'brush')} <input type="range" min={0.01} max={0.15} step={0.005} value={u.shellRadius} onChange={(e) => setUi({ shellRadius: Number(e.target.value) })} aria-label="the brush's radius" /><span className="mono">{Math.round(u.shellRadius * 100)} cm</span></label>
+        <label className="shell-num" title="the brush's strength">{say('s', 'strength')} <input type="range" min={0.05} max={1} step={0.05} value={u.shellStrength} onChange={(e) => setUi({ shellStrength: Number(e.target.value) })} aria-label="the brush's strength" /><span className="mono">{u.shellStrength.toFixed(2)}</span></label>
+        {u.shellTool === 'draw' && <label className="shell-num" title="the weight Draw paints the picked joint toward (1: the region is that joint's; 0: none of it)">{say('w', 'weight')} <input type="range" min={0} max={1} step={0.05} value={u.shellWeight} onChange={(e) => setUi({ shellWeight: Number(e.target.value) })} aria-label="the weight drawn" data-testid="shell-weight" /><span className="mono">{u.shellWeight.toFixed(2)}</span></label>}
         <button type="button" className={u.shellMirror ? 'active' : ''} aria-pressed={u.shellMirror} onClick={() => setUi({ shellMirror: !u.shellMirror })} title="paint the other side too (left ↔ right)">mirror</button>
-        <label className="shell-num" title="every weight under this share dropped, the rest normalised — over the whole shell">clean <input type="range" min={0} max={0.2} step={0.01} value={tidy.clean} disabled={!open} onChange={(e) => setTidy({ ...tidy, clean: Number(e.target.value) })} aria-label="clean under" data-testid="shell-clean" /><span className="mono">{tidy.clean.toFixed(2)}</span></label>
-        <label className="shell-num" title="the weights smoothed over the surface this many times — over the whole shell">smooth all <input type="range" min={0} max={20} step={1} value={tidy.smooth} disabled={!open} onChange={(e) => setTidy({ ...tidy, smooth: Number(e.target.value) })} aria-label="smooth all" data-testid="shell-smooth-all" /><span className="mono">{tidy.smooth}</span></label>
+        <label className="shell-num" title={say('every weight under this share dropped, the rest normalised — over the whole shell')}>clean <input type="range" min={0} max={0.2} step={0.01} value={tidy.clean} disabled={!open} onChange={(e) => setTidy({ ...tidy, clean: Number(e.target.value) })} aria-label="clean under" data-testid="shell-clean" /><span className="mono">{tidy.clean.toFixed(2)}</span></label>
+        <label className="shell-num" title={say('the weights smoothed over the surface this many times — over the whole shell')}>smooth all <input type="range" min={0} max={20} step={1} value={tidy.smooth} disabled={!open} onChange={(e) => setTidy({ ...tidy, smooth: Number(e.target.value) })} aria-label="smooth all" data-testid="shell-smooth-all" /><span className="mono">{tidy.smooth}</span></label>
         <button type="button" disabled={!open || !undo.current.length} onClick={doUndo} title="the last stroke undone" data-testid="shell-undo">undo</button>
         <button type="button" className="quiet danger" disabled={!open || (!paintedCount && !removedCount)} onClick={reset} title="the weights painted and the faces removed cleared">reset</button>
       </div>
       <div ref={host} className="skel-3d" data-testid="shell-3d" />
       <div className="skel-motions shell-pose" role="group" aria-label="the pose and the region" data-testid="shell-pose">
-        <button type="button" disabled={!posed} onClick={rest} title="the skeleton back in the reference's stance (the A-pose)" data-testid="shell-rest">rest</button>
+        <button type="button" disabled={!posed} onClick={rest} title={say("the skeleton back in the reference's stance (the A-pose)")} data-testid="shell-rest">rest</button>
         <button type="button" disabled={!open} onClick={() => region('grow')} title={`${jointName}'s region grown a ring over the surface${u.shellMirror ? ' (and the other side)' : ''}`} data-testid="shell-grow">grow</button>
         <button type="button" disabled={!open} onClick={() => region('shrink')} title={`${jointName}'s region shrunk a ring${u.shellMirror ? ' (and the other side)' : ''}`} data-testid="shell-shrink">shrink</button>
         <span className="muted">{u.shellTool === 'pose' ? (grabName ? `${grabName} on the handle` : 'click a joint or a hand / foot') : posed ? 'posed by hand' : 'the A-pose'}</span>
         <span className="spacer" />
-        <span className="muted" data-testid="shell-state">{pulled != null ? `the arms pull ${Math.round(pulled * 100)} % of the torso` : ''}{paintedCount ? ` · ${paintedCount} painted` : ''}{removedCount ? ` · ${removedCount} faces removed` : ''}{rig?.stale ? ' · the rig was for an older shell' : ''}</span>
+        <span className="muted" data-testid="shell-state">{pulled != null ? `the arms pull ${Math.round(pulled * 100)} % of the torso` : ''}{paintedCount ? ` · ${paintedCount} painted` : ''}{removedCount ? ` · ${removedCount} faces removed` : ''}{rig?.stale ? say(' · the rig was for an older shell', ' · painted on an older 3D body') : ''}</span>
       </div>
     </div>
   )

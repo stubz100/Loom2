@@ -95,6 +95,7 @@
 .st-member b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .st-member > span:last-child { color: var(--fg3); font-size: 12px; white-space: nowrap; }
 .st-member img, .st-member-none { width: 46px; height: 40px; object-fit: cover; object-position: 50% 15%; border-radius: 3px; background: var(--bg3); display: block; }
+.st-member-none { display: grid; place-items: center; background: none; color: var(--fg3); }
 .st-cast-one { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 16px 24px; background: var(--canvas-bg); }
 .st-cast-name { margin-left: 10px; font-size: 14px; }
 .st-cast-part { margin-bottom: 26px; }
@@ -376,3 +377,65 @@
 .st-begin-tiles .st-tile { width: 104px; position: relative; padding: 0; }
 .st-begin-tiles .st-tile.picked { outline: 2px solid var(--accent); }
 .st-begin-tiles .st-no { position: absolute; left: 3px; top: 2px; font-style: normal; font-size: 11px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg0) 75%, transparent); }
+
+/* ---- somebody's clay in the Cast (D300, step 3d): the middle, and the parts at the right ---- */
+.st-member-clay { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--canvas-bg); }
+.st-member-clay > .st-empty { flex: 1; }
+.st-member-clay .st-begin { justify-content: center; margin-top: 12px; }
+.st-larges { flex: 1; min-height: 0; display: flex; justify-content: safe center; gap: 12px; padding: 14px; overflow-x: auto; }
+.st-large { flex: 1 1 0; min-width: 180px; max-width: 760px; margin: 0; position: relative; display: flex; flex-direction: column; gap: 6px; border-radius: 4px; }
+.st-large { justify-content: center; }
+.st-large img { flex: 0 1 auto; min-height: 0; max-width: 100%; object-fit: contain; }
+.st-large figcaption { flex: none; text-align: center; color: var(--fg2); font-size: 12px; }
+.st-large.over, .st-slot.over, .st-pick-from.over { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-pick-from { flex: none; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.st-member-skeleton { flex: 1; min-height: 0; display: flex; }
+.st-member-skeleton > * { flex: 1; min-width: 0; }
+.st-member-skeleton .skel-bench .skel-panes { grid-template-columns: 1fr; min-height: 0; }
+.st-parts-of { display: flex; flex-direction: column; }
+.st-parts-of > .st-note { margin: 8px 12px; }
+.st-part-of { border-bottom: 1px solid var(--line); }
+.st-part-head { display: flex; align-items: center; padding-right: 8px; }
+.st-part-head > button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 9px 8px; background: none; border: 0; text-align: left; }
+.st-part-head > button:hover { background: var(--bg2); }
+.st-part-head b { font-weight: 600; white-space: nowrap; }
+.st-part-head span:not(.help) { margin-left: auto; color: var(--fg3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-part-head span.busy { color: var(--accent); }
+.st-part-body { padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.st-part-body > .segmented { align-self: flex-start; }
+.st-part-body h4 { margin: 8px 0 0; font-size: 13px; }
+.st-slot { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border-radius: 4px; background: var(--bg2); }
+.st-slot.asking { box-shadow: inset 3px 0 0 var(--accent); }
+.st-slot-pic { flex: none; width: 76px; }
+.st-slot-pic img { width: 76px; height: 92px; object-fit: contain; display: block; background: var(--bg3); border-radius: 3px; }
+.st-slot > div { flex: 1; min-width: 0; }
+.st-slot .st-row { margin-top: 6px; }
+.st-note { color: var(--warn, var(--fg2)); margin: 2px 0; }
+.st-part-body .body-silhouette { display: none; }   /* the 3D view shows them */
+.st-part-body .cast-body .body-fields { flex: 1 1 100%; }
+.st-part-body .cast-body .body-row > :nth-child(2):last-child:not(input) { grid-column: 2 / -1; }
+.st-part-body .cast-body .body-row:has(> input[type=number]) { grid-template-columns: 92px auto 1fr; }   /* its unit beside it */
+.st-fold > summary { cursor: pointer; color: var(--fg2); padding: 3px 0; }
+.st-going { color: var(--accent); }
+.st-plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.st-fold[open] > summary { color: var(--fg); }
+.st-fold > :not(summary) { margin-top: 6px; }
+/* a place: its picture as large as it fits, with the set over it; the picture all round as a strip */
+.st-place-pic { flex: 1; min-height: 0; margin: 14px; position: relative; display: grid; place-items: center; }
+.st-place-pic.over { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-place-pic.st-whole { container-type: size; }
+.st-place-pic.st-whole > .set-view { flex: none; max-width: none; width: min(100cqw, 100cqh * var(--wide, 1.778)); }
+.st-place-pic.st-whole > img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.st-strip-of { width: 100%; min-width: 0; }
+.st-part-body .place-set-side { min-width: 0; }
+.st-part-body .set-faces { grid-template-columns: minmax(0, 1fr); }
+.st-part-body .set-face .muted button { padding: 0 2px; margin-left: 4px; vertical-align: -2px; }
+.st-part-body .set-block { grid-template-columns: minmax(90px, auto) 1fr; }
+.st-part-body input[type=number] { max-width: 84px; }
+.st-part-body .round-form, .st-part-body .round-more, .st-part-body .round-refs { grid-template-columns: minmax(0, 1fr); }
+.st-part-body select { max-width: 100%; min-width: 0; }
+.st-part-body .kv { grid-template-columns: 104px minmax(0, 1fr); align-items: center; }
+.st-part-body details .kv { margin: 3px 0; }
+.st-part-body .set-words > button { background: none; border: 0; padding: 2px 0; color: var(--fg2); }
+.st-member-clay .stage-host { min-height: 0; }
+.st-slot:is([data-slot=set], [data-slot=photo], [data-slot=round], [data-slot=sky]) .st-slot-pic, .st-slot:is([data-slot=set], [data-slot=photo], [data-slot=round], [data-slot=sky]) img { width: 96px; height: 54px; }

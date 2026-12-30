@@ -13,6 +13,7 @@ import { api } from '../../api/client'
 import type { Profile } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { showMenu } from '../../frame/ContextMenu'
+import { plainly, say } from '../../frame/say'
 import { Help } from '../../frame/Help'
 import { useStory } from '../story/storyStore'
 import { resetPlaced, type Body, type End } from './body'
@@ -37,9 +38,9 @@ export function HandOnShell({ v, body }: { v: Version; body: Body }) {
   const shape = handsOf(body)
   return (
     <div className="skel-pane guide" aria-label="the clay hand" data-testid="rig-clay-hand">
-      <span className="lab">{`${shape ? 'the clay hand' : 'the mannequin\'s hand'}${v.shell_asset_id ? ' on the shell\'s arm · the wrist ●' : ''} · the guide's points`}</span>
+      <span className="lab">{`${shape ? 'the clay hand' : 'the mannequin\'s hand'}${v.shell_asset_id ? say(' on the shell\'s arm · the wrist ●', ' on the arm of the 3D body · the wrist ●') : ''} · the guide's points`}</span>
       <ClayHandView body={body} side={u.side} preset={u.preset as HandPreset} shell={v.shell_asset_id ?? null} open={v.state === 'open'} />
-      <div className="skel-motions" role="group" aria-label="the hand to try">
+      <div className="skel-motions" role="group" aria-label={say('the hand to try', 'the hand to look at')}>
         {HAND_PRESETS.map((p) => <button key={p} type="button" className={u.preset === p ? 'active' : ''} onClick={() => setUi({ preset: p })}>{p}</button>)}
         <span className="sep" />
         {(['r', 'l'] as const).map((s) => <button key={s} type="button" className={u.side === s ? 'active' : ''} onClick={() => setUi({ side: s })} title={s === 'r' ? 'the right hand' : 'the left hand'}>{s === 'r' ? 'right' : 'left'}</button>)}
@@ -179,14 +180,14 @@ export function HandParts({ v }: { v: Version }) {
   const save = (next: HandShapes) => { if (open) saveBody({ ...b, hand_shape: next as never }) }
   if (!shape) return (
     <div className="skel-group" data-group="hands">
-      <div className="grp">The hands <Help text="No hand of its own: its figures and the guide take the mannequin's human hand, sized by the body's hands. Start from a human hand and shape it here — a ghoul's long fingers, a dwarf's thick ones, a goblin's four." /></div>
+      <div className="grp">The hands <Help text={say(`No hand of its own: its figures and the guide take the mannequin's human hand, sized by the body's hands. Start from a human hand and shape it here — a ghoul's long fingers, a dwarf's thick ones, a goblin's four.`)} /></div>
       <div className="hands"><CommandButton id="cast.rig.handHuman" text /></div>
     </div>
   )
   const hand = handOf(shape, side)
   return (
     <div className="skel-group" data-group="hands" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.rig.handUnlink' }, { cmd: 'cast.rig.handLink' }, { sep: true }, { cmd: 'cast.rig.handClear' }]) }}>
-      <div className="grp">The hands <Help text="The character's own hand, in palm lengths (the wrist to the middle finger's knuckle; its size is the body's hands factor). A finger's length is its three segments together; its width its thickness; its claw a cone past the tip (blank: the hand's). The left is the right mirrored until it is unlinked." /></div>
+      <div className="grp">The hands <Help text={say(`The character's own hand, in palm lengths (the wrist to the middle finger's knuckle; its size is the body's hands factor). A finger's length is its three segments together; its width its thickness; its claw a cone past the tip (blank: the hand's). The left is the right mirrored until it is unlinked.`)} /></div>
       {!linked(shape) && <div className="kv"><span>editing</span><span className="segmented" role="group" aria-label="which hand">{(['r', 'l'] as const).map((s) =>
         <button key={s} type="button" className={side === s ? 'active' : ''} onClick={() => setUi({ side: s })}>{s === 'r' ? 'right' : 'left'}</button>)}</span></div>}
       <div className="kv"><span>fingers</span><span className="segmented" role="group" aria-label="the finger count" data-testid="rig-count">{([5, 4, 3] as const).map((n) =>
@@ -223,8 +224,8 @@ export function HandParts({ v }: { v: Version }) {
 export function ShoeOnShell({ v, body }: { v: Version; body: Body }) {
   const u = useUi()
   return (
-    <div className="skel-pane guide" aria-label="the shoe on the shell" data-testid="rig-shoe">
-      <span className="lab">the shoe on the shell · its heel, ball and toe</span>
+    <div className="skel-pane guide" aria-label={say('the shoe on the shell', 'the shoe on the 3D body')} data-testid="rig-shoe">
+      <span className="lab">{say('the shoe on the shell · its heel, ball and toe', 'the shoe on the 3D body · its heel, ball and toe')}</span>
       <ShoeView v={v} body={body} side={u.side} />
     </div>
   )
@@ -348,7 +349,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
     })().catch(() => undefined), 150)
     return () => { live = false; window.clearTimeout(t) }
   }, [body, side, shell, points, bend])
-  if (!shell) return <div className="hint rig-none">No shell yet — the shoe is the shell's own <CommandButton id="cast.shell.make" text /></div>
+  if (!shell) return <div className="hint rig-none">{say('No shell yet — the shoe is the shell\'s own', 'No 3D body yet: the shoe is its own.')} {!plainly() && <CommandButton id="cast.shell.make" text />}</div>
   const f = feetOf(body)
   return (
     <>
@@ -376,7 +377,7 @@ export function FeetParts({ v }: { v: Version }) {
   const side: Side = shape && !linked(shape) ? u.side : 'r'
   if (!shape) return (
     <div className="skel-group" data-group="feet">
-      <div className="grp">The feet <Help text="No foot of its own: the shoe rides on the shin and the guide's feet are the mannequin's. Start from a plain foot and place its heel, ball and toe on the shoe by hand (Shell › shoe)." /></div>
+      <div className="grp">The feet <Help text={say(`No foot of its own: the shoe rides on the shin and the guide's feet are the mannequin's. Start from a plain foot and place its heel, ball and toe on the shoe by hand (Shell › shoe).`)} /></div>
       <div className="hands"><CommandButton id="cast.rig.feetPlain" text /></div>
     </div>
   )
@@ -384,7 +385,7 @@ export function FeetParts({ v }: { v: Version }) {
   const save = (patch: Parameters<typeof setFoot>[2]) => { if (open) saveBody({ ...b, foot_shape: setFoot(shape, side, patch) as never }) }
   return (
     <div className="skel-group" data-group="feet" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.rig.feetUnlink' }, { cmd: 'cast.rig.feetLink' }, { cmd: 'cast.rig.placeReset' }, { sep: true }, { cmd: 'cast.rig.feetClear' }]) }}>
-      <div className="grp">The feet <Help text="The character's own foot, in foot lengths (the heel to the toe), seen from the side. A stiff sole (a boot, a clog) bends at the ankle only. Placed by hand, the heel, ball and toe sit where you dragged them on the shoe; otherwise they are found from these numbers and the shell. The left is the right mirrored until it is unlinked." /></div>
+      <div className="grp">The feet <Help text={say(`The character's own foot, in foot lengths (the heel to the toe), seen from the side. A stiff sole (a boot, a clog) bends at the ankle only. Placed by hand, the heel, ball and toe sit where you dragged them on the shoe; otherwise they are found from these numbers and the shell. The left is the right mirrored until it is unlinked.`)} /></div>
       {!linked(shape) && <div className="kv"><span>editing</span><span className="segmented" role="group" aria-label="which foot">{(['r', 'l'] as const).map((s) =>
         <button key={s} type="button" className={side === s ? 'active' : ''} onClick={() => setUi({ side: s })}>{s === 'r' ? 'right' : 'left'}</button>)}</span></div>}
       <div className="kv"><span>sole</span><span className="segmented" role="group" aria-label="the sole" data-testid="rig-sole">
@@ -394,7 +395,7 @@ export function FeetParts({ v }: { v: Version }) {
         <div key={k} className="skel-row" data-row={k}><span>{label}</span>
           <input type="range" min={lo} max={hi} step={0.01} value={Number(foot[k])} disabled={!open || !!foot.place} aria-label={`the foot's ${label}`} onChange={(e) => save({ [k]: Number(e.target.value) })} />
           <span className="mono">{Number(foot[k]).toFixed(2)} ×</span><span /></div>))}
-      <div className="kv"><span>placed</span><span>{foot.place ? 'by hand on the shoe' : 'from these and the shell'}</span></div>
+      <div className="kv"><span>placed</span><span>{foot.place ? 'by hand on the shoe' : say('from these and the shell', 'from these and the 3D body')}</span></div>
       <div className="hands"><CommandButton id="cast.rig.placeReset" text /><CommandButton id="cast.rig.feetUnlink" text /><CommandButton id="cast.rig.feetLink" text /></div>
     </div>
   )

@@ -10,7 +10,7 @@ import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStor
 import { memberOf, plain, shown, tilesHere, useCast, versionOf } from './castStore'
 import { enterKind, isKind } from './kinds'
 import { lookAsMade, lookShown, savedWithGrade } from './looks'
-import { homeNow, setBand, show, useStudio, type Kind } from './studioStore'
+import { homeNow, setBand, show, useStudio, type Kind, type ClayOf } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
 const st = () => useStudio.getState()
@@ -126,12 +126,12 @@ export const quiet = (): void => settleSuite({ suite: 'story' })
 const editor = () => import('../suites/edit/editorStore').then((m) => m.useEditor.getState())
 
 /** A picture in the middle, with its tools. A saved version opens the layers it was saved from. */
-export async function openPicture(id: string, kf: string | null = null, basisOf: { member: string; version: string } | null = null): Promise<void> {
+export async function openPicture(id: string, kf: string | null = null, basisOf: { member: string; version: string } | null = null, clayOf: ClayOf | null = null): Promise<void> {
   const s = st()
   try {
     const [a, ed] = await Promise.all([assetOf(id), editor()])
     if (a.kind !== 'image') { toast('Only a picture opens here', 'info'); return }
-    s.set({ room: 'storyboard', view: 'picture', from: homeNow(), opened: { picture: id, keyframe: kf, basisOf }, drawer: false, reframing: false })
+    s.set({ room: 'storyboard', view: 'picture', from: homeNow(), opened: { picture: id, keyframe: kf, basisOf, clayOf }, drawer: false, reframing: false })
     const layers = (a.params as { document_id?: string } | null)?.document_id
     if (layers) {
       const docs = (await unwrap(http.GET('/documents'))).items
@@ -156,11 +156,12 @@ export function neighbour(d: 1 | -1): (() => void) | null {
     const of = s.opened.basisOf, b = versionOf(memberOf(of.member), of.version)?.basis ?? [], n = b[b.findIndex((x) => x.asset_id === s.opened!.picture) + d]
     return n && b.some((x) => x.asset_id === s.opened!.picture) ? () => { useCast.getState().pickBasis(n.asset_id); void openPicture(n.asset_id, null, of) } : null
   }
+  if (s.opened.clayOf) return null
   const w = useWall.getState().items, n = w[w.findIndex((i) => i.asset.id === s.opened!.picture) + d]
   return n && w.some((i) => i.asset.id === s.opened!.picture) ? () => { useWall.getState().pick(n.asset.id); void openPicture(n.asset.id) } : null
 }
 /** The editor saved a version: the open keyframe shows it (what it showed before stays among its sketches) — or it only joins them. A basis
- *  picture's new version takes its place in the basis, so whoever was made from the old one is marked. */
+ *  picture's new version takes its place in the basis, so whoever was made from the old one is marked; one of somebody's clay stands there now. */
 let onlySketch = false
 export function savedVersion(id: string, layers: Parameters<typeof savedWithGrade>[1] = []): void {
   const o = st().opened
@@ -171,6 +172,7 @@ export function savedVersion(id: string, layers: Parameters<typeof savedWithGrad
   else {
     if (o.keyframe && o.picture !== id) void useBoard.getState().change(o.keyframe, { picture: id }, true)
     if (o.basisOf && o.picture !== id) void newBasisPicture(o.basisOf, o.picture, id)
+    if (o.clayOf && o.picture !== id) { const of = o.clayOf; void import('./memberClay').then((m) => m.takeFor(of, o.picture, id)) }
     st().set({ opened: { ...o, picture: id } })
   }
 }

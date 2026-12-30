@@ -21565,3 +21565,24 @@ The clay turned them in every way; what all the basis pictures brought was the t
 **Complete runs**, alone on the machine: the first had that one failure; the second, on the final code, is clean: server 1423, unit 1288 passed and 4 skipped, browser 193 of 193; build, lint, CSP, settings, exposure, model literals, versions and the API contract too.
 
 Next: 3d, the clay of the cast made in the Cast.
+
+## 2026-12-30 20:45 — Wave 3, step 3d: the clay of the cast made in the Cast (D300)
+
+**Asked for:** "start 3d once 3c is pushed".
+
+**Built** (D300, `.docs/proto05/12-the-clay.md` §3 "3d in detail", §5):
+
+- A character, a prop or a place in the Cast has the switch *Pictures · Clay*. With *Clay* the 3D view stands in the middle and the parts at the right, in the order they are made, one open at a time; a closed one says in a few words what it has or needs.
+- *Character*: standing pictures, sizes, 3D body, skeleton (joints, surface), poses. *Prop*: 3D model (one picture, four sides, a file), four sides. *Place*: set (from a picture or laid out of blocks), all round, sky.
+- A picture for a part is chosen or made the same way everywhere. One button starts one job: a picture chosen reads no sizes, and sizes read make no 3D body (`alone` on the two routes; today's version still does both). A set just built gets its own picture cast on it once, without a model, as today.
+- The forms are today's, over the same records, worded for the version that shows them (`frontend/src/frame/say.ts`). A test holds every command and tab of today's *World ▸ Clay* against the new parts, with a reason for each that is not here (trying out movement: wave 4; voice and LoRA: not clay).
+
+**Looked at with real members** after the first clean run (the scratch copy `engine/spikes/out/w3`, drawn on the processor, `scripts/w3_clay_rig.py look cast`). Four faults the tests' small stand-in had hidden, all mended: the 3D view was framed before the model had come (a head and most of a pump cut off); *All round* in 3D began at the set's camera instead of in the middle of the picture; members without basis pictures were empty grey boxes in the list; a lone standing picture stood at the left. The set in those pictures had its sizes and camera typed in by hand.
+
+**Reaches today's version too:** a camera's frame no longer shows in a view of one thing alone, and a wall with nothing on it yet is grey clay instead of black.
+
+**Seen beside the task, left as it is** (05-open): saving a picture shows its file's number in the message.
+
+**Complete runs**, alone on the machine: the first clean (1424 / 1301 / 196); after the four repairs once more, on the final code, clean: server 1425, unit 1303 passed and 4 skipped, browser 196 of 196; build, lint, CSP, settings, exposure, model literals, versions and the API contract too. No model ran; the way through this room on the card is part of 3f.
+
+Next: 3e, a keyframe's picture cast onto its place's set.

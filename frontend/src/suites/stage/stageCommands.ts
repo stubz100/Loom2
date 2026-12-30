@@ -60,7 +60,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; drawnModel?: DrawnModel; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
+export const viewport: { alone?: boolean; centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; drawnModel?: DrawnModel; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; settled?: () => Promise<void>; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures

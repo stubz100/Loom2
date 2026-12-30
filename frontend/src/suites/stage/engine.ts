@@ -952,7 +952,7 @@ export class StageEngine {
         h.lookAt(c.target[0], c.target[1], c.target[2])
         h.rotateZ(rad(-c.roll))                                                                            // the glyph looks down +Z, the camera down −Z: the roll turns the other way
       }
-      h.visible = this.view === 'free'
+      h.visible = this.view === 'free' && !this.alone
       ;(h.children[0] as THREE.Mesh).material = c.id === doc.active_camera ? this.camActiveMat : this.camMat
     }
     if (this.selectedCamId && !cams.has(this.selectedCamId)) this.selectCamera(null)
@@ -1529,7 +1529,7 @@ export class StageEngine {
   /** CW6 (04 §2): a built set — a plane a face, a baked face its texture unlit (the picture carries its light, as the relief's does). Each
    *  face is drawn from inside only (its normal looks in): a camera outside sees into the set over the walls between, as into a doll's house. */
   private buildPlaceSet(ps: NonNullable<StageObject['place_set']>): THREE.Object3D {
-    const tex = new Map(ps.faces.filter((f) => f.texture_asset_id).map((f) => [f.id, f.texture_asset_id!]))
+    const tex = new Map(ps.faces.filter((f) => f.texture_asset_id && (f.filled || f.seen !== 0)).map((f) => [f.id, f.texture_asset_id!]))   // D300: a face with nothing on it is clay — its texture is clear, and was drawn black
     const grey = this.setMat.clone()
     grey.side = THREE.FrontSide
     const surfaces = ps.surfaces ?? {}
@@ -2165,14 +2165,17 @@ export class StageEngine {
       r.setScissorTest(false)
     } else {
       r.setViewport(0, 0, this.w, this.h); r.setClearColor(0x1d1e22, 1)
-      for (const h of this.camHelpers.values()) h.visible = true
+      for (const h of this.camHelpers.values()) h.visible = !this.alone
       r.render(this.scene, this.free)
       this.renderPip()
     }
   }
 
+  /** D300 (3d): one member of the cast by itself — no camera's body, no box around what is picked, no small picture. */
+  private alone = false
+  setAlone(on: boolean): void { this.alone = on; (this.selection.material as THREE.Material).visible = !on; for (const h of this.camHelpers.values()) h.visible = this.view === 'free' && !on; if (on) this.pip = false; this.dirty = true }
   // ---- D121 (AW4): the picture-in-picture of the active camera -------------------------------------------------------------------
-  setPip(on: boolean): void { this.pip = on; this.dirty = true }
+  setPip(on: boolean): void { this.pip = on && !this.alone; this.dirty = true }
   /** Where the PiP sits (CSS px from the viewport's top left): the bottom right of the free view, at most 320 px wide at the shot's aspect. */
   pipRect(): { x: number; y: number; w: number; h: number } | null {
     if (!this.pip || this.view !== 'free' || !this.activeCam) return null

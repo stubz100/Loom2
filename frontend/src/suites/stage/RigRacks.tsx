@@ -6,6 +6,7 @@ import type { GuideSettings, Profile, ShellRig } from '../../api/types'
 import type { Body } from './body'
 import { paramDefaults } from '../../frame/params'
 import { Rack, type RackGroups } from '../../frame/Rack'
+import { say } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { useStory } from '../story/storyStore'
 import { setUi, useUi } from './benchState'
@@ -26,7 +27,7 @@ export function GuideRack({ p, v }: { p: Profile; v: Version }) {
   const params = useSession.getState().capabilities?.params?.guide
   const g = { ...paramDefaults(params, GUIDE_KEYS), ...(v.guide ?? {}) } as GuideSettings
   const open = v.state === 'open'
-  return <Rack testId="guide-rack" title="the lens and the hands' fit" params={params} groups={GUIDE_RACK} values={g as never} editable={open} why="the version is final"
+  return <Rack testId="guide-rack" title="the lens and the hands' fit" params={params} groups={GUIDE_RACK} values={g as never} editable={open} why={say('the version is final')}
     onChange={(k, x) => { if (open) void useStory.getState().putGuide(p.id, v.id, { ...g, [k]: x } as GuideSettings) }}
     onReset={(d) => { if (open) void useStory.getState().putGuide(p.id, v.id, { ...g, ...d } as GuideSettings) }}
     help="The guide is the stage figure in the reference's stance, as Wan Animate gets it: seen through the lens set here, and with the reference's own hands — each hand's wrist turn, bend, sideways bend, finger spread, thumb and curls fitted to the picture's 21 points, starting from several wrist turns, each number moved a step up and down within its range and the steps halved when none helps. Used by the bench's guide, Test in motion and the Shell view." />
@@ -53,9 +54,17 @@ export function MotionRack({ b, open, set }: { b: Body; open: boolean; set: (pat
   useSession((s) => s.capabilities?.params?.figure_motion)
   const params = useSession.getState().capabilities?.params?.figure_motion
   const m = { ...paramDefaults(params, MOTION_KEYS), ...(b.motion ?? {}) } as NonNullable<Body['motion']>
-  return <Rack testId="motion-rack" title="the figure in scenes" params={params} groups={MOTION_RACK} values={m as never} editable={open} why="the version is final"
+  return <Rack testId="motion-rack" title="the figure in scenes" params={params} groups={MOTION_RACK} values={m as never} editable={open} why={say('the version is final')}
     onChange={(k, x) => set({ motion: { ...m, [k]: x } })} onReset={(d) => set({ motion: { ...m, ...d } as NonNullable<Body['motion']> })}
     help="How the figure moves in scenes: a clip's steps kept on the floor (the heights eased over so many frames, a foot this far under the floor bent up onto it), how far the head turns to look at something, and how its arms are swung clear of a broad body (in steps, up to a limit, by a margin). Every stage figure bound to this version moves by them." />
+}
+
+/** The version's rig as it is kept; read again when the Shell bench or this rack changed it. */
+export function useShellRig(p: Pick<Profile, 'id'> | undefined, v: Pick<Version, 'id' | 'shell_asset_id'> | undefined): ShellRig | null {
+  const u = useUi(), key = p && v?.shell_asset_id ? `${p.id}/${v.id}` : null
+  const [got, setGot] = useState<{ key: string; rig: ShellRig | null } | null>(null)
+  useEffect(() => { if (!key) return; let live = true; const [pid, vid] = key.split('/'); void loadShellRig(pid, vid).then((rig) => { if (live) setGot({ key, rig }) }); return () => { live = false } }, [key, v?.shell_asset_id, u.shellRigTick])
+  return got && got.key === key ? got.rig : null
 }
 
 export function ShellWeightsRack({ p, v }: { p: Profile; v: Version }) {
@@ -70,10 +79,10 @@ export function ShellWeightsRack({ p, v }: { p: Profile; v: Version }) {
     try {
       const out = await changeShellRig(p.id, v.id, () => patch)              // the bench keeps strokes as they land: on its latest revision
       setRig(out); setUi({ shellRigTick: (u.shellRigTick ?? 0) + 1 })
-    } catch (e) { useSession.getState().toast(`The shell's weighting was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+    } catch (e) { useSession.getState().toast(`${say("The shell's weighting was not kept", 'Not kept')}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
   if (!v.shell_asset_id) return null
-  return <Rack testId="shell-rack" title="the shell's calculation" params={params} groups={SHELL_RACK} values={(rig ?? {}) as never} editable={open && !!rig} why="the version is final"
+  return <Rack testId="shell-rack" title={say("the shell's calculation", 'how it is worked out')} params={params} groups={SHELL_RACK} values={(rig ?? {}) as never} editable={open && !!rig} why={say('the version is final')}
     onChange={(k, x) => void keep({ [k]: x } as Partial<ShellRig>)} onReset={(d) => void keep(d as Partial<ShellRig>)}
-    help="How the shell is placed on the figure and its weights worked out before anything painted. Placing: the picture's nose and hand points count from the sureness set; the shell's own hand is folded into the hand rig's at the hand's length past the wrist, a point only so far in front of or behind its bone (further where the picture shows the hand); a shoe is rigged when its ball and toe miss the foot by less than set, a foot's length per leg when its shape does not say. Weights: the heat a bone gives a point falls as 1 / (distance² + core²) and is spread over the surface by a solve of so many iterations; the transfer copies the fitted mannequin's weights onto shell points within its reach (a share of the shell's size) that face the same way, a leg's only when nearer than set, then smooths them; the hybrid holds each arm to the transfer's share, smoothed so many times. The shell is bound again as they change; painting and removed faces stay." />
+    help={say("How the shell is placed on the figure and its weights worked out before anything painted. Placing: the picture's nose and hand points count from the sureness set; the shell's own hand is folded into the hand rig's at the hand's length past the wrist, a point only so far in front of or behind its bone (further where the picture shows the hand); a shoe is rigged when its ball and toe miss the foot by less than set, a foot's length per leg when its shape does not say. Weights: the heat a bone gives a point falls as 1 / (distance² + core²) and is spread over the surface by a solve of so many iterations; the transfer copies the fitted mannequin's weights onto shell points within its reach (a share of the shell's size) that face the same way, a leg's only when nearer than set, then smooths them; the hybrid holds each arm to the transfer's share, smoothed so many times. The shell is bound again as they change; painting and removed faces stay.")} />
 }

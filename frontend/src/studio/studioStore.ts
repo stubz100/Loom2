@@ -15,8 +15,10 @@ export type Part = 'basis' | 'look' | 'clay' | 'count'
 export type Side = 'picture' | 'clay' | 'both'
 /** What stands at the right of the clay. */
 export type ClayTab = 'about' | 'picked' | 'in' | 'add'
-/** An open picture, and what it was opened as: a keyframe's, or a basis picture of somebody in the cast. */
-export interface Opened { picture: string; keyframe: string | null; basisOf?: { member: string; version: string } | null }
+/** An open picture, and what it was opened as: a keyframe's, a basis picture of somebody in the cast, or a picture of their clay. */
+export interface Opened { picture: string; keyframe: string | null; basisOf?: { member: string; version: string } | null; clayOf?: ClayOf | null }
+/** The place in somebody's clay a picture stands at (memberClay.ts `SLOTS`). */
+export interface ClayOf { member: string; version: string; slot: string; label: string }
 
 export interface StudioState {
   on: boolean

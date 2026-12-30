@@ -83,15 +83,14 @@ export function startWith(m: Member, version: string | null = null): void {
   toWords()
 }
 
-/** Today's loom2 on this member: their page, or their clay. */
-export function inToday(what: 'page' | 'clay'): void {
+/** Today's loom2 on this member's page. */
+export function inToday(): void {
   const s = shown()
   if (!s) return
   useStudio.getState().set({ on: false })
   requestAnimationFrame(() => void Promise.all([import('../suites/story/storyStore'), import('../ui2/world/worldStore'), import('../frame/router')]).then(async ([y, w, r]) => {
     if (!y.useStory.getState().profiles.some((p) => p.id === s.m.id)) await y.useStory.getState().loadProfiles()
-    if (what === 'clay') w.useWorld.getState().openClay(s.m.id, s.v.id)
-    else { r.navigate({ suite: 'generate', layer: 'world' }); w.useWorld.getState().pick(s.m.id, s.v.id) }
+    r.navigate({ suite: 'generate', layer: 'world' }); w.useWorld.getState().pick(s.m.id, s.v.id)
   }))
 }
 

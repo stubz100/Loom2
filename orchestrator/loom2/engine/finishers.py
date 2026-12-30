@@ -1123,7 +1123,7 @@ class KeypointsFinisher:
             p = await asyncio.to_thread(_body_fit_result, q, job, recipe, people)
             from ..story import shell_after_fit                                            # D183 (C2c): the shell follows the fit by itself
             try:
-                if shell_after_fit(q, p, str((job.origin.payload or {}).get("version") or ""), getattr(job, "variant", None)):
+                if not (job.origin.payload or {}).get("alone") and shell_after_fit(q, p, str((job.origin.payload or {}).get("version") or ""), getattr(job, "variant", None)):
                     job.log_tail.append("the shell queued (D183)")
             except Exception as e:  # noqa: BLE001 — the fit landed; a shell not queued is said, not a failure
                 job.log_tail.append(f"the shell was not queued: {e}")

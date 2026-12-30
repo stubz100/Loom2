@@ -323,6 +323,18 @@ def test_the_view_has_the_words_field_by_field(rig):
     assert v["group"] == p["versions"][0]["group_id"]
 
 
+def test_a_member_without_a_basis_is_known_by_a_picture_of_its_clay(rig):
+    """3d (D300): the list of the cast has no empty boxes where the clay has a picture; the first of the basis goes before it."""
+    p = member(rig, name="Bookshop", cls="place", appearance="an old bookshop")
+    shown = lambda: next(m["picture"] for m in ok(rig.get("/cast"))["members"] if m["id"] == p["id"])  # noqa: E731
+    assert shown() is None
+    of_the_set, first = rig.picture("brown"), rig.picture("olive")
+    ok(rig.put(f"/story/profiles/{p['id']}/versions/v1/anim-ref", json={"side": "front", "asset_id": of_the_set, "alone": True}))
+    assert shown() == of_the_set
+    ok(rig.put(f"/cast/{p['id']}/versions/v1/basis", json={"basis": [{"asset_id": first, "shows": ""}]}))
+    assert shown() == first
+
+
 def test_a_speck_far_away_does_not_stretch_the_box():
     """The engine's outline of somebody can leave a few pixels at the other side of the picture; the cut-out is still of the person."""
     m = outline((40, 30, 100, 150))                             # 60 × 120

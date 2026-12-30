@@ -3,6 +3,7 @@ import type { StageObject } from '../../api/types'
 import { api } from '../../api/client'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { pathLine, type GroundPath, type GroundSpec, type SkySpec } from './ground'
 import { PointRows } from './PointRows'
@@ -47,7 +48,7 @@ export function GroundFields({ o }: { o: StageObject }) {
         <Num k="smooth" label="smooth" help="The heights evened out, this many passes." value={g.smooth} min={0} max={20} step={1} onSet={(smooth) => set({ smooth })} />
         <Check k="invert" label="upside down" help="A picture's dark parts high instead of its light ones." value={g.invert} onSet={(invert) => set({ invert })} /></>}
       {g.shape !== 'flat' && <>
-        <Num k="level_m" label="level middle m" help="Level this far from its middle — where the scene plays." value={g.level_m} min={0} max={1000} step={0.5} onSet={(level_m) => set({ level_m })} />
+        <Num k="level_m" label="level middle m" help={say("Level this far from its middle — where the scene plays.", "Level this far from its middle, where people stand.")} value={g.level_m} min={0} max={1000} step={0.5} onSet={(level_m) => set({ level_m })} />
         <Num k="level_soft_m" label="… easing m" help="How far the way out of the level middle to the full shape is." value={g.level_soft_m} min={0} max={1000} step={0.5} onSet={(level_soft_m) => set({ level_soft_m })} />
         <Num k="samples" label="points a side" help="How finely it is drawn, 9 to 257: more follows small shapes and is heavier." value={g.samples} min={9} max={257} step={8} onSet={(samples) => set({ samples })} /></>}
     </details>
@@ -96,7 +97,7 @@ export function SkyForm({ sky: s, turn, onSky: set, onTurn, pickLabel }: { sky: 
   const pick = (kind: 'dome' | 'band') => askPicture(`${pickLabel} · ${kind}`, (id) => set({ kind, asset_id: id }), 'it is the sky')
   return (<>
     <details className="arrange-fold sky-fold" open data-testid="sky-fold">
-      <summary>Sky <Help text="Behind everything, in the viewport and wherever things show as they look (the animatic, a final's rendered props, a place's own set as the plate). The clay, depth and pose passes have none, so a still or a plate painted from them still paints its own sky from the words." /></summary>
+      <summary>Sky <Help text={say("Behind everything, in the viewport and wherever things show as they look (the animatic, a final's rendered props, a place's own set as the plate). The clay, depth and pose passes have none, so a still or a plate painted from them still paints its own sky from the words.", "What stands behind everything where things show as they look. The clay a picture is made from has none, so the picture takes its sky from the words.")} /></summary>
       <label className="kv"><span>shows</span><select data-land="kind" value={s.kind} onChange={(e) => { const k = e.target.value as SkySpec['kind']; if (k === 'colours' || s.asset_id) set({ kind: k }); else pick(k) }}>
         <option value="colours">colours</option><option value="dome">a picture all round (360°, 2 : 1)</option><option value="band">a wide picture</option></select></label>
       {s.kind !== 'colours' && <div className="kv"><span>picture</span><span className="surface-pic">{s.asset_id && <img src={api.thumbUrl(s.asset_id, 256)} alt="" />}<button type="button" className="cmd-btn text" onClick={() => pick(s.kind as 'dome' | 'band')}>Picture…</button></span></div>}

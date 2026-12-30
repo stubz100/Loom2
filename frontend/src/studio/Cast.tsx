@@ -1,8 +1,8 @@
 // proto05 wave 2 (D295, 03 §2.3): the Cast, the Storyboard room's third view — everyone in the story at the left, the one picked in the
 // middle: cut out of every keyframe they are in, side by side, and below that their basis, the few pictures the models are shown. At the
 // right the words about them. Nothing here starts a run by itself.
-import { Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { MapPin, Package, Plus, UserRound, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { CommandButton, MenuButton } from '../frame/CommandButton'
 import { runCommand, sep, type MenuItem } from '../frame/commands'
@@ -20,22 +20,29 @@ import { FindForm, RedoForm } from './RedoForm'
 import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
 import { LookHead, LookList, LookPage, LookPanel } from './LookPage'
 import { useLooks } from './looks'
+import { PARTS, useMemberClay } from './memberClay'
 import { basisMenu, castTileMenu, memberMenu } from './menus'
 import { useSession } from '../store/session'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 import { MemberClay } from './ClayForm'
 
+const ClayMiddle = lazy(() => import('./MemberClayView').then((m) => ({ default: m.MemberClayMiddle })))
+const ClaySide = lazy(() => import('./MemberClayView').then((m) => ({ default: m.MemberClaySide })))
+/** Their clay is shown instead of their pictures. */
+const clayOf = (m: Member | null | undefined, on: boolean): m is Member => on && !!m && PARTS[m.cls].length > 0
+
 const how = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => (e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one') as 'toggle' | 'range' | 'one'
 const KIND: Record<Member['cls'], string> = { character: 'character', prop: 'prop', place: 'place' }
+const ICON = { character: UserRound, prop: Package, place: MapPin }
 
 // ---- the list ---------------------------------------------------------------------------------------------------------------------------
 function Row({ m, n, on }: { m: Member; n: number; on: boolean }) {
   const { ref, over } = useDropTarget(onlyAssets, (p) => void toBasis(assetIds(p), m.id), () => (versionOf(m)?.final ? { ok: false, reason: 'its look is fixed' } : { ok: true, label: `Into ${m.name}’s basis` }))
-  const pic = memberPicture(m), pick = () => useCast.getState().show(m.id)
+  const pic = memberPicture(m), Icon = ICON[m.cls], pick = () => useCast.getState().show(m.id)
   return (
     <button ref={ref} className={`st-member${on ? ' active' : ''}${over ? ' over' : ''}`} role="option" aria-selected={on} data-id={m.id} onClick={pick} onContextMenu={(e) => { if (!on) pick(); showMenu(e, memberMenu()) }}>
-      {pic ? <img src={pic} alt="" draggable={false} /> : <span className="st-member-none" />}
+      {pic ? <img src={pic} alt="" draggable={false} /> : <span className="st-member-none"><Icon size={16} /></span>}
       <b>{m.name}</b><span>{KIND[m.cls]}{n ? ` · in ${n}` : ''}</span>
     </button>
   )
@@ -173,33 +180,38 @@ function BasisRow({ m, v }: { m: Member; v: MemberVersion }) {
 /** Over the middle: who, in which version, and a picture with them. */
 export function CastHead() {
   const { view, member, version, onLook } = useCast(), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
-  const m = view?.members.find((x) => x.id === member), v = versionOf(m, version)
+  const m = view?.members.find((x) => x.id === member), v = versionOf(m, version), clay = clayOf(m, useMemberClay((s) => s.on))
   if (l) return <LookHead l={l} />
   if (!m || !v) return null
-  return <><b className="st-cast-name">{m.name}</b><MenuButton label={`Version: ${v.label}`} items={() => [...versionItems(), sep, { cmd: 'studio.cast.version.mean' }]} /><CommandButton id="studio.cast.version.new" text label="New version" />
+  return <><b className="st-cast-name">{m.name}</b>
+    <div className="segmented st-side-switch" role="group" aria-label="what of them shows">{([['studio.cast.pictures', 'Pictures', !clay], ['studio.cast.clay', 'Clay', clay]] as const).map(([id, label, on]) =>
+      <button key={id} type="button" className={on ? 'active' : ''} aria-pressed={on} onClick={() => { if (!on) runCommand(id) }}>{label}</button>)}</div>
+    <MenuButton label={`Version: ${v.label}`} items={() => [...versionItems(), sep, { cmd: 'studio.cast.version.mean' }]} /><CommandButton id="studio.cast.version.new" text label="New version" />
     {v.id !== m.current && <CommandButton id="studio.cast.version.mean" text label={`@${m.name} means this one`} />}<span className="spacer" /><CommandButton id="studio.cast.use" text label={`Make a picture with ${m.name}`} /></>
 }
 
 export function Cast() {
-  const { view, error, member, version, onLook } = useCast(), cell = useStudio((s) => s.cell), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
+  const { view, error, member, version, onLook } = useCast(), cell = useStudio((s) => s.cell), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook), on = useMemberClay((s) => s.on)
   if (!view) return <div className="st-cast"><div className="st-empty">{error ?? ''}</div></div>
   const ms = inOrder(view.members), m = view.members.find((x) => x.id === member), v = versionOf(m, version)
   return (
     <div className="st-cast">
       <List ms={ms} member={l ? null : member} />
-      <div className="st-cast-one">
+      {!l && v && clayOf(m, on) ? <Suspense fallback={<div className="st-empty">Opening their clay …</div>}><ClayMiddle m={m} v={v} /></Suspense> : <div className="st-cast-one">
         {l ? <LookPage key={l.id} l={l} /> : m && v ? <><SideBySide m={m} v={v} /><BasisRow key={`${m.id}/${v.id}`} m={m} v={v} /><MemberClay m={m} v={v} cell={cell} /></>
           : <div className="st-empty">Nobody is in the cast yet. Start with a <button className="quiet" onClick={() => runCommand('studio.cast.new.character')}>new character</button>, or right-click a picture in the <button className="quiet" onClick={() => runCommand('studio.sketches')}>Sketches</button> and add it to the cast.</div>}
-      </div>
+      </div>}
     </div>
   )
 }
 
 /** At the Cast's right: the words about them, or the form that was opened over them. */
 export function CastSide() {
-  const form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
+  const form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook), on = useMemberClay((s) => s.on)
+  const m = useCast((s) => s.view?.members.find((x) => x.id === s.member)), v = versionOf(m, useCast((s) => s.version))
   useEffect(() => () => { if (useRedo.getState().form) openForm(null) }, [])
   if (l) return <LookPanel key={l.id} l={l} />
+  if (!form && v && clayOf(m, on)) return <Suspense fallback={null}><ClaySide key={`${m.id}/${v.id}`} m={m} v={v} /></Suspense>
   return form ? <div className="st-panel">{form === 'redo' ? <RedoForm /> : <FindForm />}</div> : <MemberPanel />
 }
 
@@ -238,7 +250,7 @@ export function MemberPanel() {
       {v.words && <details className="st-as-sent"><summary>As the models get it</summary><p className="st-words">{v.words}</p></details>}
       <label>Next, when you need it</label>
       <div className="st-col"><CommandButton id="studio.angle" text label="Another angle of the picked picture…" /><CommandButton id="studio.changeWords" text label="Change the picked picture by words" />
-        <CommandButton id="studio.cast.clay" text label={m.cls === 'place' ? 'Clay set (in today’s loom2)' : m.cls === 'prop' ? 'Clay model (in today’s loom2)' : 'Clay, skeleton (in today’s loom2)'} /><CommandButton id="studio.cast.today" text label={m.cls === 'character' ? 'Voice, mouth, LoRA (in today’s loom2)' : 'All the rest (in today’s loom2)'} /></div>
+        <CommandButton id="studio.cast.clay" text label={m.cls === 'place' ? 'Its clay: set, all round, sky' : m.cls === 'prop' ? 'Its clay: the 3D model' : 'Their clay: 3D body, skeleton, poses'} /><CommandButton id="studio.cast.today" text label={m.cls === 'character' ? 'Voice, mouth, LoRA (in today’s loom2)' : 'All the rest (in today’s loom2)'} /></div>
     </div>
   )
 }

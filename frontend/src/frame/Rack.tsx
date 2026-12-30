@@ -6,6 +6,7 @@ import type { ParamCaps } from '../api/types'
 import { Help } from './Help'
 import { paramDefaults, paramFields } from './params'
 import { RunForm } from './RunForm'
+import { say } from './say'
 
 export type RackGroups = [string, string[]][]
 type Value = number | string | boolean
@@ -37,7 +38,7 @@ export function Rack({ testId, title, help, params, groups, values, onChange, on
       </div>
       {shown && groups.map(([name, ks]) => (
         <div className="rack-group" key={name} data-group={name}>
-          <h5>{name}</h5>
+          <h5>{say(name)}</h5>
           <RunForm models={[]} model={null} onModel={() => undefined} fields={paramFields(params, ks).map((f) => ({ ...f, more: false, fixed: editable ? undefined : why ?? 'not editable' }))}
             values={Object.fromEntries(ks.map((k) => [k, (values[k] ?? defaults[k]) as Value]))} onChange={onChange} />
         </div>))}

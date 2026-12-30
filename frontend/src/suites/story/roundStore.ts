@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { http, unwrap, type ApiError } from '../../api/client'
 import type { components } from '../../api/schema'
 import type { Capabilities, Profile, StageObject } from '../../api/types'
+import { plainly, say as inWords } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { storeProfile, useStory } from './storyStore'
 
@@ -84,7 +85,7 @@ export async function runRound(step: PanoJob): Promise<void> {
   await chain                                                                // the setting just typed is written first: what is shown is what runs
   try {
     await unwrap(http.POST(`${URL}/run`, { params: { path: { pid: at.pid, vid: at.vid } }, body: { step } }))
-    say(`${SAID[step]} — it lands here`)
+    if (!plainly()) say(`${SAID[step]} — it lands here`)
   } catch (e) { fault(SAID[step], e) }
 }
 export async function turnRound(): Promise<void> {
@@ -121,7 +122,7 @@ export const bandHere = (): void => { const at = here(); if (at) void patchStep(
 export function whyNot(step: PanoJob | 'turn' | 'stand' | 'edit', v: Version | undefined, caps: Capabilities | null | undefined, busy: readonly PanoJob[]): string | null {
   const pano = panoOf(v, caps)
   if (!v || !pano) return 'no model in this build makes a picture all round'
-  if (v.state !== 'open' && step !== 'edit') return 'the version is final — make a new version to change it'
+  if (v.state !== 'open' && step !== 'edit') return inWords('the version is final — make a new version to change it', 'the look of this version is fixed — make a new version')
   if (step === 'stand') return pano.relief_asset_id ? null : 'read the depth first'
   if (step === 'sky') { if (!pano.sky.prompt_text.trim()) return 'write what the sky is like first' }
   else if (step === 'around' || step === 'lens') { if (!pano.photo_asset_id) return 'pick a photograph first' }

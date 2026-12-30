@@ -5,6 +5,7 @@ import { useSession } from '../store/session'
 import * as act from './castActions'
 import { pickedPlaces, plain, shown, useCast, whereIs } from './castStore'
 import { enterKind } from './kinds'
+import { showClay } from './memberClay'
 import { askName, nobody } from './names'
 import { lookIn, newest, openForm, takeNew, useRedo } from './redo'
 import { show, useStudio } from './studioStore'
@@ -52,7 +53,8 @@ registerCommands([
   C({ id: 'studio.cast.find', label: 'Find them…', icon: ScanSearch, placement: ['context', 'toolbar', 'panel', 'topbar'], when: () => here() && (lookIn().length > 0 || useRedo.getState().form === 'find'), why: () => (here() ? 'pick a keyframe first: where they are is known in all of them' : noOne()), hint: 'their outline in the picked keyframes, or in those where it is not known; the settings open at the right', run: () => openForm('find') }),
   C({ id: 'studio.cast.useNew', label: 'Use the new picture', icon: ArrowLeftRight, placement: ['context', 'topbar'], when: () => here() && newest(pickedPlaces()).length > 0, why: () => (here() ? 'pick a keyframe with a new picture first' : noOne()), hint: 'the newest one goes onto the board; the old one stays among the keyframe’s sketches', run: () => void takeNew(shown()!.m.id, newest(pickedPlaces())) }),
   C({ id: 'studio.cast.useNew.all', label: 'Use all the new ones', icon: Check, placement: ['toolbar', 'topbar'], when: () => here() && fresh().length > 0, why: () => (here() ? 'there are no new ones' : noOne()), hint: 'in each keyframe the newest', run: () => void takeNew(shown()!.m.id, fresh()) }),
+  // their clay
+  C({ id: 'studio.cast.clay', label: 'Their clay', icon: Box, placement: ['toolbar', 'context', 'panel', 'topbar'], when: here, why: noOne, hint: 'what they are made of in 3D: their body, their model, the set of a place', run: () => showClay() }),
   // what today's loom2 does
-  C({ id: 'studio.cast.clay', label: 'Their clay, in today’s loom2', icon: Box, placement: ['context', 'panel', 'topbar'], when: here, why: noOne, run: () => act.inToday('clay') }),
-  C({ id: 'studio.cast.today', label: 'All about them, in today’s loom2', icon: Users, placement: ['context', 'panel', 'topbar'], when: here, why: noOne, run: () => act.inToday('page') }),
+  C({ id: 'studio.cast.today', label: 'All about them, in today’s loom2', icon: Users, placement: ['context', 'panel', 'topbar'], when: here, why: noOne, run: () => act.inToday() }),
 ])

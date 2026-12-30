@@ -5,6 +5,7 @@
 // range. A key that is not declared is a fault, not a blank row.
 import type { ParamCaps } from '../api/types'
 import type { RunChoice, RunField } from './RunForm'
+import { say } from './say'
 
 export const SEED_MAX = 2147483647
 
@@ -22,11 +23,11 @@ const shown = (v: number | null | undefined, scale: number) => (v == null ? unde
 
 function toField(d: ParamCaps, o: Over = {}): RunField {
   const help = d.help ? (o.note ? `${d.help} ${o.note}` : d.help) : o.note
-  const base = { key: d.kind === 'seed' ? 'seed' : d.key, label: d.label, help: help ?? undefined, fixed: o.fixed, ...(d.more ? { more: true } : {}) }
+  const base = { key: d.kind === 'seed' ? 'seed' : d.key, label: say(d.label), help: help ? say(help) : undefined, fixed: o.fixed, ...(d.more ? { more: true } : {}) }
   const scale = d.scale ?? 1
   switch (d.kind) {
     case 'choice': {
-      const options = o.options ?? (d.options ?? []).map((x) => ({ value: x.value, label: String(x.label), hint: (x.hint as string | null) ?? undefined }) as RunChoice)
+      const options = o.options ?? (d.options ?? []).map((x) => ({ value: x.value, label: String(x.label), hint: x.hint ? say(x.hint as string) : undefined }) as RunChoice)
       return { ...base, kind: 'choice', options }
     }
     case 'number': {

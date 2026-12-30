@@ -15,8 +15,10 @@ import './castCommands'
 import './clayCommands'
 import './pickCommands'
 import './ownClayCommands'
+import './memberClayCommands'
 import { KINDS } from './kinds'
 import { bandOpen, sideNow, useStudio } from './studioStore'
+import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
 import { useOwnClay } from './ownClay'
 import { useStage } from '../suites/stage/stageStore'
 import { useWall } from './wallStore'
@@ -60,6 +62,20 @@ const clayPart = (): MenuItem[] => (!clayShows() ? [{ label: 'Its tools are here
   { label: 'Camera', items: list(['stage.view.camera', 'stage.view.free', 'studio.ownClay.steer', 'stage.camera.setFromView', 'stage.camera.middle', '', 'stage.camera.add', 'stage.camera.rename', 'stage.camera.delete', '', 'stage.guides', 'stage.view.pip']) }, sep,
   ...list(['stage.frameAll', 'stage.frameSel', '', 'stage.undo', 'stage.redo'])]))
 
+// ---- somebody's clay in the Cast (step 3d): the parts of the kind that is shown; of every kind while nobody is
+const START_IDS = ['room', 'corridor', 'street', 'ground'].map((k) => `studio.member.set.${k}`)
+const slotItems = (id: SlotId): MenuItem[] => ['choose', ...(SLOTS[id].make === false ? [] : ['make']), ...(SLOTS[id].turn ? ['turn'] : []), '', 'open', 'clear'].map((x) => (x ? { cmd: `studio.slot.${id}.${x}` } : sep))
+const slotsIn = (part: PartId): MenuItem[] => slotsOf(part).map((id) => ({ label: SLOTS[id].label, items: slotItems(id) }))
+const memberPoses = (): MenuItem[] => clay(list(['stage.pose.mode', 'stage.pose.mirror', 'stage.pose.reset', 'stage.pose.saveForCharacter', '', 'stage.pose.pinFeet', 'stage.pose.pinHands', 'stage.pose.release', '', 'stage.undo', 'stage.redo']))
+function memberParts(): MenuItem[] {
+  const cls = shown()?.m.cls, both = !cls
+  return [
+    ...(both || cls === 'character' ? [{ label: PARTS.character[0].label, items: slotsIn('standing') }, ...list(['studio.member.sizes.read', 'studio.member.sizes.again', 'studio.member.body.make']), ...(clayOnScreen() && command('stage.pose.mode') ? [{ label: 'Poses', items: memberPoses() }] : [])] : []),
+    ...(both || cls === 'prop' ? [{ label: SLOTS.model.label, items: slotItems('model') }, ...list(['studio.member.model.make', 'studio.member.model.file', 'studio.member.model.remove']), { label: 'Four sides', items: [...slotsIn('sides'), sep, ...list(['studio.member.sides.frame', 'studio.member.sides.build'])] }] : []),
+    ...(both || cls === 'place' ? [{ label: 'Set', items: [{ label: SLOTS.set.label, items: slotItems('set') }, ...list(['studio.member.set.build']), { label: 'Without a picture', items: list(START_IDS) }, sep, ...list(['studio.member.set.paint', 'studio.member.set.cast', 'studio.member.set.things', '', 'studio.member.set.clear'])] },
+      { label: 'All round', items: [...slotsIn('round'), sep, ...list(['studio.member.round.words', 'studio.member.round.lens', 'studio.member.round.around', '', 'studio.member.round.band', 'studio.member.round.seam', 'studio.member.round.turn', '', 'studio.member.round.depth', 'studio.member.round.stand'])] },
+      { label: 'Sky', items: [{ label: SLOTS.sky.label, items: slotItems('sky') }, ...list(['studio.member.sky.make', 'studio.member.sky.ends', '', 'studio.member.sky.dome', 'studio.member.sky.band', 'studio.member.sky.off'])] }, { cmd: 'studio.member.view.inside' }] : [])]
+}
 const recent = (): MenuItem[] => useSession.getState().recents.map((r) => ({ label: r.split(/[\\/]/).pop() ?? r, run: () => void useSession.getState().openProject(r) }))
 const piles = (): MenuItem[] => { const w = useWall.getState(), ids = act.pictures()
   return [...w.piles.map((p) => ({ label: p.name, disabled: !ids.length || p.id === w.pile, run: () => void act.intoPile(p.id, ids, p.name) })), ...(w.piles.length ? [sep] : []), { cmd: 'studio.pile.new' }] }
@@ -96,8 +112,9 @@ export const MENUS: Menu[] = [
     { cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, ...((shown()?.m.versions.length ?? 0) > 1 ? [{ label: 'Version', items: versionItems() }] : []), { cmd: 'studio.cast.version.mean' }, sep, { label: 'Looks', items: looksPart() },
     { label: 'Basis', items: list(['studio.cast.basis.sketches', 'studio.cast.basis.board', 'studio.cast.basis.bin', 'studio.cast.basis.disk', '', 'studio.earlier', 'studio.later', 'studio.cast.basis.first', 'studio.cast.basis.remove', '', 'studio.cast.basis.all']) },
     { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.redo', 'studio.cast.useNew', 'studio.cast.useNew.all', '', 'studio.cast.leave', 'studio.cast.mark', '', 'studio.cast.find', 'studio.cast.notThem', 'studio.cast.notThere']) },
-    { label: 'Clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
-    ...list(['studio.cast.clay', 'studio.cast.today', '', 'studio.cast.remove'])] },
+    { label: 'Clay', items: [{ cmd: 'studio.cast.clay', checked: useMemberClay.getState().on }, { cmd: 'studio.cast.pictures', checked: !useMemberClay.getState().on }, sep, ...memberParts()] },
+    { label: 'A picture from the clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
+    ...list(['studio.cast.today', '', 'studio.cast.remove'])] },
   { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', '']), ...clayPart(),
     ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer']) }, { cmd: 'studio.ownClay.member' }])] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
@@ -153,6 +170,16 @@ export const castTileMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { 
   { label: 'Their outline', items: usable([{ cmd: 'studio.cast.find' }, { cmd: 'studio.cast.notThem' }]) }, { cmd: 'studio.cast.notThere' }])
 /** A basis picture. */
 export const basisMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.view' }, { cmd: 'studio.changeWords' }, { cmd: 'studio.angle' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' }, { cmd: 'studio.cast.basis.first' }, sep, { cmd: 'studio.cast.basis.remove' }])
+/** A picture of somebody's clay: another, one made for it, out. */
+export const slotMenu = (id: SlotId): MenuItem[] => usable(slotItems(id))
+/** The 3D view of somebody's clay, and a figure there while its poses are made. */
+export const memberViewMenu = (): MenuItem[] => clay(usable([{ cmd: 'studio.member.view.inside' }, { cmd: 'stage.frameAll' }, { cmd: 'studio.cast.pictures' }, sep, { cmd: 'studio.member.body.make' }, { cmd: 'studio.member.model.make' }, { cmd: 'studio.member.set.paint' }, { cmd: 'studio.member.set.cast' }]))
+/** The set drawn over its picture, one of its faces, the sky, the picture all round. */
+export const memberSetMenu = (): MenuItem[] => usable([{ cmd: 'studio.member.set.build' }, { cmd: 'studio.member.set.paint' }, { cmd: 'studio.member.set.cast' }, { cmd: 'studio.member.set.things' }, sep, ...slotItems('set').filter((i) => 'cmd' in i && !i.cmd.endsWith('.clear')), sep, { cmd: 'studio.member.set.clear' }])
+export const memberFaceMenu = (paint: (() => void) | null): MenuItem[] => [...(paint ? [{ label: 'Paint this one', run: paint }] : []), ...usable([{ cmd: 'studio.member.set.paint' }, { cmd: 'studio.member.set.cast' }])]
+export const memberSkyMenu = (): MenuItem[] => usable([{ cmd: 'studio.slot.sky.choose' }, { cmd: 'studio.slot.sky.make' }, { cmd: 'studio.slot.sky.open' }, sep, { cmd: 'studio.member.sky.dome' }, { cmd: 'studio.member.sky.band' }, { cmd: 'studio.member.sky.ends' }, sep, { cmd: 'studio.member.sky.off' }, { cmd: 'studio.slot.sky.clear' }])
+export const memberRoundMenu = (): MenuItem[] => usable([{ cmd: 'studio.slot.round.choose' }, { cmd: 'studio.slot.round.open' }, sep, { cmd: 'studio.member.round.band' }, { cmd: 'studio.member.round.seam' }, { cmd: 'studio.member.round.turn' }, sep, { cmd: 'studio.member.round.depth' }, { cmd: 'studio.member.round.stand' }, sep, { cmd: 'studio.slot.round.clear' }])
+export const memberPoseMenu = (): MenuItem[] => usable([...memberPoses().slice(0, 4), sep, ...memberPoses().slice(-2), { cmd: 'stage.frameAll', label: 'Show everything' }])
 /** A look in the Cast's list. */
 export const lookMenu = (): MenuItem[] => usable([{ cmd: 'studio.look.use' }, { cmd: 'studio.look.board' }, { cmd: 'studio.look.copy' }, sep, { cmd: 'studio.look.remove' }])
 /** A keyframe on a look's page. */

@@ -1,6 +1,7 @@
 // End-to-end smoke (D68, ArtCraft P6 §3): each scenario drives the real UI with the mouse in headless Edge against the e2e build, a real
 // orchestrator and the fake engine, and checks the outcome on the page and through the API. Scenarios are independent: each opens a
 // fresh page and picks its own assets; they share one project (global-setup.ts), so none relies on another's leftovers.
+import { retired } from '../src/studio/words'
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
@@ -9911,6 +9912,360 @@ test('proto05: somebody’s own clay is turned with the mouse and the buttons, g
   await part.locator('button[aria-label*="Clay from the front"]').click()
   await part.locator('button', { hasText: 'This side into the basis' }).click()
   await expect.poll(async () => (await basisOf()).map((b) => b.shows), { timeout: 30_000 }).toEqual(['back', 'front'])
+})
+
+// ---- step 3d: somebody's clay is made in the Cast ---------------------------------------------------------------------------------------------
+type ClayOf = { anim_ref_asset_id: string | null; anim_ref_back_asset_id: string | null; body_fit_from: string | null; shell_asset_id: string | null; model_asset_id: string | null; model_from: string | null; height_m: number | null; poses: Record<string, unknown>; body: { height_m: number } | null; sides: Record<string, { asset_id: string } | null> | null }
+const madeOf = async (id: string) => (await api<{ versions: ClayOf[] }>('GET', `/story/profiles/${id}`)).versions[0]
+const jobsFor = async (id: string, surface: string) => (await api<{ items: JobNow[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.origin?.surface === surface && (j.origin as { ref?: string }).ref === id).map((j) => j.status)
+/** Every word a clay shows, with what is folded away, for the ones the new version gave up (they stand in today's forms, which it uses too). */
+async function oldWords(page: Page): Promise<string[]> {
+  const unfoldAll = () => page.evaluate(async () => { for (let i = 0; i < 20; i++) { const shut = [...document.querySelectorAll<HTMLDetailsElement>('.st-part-body details:not([open])')]; if (!shut.length) return; for (const d of shut) d.open = true; await new Promise((r) => setTimeout(r, 60)) } })
+  await unfoldAll()                                                                                                 // folds inside folds too
+  for (const sel of ['.st-part-body [data-testid="run-more"]', '.st-part-body [data-testid$="-rack-toggle"]']) for (const el of await page.locator(sel).all()) if ((await el.getAttribute('aria-expanded')) !== 'true') await el.click()
+  await unfoldAll()
+  const texts = await page.locator('.st-parts-of, .st-member-clay').evaluateAll((roots) => roots.flatMap((r) => [r, ...r.querySelectorAll('*')].flatMap((e) => [...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? ''), e.getAttribute('title') ?? '', e.getAttribute('aria-label') ?? '', e.getAttribute('placeholder') ?? '']))
+    .map((t) => t.trim()).filter(Boolean))
+  return [...new Set(texts)].filter((t) => retired(t).length).map((t) => `${t} (${retired(t).join(', ')})`)
+}
+/** How tall the figure is that the 3D view holds. */
+const figureNow = (page: Page) => page.evaluate(() => (window as unknown as { __loom2Stage?: { state(): { current: { objects: { kind: string; body: { height_m: number } | null }[] } | null } } }).__loom2Stage?.state().current?.objects.find((o) => o.kind === 'mannequin')?.body?.height_m ?? null)
+/** The Cast with this one shown, and their clay instead of their pictures. */
+async function theirClay(page: Page, name: string) {
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await page.locator('.st-member', { hasText: name }).click()
+  await page.locator('.st-side-switch button', { hasText: 'Clay' }).click()
+  const parts = page.getByTestId('member-parts')
+  await expect(parts).toBeVisible({ timeout: 30_000 })
+  return { parts, middle: page.getByTestId('member-clay'), part: (id: string) => parts.locator(`[data-part="${id}"]`), open: async (id: string) => { const p = parts.locator(`[data-part="${id}"]`); if (!((await p.getAttribute('class')) ?? '').includes('open')) await p.locator('.st-part-head button').first().click(); return p.locator('.st-part-body') } }
+}
+test('proto05: a character’s clay is made in the Cast, one part at a time: a picture from the front, the sizes, the 3D body, the skeleton, a pose; nothing starts that was not asked for', async ({ page }) => {
+  test.setTimeout(180_000)
+  const [a, b] = await studio(page, 2), name = `Nela ${Date.now().toString(36)}`
+  const m = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  const clay = await theirClay(page, name), jobs = async () => (await Promise.all(['body_fit', 'character_shell'].map((s) => jobsFor(m.id, s)))).map((x) => x.length)
+  // nothing yet: the first part is open, the others say so, and the one that needs another first leads there
+  await expect(clay.part('standing')).toHaveClass(/open/)
+  await expect(clay.part('body').locator('.st-part-head')).toContainText('none yet')
+  await clay.open('body')
+  await expect(clay.part('body')).toContainText('It is made from a picture from the front.')
+  await clay.part('body').locator('.st-part-body button', { hasText: 'Standing pictures' }).click()
+  // chosen from the Sketches with a click; nothing is read by itself
+  await clay.part('standing').locator('.st-slot[data-slot="front"] button', { hasText: 'Choose' }).click()
+  const from = page.locator('.st-pick-from')
+  await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-choose.png' })
+  await from.locator(`button[data-id="${a}"]`).click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_asset_id).toBe(a)
+  await expect(from).toHaveCount(0)
+  await expect(page.getByTestId('large-pictures').locator('[data-large="front"] img')).toBeVisible()
+  await expect(clay.part('standing').locator('.st-part-head')).toContainText('front')
+  await clay.part('standing').locator('.st-slot[data-slot="back"] button', { hasText: 'Choose' }).click()
+  await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+  await from.locator(`button[data-id="${b}"]`).click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_back_asset_id).toBe(b)
+  await clay.part('standing').locator('.st-slot[data-slot="back"] button[aria-label*="take the picture out"]').click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_back_asset_id).toBeNull()
+  await page.locator('.toast button', { hasText: 'Undo' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_back_asset_id).toBe(b)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-standing.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // opened with the tools and saved, the new one stands there
+  await clay.part('standing').locator('.st-slot[data-slot="back"]').click({ button: 'right' })
+  await page.locator('.ctx-menu .item', { hasText: 'open the picture' }).click()
+  await expect(page.locator('.st-over b')).toHaveText(`${name}, from behind`)
+  await expect(page.locator('.st-picture canvas').first()).toBeVisible({ timeout: 30_000 })
+  await barMenu(page, 'File', 'Save')
+  await expect.poll(async () => { const now = (await madeOf(m.id)).anim_ref_back_asset_id; return !!now && now !== b }, { timeout: 30_000 }).toBe(true)
+  await page.locator('.toast button', { hasText: 'Undo' }).first().click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_back_asset_id).toBe(b)
+  await page.locator('.st-over button', { hasText: 'Cast' }).first().click()
+  await expect(clay.part('standing')).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(500)
+  expect(await jobs()).toEqual([0, 0])                                                                             // today's World reads it at once and makes the 3D body after it; here each has its button
+  // the sizes, read from it: the 3D body does not follow by itself
+  await clay.open('sizes')
+  await clay.part('sizes').locator('button', { hasText: 'Read the sizes' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).body_fit_from, { timeout: 60_000 }).toBe(a)
+  await expect(clay.part('sizes').locator('.st-part-head')).toContainText('m, read')
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-sizes.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  await page.waitForTimeout(500)
+  expect(await jobs()).toEqual([1, 0])
+  // set by hand, the figure in the view follows
+  const high = clay.part('sizes').locator('.cast-body input[type="number"]').first()
+  await high.fill('1.62'); await high.press('Tab')
+  await expect.poll(async () => (await madeOf(m.id)).body?.height_m).toBe(1.62)
+  await expect.poll(() => figureNow(page)).toBe(1.62)
+  await clay.open('body')
+  await expect(page.getByTestId('member-body-form')).toBeVisible()
+  await clay.part('body').locator('button', { hasText: 'Make it' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).shell_asset_id, { timeout: 60_000 }).toBeTruthy()
+  await expect(clay.part('body').locator('.st-part-head')).toContainText('made')
+  await expect(page.getByTestId('member-3d').locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-body.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // the joints over the picture
+  await clay.open('skeleton')
+  await expect(page.locator('.st-member-skeleton .skel-pane.ref')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.st-member-skeleton')).not.toContainText(/shell|reference|stage/i)
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-skeleton.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  await clay.part('skeleton').locator('.segmented button', { hasText: 'Surface' }).click()
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-surface.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // the fitted hands and feet switched on: their numbers and their views are here, in the same words
+  for (const f of ['own_hands', 'own_feet']) await clay.part('skeleton').locator(`[data-field="${f}"] button`).first().click()
+  await expect.poll(async () => { const r = await api<{ own_hands: boolean; own_feet: boolean }>('GET', `/story/profiles/${m.id}/versions/v1/shell-rig`); return [r.own_hands, r.own_feet] }).toEqual([false, false])
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-fitted.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  for (const view of await page.locator('.st-member-skeleton .skel-strip .segmented button').all()) { await view.click(); await page.waitForTimeout(300); expect.soft(await oldWords(page)).toEqual([]) }
+  await clay.part('skeleton').locator('.segmented button', { hasText: 'Joints' }).click()
+  expect.soft(await oldWords(page)).toEqual([])
+  await clay.part('skeleton').locator('.segmented button', { hasText: 'Surface' }).click()
+  await page.locator('.st-member-skeleton .skel-strip .segmented button', { hasText: 'Surface' }).click()
+  const rack = clay.part('skeleton').locator('[data-testid="shell-rack-toggle"]')
+  await expect(rack).toBeVisible()
+  if ((await rack.getAttribute('aria-expanded')) !== 'true') await rack.click()
+  for (const f of ['own_hands', 'own_feet']) await clay.part('skeleton').locator(`[data-field="${f}"] button`).first().click()
+  await expect.poll(async () => (await api<{ own_hands: boolean }>('GET', `/story/profiles/${m.id}/versions/v1/shell-rig`)).own_hands).toBe(true)
+  // a pose of their own
+  await clay.open('poses')
+  await expect(page.getByTestId('member-3d').locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await expect(clay.part('poses')).toContainText('the model’s own')
+  await page.locator('.st-clay-row button', { hasText: 'Pose' }).click()                                            // the joints show in the view
+  await expect(page.locator('.st-clay-row button', { hasText: 'Done' })).toBeVisible()
+  await clay.part('poses').locator('select').filter({ hasText: 'click one in the view' }).selectOption('r_elbow')
+  const bend = clay.part('poses').locator('input[aria-label="x · y · z ° x"]')
+  await bend.fill('-70'); await bend.press('Enter')
+  await expect(clay.part('poses')).toContainText('(edited)')
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-poses.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  await page.locator('.st-clay-row').click()                                                                       // out of the field
+  await page.keyboard.press('Delete')                                                                             // a key of today's Clay: nothing here is taken out by it
+  await clay.part('poses').locator('button', { hasText: `Save for ${name}` }).click()
+  await answer(page, 'Waiting')
+  await expect.poll(async () => Object.keys((await madeOf(m.id)).poses ?? {})).toEqual(['Waiting'])
+  await expect(clay.part('poses').locator('.st-part-head')).toContainText('1')
+  await page.locator('.st-side-switch button', { hasText: 'Pictures' }).click()
+  await expect(page.locator('.st-cast-part').first()).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-pictures.png' })
+  // … and stands in a keyframe's own clay, with that pose to take
+  await page.locator('.st-over .segmented button', { hasText: 'Sketches' }).click()
+  const [k] = await keptAndOpen(page, [a])
+  await sideOf(page, 'Clay')
+  await page.getByTestId('clay-ways').locator('.st-begin-way[data-way="empty"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  const add = page.getByTestId('clay-add')
+  await add.locator('button[data-source="cast"]').click()
+  await add.locator('.preset-icon', { hasText: name }).first().click()
+  await expect.poll(async () => (await clayOf(k))?.objects.map((o) => o.profile_id)).toEqual([m.id])
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-in-keyframe.png' })
+})
+test('proto05: a prop’s clay is made in the Cast from one picture or from its sides, or comes as a file, and is taken out again without a loss', async ({ page }) => {
+  test.setTimeout(180_000)
+  const [a, b] = await studio(page, 2), name = `Cup ${Date.now().toString(36)}`
+  const m = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'prop' })
+  const clay = await theirClay(page, name), from = page.locator('.st-pick-from')
+  await expect(clay.part('model')).toHaveClass(/open/)
+  await expect(clay.middle).toContainText(`${name} has no 3D model yet.`)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-prop-none.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // made for it: the band opens on one shown this way, only Make there starts it, and what it makes lies ready to choose
+  await clay.part('model').locator('.st-slot[data-slot="model"] button', { hasText: 'Make one' }).click()
+  const words = page.locator('#st-words')
+  await expect(words).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-make-one.png' })
+  expect(await barJobs(name)).toEqual([])
+  await words.fill(`@${name} on a plain ground, seen a little from above.`); await oneAtATime(page)
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs(name)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
+  const made = (await api<{ result: { asset_ids: string[] } }>('GET', `/jobs/${(await barJobs(name))[0].id}`)).result.asset_ids[0]
+  await expect(from.locator(`button[data-id="${made}"]`)).toBeVisible({ timeout: 15_000 })
+  await from.locator(`button[data-id="${made}"]`).click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_asset_id).toBe(made)
+  await clay.part('model').locator('.st-slot[data-slot="model"] button', { hasText: 'Choose' }).click()
+  await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+  await from.locator(`button[data-id="${a}"]`).click()
+  await expect.poll(async () => (await madeOf(m.id)).anim_ref_asset_id).toBe(a)
+  await clay.part('model').locator('button', { hasText: 'Make it' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).model_from, { timeout: 60_000 }).toBe(a)
+  await expect(page.getByTestId('member-3d').locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await clay.part('model').locator('#st-clay-high').fill('0.12'); await clay.part('model').locator('#st-clay-high').press('Enter')
+  await expect.poll(async () => (await madeOf(m.id)).height_m).toBe(0.12)
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-prop.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // out, and back
+  await clay.part('model').locator('button', { hasText: 'Take it out' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).model_asset_id).toBeNull()
+  await page.locator('.toast', { hasText: 'taken out' }).locator('button', { hasText: 'Undo' }).click()
+  await expect.poll(async () => (await madeOf(m.id)).model_asset_id).toBeTruthy()
+  // from a file
+  await clay.part('model').locator('button', { hasText: 'From a file' }).click()
+  await answer(page, `${process.cwd().replace(/\\/g, '/')}/../orchestrator/tests/fixtures/motion/test_rig.glb`)
+  await expect.poll(async () => (await madeOf(m.id)).model_from, { timeout: 30_000 }).toBeNull()
+  await expect(clay.part('model').locator('.st-part-head')).toContainText('from a file')
+  // its sides
+  await clay.open('sides')
+  for (const [slot, id] of [['side_front', a], ['side_left', b]] as const) {
+    await clay.part('sides').locator(`.st-slot[data-slot="${slot}"] button`, { hasText: 'Choose' }).click()
+    await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+    await from.locator(`button[data-id="${id}"]`).click()
+    await expect(from).toHaveCount(0)
+  }
+  await expect.poll(async () => { const s = (await madeOf(m.id)).sides; return [s?.front?.asset_id, s?.left?.asset_id, s?.back?.asset_id ?? null] }).toEqual([a, b, null])
+  await clay.part('sides').locator('.st-slot[data-slot="side_right"] button', { hasText: 'Turn the front' }).click()   // opens the settings; nothing starts
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-turn.png' })
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-sides.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+})
+
+type PlaceNow = { anim_ref_asset_id: string | null
+  place_set: { kind: string; sizes: Record<string, number>; faces: { id: string; baked_asset_id: string | null; filled: boolean; material: string }[]; blocks: unknown[] | null } | null
+  pano: { photo_asset_id: string | null; picture_asset_id: string | null; relief_asset_id: string | null; relief_from: string | null; piece_id: string | null; sky_asset_id: string | null } | null
+  pieces: { id: string; sky: { kind: string; asset_id: string | null } | null }[] }
+test('proto05: a place’s clay is made in the Cast: its set from a picture and without one, the picture all round, its sky; each tool starts only what it names, and the place stands in a keyframe’s clay', async ({ page }) => {
+  test.setTimeout(240_000)
+  const [a, b] = await studio(page, 2), name = `Tearoom ${Date.now().toString(36)}`
+  const m = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'place', appearance: 'a small tearoom with a tiled floor' })
+  const now = async () => (await api<{ revision: number; versions: PlaceNow[] }>('GET', `/story/profiles/${m.id}`)), ver = async () => (await now()).versions[0]
+  const jobs = async () => (await Promise.all(['set_fit', 'set_fill', 'panorama', 'panorama_depth'].map((s) => jobsFor(m.id, s)))).map((x) => x.length)
+  const clay = await theirClay(page, name), from = page.locator('.st-pick-from'), fold = (id: string) => clay.parts.locator(`[data-fold="${id}"]`), view3d = page.getByTestId('member-3d').locator('canvas')
+  const unfold = async (id: string) => { if ((await fold(id).getAttribute('open')) === null) await fold(id).locator('summary').first().click() }
+  const see = async (what: string) => { await clay.middle.locator('.st-clay-row .segmented button', { hasText: what }).click() }
+  // nothing yet: two ways to begin, side by side
+  await expect(clay.part('set')).toHaveClass(/open/)
+  await expect(clay.middle).toContainText('is built from a picture of the place')
+  await expect(clay.middle.locator('button', { hasText: 'A corridor' })).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-none.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // without a picture: laid out of blocks, seen in 3D at once; taken out again, and back
+  await clay.middle.locator('button', { hasText: 'A corridor' }).click()
+  await expect.poll(async () => (await ver()).place_set?.kind, { timeout: 30_000 }).toBe('corridor')
+  await expect(view3d).toBeVisible({ timeout: 30_000 })
+  await expect(clay.part('set').locator('.st-part-head')).toContainText('a corridor')
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-blocks.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  await clay.part('set').locator('button', { hasText: 'Take the set out' }).click()
+  await expect.poll(async () => (await ver()).place_set).toBeNull()
+  await page.locator('.toast', { hasText: 'taken out' }).locator('button', { hasText: 'Undo' }).click()
+  await expect.poll(async () => (await ver()).place_set?.kind).toBe('corridor')
+  await clay.part('set').locator('button', { hasText: 'Take the set out' }).click()
+  await expect.poll(async () => (await ver()).place_set).toBeNull()
+  // from a picture: chosen with a click — asked for in the menu while the pictures show, too — and built by its button
+  await page.locator('.st-side-switch button', { hasText: 'Pictures' }).click()
+  await page.locator('.st-menus button', { hasText: /^Cast$/ }).click()
+  for (const x of ['Clay', 'Set', 'Its picture']) await page.locator('.ctx-menu .item', { hasText: new RegExp(`^${x}`) }).last().hover()
+  await page.locator('.ctx-menu .item', { hasText: 'choose a picture' }).last().click()
+  await expect(from).toBeVisible({ timeout: 15_000 })
+  await from.locator('button[aria-label="close"]').click()
+  await clay.part('set').locator('.st-slot[data-slot="set"] button', { hasText: 'Choose' }).click()
+  await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+  await from.locator(`button[data-id="${a}"]`).click()
+  await expect.poll(async () => (await ver()).anim_ref_asset_id).toBe(a)
+  await expect(clay.middle.locator('.set-view img')).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await jobs()).toEqual([0, 0, 0, 0])
+  await clay.part('set').locator('button', { hasText: 'Build it' }).click()
+  await expect(clay.part('set').locator('[data-status]')).toContainText('not fitted', { timeout: 30_000 })                     // the stand-in's depth is a bare triangle
+  expect(await jobs()).toEqual([1, 0, 0, 0])
+  // … as a fit leaves it: drawn over its picture, cast on the faces by itself
+  await api('PUT', `/story/profiles/${m.id}/versions/v1/set`, { revision: (await now()).revision, place_set: { kind: 'room', sizes: { width: 5, depth: 6, height: 2.8 }, parts: {}, faces: [], baked_key: null,
+    sources: [{ asset_id: a, camera: { pos: [0.3, 1.6, 2], target: [0.1, 1.3, -3], roll: 0, focal_mm: 24, sensor_mm: 36 }, relief_asset_id: null, assumed: ['front', 'height'], lens_deg: 73.7 }] } })
+  await expect(clay.middle.locator('.set-overlay polygon.face')).not.toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(async () => (await ver()).place_set?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(5)
+  const pic = (await clay.middle.locator('.set-view').boundingBox())!, room = (await clay.middle.boundingBox())!
+  expect(pic.width).toBeGreaterThan(room.width * 0.6)                                                               // as large as it fits, and whole
+  expect(pic.y + pic.height).toBeLessThanOrEqual(room.y + room.height)
+  const foot = (await clay.middle.locator('[data-handle="back"] .hit').boundingBox())!
+  await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2); await page.mouse.down(); await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2 - 30, { steps: 6 }); await page.mouse.up()
+  await expect.poll(async () => (await ver()).place_set?.sizes.depth ?? 0).toBeGreaterThan(6.2)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-set.png' })
+  await clay.part('set').locator('button', { hasText: 'Cast its picture again' }).click()
+  await expect(clay.part('set').locator('[data-status]')).not.toContainText('changed since', { timeout: 30_000 })
+  // one face painted, as what is written beside it
+  await unfold('paint')
+  const wall = clay.part('set').locator('.set-face[data-face="wall_left"]')
+  await wall.locator('input').fill('pale green tiles'); await wall.locator('input').press('Enter')
+  await expect.poll(async () => (await ver()).place_set?.faces.find((f) => f.id === 'wall_left')?.material).toBe('pale green tiles')
+  await wall.locator('button[aria-label="paint the left wall"]').click()
+  await expect.poll(async () => (await ver()).place_set?.faces.filter((f) => f.filled).map((f) => f.id), { timeout: 60_000 }).toEqual(['wall_left'])
+  expect(await jobs()).toEqual([1, 1, 0, 0])
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-paint.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  await see('3D')
+  await expect(view3d).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-3d.png' })
+  await see('Picture')
+  // all round: from words, then its depth, then it is stood in the place; each has its button
+  await clay.open('round')
+  await expect(clay.middle).toContainText('There is no picture all round')
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-round-none.png' })
+  await fold('words').locator('.round-words[data-word="prompt_text"] textarea').fill('a tearoom, its windows on one side, the counter on the other'); await page.keyboard.press('Tab')
+  await fold('words').locator('button', { hasText: 'Make it' }).click()
+  await expect(page.getByTestId('round-strip')).toBeVisible({ timeout: 30_000 })
+  const strip = (await page.getByTestId('round-strip').boundingBox())!
+  await page.mouse.move(strip.x + strip.width * 0.7, strip.y + strip.height / 2); await page.mouse.down(); await page.mouse.move(strip.x + strip.width * 0.45, strip.y + strip.height / 2, { steps: 6 }); await page.mouse.up()
+  await expect(page.getByTestId('round-strip')).toHaveAttribute('data-heading', /^(8|9)\d/)
+  await unfold('around')
+  await clay.part('round').locator('.st-slot[data-slot="photo"] button', { hasText: 'Choose' }).click()
+  await from.locator('.segmented button', { hasText: 'Sketches' }).click()
+  await from.locator(`button[data-id="${b}"]`).click()
+  await expect.poll(async () => (await ver()).pano?.photo_asset_id).toBe(b)
+  await expect(from).toHaveCount(0)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-round.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  expect(await jobs()).toEqual([1, 1, 1, 0])
+  await clay.part('round').locator('button', { hasText: 'Read its depth' }).click()
+  await expect.poll(async () => { const p = (await ver()).pano; return !!p?.relief_asset_id && p.relief_from === p.picture_asset_id }, { timeout: 30_000 }).toBe(true)
+  await unfold('stand')
+  await clay.part('round').locator('button', { hasText: 'Stand it in the place' }).click()
+  await expect.poll(async () => { const v = await ver(); return v.pieces.some((x) => x.id === v.pano?.piece_id) }, { timeout: 30_000 }).toBe(true)
+  await expect(clay.part('round').locator('.st-part-head')).toContainText('standing')
+  await expect(view3d).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-round-3d.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // the sky: the band opens on one, without the place in its words, and Undo gives the words back; then one all round, put on
+  await clay.open('sky')
+  await see('Picture')
+  await expect(clay.middle).toContainText('has no sky yet')
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-sky-none.png' })
+  await clay.part('sky').locator('.st-slot[data-slot="sky"] button', { hasText: 'Make one' }).click()
+  await expect(page.locator('#st-words')).toBeVisible()
+  await expect(page.locator('.st-make')).not.toContainText(name)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-sky-make.png' })
+  await fold('sky').locator('.round-words[data-word="prompt_text"] textarea').fill('high thin clouds at noon'); await page.keyboard.press('Tab')
+  await fold('sky').locator('button', { hasText: 'Make it' }).click()
+  await expect.poll(async () => !!(await ver()).pano?.sky_asset_id, { timeout: 30_000 }).toBe(true)
+  expect((await ver()).pieces.some((x) => x.sky)).toBe(false)                                                        // made is not on it yet
+  await clay.part('sky').locator('button', { hasText: 'Put it on, all round' }).click()
+  await expect.poll(async () => (await ver()).pieces.find((x) => x.sky)?.sky?.kind).toBe('dome')
+  await expect(view3d).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-sky-3d.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  expect(await jobs()).toEqual([1, 1, 2, 1])
+  await clay.part('sky').locator('button', { hasText: 'Paint where its ends meet' }).click()
+  await expect(clay.part('round')).toHaveClass(/open/)
+  await expect(page.getByTestId('round-strip')).toHaveAttribute('data-heading', '180')
+  // … and the place stands in a keyframe's own clay
+  await page.locator('.st-over .segmented button', { hasText: 'Sketches' }).click()
+  const [k] = await keptAndOpen(page, [a])
+  await sideOf(page, 'Clay')
+  await page.getByTestId('clay-ways').locator('.st-begin-way[data-way="empty"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('clay-add').locator('button[data-source="cast"]').click()
+  await page.getByTestId('clay-add').locator('.preset-icon', { hasText: name }).first().click()
+  await expect.poll(async () => (await clayOf(k))?.objects.some((o) => o.profile_id === m.id)).toBe(true)
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/w3d-place-in-keyframe.png' })
 })
 
 test('proto05: more people in a picture than its words name is a note on the picture; That is right takes it away, and new pictures are counted when asked', async ({ page }) => {

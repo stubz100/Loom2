@@ -8,6 +8,7 @@ import { type ApiError, api, http, unwrap } from '../../api/client'
 import type { CastReadiness, Clip, FitSettings, GuideSettings, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
 import { askConfirm, useSession } from '../../store/session'
 import { adjustKey, ranOn } from '../../frame/adjustLast'
+import { plainly, say } from '../../frame/say'
 import { useLibrary } from './libraryStore'
 import { startPlay, stepPlay, type PlayState } from './flow/play'
 import { nodeForShot } from './flow/types'
@@ -740,11 +741,11 @@ export const useStory = create<StoryState>()((set, get) => {
         useSession.getState().toast(`Reading ${p.name}'s ${part === 'hand' ? 'hand' : 'feet'} — the shape lands on the body in a few seconds`, 'info')
       } catch (e) { toast(`Read the ${part}: ${detail(e)}`) }
     },
-    fitBody: async () => {
+    fitBody: async () => {                                                      // D300 (3d): in the new version a job starts none after it (D269) — `alone`; a picked picture is only picked; and the part itself says that it is being made, so no message
       const p = get().profile(); const v = get().version(); if (!p || !v) return
       try {
-        await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/body/fit', { params: { path: { pid: p.id, vid: v.id } } }))
-        useSession.getState().toast(`Measuring ${p.name}'s animation reference — the body's proportions follow in a few seconds (the height and build stay)`, 'info')
+        await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/body/fit', { params: { path: { pid: p.id, vid: v.id }, ...(plainly() ? { query: { alone: true } } : {}) } }))
+        if (!plainly()) useSession.getState().toast(`Measuring ${p.name}'s animation reference — the body's proportions follow in a few seconds (the height and build stay)`, 'info')
       } catch (e) { toast(`Fit the body: ${detail(e)}`) }
     },
     makeModel: async () => {
@@ -753,7 +754,7 @@ export const useStory = create<StoryState>()((set, get) => {
         const draft = get().meshDraft[meshKey(p.id, v.id)]                           // RS2: what the run form shows (none: what the version keeps)
         await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/model', { params: { path: { pid: p.id, vid: v.id } }, ...(draft ? { body: draft } : {}) } as never))
         if (draft) set({ meshDraft: Object.fromEntries(Object.entries(get().meshDraft).filter(([k]) => k !== meshKey(p.id, v.id))) })
-        useSession.getState().toast(`Making ${p.name}'s 3D model in the background — it is stood upright and shown here when it lands (minutes)`, 'info')
+        if (!plainly()) useSession.getState().toast(`Making ${p.name}'s 3D model in the background — it is stood upright and shown here when it lands (minutes)`, 'info')
       } catch (e) { toast(`3D model: ${detail(e)}`) }
     },
     setSkeleton: (on) => set({ skeleton: on }),
@@ -791,14 +792,14 @@ export const useStory = create<StoryState>()((set, get) => {
       const v = target ? p?.versions.find((x) => x.id === target.vid) : get().version()
       if (!p || !v) return
       const blocked = shellBlocked(v)                                                // JF4 (review J12): the command's check, for any target
-      if (blocked) { toast(`Shell: ${blocked}`); return }
+      if (blocked) { toast(say(`Shell: ${blocked}`)); return }
       try {
         const draft = get().meshDraft[meshKey(p.id, v.id)]                           // RS2: what the run form shows (none: what the version keeps)
         await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/shell', { params: { path: { pid: p.id, vid: v.id } }, ...(draft ? { body: draft } : {}) } as never))
         if (draft) set({ meshDraft: Object.fromEntries(Object.entries(get().meshDraft).filter(([k]) => k !== meshKey(p.id, v.id))) })
-        useSession.getState().toast(`Making ${p.name}'s shell in the background — the 3D model of the animation reference, about four minutes; the bench shows it when it lands`, 'info')
+        if (!plainly()) useSession.getState().toast(`Making ${p.name}'s shell in the background — the 3D model of the animation reference, about four minutes; the bench shows it when it lands`, 'info')
         ranOn(adjustKey.shell(p.id, v.id))                                           // JF4 (review J13): the run remembers itself, once it ran
-      } catch (e) { toast(`Shell: ${detail(e)}`) }
+      } catch (e) { toast(say(`Shell: ${detail(e)}`)) }
     },
     setShell: async (assetId) => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return
@@ -826,13 +827,13 @@ export const useStory = create<StoryState>()((set, get) => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return
       try {
         replaceProfile(await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/model/import', { params: { path: { pid: p.id, vid: v.id } }, body: { path } })))
-        useSession.getState().toast(`${p.name}'s 3D model imported — Clay places it as it is`, 'success')
+        useSession.getState().toast(say(`${p.name}'s 3D model imported — Clay places it as it is`, `${p.name} has its 3D model`), 'success')
       } catch (e) { toast(`3D model: ${detail(e)}`) }
     },
     setAnimRef: async (side, assetId) => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return
-      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/anim-ref', { params: { path: { pid: p.id, vid: v.id } }, body: { side, asset_id: assetId } }))) }
-      catch (e) { toast(`Animation reference: ${detail(e)}`) }
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/anim-ref', { params: { path: { pid: p.id, vid: v.id } }, body: { side, asset_id: assetId, ...(plainly() ? { alone: true } : {}) } as never }))) }
+      catch (e) { toast(say(`Animation reference: ${detail(e)}`, `Not taken: ${detail(e)}`)) }
     },
     setMouth: async (key, assetId) => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return

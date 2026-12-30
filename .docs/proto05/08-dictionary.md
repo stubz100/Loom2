@@ -40,6 +40,10 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | --- | --- | --- |
 | **Clay** | everything in 3D | a step everybody goes through |
 | **Body · Model · Set** | the clay of a character · of a prop · of a place. Together: *clay assets* | |
+| **3D body · 3D model** | the same two in full, where *body* or *model* alone could mean something else: a person's body, a model that makes pictures | |
+| **Standing picture** | a character's whole figure on a plain ground, from the front, from behind or from the side: what their sizes are read from and their 3D body is made from | a basis picture: that shows a model who they are |
+| **3D view** | the middle of the screen, where clay is looked at and moved | |
+| **Cast on** | laid onto clay from where its camera stood, as a projector would: a picture on a set | the *Cast*, who is in the story |
 | **Arrangement** | one camera, and where everybody stands and how, for one keyframe. It does not move | |
 
 ## 4. Movement and film
@@ -78,7 +82,10 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | entity, profile, asset (on screen) | the thing's own name, or *member of the cast* |
 | stage, scene, blocking | clay, arrangement |
 | clay pass, depth pass, guide video | guide |
-| shell | body |
+| shell | 3D body |
+| animation reference | standing picture |
+| bench | 3D view |
+| bake (a picture onto a set) | cast on |
 | draft, composition, final, output | clip, take, finishing |
 | performance, process, Post, Frames | finishing, frame fix |
 | World, Flow | Storyboard, Cast |

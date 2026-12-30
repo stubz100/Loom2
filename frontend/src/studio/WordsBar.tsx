@@ -61,10 +61,10 @@ const menuOf = (w: Who, bar: Bar): MenuItem[] => [
 
 export function AlongRow() {
   const p = useGenerate((g) => g.panel), pv = useGenerate((g) => g.preview), all = useCast((s) => s.view?.members)
-  return <Along bar={MAKING} who={along(p, pv, all ?? [])} {...takes(p)} />
+  return <Along bar={MAKING} who={along(p, pv, all ?? [])} {...takes(p)} look={pv?.look?.pictures?.length ?? 0} />
 }
 /** Who comes along: each with the version meant and the basis pictures; a click leaves one out, another takes it along again. */
-function Along({ bar, who, model, max }: { bar: Bar; who: Who[]; model: string; max: number }) {
+function Along({ bar, who, model, max, look = 0 }: { bar: Bar; who: Who[]; model: string; max: number; look?: number }) {
   const caps = useSession((s) => s.capabilities)
   if (!who.length || !caps) return null
   const full = who.some((w) => w.pictures.some((x) => x.state === 'room'))
@@ -79,7 +79,7 @@ function Along({ bar, who, model, max }: { bar: Bar; who: Who[]; model: string; 
             title={`${x.shows ? `${x.shows} · ` : ''}${stateWords(x.state, model, max)}`} onClick={() => leaveOut(w.m.id, x.id, x.state !== 'out', bar)}><img src={api.thumbUrl(x.id, 256)} alt="" /></button>)}
           {!w.pictures.length && <small>no basis picture yet: the words only</small>}
         </div>))}
-      {full && <small className="st-full">{max ? `${model} takes ${max}` : `${model} takes no basis pictures`}</small>}
+      {full && <small className="st-full">{max ? `${model} takes ${max}${look ? `, ${look === 1 ? 'one' : look} of them for the look` : ''}` : `${model} takes no basis pictures`}</small>}
     </div>
   )
 }

@@ -45,6 +45,7 @@ ALLOW: dict[str, str] = {
     "LayerPass.face_lane": "FB5 (D223 b) — the Frames bench's mouth lane as the chart's pictures, frame by frame: set on the lane (shapes by hand, proposed from the words), not typed",
     "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
+    "T2I.look": "D295 (2g) — what of the look went in, stamped with its words; the author changes the look, or leaves parts of it out (style_without)",
     "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
     "CountPeople.model_id": "D295 — one model finds things by words (SAM 3); nothing to pick",
     "FrameSides.model_id": "D282 — one cut-out model of a whole object (BiRefNet); nothing to pick",
@@ -148,6 +149,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .shell_rig import SHELL_WEIGHTS, ShellRig
     from .story import AnimTestSettings, FitSettings, GuideSettings, SetRun
     from .surface_paint import SurfacePaint
+    from .look_redo import LookRedo
     from .redo import CastFind, CastRedo
     from .panorama import PanoStand
     from .recipes import Clay, CountHow, PanoDepth, PanoRun
@@ -157,6 +159,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
             "guide": (GuideSettings, None), "shell_rig": (ShellRig, SHELL_WEIGHTS),   # D234: the guide's and the shell weights' racks
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
             "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
+            "look_redo": (LookRedo, None),                            # D295 (2g): keyframes made again in their look
             "clay": (Clay, ("way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes

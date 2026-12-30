@@ -14,7 +14,7 @@ RC2a — the Shot node (D96, proto01_animate 31 §3b): a Dialogue or Shot node's
 A record is one JSON file written through fsio (temp → fsync → replace) with a `schema_version` and a `revision` the client sends back
 on every replace (409 when stale, like documents and stages). Records are read on demand (small files), never cached across requests.
 
-Styles (loom R104 as amended, 02 §7 lesson 7): a generation names one style by id; at submit (and preview) `resolve_style` stamps the
+Styles (loom R104 as amended, 02 §7 lesson 7): a generation names one style by id; at submit (and preview) `look.resolve` stamps the
 style's fragment on the recipe as `style_text`, and the graph builder appends it after the prompt — so the manifest records both the
 id and the exact text that ran, and re-running a stored recipe uses the text it was made with, not today's fragment.
 """
@@ -33,7 +33,7 @@ from .models import registry
 from .body import Body
 from .origin import JobOrigin
 from .panorama import PlacePano
-from .recipes import LoraRef
+from .recipes import LOOK_SENTENCE, LoraRef
 from .sides import PropSides
 from .stages import PlaceSet, Pose, StageObject, check_pieces
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
@@ -89,13 +89,31 @@ class StaleFlow(ValueError):
     """The client's change is based on an older revision (→ 409)."""
 
 
+class GradeStep(BaseModel):
+    """One adjustment of a look's grade: the picture editor's own, with its own settings."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    type: Literal["levels", "curves", "hue_saturation", "color_balance", "brightness_contrast", "exposure", "black_white", "invert"]
+    params: dict[str, Any] = Field(default_factory=dict)
+    opacity: float = Field(1.0, ge=0.0, le=1.0)
+    on: bool = True
+
+
 class StoryStyle(BaseModel):
-    """One style of the world: the fragment a generation appends (17 §3a); `group_id` is a reference album (a later slice)."""
+    """One style of the world: the fragment a generation appends (17 §3a). D295 (2g): a whole look (look.py) — with pictures, LoRA files and a
+    grade beside its words; the one with the star is the board's."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)   # D38: present in every reply → required in the schema
     id: str = Field(default_factory=lambda: new_id("sty"))
     name: str
     fragment: str = ""                              # appended after the prompt, one style per generation
     group_id: str | None = None                     # an album group of reference images (optional; a later slice mentions it)
+    pictures: list[str] = Field(default_factory=list, max_length=20)     # what it looks like, in this order
+    shown: bool = False                                                  # D297: the models are shown them too. Off: they take the place in them along with the light
+    sentence: str | None = Field(None, max_length=2000)                  # what the models are told about them; None: LOOK_SENTENCE
+    loras: list[LoraRef] = Field(default_factory=list, max_length=4)
+    grade: list[GradeStep] = Field(default_factory=list, max_length=20)  # laid over the board, never into the pictures
+
+    def told(self) -> str:
+        return LOOK_SENTENCE if self.sentence is None else self.sentence
 
 
 class StoryBeat(BaseModel):
@@ -143,6 +161,9 @@ def check_world(w: World) -> None:
         raise ValueError("style names must be unique")
     if w.default_style is not None and w.default_style not in ids:
         raise ValueError(f"default style {w.default_style} is not one of the styles")
+    from .look import check_grade
+    for s in w.styles:
+        check_grade(s.grade)
     bids = [b.id for b in w.spine]
     if len(set(bids)) != len(bids):
         raise ValueError("beat ids must be unique")
@@ -3234,6 +3255,17 @@ class StoryStore(_ShotMixin, _FlowMixin):
             atomic_write_json(self.world_path, w.model_dump())
             return w
 
+    def change_looks(self, change: Any) -> World:
+        """D295 (2g): one change to the styles or to which one is the board's: `change(world)` edits it in place, under the lock. A page
+        changes one part of one look at a time, so nothing is based on a revision here."""
+        with _LOCK:
+            w = self.world()
+            change(w)
+            w = World.model_validate({**w.model_dump(), "revision": w.revision + 1, "updated_at": utc_now()})
+            check_world(w)
+            atomic_write_json(self.world_path, w.model_dump())
+            return w
+
     def style(self, style_id: str) -> StoryStyle | None:
         return next((s for s in self.world().styles if s.id == style_id), None)
 
@@ -3798,13 +3830,13 @@ class StoryStore(_ShotMixin, _FlowMixin):
             return True
 
 
-def resolve_style(recipe: T2I, store: StoryStore | None) -> T2I:
-    """The recipe with its style's fragment stamped as `style_text` (D85); without a style, or already stamped, it is returned unchanged."""
+def style_of(recipe: T2I, store: StoryStore | None) -> StoryStyle | None:
+    """The style a recipe asks for and has not read yet (D85); look.resolve puts it in."""
     if not recipe.style_id or recipe.style_text is not None:
-        return recipe
+        return None
     if store is None:
         raise ValueError("a style needs an open project")
     s = store.style(recipe.style_id)
     if s is None:
         raise ValueError(f"style {recipe.style_id} does not exist")
-    return recipe.model_copy(update={"style_text": s.fragment.strip()})
+    return s

@@ -370,7 +370,8 @@ export function RefsSection() {
 // ------------------------------------------------------------------ look and camera (Tree-mode fields; the Story style in every mode)
 const treeOnly = (mode: string) => mode !== 'tree' && <p className="disabled-why">These are fields of the Tree prompt — switch the prompt to Tree to use them.</p>
 
-export function LookSection() {
+/** `picker`: which look, and what of it, in the new version's words. */
+export function LookSection({ picker }: { picker?: React.ReactNode } = {}) {
   const g = useGenerate()
   const t = g.panel.tree
   const tree = g.panel.prompt_mode === 'tree'
@@ -387,7 +388,7 @@ export function LookSection() {
   }
   return (
     <Section id="look" title="Look" words tools={missing.length > 0 && <button type="button" className="quiet" onClick={() => void makeAll()} title="Generate a small sample image for every look preset that has none yet"><ImagePlus size={14} /> {missing.length}</button>}>
-      <StylePicker />
+      {picker ?? <StylePicker />}
       {treeOnly(g.panel.prompt_mode)}
       {tree && (
         <div className="gen-form gen-tree">

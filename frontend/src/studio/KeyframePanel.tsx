@@ -9,6 +9,7 @@ import { Framed } from './Board'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
 import { BasisPanel, CastSide } from './Cast'
 import { pastEdge } from './framing'
+import { KeyframeLookPart } from './LookForm'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 import { WhoIsIn } from './WhoIsIn'
@@ -44,6 +45,7 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
         {inPicture && <CommandButton id="studio.framing.extend" text label="Extend the picture…" />}</div> : null}
       <label htmlFor="st-notes">Notes</label>
       <textarea id="st-notes" rows={2} value={k.notes} onChange={(e) => void change(k.id, { notes: e.target.value })} />
+      <KeyframeLookPart k={k} open={inPicture} />
       {k.sketches.length > 0 && <><label>Its sketches</label><div className="st-its">
         {k.sketches.map((id) => <button key={id} title="Show this one in the keyframe" onClick={() => { void change(k.id, { picture: id }, true); if (inPicture) void openPicture(id, k.id) }}><img src={api.thumbUrl(id, 256)} alt="" /></button>)}</div></>}
     </div>

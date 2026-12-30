@@ -14,7 +14,8 @@ from loom2.config import AppState  # noqa: E402
 from loom2.engine import graphs  # noqa: E402
 from loom2.models import registry  # noqa: E402
 from loom2.recipes import T2I, RefImage  # noqa: E402
-from loom2.story import StoryBeat, StaleWorld, StoryStore, StoryStyle, StoryVariable, World, check_world, resolve_style  # noqa: E402
+from loom2 import look  # noqa: E402
+from loom2.story import StoryBeat, StaleWorld, StoryStore, StoryStyle, StoryVariable, World, check_world, style_of  # noqa: E402
 from loom2.workspace import Workspace  # noqa: E402
 
 from test_lifecycle import Rig  # noqa: E402
@@ -87,18 +88,18 @@ def test_routes(tmp_path: Path):
 
 
 # ---- the style a generation carries ---------------------------------------------------------------------------------------------
-def test_resolve_style_stamps_the_fragment(tmp_path: Path):
+def test_a_recipes_style_is_read_once_and_stamped(tmp_path: Path):
     st = StoryStore(Workspace.create(tmp_path / "p", name="P"))
     st.put_world({"revision": 0, "styles": [{"id": "a", "name": "Ink", "fragment": "  ink and wash  "}]})
     r = T2I(model_id=KLEIN, prompt_text="a courier", style_id="a")
-    out = resolve_style(r, st)
+    out = look.resolve(r, style_of(r, st), None, None, None)
     assert out.style_text == "ink and wash" and out.style_id == "a"
-    assert resolve_style(out, st) is out                                                             # stamped: not resolved again
-    assert resolve_style(T2I(model_id=KLEIN, prompt_text="x"), None).style_id is None                # no style: nothing to do, no project needed
+    assert style_of(out, st) is None and out.look is None                                                             # stamped: not resolved again
+    assert style_of(T2I(model_id=KLEIN, prompt_text="x"), None) is None                # no style: nothing to do, no project needed
     with pytest.raises(ValueError, match="does not exist"):
-        resolve_style(T2I(model_id=KLEIN, style_id="zz"), st)
+        style_of(T2I(model_id=KLEIN, style_id="zz"), st)
     with pytest.raises(ValueError, match="open project"):
-        resolve_style(r, None)
+        style_of(r, None)
 
 
 def test_the_style_is_appended_after_the_prompt_per_family():

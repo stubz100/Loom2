@@ -3,7 +3,7 @@
 // Levels (histogram, triangle sliders, Auto), Curves (click adds, drag off / Ctrl-click / right-click / Delete removes, per channel,
 // PhotoCraft's spline) and Colour balance (a tone range, three gradient slider rows). Every gesture is one undo step: `start` takes
 // the before-state, `commit` records it.
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Help } from '../../frame/Help'
 import { canvasBlend, useEditor, type Node } from './editorStore'
 import { cachedLut, type CurvePoints } from './curves'
@@ -146,7 +146,7 @@ export function LevelsEditor({ id, params, set, start, commit }: EditorProps) {
       <div className="tool-opts tone-fields">
         <ValueField label="output black" value={ob} min={0} max={255} onStart={start} onChange={(v) => set({ ...params, out_black: Math.round(v) })} onCommit={() => commit('levels output black')} />
         <ValueField label="output white" value={ow} min={0} max={255} onStart={start} onChange={(v) => set({ ...params, out_white: Math.round(v) })} onCommit={() => commit('levels output white')} />
-        <label /><button type="button" className="auto-btn" style={{ justifySelf: 'start' }} onClick={auto} disabled={!hist} title="black and white points at 0.1 % clipping of the layers below; gamma 1">Auto</button>
+        <label /><button type="button" className="auto-btn" style={{ justifySelf: 'start' }} onClick={auto} disabled={!hist} title={hist ? 'black and white points at 0.1 % clipping of the layers below; gamma 1' : 'there is no picture below it to read'}>Auto</button>
       </div>
     </div>
   )
@@ -284,3 +284,31 @@ export function ColorBalanceEditor({ params, set, start, commit }: EditorProps) 
   )
 }
 
+// ---- one adjustment or filter, whichever it is ---------------------------------------------------------------------
+const PARAM_RANGES: Record<string, [number, number, number]> = {
+  in_black: [0, 255, 1], in_white: [0, 255, 1], out_black: [0, 255, 1], out_white: [0, 255, 1], gamma: [0.1, 5, 0.01],
+  hue: [-180, 180, 1], saturation: [-100, 100, 1], lightness: [-100, 100, 1], brightness: [-100, 100, 1], contrast: [-100, 100, 1],
+  exposure: [-5, 5, 0.01], offset: [-0.5, 0.5, 0.001], r: [0, 100, 1], g: [0, 100, 1], b: [0, 100, 1],
+  radius: [0, 100, 0.1], amount: [0, 500, 1], threshold: [0, 255, 1], seed: [0, 99999, 1],
+  transparency_threshold: [0, 100, 1], opacity_threshold: [0, 100, 1],                      // D49 colour to alpha (%)
+}
+/** The controls of an adjustment or a filter: its own editor where it has one, else a row for each value. `id`: the layer it is (what lies
+ *  below it is drawn as a histogram); '' for one that is no layer of the open picture (a look's grade). */
+export function AdjustmentControls(e: EditorProps & { type: string }) {
+  const { type, params, set, start, commit } = e, put = (k: string, v: unknown) => set({ ...params, [k]: v })
+  if (type === 'levels') return <LevelsEditor {...e} />
+  if (type === 'curves') return <CurvesEditor {...e} />
+  if (type === 'color_balance') return <ColorBalanceEditor {...e} />
+  return (
+    <div className="tool-opts">
+      {Object.entries(params).map(([k, v]) => {
+        const name = k.replace('_', ' '), said = `${type} ${k}`
+        if (typeof v === 'number') { const [min, max, step] = PARAM_RANGES[k] ?? [-100, 100, 1]; return <ValueField key={k} label={name} value={v} min={min} max={max} step={step} onStart={start} onChange={(x) => put(k, x)} onCommit={() => commit(said)} /> }
+        if (typeof v === 'boolean') return <Fragment key={k}><label>{name}</label><input type="checkbox" checked={v} onChange={(x) => { start(); put(k, x.target.checked); commit(said) }} /></Fragment>
+        if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) return <Fragment key={k}><label>{k}</label><input type="color" value={v} onFocus={start} onChange={(x) => put(k, x.target.value)} onBlur={() => commit(said)} /></Fragment>
+        return null                                                    // D57: no JSON text fields — structured values have their own editors
+      })}
+      {!Object.keys(params).length && <span className="hint full">no parameters</span>}
+    </div>
+  )
+}

@@ -19,6 +19,7 @@ NOT_JSON = {"GET /finals/{fid}/composition/frame", "GET /timelines/{tl_id}/frame
             "GET /documents/{doc_id}/thumbnail", "GET /documents/{doc_id}/selection", "POST /documents/{doc_id}/export",
             "GET /clips/{clip_id}/proxy.mp4", "GET /clips/{clip_id}/frames/{name}", "GET /blobs/{sha}", "POST /heal",   # D62: /heal answers raw RGBA
             "GET /cast/pictures/{aid}/who/{eid}/tile", "GET /cast/pictures/{aid}/who/{eid}/outline",               # D295: a member in their picture, their outline
+            "GET /looks/{sid}/graded/{aid}/{size}",                                                               # D295 (2g): a picture with the look's grade over it
             "GET /preset-icons/{key}/file",                                                                       # D90: the swatch webp
             "GET /motion/files/{file_id}",                                                                        # CA1: a motion glb / fbx
             "GET /finals/{fid}/layers/{lid}/{name}/{n}",                                                          # D111: a layer's frame (PNG)

@@ -9,6 +9,7 @@ import { useGenerate } from '../suites/generate/generateStore'
 import { pictures, toWords } from './actions'
 import { keyframeOf } from './boardStore'
 import { basisWith, inOrder, memberOf, plain, shown, useCast, versionOf, whereIs, whoIn, type Kind, type Member } from './castStore'
+import { intoLookItems } from './looks'
 import { followWords, inVersion, namesIn } from './names'
 import { show, useStudio } from './studioStore'
 
@@ -99,7 +100,7 @@ export const addItems = (ids: () => string[] = pictures): MenuItem[] => {
   const none = !ids().length
   return [...(['character', 'prop', 'place'] as const).map((c) => ({ label: `New ${c}…`, disabled: none, run: () => void newMember(c, ids()) })),
     ...(members().length ? [sep, { heading: 'One more basis picture of' } as MenuItem] : []),
-    ...members().map((m) => ({ label: m.name, disabled: none || !!versionOf(m)?.final, run: () => void toBasis(ids(), m.id) }))]
+    ...members().map((m) => ({ label: m.name, disabled: none || !!versionOf(m)?.final, run: () => void toBasis(ids(), m.id) })), ...intoLookItems(ids)]
 }
 /** *Who is in it ▸*: everyone, ticked when they are in the picture; a click says so or takes it back. */
 export const whoItems = (picture: string | null, kf: string | null): MenuItem[] => {

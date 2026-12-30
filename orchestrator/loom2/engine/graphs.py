@@ -15,7 +15,7 @@ from typing import Any
 from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
-from .. import clay_picture, panorama
+from .. import clay_picture, look, panorama
 from ..sentences import with_looks
 from ..models import registry
 from ..models.spec import ModelSpec
@@ -728,6 +728,7 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
     sentences = " ".join(f"Image {i} shows {n.rstrip('.')}." for i, n in notes)
     clay = clay_picture.told(recipe.clay) if recipe.clay else ""               # D295 (2f): what the model is told about the clay leads
     style = (recipe.style_text or "").strip()                                   # D85: the Story style's fragment, appended after the prompt (loom R104)
+    seen = look.told(recipe, kept_refs(recipe, spec))                           # D295 (2g): what the look's pictures are there for, last
     looks = {m.name: m.sheet for m in recipe.mentions if m.in_words and m.name and m.sheet}      # D295 (2f): how they look, once, behind their name
     prompt_text = _unmention(with_looks(recipe.prompt_text.strip(), looks, names), names)
     if recipe.prompt_mode in ("tree", "json") and recipe.prompt_json:
@@ -750,13 +751,15 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
         if spec.sampling.json_prompt:
             if notes:
                 tree["references"] = [{"index": i, "note": n} for i, n in notes]
+            if seen:
+                tree["look"] = seen
             if clay:
                 tree = {"arrangement": clay, **tree}
             return json.dumps(tree, ensure_ascii=False, separators=(",", ":")), "json"
         prose = flatten_json_prompt(tree)
         text = f"{prompt_text}. {prose}" if prompt_text else prose
-        return _then(clay, _then(text, sentences)), "prose"
-    return _then(clay, _then(_then(prompt_text, style), sentences)), "text"
+        return _then(clay, _then(_then(text, sentences), seen)), "prose"
+    return _then(clay, _then(_then(_then(prompt_text, style), sentences), seen)), "text"
 
 
 def word_count(text: str) -> int:
@@ -858,6 +861,7 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
             "ref_notes": len(ref_notes(recipe, spec, {i for b in bindings for i in b["refs"]} if bind else None)), "loras": loras_summary(recipe.loras, roster),
             "bind_refs": bind, "bindings": bindings,
             **({"clay": {"way": clay.way, "told": clay_picture.told(clay), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
+            **({"look": {**recipe.look.model_dump(), "told": look.told(recipe, kept_refs(recipe, spec))}} if recipe.look else {}),   # D295 (2g): its pictures and LoRA files
             "style_id": recipe.style_id, "style_text": recipe.style_text}                                   # D85: what the Story style added (the manifest keeps both)
 
 

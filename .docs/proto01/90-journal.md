@@ -21434,3 +21434,30 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - The complete run after a restart of the computer, alone on the machine, with a fresh test build: **server 1380, unit 1229 (4 skipped), browser 184 of 184**, all in one run.
 - The author asks for screenshots of the look once 2g is built.
 - Next: 2g, the look.
+
+## 2026-12-30 12:05 — Wave 2 of the new version, step 2g: the look (D295, D297). Wave 2 is built
+
+**Built.** A look is a style of today's *World ▸ Look* with more in it: words, pictures, LoRA files and a grade; one of them is the board's, a keyframe can have another or none. In the *Cast*: a second list, *Looks*, and a look's own page with the board in it, its pictures, its words, LoRA slots and grade.
+In the making bar: a tile and a form in which each part can be left out of one picture. Over the board and on paper: the grade, which changes no picture; a button switches it off, *Put the grade into the picture* adds it as layers. *Redo in this look…* makes picked keyframes again as whole pictures, beside the old ones until they are used.
+Server: `look.py`, `look_redo.py`, `routes/looks.py`. Without a look the engine gets the same request as before 2g (six requests held against their prints from b8fabcb6).
+
+**The card, FLUX.2 dev, on a copy of the trial's project, one job at a time, no fault.** Marks set before the first run ([11](../proto05/11-the-cast.md)).
+
+- 10:06–10:38, ten pictures with the look's words and its one picture, a harbour at night: the look in all ten, but **marks 2 and 3 missed**. The harbour stood in 3 of the 4 new pictures and had replaced the bookshop in 4 of the 6 made again.
+- 10:39–10:55, eight pictures: the look's picture left out, blurred, cut into 144 mixed tiles, 256 px wide, on keyframes 4 and 6 with the same seed; the rule set before. All four kept the shop; in numbers none came nearer to the look's colours than its words alone (distance 8.6 and 9.5 with the words alone, 9.0 to 10.2 with a picture beside them).
+- 10:56–11:09, six more without the look's words: a floor painted green in keyframe 4, nothing in 6. A picture brings its place along or it brings nothing. → **D297**: a look's pictures are shown to the models only where the author switches it on.
+- 11:14–11:43, the first ten again with the same seeds, the look as it now starts: nothing of the harbour, the look in 10 of 10, new pictures 3 of 4 (in 5 Walter stands there twice, as without the look), made again 6 of 6. Making again 105 s a picture, new ones 124 to 362 s.
+
+The marks were not moved. They were written for a look with its picture, and that one missed them; what meets them is the look as it now starts. The reading by eye is mine; the author has the sheets.
+
+**Mended on the way.** The server refused the graded pictures to the page, because their address was not in the list of pictures a page may load without the header; the offline tests send the header and did not see it, the browser scenario did. *Panel loaded from asset …*, a message of today's *Make*, came up in the new version. A look would have taken a kind of picture no model can be shown.
+In the rig's script `check` read 2f's own state after importing its helper; it only reads, nothing was written there.
+
+**Tests.** The first complete run found three things, each with its cause noted: two server tests keep a list of all addresses, and the look's new ones were missing; and the scenario *a click finds the outline of a thing in an open picture* clicked 15 px beside its place.
+A lower option bar moves the canvas up, and the editor puts the picture back in the next drawn frame; the scenario had read the position between the two. It waits for that frame now, and so does the second scenario that read it the same way; both ran four side by side, twice.
+The recording also shows the picture area black for one frame at such a change, older than 2g; written into `05-open`, not mended.
+The second complete run, alone on the machine: **server 1399, unit 1246 (4 skipped), browser 186 of 186**. Lint, build, CSP, audits, versions and the API contract clean.
+
+Written for the author in this round: where the deliveries of waves 1 and 2 are written down ([06 §4](../proto05/06-how-to-build-it.md), [11 §3](../proto05/11-the-cast.md)).
+
+Next: wave 3, the clay, on the author's word; the author's own six keyframes beside it.

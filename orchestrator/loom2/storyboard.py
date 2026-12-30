@@ -66,6 +66,9 @@ class Keyframe(BaseModel):
     picture: str                                   # the asset shown
     framing: Framing = Field(default_factory=Framing)
     cast: dict[str, str] = Field(default_factory=dict)   # D295: a member of the cast → the version asked for here (only where it was said)
+    look: str | None = Field(None, max_length=80)  # D295 (2g): the look it has instead of the board's (a style's id), or "none"
+    graded: list[str] = Field(default_factory=list)     # D295 (2g): pictures of it with the grade in them already: the board lays none over these
+    passed: list[str] = Field(default_factory=list)     # pictures made again in its look that are no longer offered beside it (they stay sketches)
     sketches: list[str] = Field(default_factory=list)   # other pictures made for it, newest first (what it showed before among them)
     off_at: str | None = None                      # taken off the board (its words stay)
     revision: int = 0
@@ -98,7 +101,7 @@ class Board(BaseModel):
     updated_at: str = Field(default_factory=utc_now)
 
 
-KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches", "cast"}
+KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches", "cast", "look", "graded", "passed"}
 SKETCHES_KEPT = 200
 
 
@@ -320,6 +323,7 @@ class BoardPrint(BaseModel):
     show_lines: bool = True
     show_seconds: bool = True
     show_notes: bool = False
+    grade: bool = True                             # with the look's grade over the pictures (D295, 2g)
     chapters_on_new_pages: bool = False
 
 
@@ -359,7 +363,7 @@ def _seconds(s: float) -> str:
     return f"{s:g} s"
 
 
-def print_pages(title: str, board: Board, keyframes: list[Keyframe], picture: Callable[[str], Image.Image | None], aspect: float, how: BoardPrint) -> list[Image.Image]:
+def print_pages(title: str, board: Board, keyframes: list[Keyframe], picture: Callable[[Keyframe], Image.Image | None], aspect: float, how: BoardPrint) -> list[Image.Image]:
     """The board as page pictures: rows of keyframes in the order of the story, each with its number and the words asked for. A row that
     does not fit goes to the next page; words longer than a page are cut there, and end in …"""
     mm = how.dpi / 25.4
@@ -420,7 +424,7 @@ def print_pages(title: str, board: Board, keyframes: list[Keyframe], picture: Ca
         fits = max(0, (bottom - y - pic_h - step) // step)
         for j, ((n, k), w) in enumerate(zip(row, words)):
             x = margin + j * (col + gap)
-            img = picture(k.picture)
+            img = picture(k)
             box = Image.new("RGB", (col, pic_h), "#e8e8e8")
             if img is not None:
                 if how.whole_picture:

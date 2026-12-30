@@ -3299,6 +3299,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/looks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Looks Get
+         * @description Every look, which one is the board's, and what each keyframe's picture was made with.
+         */
+        get: operations["looks_get_looks_get"];
+        put?: never;
+        /**
+         * Look New
+         * @description A new look, empty or a copy of another. The first one is the board's.
+         */
+        post: operations["look_new_looks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/looks/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Look Board
+         * @description Which look is the board's, or none.
+         */
+        put: operations["look_board_looks_board_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/looks/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Redo Run
+         * @description The picked keyframes made again, one job for each new picture. Nothing replaces a keyframe by itself.
+         */
+        post: operations["look_redo_run_looks_redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/looks/redo/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Redo Plan
+         * @description What making them again would do: for each keyframe its look, what of it goes, all the model is told, and how long one takes.
+         */
+        post: operations["look_redo_plan_looks_redo_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/looks/{sid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Look Delete
+         * @description The look goes; its pictures, its LoRA files and the pictures made with it stay. Keyframes that had it have the board's again.
+         */
+        delete: operations["look_delete_looks__sid__delete"];
+        options?: never;
+        head?: never;
+        /** Look Patch */
+        patch: operations["look_patch_looks__sid__patch"];
+        trace?: never;
+    };
+    "/looks/{sid}/graded/{aid}/{size}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look Graded
+         * @description A picture with this look's grade over it: at a thumbnail's size, or 0 for the whole picture. `v` is the grade's own key, so a changed
+         *     grade has another address and the browser may keep what it has. Drawn from the whole picture and sent without loss: over a thumbnail the
+         *     grade would show the thumbnail's own blocks (2 to 3 of 255 off, measured; 0.4 this way).
+         */
+        get: operations["look_graded_looks__sid__graded__aid___size__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/loras": {
         parameters: {
             query?: never;
@@ -8215,6 +8342,11 @@ export interface components {
             /** Updated At */
             updated_at: string;
         };
+        /** BoardLook */
+        BoardLook: {
+            /** Look */
+            look: string | null;
+        };
         /**
          * BoardPicture
          * @description What a keyframe's picture is, without asking for the asset: its size, whether it is in the trash or gone.
@@ -12974,6 +13106,56 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * GradeStep
+         * @description One adjustment of a look's grade: the picture editor's own, with its own settings.
+         */
+        "GradeStep-Input": {
+            /**
+             * On
+             * @default true
+             */
+            on?: boolean;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity?: number;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "levels" | "curves" | "hue_saturation" | "color_balance" | "brightness_contrast" | "exposure" | "black_white" | "invert";
+        };
+        /**
+         * GradeStep
+         * @description One adjustment of a look's grade: the picture editor's own, with its own settings.
+         */
+        "GradeStep-Output": {
+            /**
+             * On
+             * @default true
+             */
+            on: boolean;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "levels" | "curves" | "hue_saturation" | "color_balance" | "brightness_contrast" | "exposure" | "black_white" | "invert";
+        };
         /** Graph */
         "Graph-Input": {
             /** Copied From */
@@ -15680,6 +15862,8 @@ export interface components {
             /** Created At */
             created_at: string;
             framing: components["schemas"]["Framing"];
+            /** Graded */
+            graded: string[];
             /**
              * Happens
              * @default
@@ -15689,6 +15873,8 @@ export interface components {
             id: string;
             /** Lines */
             lines: components["schemas"]["Line"][];
+            /** Look */
+            look: string | null;
             /**
              * Notes
              * @default
@@ -15696,6 +15882,8 @@ export interface components {
             notes: string;
             /** Off At */
             off_at: string | null;
+            /** Passed */
+            passed: string[];
             /** Picture */
             picture: string;
             /**
@@ -15741,6 +15929,29 @@ export interface components {
         KeyframeList: {
             /** Items */
             items: components["schemas"]["Keyframe"][];
+        };
+        /**
+         * KeyframeLook
+         * @description A keyframe's look and what its picture was made with.
+         */
+        KeyframeLook: {
+            /** Asked */
+            asked: string | null;
+            /** Keyframe */
+            keyframe: string;
+            /** Look */
+            look: string | null;
+            /**
+             * Made
+             * @enum {string}
+             */
+            made: "this" | "older" | "other" | "without";
+            /** Made Name */
+            made_name: string | null;
+            /** Picture */
+            picture: string;
+            /** Redone */
+            redone: components["schemas"]["LookRedone"][];
         };
         /** KeyframePatch */
         KeyframePatch: {
@@ -16317,6 +16528,335 @@ export interface components {
             group_id: string;
             /** Path */
             path: components["schemas"]["PathStep"][];
+        };
+        /**
+         * LookLora
+         * @description A LoRA file of the look that stayed behind, and why.
+         */
+        LookLora: {
+            /** Model Id */
+            model_id: string;
+            /** Why */
+            why: string;
+        };
+        /** LookLoraOut */
+        LookLoraOut: {
+            /** Model Id */
+            model_id: string;
+            /** Why */
+            why: string;
+        };
+        /**
+         * LookOut
+         * @description D295 (2g): what of the look goes into the picture beside its words, and what stays behind.
+         */
+        LookOut: {
+            /**
+             * Given
+             * @default []
+             */
+            given?: string[];
+            /**
+             * Loras
+             * @default []
+             */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Loras Out
+             * @default []
+             */
+            loras_out?: components["schemas"]["LookLoraOut"][];
+            /** Name */
+            name: string;
+            /**
+             * No Room
+             * @default []
+             */
+            no_room?: string[];
+            /**
+             * Pictures
+             * @default []
+             */
+            pictures?: string[];
+            /** Told */
+            told: string;
+            /** Why */
+            why?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * LookPatch
+         * @description One change to one look; what is not sent stays.
+         */
+        LookPatch: {
+            /** Grade */
+            grade?: components["schemas"]["GradeStep-Input"][] | null;
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][] | null;
+            /** Name */
+            name?: string | null;
+            /** Pictures */
+            pictures?: string[] | null;
+            /**
+             * Propose Sentence
+             * @default false
+             */
+            propose_sentence?: boolean;
+            /** Sentence */
+            sentence?: string | null;
+            /** Shown */
+            shown?: boolean | null;
+            /** Words */
+            words?: string | null;
+        };
+        /** LookPicture */
+        LookPicture: {
+            /** Asset Id */
+            asset_id: string;
+            /** H */
+            h: number | null;
+            /**
+             * State
+             * @default here
+             * @enum {string}
+             */
+            state: "here" | "trashed" | "gone";
+            /** W */
+            w: number | null;
+        };
+        /**
+         * LookRedo
+         * @description What a keyframe is made again with: the form's fields. The making's own (their labels and help) are the t2i recipe's.
+         */
+        LookRedo: {
+            /** Base Shift */
+            base_shift?: number | null;
+            /** Cfg */
+            cfg?: number | null;
+            /**
+             * Count
+             * @description New pictures for each keyframe, each with its own seed.
+             * @default 1
+             */
+            count?: number;
+            /** Guidance */
+            guidance?: number | null;
+            /**
+             * Loras
+             * @description In the slots before the look's own.
+             */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Max Pixels
+             * @description The new picture has the size of the old one, down to this many megapixels. At the same size the outlines of who is in it are kept.
+             * @default 1048576
+             */
+            max_pixels?: number;
+            /** Max Shift */
+            max_shift?: number | null;
+            /**
+             * Model Id
+             * @description The model that makes the new picture; it has to take pictures beside the words. None picked: the making bar's default.
+             */
+            model_id?: string | null;
+            /**
+             * Negative
+             * @default
+             */
+            negative?: string;
+            /**
+             * Ref Max Px
+             * @description The keyframe's picture and the look's are shown to the model no larger than this. Larger keeps more of the keyframe and takes longer.
+             * @default 1024
+             */
+            ref_max_px?: number;
+            /** Sampler */
+            sampler?: string | null;
+            /** Scheduler */
+            scheduler?: string | null;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings make the same.
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Sentence
+             * @description What the model is told about the keyframe's picture, which is image 1. {words}: the words that picture was made with. The look's own words and its sentence follow.
+             * @default Make image 1 again as one finished picture: the same people, the same things, the same place, the same poses and exactly the same framing.
+             */
+            sentence?: string;
+            /** Steps */
+            steps?: number | null;
+            /** Te Device */
+            te_device?: string | null;
+            /** Te Id */
+            te_id?: string | null;
+            /**
+             * Tile Size
+             * @default 512
+             */
+            tile_size?: number;
+            /**
+             * Tiled Vae
+             * @default false
+             */
+            tiled_vae?: boolean;
+            /**
+             * Turbo
+             * @default false
+             */
+            turbo?: boolean;
+            /**
+             * Turbo Strength
+             * @default 1
+             */
+            turbo_strength?: number;
+            /** Weight Dtype */
+            weight_dtype?: string | null;
+            /**
+             * Without
+             * @description Parts of the look the new pictures go without.
+             */
+            without?: ("words" | "pictures" | "loras")[];
+        };
+        /**
+         * LookRedoBody
+         * @description Keyframes made again in their look, or all in `look`.
+         */
+        LookRedoBody: {
+            /** Group Id */
+            group_id?: string | null;
+            /** Keyframes */
+            keyframes: string[];
+            /** Look */
+            look?: string | null;
+            settings?: components["schemas"]["LookRedo"];
+        };
+        /** LookRedoOne */
+        LookRedoOne: {
+            /**
+             * H
+             * @default 0
+             */
+            h: number;
+            /** Keyframe */
+            keyframe: string;
+            /** Look */
+            look: string | null;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
+            /** Loras Out */
+            loras_out: components["schemas"]["LookLora"][];
+            /** No Room */
+            no_room: string[];
+            /** Picture */
+            picture: string;
+            /** Pictures */
+            pictures: string[];
+            /**
+             * Told
+             * @default
+             */
+            told: string;
+            /**
+             * W
+             * @default 0
+             */
+            w: number;
+            /** Why */
+            why: string | null;
+        };
+        /**
+         * LookRedoPlan
+         * @description What a run would do, before it is started: the same as it will.
+         */
+        LookRedoPlan: {
+            estimate: components["schemas"]["Estimate"] | null;
+            /** Items */
+            items: components["schemas"]["LookRedoOne"][];
+            /** Max Refs */
+            max_refs: number;
+            /** Model Id */
+            model_id: string;
+        };
+        /** LookRedoStarted */
+        LookRedoStarted: {
+            /** Jobs */
+            jobs: components["schemas"]["JobRecord"][];
+            /** Left Out */
+            left_out: components["schemas"]["LookRedoOne"][];
+        };
+        /**
+         * LookRedone
+         * @description A new picture of a keyframe, and the look it was made again in.
+         */
+        LookRedone: {
+            /** Look */
+            look: string | null;
+            /** Picture */
+            picture: string;
+        };
+        /**
+         * LookUsed
+         * @description D295 (2g): what of a look went into a picture beside its words (`style_text`), stamped by look.py when the recipe is resolved.
+         */
+        LookUsed: {
+            /** Given */
+            given?: string[];
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][];
+            /** Loras Out */
+            loras_out?: components["schemas"]["LookLora"][];
+            /** Name */
+            name: string;
+            /** No Room */
+            no_room?: string[];
+            /** Pictures */
+            pictures?: string[];
+            /**
+             * Sentence
+             * @default Give the picture the light, the colours and the texture of {pictures}; take nothing else from there.
+             */
+            sentence?: string;
+            /**
+             * Why
+             * @default null
+             */
+            why?: string | null;
+        };
+        /** LookView */
+        LookView: {
+            /** Grade */
+            grade: components["schemas"]["GradeStep-Output"][];
+            /** Grade Key */
+            grade_key: string;
+            /** Id */
+            id: string;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
+            /** Name */
+            name: string;
+            /** Own Sentence */
+            own_sentence: boolean;
+            /** Pictures */
+            pictures: components["schemas"]["LookPicture"][];
+            /** Sentence */
+            sentence: string;
+            /** Shown */
+            shown: boolean;
+            /** Words */
+            words: string;
+        };
+        /** LooksView */
+        LooksView: {
+            /** Board */
+            board: string | null;
+            /** Keyframes */
+            keyframes: components["schemas"]["KeyframeLook"][];
+            /** Looks */
+            looks: components["schemas"]["LookView"][];
         };
         /** LoraChanged */
         LoraChanged: {
@@ -17401,6 +17941,13 @@ export interface components {
              * @enum {string}
              */
             tier?: "draft" | "hd";
+        };
+        /** NewLook */
+        NewLook: {
+            /** Copy Of */
+            copy_of?: string | null;
+            /** Name */
+            name: string;
         };
         /** NewMember */
         NewMember: {
@@ -19339,6 +19886,11 @@ export interface components {
              * @default 6
              */
             gap_mm?: number;
+            /**
+             * Grade
+             * @default true
+             */
+            grade?: boolean;
             /** Ids */
             ids?: string[] | null;
             /**
@@ -24118,7 +24670,8 @@ export interface components {
         };
         /**
          * StoryStyle
-         * @description One style of the world: the fragment a generation appends (17 §3a); `group_id` is a reference album (a later slice).
+         * @description One style of the world: the fragment a generation appends (17 §3a). D295 (2g): a whole look (look.py) — with pictures, LoRA files and a
+         *     grade beside its words; the one with the star is the board's.
          */
         StoryStyle: {
             /**
@@ -24126,12 +24679,25 @@ export interface components {
              * @default
              */
             fragment: string;
+            /** Grade */
+            grade: components["schemas"]["GradeStep-Output"][];
             /** Group Id */
             group_id: string | null;
             /** Id */
             id: string;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
             /** Name */
             name: string;
+            /** Pictures */
+            pictures: string[];
+            /** Sentence */
+            sentence: string | null;
+            /**
+             * Shown
+             * @default false
+             */
+            shown: boolean;
         };
         /**
          * StoryVariable
@@ -24709,6 +25275,8 @@ export interface components {
              * @constant
              */
             kind?: "t2i";
+            /** @default null */
+            look?: components["schemas"]["LookUsed"] | null;
             /** Loras */
             loras?: components["schemas"]["LoraRef"][];
             /**
@@ -24795,6 +25363,11 @@ export interface components {
              */
             style_text?: string | null;
             /**
+             * Style Without
+             * @description Parts of the look this picture goes without: its words, its pictures or its LoRA files.
+             */
+            style_without?: ("words" | "pictures" | "loras")[];
+            /**
              * Te Device
              * @default null
              */
@@ -24876,6 +25449,7 @@ export interface components {
             guidance: number | null;
             /** Height */
             height: number;
+            look?: components["schemas"]["LookOut"] | null;
             /**
              * Loras
              * @default []
@@ -32864,6 +33438,259 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lineage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    looks_get_looks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooksView"];
+                };
+            };
+        };
+    };
+    look_new_looks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooksView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_board_looks_board_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardLook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooksView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_redo_run_looks_redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookRedoBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookRedoStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_redo_plan_looks_redo_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookRedoBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookRedoPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_delete_looks__sid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooksView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_patch_looks__sid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooksView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_graded_looks__sid__graded__aid___size__get: {
+        parameters: {
+            query?: {
+                v?: string;
+            };
+            header?: never;
+            path: {
+                sid: string;
+                aid: string;
+                size: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

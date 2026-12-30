@@ -35,7 +35,7 @@ from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import count, ideas, panorama, redo, sides, place_sets, place_things, surface_paint
+from .. import count, ideas, look_redo, panorama, redo, sides, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -137,6 +137,8 @@ class AssetFinisher:
             await asyncio.to_thread(ideas.made_for_landed, q, job, [a.id for a in assets])
         if assets and job.origin and isinstance(kid := (job.origin.payload or {}).get("keyframe_id"), str):   # D288: made for a keyframe → its sketches
             await asyncio.to_thread(_keyframe_sketches, q, job, kid, [a.id for a in assets])
+            if job.origin.surface == look_redo.SURFACE:                                      # D295 (2g): made again in its look: who is in it goes along
+                await asyncio.to_thread(look_redo.landed, q, job, assets)
         if assets and isinstance(recipe, T2I) and (nxt := count.follow(q, job, recipe)) is not None:   # D295 (2f): the people in them counted
             try:
                 q.submit(nxt["recipe"], origin=nxt["origin"])

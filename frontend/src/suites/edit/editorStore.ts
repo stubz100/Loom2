@@ -213,6 +213,8 @@ export interface EditorState {
   setActive: (id: string | null, mask?: boolean) => void
   updateNode: (id: string, patch: Partial<Node>, label?: string, coalesce?: string) => void
   addLayer: (kind?: NodeKind, extra?: Partial<Node>) => Node | null
+  /** D295 (2g): adjustments on top of everything, the first one lowest, as one undo step; their ids begin with `prefix`. How many there are. */
+  addOnTop: (steps: { type: string; name: string; params: Record<string, unknown>; opacity: number }[], label: string, prefix: string) => number
   deleteNode: (id: string) => void
   duplicateNode: (id: string) => void
   moveNode: (id: string, dir: 'up' | 'down') => void
@@ -467,7 +469,7 @@ function unmixWhite(d: Uint8ClampedArray): void {
 let osClipboardSize = -1
 
 /** proto05 (D288): told after Save made (or kept) a version of the open picture — the keyframe it belongs to shows it. */
-export const versionSaved = new Set<(assetId: string) => void>()
+export const versionSaved = new Set<(assetId: string, layers: Node[]) => void>()
 export const useEditor = create<EditorState>()(
   persist(
     (set, get) => {
@@ -1128,7 +1130,7 @@ export const useEditor = create<EditorState>()(
             const r = await unwrap(http.POST('/documents/{doc_id}/flatten', { params: { path: { doc_id: doc.id } }, body: { to_catalogue: true, reuse_unchanged: true } }))
             if (!('asset' in r)) return null
             const id = r.asset.id
-            for (const fn of versionSaved) fn(id)
+            for (const fn of versionSaved) fn(id, doc.layers)
             if (o.forShot) {
               const f = o.forShot
               await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/take', { params: { path: { sid: f.shot_id, vid: f.version } }, body: { kind: 'image', id, use: true } }))
@@ -1420,6 +1422,15 @@ export const useEditor = create<EditorState>()(
           if (kind === 'raster') { const lp = new LayerPixels(doc.w, doc.h); lp.dirty = true; get().pixels.set(node.id, lp) }
           commit(next, before, `add ${node.name}`, node.id, { activeId: node.id, editingMask: false })
           return node
+        },
+        addOnTop: (steps, label, prefix) => {
+          const doc = get().doc
+          if (!doc || !steps.length || transformOpen()) return 0
+          const before = clone(doc), next = clone(doc)
+          const nodes = steps.map((s): Node => ({ kind: 'adjustment', id: `${prefix}${newId('lyr')}`, name: s.name, type: s.type, params: clone(s.params), opacity: s.opacity, blend: 'normal', visible: true, locked: false, clip: false, mask: null }))
+          next.layers.unshift(...nodes.reverse())
+          commit(next, before, label, next.layers[0].id, { activeId: next.layers[0].id, editingMask: false })
+          return nodes.length
         },
         deleteNode: (id) => {
           const doc = get().doc

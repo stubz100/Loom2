@@ -568,7 +568,7 @@ export const useStory = create<StoryState>()((set, get) => {
       const w = get().world ?? EMPTY
       const id = uid('sty')
       const n = name?.trim() || `Style ${w.styles.length + 1}`
-      edit({ styles: [...w.styles, { id, name: n, fragment: '', group_id: null }], default_style: w.default_style ?? (w.styles.length ? w.default_style : id) })
+      edit({ styles: [...w.styles, { id, name: n, fragment: '', group_id: null } as (typeof w.styles)[number]], default_style: w.default_style ?? (w.styles.length ? w.default_style : id) })
       set({ selected: { kind: 'style', id }, section: 'styles' })
       return id
     },
@@ -1437,8 +1437,12 @@ export async function makeShotAndOpen(name: string, src: { stage_id?: string; ca
 
 export const sy = () => useStory.getState()
 
+/** D295 (2g): in the new version the look is read from its own list, and an open keyframe may have another than the board. */
+export const styleSource: { of: ((choice: string | null | undefined) => string | null) | null } = { of: null }
+
 /** D85: the style Generate carries — the panel's own choice, or the world's default when it has none; null = no style. */
 export function styleFor(choice: string | null | undefined): string | null {
+  if (styleSource.of) return styleSource.of(choice)
   if (choice !== undefined) return choice
   return useStory.getState().world?.default_style ?? null
 }

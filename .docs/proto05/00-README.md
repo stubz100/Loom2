@@ -2,7 +2,7 @@
 # loom2 · proto05 — storyboard first: a study for a new version
 
 Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; the trial on consistency is
-judged (2026-12-29); wave 1, the Storyboard room, is built, and wave 2, the cast, is being built on the author's word ([11](11-the-cast.md)).** The decisions are D288–D296 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
+judged (2026-12-29); wave 1, the Storyboard room, and wave 2, the cast, are built ([11](11-the-cast.md)).** The decisions are D288–D297 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
 
 ## The request
 

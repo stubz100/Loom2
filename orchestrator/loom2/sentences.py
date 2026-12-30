@@ -38,6 +38,12 @@ def with_looks(text: str, looks: dict[str, str], names: list[str]) -> str:
     return out
 
 
+def images(first: int, n: int) -> str:
+    """'image 2' · 'images 2 and 3' · 'images 2, 3 and 4'."""
+    no = [str(first + i) for i in range(n)]
+    return "" if not no else f"image {no[0]}" if n == 1 else f"images {', '.join(no[:-1])} and {no[-1]}"
+
+
 def filled(sentence: str, say: dict[str, str], may_be_empty: tuple[str, ...]) -> str:
     """`say`: a place → its words. One of `may_be_empty` that has nothing to say is left out, the sentence it stands in with it."""
     empty = [k for k in may_be_empty if not say[k]]

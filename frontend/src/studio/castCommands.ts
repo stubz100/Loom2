@@ -11,7 +11,7 @@ import { show, useStudio } from './studioStore'
 const st = () => useStudio.getState()
 const project = () => !!useSession.getState().project?.open
 const here = () => project() && st().room === 'storyboard' && st().view === 'cast' && !!shown()
-const noOne = () => (!project() ? 'open a project first' : st().view !== 'cast' ? 'open the Cast first' : 'nobody is in the cast yet')
+const noOne = () => (!project() ? 'open a project first' : st().view !== 'cast' ? 'open the Cast first' : useCast.getState().onLook ? 'pick somebody in the list first' : 'nobody is in the cast yet')
 const open = () => here() && !shown()!.v.final
 const notOpen = () => (here() ? 'the look of this version is fixed — make a new version' : noOne())
 const basis = () => here() && !!useCast.getState().pick

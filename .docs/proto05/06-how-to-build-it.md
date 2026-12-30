@@ -105,7 +105,8 @@ that they are not built and lead to today's places. It is used on the same proje
 T2 has run and is judged ([10](10-the-trial.md)).
 
 **On 2026-12-29 the author asked for wave 2**, so it does not wait for their six keyframes. The masks of the picture editor were made easier to work with first (D294).
-It is built in seven steps; the first five, the records, the Cast view, picking a thing in a picture, names in the words and *Redo in the picked keyframes*, are done ([11](11-the-cast.md)).
+It was built in seven steps, 2a to 2g, all done on 2026-12-30 ([11](11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture, and the look.
+What the wave is done *with* is still the author's: a coat changed, and six keyframes that agree.
 
 **The author's own six keyframes still matter most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes, whichever wave is being built then.

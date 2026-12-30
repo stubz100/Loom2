@@ -27,12 +27,13 @@ from .engine.supervisor import EngineSupervisor
 from .events import EventHub
 from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
 from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Render, Segment, StageShot, TTS, TrainLora, inpaint_model_id, parse_recipe, stage_spec, warm_group
+from . import look
 from .clay_picture import with_clay, without_clay
 from .documents import DocumentStore
 from .groups import GroupStore
 from .loras import LoraRegistry, check_recipe_loras, publish
 from .mentions import resolve_figures, resolve_mentions
-from .story import StoryStore, resolve_style
+from .story import StoryStore, style_of
 from . import count, native
 from .origin import JobOrigin
 from .roster import ROSTER_BY_ID, Roster
@@ -373,15 +374,15 @@ class JobQueue:
             return resolve_mentions(recipe, self.groups, self.catalogue, room, StoryStore(self.ws), self.roster)
         if not isinstance(recipe, T2I):
             return recipe
-        recipe = without_clay(recipe)
+        recipe = look.without_look(without_clay(recipe))
+        spec = registry.get(recipe.model_id)
+        style = style_of(recipe, StoryStore(self.ws) if self.ws else None)
         if recipe.mentions:
-            spec = registry.get(recipe.model_id)
             room = (spec.inputs.refs_max if spec else 0) - (1 if recipe.clay is not None and recipe.clay.way == "guide" else 0)   # D295 (2f): the clay takes a place
+            room -= look.takes(recipe, style, spec, self.catalogue)                              # 2g: the look's pictures keep theirs
             recipe = resolve_mentions(recipe, self.groups, self.catalogue, max(0, room), StoryStore(self.ws), self.roster)   # LT3: the version's LoRA rides along
         recipe = with_clay(recipe)
-        if recipe.style_id:
-            recipe = resolve_style(recipe, StoryStore(self.ws))
-        return recipe
+        return look.resolve(recipe, style, spec, self.catalogue, self.roster, self.app.settings.variant) if style is not None else recipe
 
     # ---- API --------------------------------------------------------------------------------------
     def check(self, recipe_data: dict) -> None:

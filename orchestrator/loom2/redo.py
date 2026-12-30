@@ -22,7 +22,7 @@ from .mentions import shown
 from .origin import JobOrigin
 from .params import p
 from .recipes import LoraRef, Mention, RefImage
-from .sentences import filled
+from .sentences import filled, images
 
 REDO_SURFACE = "cast-redo"                       # origin.surface of a keyframe's redo; ref = the keyframe, payload: whom, from what, in which picture
 FIND_SURFACE = "cast-find"                       # … of a look for somebody's outline; ref = the picture
@@ -68,12 +68,6 @@ class CastFind(BaseModel):
 
 
 # ---- what the model is told -------------------------------------------------------------------------------------------------------------------
-
-def images(first: int, n: int) -> str:
-    """'image 2' · 'images 2 and 3' · 'images 2, 3 and 4'."""
-    no = [str(first + i) for i in range(n)]
-    return "" if not no else f"image {no[0]}" if n == 1 else f"images {', '.join(no[:-1])} and {no[-1]}"
-
 
 def told(sentence: str, name: str, looks: str, pictures: int, before: int = 1) -> str:
     """The sentence as it is sent. `before`: how many images come before the basis (the picture itself). What has nothing to say is left out,

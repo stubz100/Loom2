@@ -35,10 +35,12 @@ interface CastState {
   tiles: string[]                                          // keyframes picked in Side by side, the last one the main one
   pick: string | null                                      // a basis picture picked (never together with tiles)
   offer: 'sketches' | 'board' | null                       // the row of pictures to add from, open or not
+  onLook: string | null                                    // a look on the screen instead of somebody (looks.ts); tiles and pick are then its own
   open: PictureCast | null                                 // who is in the open picture, when no keyframe shows it
   look: (picture: string | null) => Promise<void>
   load: () => Promise<void>
   show: (member: string | null, version?: string | null) => void
+  showLook: (id: string) => void
   pickTile: (id: string | null, how?: 'one' | 'toggle' | 'range') => void
   pickBasis: (id: string | null) => void
   /** Words: seen at once, sent after a moment (`now`: at once). */
@@ -100,7 +102,7 @@ export const useCast = create<CastState>()((set, get) => {
     const now = v.members.find((x) => x.id === m), version = m === s.member && now?.versions.some((x) => x.id === s.version) ? s.version : null
     const on = new Set(v.keyframes.filter((k) => k.who.some((w) => w.member === m)).map((k) => k.keyframe))
     const basis = now?.versions.find((x) => x.id === (version ?? now.current))?.basis ?? []
-    return { view: withWords(v, sending, waiting), error: null, member: m, version, tiles: s.tiles.filter((k) => on.has(k)), pick: basis.some((b) => b.asset_id === s.pick) ? s.pick : null }
+    return { view: withWords(v, sending, waiting), error: null, member: m, version, ...(s.onLook ? {} : { tiles: s.tiles.filter((k) => on.has(k)), pick: basis.some((b) => b.asset_id === s.pick) ? s.pick : null }) }
   })
   /** Do it, then read the cast again; false when it was refused (and said why). */
   const change = async (what: string, fn: () => Promise<unknown>): Promise<boolean> => {
@@ -116,20 +118,21 @@ export const useCast = create<CastState>()((set, get) => {
     if (looksAt === id) set({ open: v })
   }
   return {
-    view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, open: null,
+    view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, onLook: null, open: null,
     look: async (picture) => { if (picture !== looksAt) set({ open: null }); looksAt = picture; await openAgain() },
     load: async () => {
       const n = ++asked
       try { const v = await inLine(() => unwrap(http.GET('/cast'))); if (n === asked) take(v) } catch (e) { if (n === asked) set({ error: (e as ApiError).detail ?? String(e) }) }
       await openAgain()
     },
-    show: (member, version = null) => set({ member, version, tiles: [], pick: null, offer: null }),
+    show: (member, version = null) => set({ member, version, tiles: [], pick: null, offer: null, onLook: null }),
+    showLook: (id) => set({ onLook: id, tiles: [], pick: null, offer: null }),
     pickTile: (id, how = 'one') => {
       if (!id) { set({ tiles: [] }); return }
       const { tiles } = get(), last = tiles.at(-1)
       if (how === 'toggle') set({ tiles: tiles.includes(id) ? tiles.filter((x) => x !== id) : [...tiles, id], pick: null })
       else if (how === 'range' && last) {
-        const o = whereIs(get().member).map((p) => p.keyframe), [a, b] = [o.indexOf(last), o.indexOf(id)].sort((x, y) => x - y)
+        const o = tilesHere(), [a, b] = [o.indexOf(last), o.indexOf(id)].sort((x, y) => x - y)
         set({ tiles: [...o.slice(Math.max(0, a), b + 1).filter((x) => x !== id), id], pick: null })
       } else set({ tiles: [id], pick: null })
     },
@@ -197,17 +200,19 @@ export const useCast = create<CastState>()((set, get) => {
 export const memberOf = (id: string | null | undefined): Member | null => (id ? useCast.getState().view?.members.find((m) => m.id === id) ?? null : null)
 export const versionOf = (m: Member | null | undefined, vid?: string | null): MemberVersion | null => m?.versions.find((v) => v.id === (vid ?? m.current)) ?? null
 /** The member and version on the screen. */
-export const shown = (): { m: Member; v: MemberVersion } | null => { const s = useCast.getState(), m = memberOf(s.member), v = versionOf(m, s.version); return m && v ? { m, v } : null }
+export const shown = (): { m: Member; v: MemberVersion } | null => { const s = useCast.getState(), m = s.onLook ? null : memberOf(s.member), v = versionOf(m, s.version); return m && v ? { m, v } : null }
 /** The keyframes a member is in, in the order of the board. */
 export function whereIs(member: string | null, view: CastView | null = useCast.getState().view): Place[] {
   return (view?.keyframes ?? []).flatMap((k) => k.who.filter((w) => w.member === member).map((who) => ({ keyframe: k.keyframe, picture: k.picture, revision: k.revision, who, asked: k.asked[who.member] ?? null, redone: k.redone[who.member] ?? [] })))
 }
+/** The keyframes side by side on the screen: those they are in, or every one on a look's page. */
+export const tilesHere = (): string[] => { const s = useCast.getState(); return (s.onLook ? s.view?.keyframes.map((k) => k.keyframe) : whereIs(s.member).map((p) => p.keyframe)) ?? [] }
 /** Who is in a picture: as the keyframe has it that shows it, else as the picture itself says. */
 export function whoIn(picture: string | null, keyframe: string | null = null): Who[] {
   const s = useCast.getState(), k = keyframe ? s.view?.keyframes.find((x) => x.keyframe === keyframe && x.picture === picture) : null
   return k?.who ?? (picture && s.open?.picture === picture ? s.open.who : [])
 }
-export const pickedPlaces = (): Place[] => { const s = useCast.getState(); return whereIs(s.member).filter((p) => s.tiles.includes(p.keyframe)) }
+export const pickedPlaces = (): Place[] => { const s = useCast.getState(); return s.onLook ? [] : whereIs(s.member).filter((p) => s.tiles.includes(p.keyframe)) }
 
 /** Why a picture shows an older one of them, in words. */
 const WHY: Record<Who['older'][number], string> = { version: 'the keyframe asks for another version', basis: 'a basis picture it was made from is no longer used', words: 'the words about them have changed since' }

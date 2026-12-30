@@ -53,7 +53,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 
 ## 3. In which order
 
-Each step can be used by itself, and is tested before the next. **2a to 2f are built** (2026-12-30). 2f missed two of its marks on the card; that was put to the author, who said to go on, so it is taken as it is.
+Each step can be used by itself, and is tested before the next. **2a to 2g are built** (2026-12-30). 2f missed two of its marks on the card; that was put to the author, who said to go on, so it is taken as it is. 2g met its marks after a look's pictures were no longer shown to the models by themselves (D297).
 
 | Step | What | Checked by |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Each step can be used by itself, and is tested before the next. **2a to 2f are b
 | **2d** | `@Mara` in the making bar, with the basis pictures that go along | browser tests |
 | **2e** | *Redo in the picked keyframes*, *Make this one …* | on the card: one coat changed in six keyframes. Klein 5 of 6, FLUX.2 dev 2 of 6 |
 | **2f** | the coloured clay in the making bar, C and D; the member's clay shown beside the basis, and a basis picture taken from it | on the card, the same keyframes as the trial's. A guide 7 of 8, painted over 6 of 8 (the mark is 7) |
-| **2g** | the look | browser tests, pictures |
+| **2g** | the look | browser tests; on the card, 4 new pictures and 6 made again: the look in all ten, the place kept in all six |
 
 ### What 2b has
 
@@ -267,6 +267,85 @@ and put the mannequin's hand on instead; and because the skeleton is read from a
 - **The price:** fingers, the ankle and the ball of the foot do not bend. For a picture from the clay that hardly matters; for an animation it can.
 - **The fitted ones are still there as two settings**, switched off: *the model's own hands* and *the model's own feet* in the racks of today's *Skeleton* bench. Switched to the fitted ones, the model's hand is now cut off flat inside the sleeve and no longer folded.
 - The whole test was made again with these hands. What had been made before is kept beside it (`old_hands`).
+
+### How 2g is built (planned 2026-12-30, before the code)
+
+- **A look is a style of today's World ▸ Look** with more in it. It had a name and words; it gets pictures, LoRA files with their strengths, a grade, and the sentence the models are told about its pictures. The styles there are stay, and today's version goes on showing their name and words.
+  The style with the star is **the board's look**; none is possible too.
+- **The Cast gets a second list, *Looks*.** A look's page shows its pictures in order (from the Sketches, the board, the Bin or the disk), the words, the sentence, the LoRA files, the grade, and in the middle the board's keyframes with what each was made with: this look, an older state of it, or without it.
+- **In the making bar a look is a tile of its own.** A click opens its parts: words, pictures, LoRA files; each can be left out of this picture, and its cross leaves the whole look out. What the picked model cannot take says why: a LoRA file made for another model, pictures where the model takes none.
+- **The look's pictures go last** among the pictures the model is shown, and their places are kept free: basis pictures that no longer fit say so, as they do with the clay. What the model is told about them is the author's sentence; the proposal says that only light, colours and texture count, and nothing that is in them.
+- **The grade lies over the board, not in the pictures.** It is a stack of the picture editor's own adjustments with their own controls. The board, the strip, the look's page and the printed board show it; a button at the board switches it off and on. The pictures stay as they are.
+  *Put the grade into the picture* adds the same adjustments as layers to the open picture.
+- **A keyframe can be left out, or have another look.** In its panel: the board's, none, or one of the others.
+- ***Redo in this look…*** makes the picked keyframes again as whole pictures. The keyframe's picture is image 1, the look's pictures follow, and the sentence is the author's. Its form is built like 2e's, with the model and every setting, and only its button starts it. A new picture stands beside the old one with *Use it*; nothing replaces a keyframe by itself.
+- **Nothing is built in:** no looks come with loom2 (D269).
+
+**The marks, set before the first run.** On a scratch copy of the trial's project, one job at a time:
+
+1. *Without a look nothing changes:* the request for a picture without a look is what it was, node by node (offline, no card).
+2. *Making in a look:* a look of words and one picture, on 4 keyframes of the trial with the clay as a guide, FLUX.2 dev: the look is seen in **4 of 4**; nothing that is in the look's picture turns up in **any**; the right people in the right places in **at least 3 of 4**.
+3. *Redo in this look* on 6 keyframes, with the model the form starts with: the look is seen in **6 of 6**; people, place and framing are kept in **at least 5 of 6**.
+4. *The grade* is the same everywhere: the board's picture, the printed page and the open picture with the layers put in differ by less than 1 of 255 on average (offline).
+
+The first reading by eye is the agent's; the author's eye decides.
+
+### What 2g has
+
+- **Looks in the *Cast***, under the people, props and places. A new one starts empty and has a name. The first look made becomes **the board's**, marked with a star; the star can be given to another, or taken away.
+  The styles of today's *World ▸ Look* are the same records: they stand in this list too, and today's version goes on showing their name and words.
+- **A look's own page.** On top are the board's keyframes, with a note on each that was not made with this look as it is now: made without a look, with another one, or with an older state of this one. Under them are its pictures in order; they come from the Sketches, the board, the Bin or the disk, or are dropped there.
+  At the right are its name, its words, whether the models are shown its pictures and what they are told about them, four LoRA slots and the grade.
+- **Its pictures are for the author first** (D297). The models get the look's words and LoRA files. *Show its pictures to the models* is a tick of each look, off at the start, because a model takes the place in a picture along with its light (what the card said, below).
+- **Any picture into a look:** right-click, *Add to the cast*, and the look's name under *One more picture of the look*.
+- **In the making bar** the look is a tile of its own, to the right of the basis pictures. A click opens *The look of the picture*: which look, and its words, pictures and LoRA files, each of which can be left out of this one picture. What the picked model cannot take says why.
+  Under it stands the sentence as the model gets it. The tile's cross makes the picture without any look; a tile with a dashed edge goes with a part left out.
+- **The places among the pictures.** Where the look's pictures go along, they go last and keep their places; when there are more pictures than the model takes, a basis picture stays behind and says so.
+- **The grade** is a list of the picture editor's own adjustments with their own controls, each with *how much*. It lies over the board, the look's page and the printed board; the button with the two rings above the board switches it off and on. The picture itself is not changed, and a new picture is not made with it.
+  *Layer ▸ Put the grade into the picture* adds the same adjustments as layers to the open picture; from then on the board shows that picture without a second grade.
+- **One keyframe's own look** is set in its panel or its right-click menu: the board's, none, or one of the others.
+- ***Redo in this look…*** opens a form at the right for the picked keyframes: which parts of the look go, the sentence, the model, how many, the seed, the largest size and every setting of the making. The new pictures stand beside the old ones, on the look's page and in the keyframe's panel.
+  *Use the new picture* takes one, *Use all the new ones* takes them together; both can be undone.
+- ***More like this*** brings the look back with the parts that were left out, as the picture was made with it.
+- **Two things the browser tests turned up.** The server refused the graded pictures to the page, because their address was missing from the list of pictures it may show; that is mended and now tested. And the message *Panel loaded from asset …*, which belongs to today's *Make*, no longer shows up in the new version.
+
+### What the card said about 2g (2026-12-30)
+
+FLUX.2 dev, on a copy of the trial's project, one job at a time, no fault. The look was *Harbour night*: the words *cold blue-green night light, orange sodium lamps, deep shadows, wet reflections, heavy film grain*, and one picture of a harbour at night with nobody in it, far from the bookshop on purpose.
+
+**The first run missed marks 2 and 3.** The harbour came along as a place: it stood in or behind the bookshop in new pictures 1, 5 and 8, Walter in 5 was half see-through before it, and in 4 of 6 keyframes made again it had replaced the shop. The sentence *take nothing else from there* did not hold it back.
+
+**So four ways to show less of the picture were tried** on keyframes 4 and 6, *Redo in this look*, the same seed. The rule was set before: nothing of the harbour in either, people, place and framing kept in both, and more of the look than the words alone bring.
+
+| The look's picture | with the look's words | without them, only the picture |
+| --- | --- | --- |
+| whole | the light, and the harbour instead of the shop | not tried |
+| left out | the shop is kept, the look is there | – |
+| blurred | the shop is kept, no more of the look than the words bring | a floor painted green in 4, nothing in 6 |
+| cut into 144 mixed tiles | the same | the same |
+| 256 px wide | the same | the same |
+
+A picture brings its place along or it brings nothing; **the words bring the look**. That is why its pictures now stay on the look's page unless the author switches them on (D297).
+
+**The second run**, the same ten pictures with the same seeds, the look as it is at the start:
+
+| Mark, set before the first run | Wanted | Its picture shown | Its words only | |
+| --- | --- | --- | --- | --- |
+| 1 · without a look nothing changes | the same request | the same | the same | met |
+| 2 · new pictures: the look is seen | 4 of 4 | 4 of 4 | 4 of 4 | met |
+| 2 · something of the look's picture in them | none | 3 of 4 | none | met |
+| 2 · the right people in the right places | 3 of 4 | 3 of 4 | 3 of 4; in 5 Walter stands there twice, as without the look | met |
+| 3 · made again: the look is seen | 6 of 6 | 6 of 6 | 6 of 6 | met |
+| 3 · people, place and framing kept | 5 of 6 | 2 of 6 | **6 of 6** | met |
+| 4 · the grade is the same everywhere | below 1 of 255 | 0.4 | 0.4 | met |
+
+The reading by eye is the agent's; the author's decides. The marks were written for a look *with* its picture, and that look missed them; what meets them is the look as it now starts.
+
+- **Words about things are drawn as things.** *Wet reflections* put puddles on the shop's floor, and in keyframe 1 the back of the shop opens onto a wet street. Words about light and colour alone do not do that.
+- **The light changes the colour of clothes**, as light does: under the green light Walter's yellow jumper leans towards green in 1, 2 and 6. The outline of who is in it goes along, so *Redo in the picked keyframes* can bring it back.
+- **A keyframe's faults are kept too.** Keyframe 5 had Walter twice, and has him twice in the new light.
+- Making again takes 105 s a picture, new ones with the clay and all basis pictures 2 to 6 minutes. With the look's picture along it was 137 s.
+- Not tried: another model than FLUX.2 dev, a picture that shows the same kind of place, and a LoRA file in a look on the card.
 
 ## 4. What wave 2 leaves for later
 

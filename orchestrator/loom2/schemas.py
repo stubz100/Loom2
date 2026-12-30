@@ -20,7 +20,7 @@ from .story import FlowGraph, FlowNode, Profile, Shot, ShotTemplate
 from .library import Library, LibraryEntry
 from .groups import GroupRecord
 from .queue import JobRecord
-from .recipes import RefineEdge
+from .recipes import LoraRef, RefineEdge
 from .roster import RosterEntry
 from .workspace import ProjectFormat
 
@@ -599,6 +599,23 @@ class ClayOut(Open):
     strength: float | None = None
 
 
+class LookLoraOut(Out):
+    model_id: str
+    why: str
+
+
+class LookOut(Open):
+    """D295 (2g): what of the look goes into the picture beside its words, and what stays behind."""
+    name: str
+    told: str
+    pictures: list[str] = []
+    no_room: list[str] = []
+    given: list[str] = []
+    why: str | None = None
+    loras: list[LoraRef] = []
+    loras_out: list[LookLoraOut] = []
+
+
 class T2IPreview(Open):
     """`POST /recipes/preview` for a t2i recipe: the effective parameters, the exact serialised prompt, missing weights, ETA."""
     serialized_prompt: str
@@ -623,6 +640,7 @@ class T2IPreview(Open):
     bind_refs: bool = False                       # D93 (A3): the prompt binds each linked subject to its references (the model's spec, or the recipe)
     bindings: list[BindingOut] = []               # D93 (A3): what each linked subject got — the card shows its slots, the Preview what was left out
     clay: ClayOut | None = None                   # D295 (2f): the clay behind it, and what the model is told about it
+    look: LookOut | None = None                   # D295 (2g): its pictures and LoRA files
     style_id: str | None = None                   # D85: the Story style carried, and the fragment appended after the prompt
     style_text: str | None = None
     model_id: str

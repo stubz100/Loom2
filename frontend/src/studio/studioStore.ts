@@ -20,11 +20,12 @@ export interface StudioState {
   drawer: boolean                                          // the Bin over the room
   settings: boolean                                        // the making bar's settings are open
   making: 'new' | 'this'                                   // an open picture's bar: a new picture, or this one changed
-  beside: 'clay' | 'count' | null                          // 2f: a form of the making bar's at the right, in every view of the room, until it is closed
+  beside: 'clay' | 'count' | 'look' | 'lookRedo' | null    // 2f, 2g: a form of the making bar's at the right, in every view of the room, until it is closed
   column: 'about' | 'layers' | 'cast'                      // what stands at an open picture's right, unless it is being changed
   framing: boolean                                         // the framing shown over an open picture
   reframing: boolean                                       // … and in hand
   printing: boolean                                        // the sheet with the board on paper
+  grade: boolean                                           // 2g: the looks' grades lie over the board
   sketchesOnly: boolean                                    // the wall leaves out the kept ones
   row: number                                              // the wall's row height
   unit: number                                             // a small keyframe's width on the board
@@ -35,12 +36,12 @@ export interface StudioState {
 const asked = new URLSearchParams(location.search).get('next')
 
 export const useStudio = create<StudioState>()(persist((set) => ({
-  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, settings: false, making: 'new', beside: null, column: 'about', framing: true, reframing: false, printing: false,
+  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, settings: false, making: 'new', beside: null, column: 'about', framing: true, reframing: false, printing: false, grade: true,
   sketchesOnly: false, row: 220, unit: 150, cell: 240,
   set: (p) => set(p),
 }), {
   name: 'loom2.studio',
-  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell }) as never,
+  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell, grade: s.grade }) as never,
   merge: (kept, now) => ({ ...now, ...(kept as Partial<StudioState>), ...(asked === '1' || asked === '0' ? { on: asked === '1' } : {}) }),
 }))
 

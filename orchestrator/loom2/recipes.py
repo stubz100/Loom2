@@ -102,6 +102,29 @@ class Mention(BaseModel):
     figure: str | None = None                     # D93 (C8): a Stage figure (its object id) bound to this character — StageShot's figures, left to right
 
 
+LOOK = "look"                                      # RefImage.mention of a picture of the look (2g): they stand last among the references
+LOOK_SENTENCE = "Give the picture the light, the colours and the texture of {pictures}; take nothing else from there."
+LookPart = Literal["words", "pictures", "loras"]
+
+
+class LookLora(BaseModel):
+    """A LoRA file of the look that stayed behind, and why."""
+    model_id: str
+    why: str
+
+
+class LookUsed(BaseModel):
+    """D295 (2g): what of a look went into a picture beside its words (`style_text`), stamped by look.py when the recipe is resolved."""
+    name: str
+    sentence: str = LOOK_SENTENCE
+    pictures: list[str] = Field(default_factory=list)          # shown to the model, last among the references
+    no_room: list[str] = Field(default_factory=list)           # it takes no more pictures
+    given: list[str] = Field(default_factory=list)             # among the references already
+    why: str | None = None                                     # why none can go: the model takes no pictures
+    loras: list[LoraRef] = Field(default_factory=list)         # put in the slots
+    loras_out: list[LookLora] = Field(default_factory=list)
+
+
 CLAY = "clay"                                      # RefImage.mention of the clay picture shown as image 1
 CLAY_PENDING = "pending"                          # … and its id in a preview, before the picture is drawn
 CLAY_SENTENCES = {                                 # what the model is told about it, unless the author writes something else: the trial's own words (D293), nothing added.
@@ -207,7 +230,10 @@ class T2I(BaseModel):
     clay: Clay | None = Field(None, json_schema_extra=p("clay behind it"), description="A picture of an arrangement, or of somebody's clay, that says who stands where.")   # D295 (2f)
     count_after: CountHow | None = Field(None, json_schema_extra=p("count the people after"),
         description="When the pictures are done SAM 3 counts the people in each. More than the words name is noted on the picture; nothing else happens to it.")   # D295 (2f)
-    style_text: str | None = None                 # D85: its fragment, stamped at submit by story.resolve_style and appended after the prompt; None = unresolved
+    style_without: list[LookPart] = Field(default_factory=list, json_schema_extra=p("left out of the look"),
+        description="Parts of the look this picture goes without: its words, its pictures or its LoRA files.")   # D295 (2g)
+    style_text: str | None = None                 # D85: its fragment, stamped at submit by look.resolve and appended after the prompt; None = unresolved
+    look: LookUsed | None = None                  # D295 (2g): what else of it went in, stamped with it
     tier: str | None = Field(None, description="The size tier the panel picked (Draft, Full …), kept with the recipe; width and height carry the size that runs.", json_schema_extra=p("tier"))
 
 

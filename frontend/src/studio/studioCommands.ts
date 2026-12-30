@@ -7,9 +7,10 @@ import { submitBlock, useGenerate } from '../suites/generate/generateStore'
 import * as act from './actions'
 import { useBoard } from './boardStore'
 import { shiftBasis } from './castActions'
-import { shown, useCast, whereIs } from './castStore'
+import { shown, tilesHere, useCast } from './castStore'
 import { wholeFraming } from './framing'
 import type { BoardSize } from './layout'
+import { lookShown, shiftPicture } from './looks'
 import { CELL, enter, ROW, show, UNIT, useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
@@ -18,7 +19,10 @@ const project = () => !!useSession.getState().project?.open
 const inView = (...v: ('sketches' | 'board' | 'cast' | 'picture')[]) => project() && st().room === 'storyboard' && v.includes(st().view)
 /** A basis picture that may be moved about: the one picked in the Cast. */
 const basisAt = () => { const s = inView('cast') ? shown() : null, i = s && !s.v.final ? s.v.basis.findIndex((b) => b.asset_id === useCast.getState().pick) : -1; return s && i >= 0 ? { i, n: s.v.basis.length } : null }
-const noMove = () => (inView('cast') ? 'pick a basis picture first' : noKeyframe())
+/** … or one of the pictures of the look on the screen. */
+const lookAt = () => { const l = inView('cast') ? lookShown() : null, i = l ? l.pictures.findIndex((p) => p.asset_id === useCast.getState().pick) : -1; return l && i >= 0 ? { i, n: l.pictures.length } : null }
+const movable = () => basisAt() ?? lookAt()
+const noMove = () => (inView('cast') ? (useCast.getState().onLook ? 'pick one of its pictures first' : 'pick a basis picture first') : noKeyframe())
 function open(): void {
   const s = inView('cast') && useCast.getState().pick ? shown() : null
   void act.openPicture(act.picture()!, kf()?.id ?? null, s ? { member: s.m.id, version: s.v.id } : null)
@@ -87,7 +91,7 @@ registerCommands([
   C({ id: 'studio.trash', label: 'Move to the Trash', icon: Trash2, danger: true, placement: ['context', 'topbar'], when: () => inView('sketches', 'picture') && some(), why: () => (st().view === 'board' ? 'take it off the board first' : noPicture()), run: () => void act.trash(act.pictures()) }),
   C({ id: 'studio.saveSketch', label: 'Save as another sketch', icon: Layers2, when: () => opened() && !!st().opened?.keyframe, why: () => (opened() ? 'only a keyframe has sketches' : noOpen()), hint: 'the keyframe goes on showing what it shows', run: () => void act.saveAsSketch() }),
   // picking, piles, the wall
-  C({ id: 'studio.pickAll', label: 'Pick all', keys: 'Ctrl+A', when: () => inView('sketches', 'board', 'cast'), why: () => 'open the Sketches, the board or the Cast', run: () => (st().view === 'cast' ? useCast.setState({ tiles: whereIs(useCast.getState().member).map((p) => p.keyframe), pick: null }) : st().view === 'board' ? useBoard.setState({ picked: [...(useBoard.getState().view?.board.order ?? [])] }) : useWall.getState().pickAll()) }),
+  C({ id: 'studio.pickAll', label: 'Pick all', keys: 'Ctrl+A', when: () => inView('sketches', 'board', 'cast'), why: () => 'open the Sketches, the board or the Cast', run: () => (st().view === 'cast' ? useCast.setState({ tiles: tilesHere(), pick: null }) : st().view === 'board' ? useBoard.setState({ picked: [...(useBoard.getState().view?.board.order ?? [])] }) : useWall.getState().pickAll()) }),
   C({ id: 'studio.pickNone', label: 'Pick none', keys: 'Escape', when: () => inView('sketches', 'board', 'cast') && some(), why: () => 'nothing is picked', run: () => { if (st().view === 'cast') useCast.setState({ tiles: [], pick: null }); else { useWall.getState().pick(null); useBoard.getState().pick(null) } } }),
   C({ id: 'studio.sketchesOnly', label: 'Only what is not on the board', when: () => inView('sketches'), why: () => 'open the Sketches first', run: () => st().set({ sketchesOnly: !st().sketchesOnly }) }),
   C({ id: 'studio.pile.new', label: 'New pile…', icon: Plus, placement: ['context', 'topbar'], when: project, why: () => 'open a project first', run: () => void act.newPile(inView('sketches') ? act.pictures() : []) }),
@@ -97,8 +101,8 @@ registerCommands([
   C({ id: 'studio.smaller', label: 'Smaller pictures', icon: Minus, keys: 'Ctrl+-', placement: ['toolbar', 'topbar'], when: () => inView('sketches', 'board', 'cast'), why: () => 'open the Sketches, the board or the Cast', run: () => scale(-1) }),
   // the board
   ...(['small', 'normal', 'large'] as const).map((s) => C({ id: `studio.size.${s}`, label: `${s[0].toUpperCase()}${s.slice(1)} on the board`, placement: ['context', 'topbar'], when: () => inView('board') && !!kf() && sizeNow() !== s, why: () => (sizeNow() === s ? 'it is' : noKeyframe()), run: () => setSize(s) })),
-  C({ id: 'studio.earlier', label: 'Earlier', icon: ChevronLeft, keys: 'Alt+ArrowLeft', placement: ['context', 'topbar'], when: () => (inView('board') && !!kf()) || (basisAt()?.i ?? 0) > 0, why: noMove, run: () => (inView('cast') ? shiftBasis(-1) : shift(-1)) }),
-  C({ id: 'studio.later', label: 'Later', icon: ChevronRight, keys: 'Alt+ArrowRight', placement: ['context', 'topbar'], when: () => { const b = basisAt(); return (inView('board') && !!kf()) || (!!b && b.i < b.n - 1) }, why: noMove, run: () => (inView('cast') ? shiftBasis(1) : shift(1)) }),
+  C({ id: 'studio.earlier', label: 'Earlier', icon: ChevronLeft, keys: 'Alt+ArrowLeft', placement: ['context', 'topbar'], when: () => (inView('board') && !!kf()) || (movable()?.i ?? 0) > 0, why: noMove, run: () => (lookAt() ? shiftPicture(-1) : inView('cast') ? shiftBasis(-1) : shift(-1)) }),
+  C({ id: 'studio.later', label: 'Later', icon: ChevronRight, keys: 'Alt+ArrowRight', placement: ['context', 'topbar'], when: () => { const b = movable(); return (inView('board') && !!kf()) || (!!b && b.i < b.n - 1) }, why: noMove, run: () => (lookAt() ? shiftPicture(1) : inView('cast') ? shiftBasis(1) : shift(1)) }),
   C({ id: 'studio.chapter.start', label: 'Start a chapter here…', icon: BookOpen, placement: ['context', 'topbar'], when: () => inView('board') && !!kf() && !act.chapterAt(kf()!.id), why: () => (kf() ? 'one starts here' : noKeyframe()), run: () => void act.startChapter(kf()!.id) }),
   C({ id: 'studio.chapter.rename', label: 'Rename the chapter…', placement: ['context', 'topbar'], when: () => inView('board') && !!act.chapterAt(kf()?.id), why: () => 'pick the keyframe a chapter starts with', run: () => void act.renameChapter(kf()!.id) }),
   C({ id: 'studio.chapter.remove', label: 'Remove the chapter', placement: ['context', 'topbar'], when: () => inView('board') && !!act.chapterAt(kf()?.id), why: () => 'pick the keyframe a chapter starts with', run: () => void act.removeChapter(kf()!.id) }),

@@ -25,7 +25,7 @@ from pydantic import BaseModel  # noqa: E402
 from loom2 import config, recipes  # noqa: E402
 
 # the code path that runs jobs (recipe fields must be read here)
-JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "film_clip.py", "mentions.py", "edit_ai.py", "clay_picture.py", "count.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py"]
+JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "film_clip.py", "mentions.py", "edit_ai.py", "clay_picture.py", "count.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py", "look.py"]
 
 # /capabilities keys → what they parameterise ("recipe:Model.field", "settings:field") or None for informational keys
 CAPABILITIES: dict[str, list[str] | None] = {
@@ -68,7 +68,10 @@ CAPABILITIES: dict[str, list[str] | None] = {
 # fields that are not read by the job code on purpose — each with its reason
 ALLOW: dict[str, str] = {
     "*.kind": "the recipe union's discriminator (pydantic picks the model with it)",
-    "T2I.style_id": "provenance (D85): the Story style's id, resolved into style_text at submit by story.resolve_style (the job reads the text) — read by people and the Story suite",
+    "T2I.style_id": "provenance (D85): the Story style's id, resolved at submit by look.resolve into style_text, its pictures and its LoRA files (the job reads those) — read by people, by look.state and by the Story suite",
+    **{f"LookUsed.{f}": "provenance (D295 2g): what of the look the picture could not take, and why, stamped by look.py — the making bar shows it before a run, look.state tells by it whether a picture is older"
+       for f in ("name", "no_room", "given", "why", "loras_out")},
+    "LookLora.why": "provenance (D295 2g): see LookUsed.loras_out",
     "Mention.asset_ids": "provenance (D73): the images a mention gave, stamped at submit by mentions.py and kept with the recipe in the manifest — read by people, not by the job",
     "Mention.lora": "provenance (LT3): the version's LoRA the mention added to the slots, stamped by mentions.py (the slot itself is what runs) — the client restores the slots from it",
     "Mention.lora_available": "provenance (LT3): the version's LoRA whether or not it was added, stamped by mentions.py — the mention chip's on / off reads it, the job does not",
@@ -117,6 +120,8 @@ RECEIVERS: dict[str, tuple[tuple[str, ...], list[str] | None]] = {
     "Beat": (("b",), None),                                         # `for b in recipe.beats`
     "Clay": (("clay",), None),                                      # D295 (2f): clay_picture.told(clay); graphs and pipeline read `recipe.clay`
     "ClayWho": (("w",), ["clay_picture.py"]),
+    "LookUsed": (("recipe.look", "used"), ["look.py"]),              # D295 (2g): look.told(recipe, kept), resolve's own stamp
+    "LookLora": (("x",), ["look.py"]),
     "Mention": (("m",), None),                                      # D73: mentions.py `for m in todo`
     "SubjectShot": (("shot",), ["story.py"]),                       # D93 (B4): story.compose_sheet reads the linked card's per-shot words
     # D45: matting.params_from copies the fields by name (getattr) into matting.RefineParams; the kernels read them there

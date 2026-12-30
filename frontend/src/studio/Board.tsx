@@ -10,14 +10,15 @@ import { useBoard, type BoardView, type Keyframe } from './boardStore'
 import { framedStyle } from './framing'
 import { boardCells, type BoardSize } from './layout'
 import { CountNote } from './CountForm'
+import { boardPicture, useLooks, type Look } from './looks'
 import { keyframeMenu } from './menus'
 import { useStudio } from './studioStore'
 
-/** What the film sees of a keyframe's picture. */
-export function Framed({ k, view, size = 512 }: { k: Keyframe; view: BoardView; size?: 256 | 512 | 1024 }) {
-  const p = view.pictures[k.picture]
+/** What the film sees of a keyframe's picture, with the grade of its look over it (`look`: of this one). */
+export function Framed({ k, view, size = 512, look }: { k: Keyframe; view: BoardView; size?: 256 | 512 | 1024; look?: Look }) {
+  const p = view.pictures[k.picture], looks = useLooks((s) => s.view), grade = useStudio((s) => s.grade)
   if (!p || p.state === 'gone') return <span className="st-gone">its picture is gone</span>
-  return <><img src={api.thumbUrl(k.picture, size)} alt="" draggable={false} style={{ position: 'absolute', ...framedStyle(k.framing, p.w ?? 16, p.h ?? 9, view.aspect) }} />
+  return <><img src={boardPicture(k, size, looks, grade, look)} alt="" draggable={false} style={{ position: 'absolute', ...framedStyle(k.framing, p.w ?? 16, p.h ?? 9, view.aspect) }} />
     {p.state === 'trashed' && <span className="st-gone">in the Trash</span>}</>
 }
 

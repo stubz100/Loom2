@@ -8,6 +8,7 @@ import { askConfirm, askText, useSession } from '../store/session'
 import { isTauri, pickFiles } from '../shell/tauri'
 import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
 import { memberOf, plain, useCast, versionOf } from './castStore'
+import { lookAsMade, savedWithGrade } from './looks'
 import { homeNow, show, useStudio } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
@@ -69,6 +70,7 @@ export async function moreLikeThis(id: string): Promise<void> {
       if (st().view !== 'picture') quiet()
       const p = useGenerate.getState().panel, { asMade } = await import('./names')
       g.set({ mentions: asMade(p.mentions ?? [], (r as { mentions?: { profile_id?: string | null; version?: string | null; without?: string[] }[] }).mentions) })
+      lookAsMade(p)
       if (p.prompt_mode !== 'text') useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
     } else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
     toWords()
@@ -141,9 +143,10 @@ export function neighbour(d: 1 | -1): (() => void) | null {
 /** The editor saved a version: the open keyframe shows it (what it showed before stays among its sketches) — or it only joins them. A basis
  *  picture's new version takes its place in the basis, so whoever was made from the old one is marked. */
 let onlySketch = false
-export function savedVersion(id: string): void {
+export function savedVersion(id: string, layers: Parameters<typeof savedWithGrade>[1] = []): void {
   const o = st().opened
   if (st().view !== 'picture') return
+  savedWithGrade(id, layers, o?.keyframe)
   if (!o) { st().set({ opened: { picture: id, keyframe: null } }); return }                     // a blank picture is a sketch from its first save on
   if (o.keyframe && onlySketch) { const k = keyframeOf(o.keyframe); if (k) void useBoard.getState().change(k.id, { sketches: [id, ...k.sketches.filter((x) => x !== id)] }, true) }
   else {

@@ -12,7 +12,9 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
+from .. import look
 from ..catalogue import AssetQuery, AssetRecord
+from ..story import StoryStore
 from ..storyboard import Board, BoardPrint, BoardSize, BoardStore, Chapter, Keyframe, StaleBoard, format_aspect, pdf_bytes, print_pages
 from .deps import Svc, attachment
 
@@ -204,10 +206,14 @@ async def board_print(svc: Svc, body: PrintBody):
         if not kfs:
             raise ValueError("nothing on the board to print")
 
-        def picture(aid: str) -> Image.Image | None:
-            r = cat.get(aid)
+        world = StoryStore(ws).world() if body.grade else None
+
+        def picture(k: Keyframe) -> Image.Image | None:
+            r = cat.get(k.picture)
             try:
-                return Image.open(cat.abs_path(r)) if r else None
+                img = Image.open(cat.abs_path(r)) if r else None
+                style = look.of_keyframe(k, world) if world is not None else None
+                return look.graded(img, style.grade) if img is not None and style is not None and k.picture not in k.graded else img
             except OSError:
                 return None                                                # an unreadable file: its place stays grey, the rest prints
         name = ws.load().name

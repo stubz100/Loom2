@@ -11,7 +11,7 @@ import type { DragPayload } from '../../frame/drag'
 import { runCommand, type OnItem } from '../../frame/commands'
 import { refDrop } from '../../frame/dropRules'
 import { FOR_SHOT, forLabel, originFor, useMakeFor } from '../../store/origin'
-import { askConfirm, useSession } from '../../store/session'
+import { askConfirm, messages, useSession } from '../../store/session'
 import { profilesForMentions as profilesNow, styleFor } from '../story/storyStore'
 import type { Profile } from '../../api/types'
 import { castOrigin, keptSubject, needsLook, sentIndex } from './subjectCast'
@@ -42,6 +42,9 @@ export interface MentionRef { group_id: string; name: string; profile_id?: strin
 /** LT1 (18 §3e): one entry of the LoRA slots' picker, as GET /loras lists it for the panel's model. */
 export type LoraOption = components['schemas']['LoraOption']   // D85: a Story profile (the server swaps its current version's group in)
 
+/** D295 (2g): a part of a look that can be left out of one picture. */
+export type LookPart = NonNullable<components['schemas']['LookRedo']['without']>[number]
+
 export interface Panel {
   prompt_mode: PromptMode; tree: Tree; json_text: string; text: string; negative: string
   model_id: string; steps: number | null; guidance: number | null; cfg: number | null; sampler: string | null; scheduler: string | null; turbo: boolean
@@ -54,6 +57,7 @@ export interface Panel {
   loras: { model_id: string; strength: number }[]
   auto_lora: boolean                                        // LT3 (18 §3f): a profile mention adds its version's LoRA + trigger; off = this prompt without
   style_id?: string | null                                  // D85: a Story style id; null = none; absent = the world's default style
+  style_without?: LookPart[]                                // D295 (2g): parts of the look this picture goes without
   clay?: components['schemas']['Clay'] | null               // 2f (D295): the clay behind the picture; its asset_id only when an earlier one is used again (else it is drawn at Make)
   count_after?: components['schemas']['CountHow'] | null    // 2f: the people in it counted once it is made, and how
   ref_framing?: string | null                               // D169: World's Make — the reference framing switched on (its words may be edited); null = none; absent = read from the words (D162)
@@ -234,6 +238,7 @@ export function recipeFromPanel(p: Panel, seeds?: number[]): T2IRecipe {
       if (sc) return { ...base, scene: true, ...(sc.version ? { version: sc.version } : {}), ...(sc.note?.trim() ? { shot: { outfit: '', note: sc.note.trim() } } : {}) }
       return { ...base, ...(m.version ? { version: m.version } : {}) } }),
     style_id: p.ref_framing && p.ref_framing !== 'set_picture' && p.ref_framing !== 'sky' ? null : styleFor(p.style_id),            // D85: resolved to its fragment by the server at preview and submit; D176: a reference make leaves the Look out (a set picture keeps it)
+    ...(p.style_without?.length ? { style_without: p.style_without } : {}),
   }
   // D281: a wide sky is its framing's sentence and this picture's words — not the place (its sheet and its pictures would draw it); the Look stays
   if (p.prompt_mode === 'tree' && p.ref_framing === 'sky') return { ...base, prompt_mode: 'text', prompt_json: undefined, prompt_text: partPrompt(p.tree.composition ?? '', p.tree.scene_link?.note ?? ''), mentions: [] }
@@ -258,7 +263,9 @@ export function panelFromRecipe(r: Record<string, unknown>, keepSeeds = false): 
     mentions: Array.isArray(r.mentions) ? (r.mentions as { group_id: string; name?: string | null; profile_id?: string | null }[]).filter((m) => m.group_id && m.name).map((m) => ({ group_id: m.group_id, name: m.name!, ...(m.profile_id ? { profile_id: m.profile_id } : {}) })) : [],
     ref_max_px: Number(r.ref_max_px ?? 1024), auto_lora: r.auto_lora === undefined ? true : Boolean(r.auto_lora),
     // LT3: a slot a mention added comes back from the mention (the server adds it again at today's version), not from the stored slots
-    loras: ((r.loras as Panel['loras']) ?? []).filter((l) => !(Array.isArray(r.mentions) && (r.mentions as { lora?: string | null }[]).some((m) => m.lora === l.model_id))),
+    // D295 (2g): … and a slot the look added comes back from the look; its pictures are among the marked ones above
+    loras: ((r.loras as Panel['loras']) ?? []).filter((l) => !(Array.isArray(r.mentions) && (r.mentions as { lora?: string | null }[]).some((m) => m.lora === l.model_id)) && !(r.look as { loras?: { model_id: string }[] } | null)?.loras?.some((x) => x.model_id === l.model_id)),
+    style_without: (r.style_without as LookPart[] | undefined) ?? [],
     clay: (r.clay as Panel['clay']) ?? null,                                                         // 2f: the very picture of the clay it was made with
     style_id: (r.style_id as string | null | undefined) ?? null,                                     // D85: a stored recipe's style (null = it ran without one)
   }
@@ -731,7 +738,7 @@ export const useGenerate = create<GenerateState>()(
         const r = asset.params?.recipe as Record<string, unknown> | undefined
         if (!r) return
         get().set(panelFromRecipe(r, keepSeeds))
-        useSession.getState().toast('Panel loaded from asset', 'info')
+        if (!messages.plain) useSession.getState().toast('Panel loaded from asset', 'info')               // the new version's bar shows it itself
       },
       addRef: (assetId) => { get().addRefs([assetId]) },
       addRefs: (assetIds) => {

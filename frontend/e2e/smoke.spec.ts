@@ -8824,7 +8824,7 @@ test('proto05: sketches kept on the board, put in order with their words, chapte
   await page.locator('.st-side textarea').first().fill('She takes the cup.')
   await page.locator('.st-side input[type=number]').fill('4.5')
   await expect.poll(async () => (await boardNow()).keyframes.find((k) => k.picture === c)).toMatchObject({ happens: 'She takes the cup.', seconds: 4.5 })
-  await contextSub(page, tiles.nth(1), 'Chapter', 'Start a chapter here…')
+  await contextSub(page, tiles.nth(1), 'Size and chapter', 'Start a chapter here…')
   await page.locator('.modal input').fill('The café'); await page.locator('.modal button', { hasText: 'Start' }).click()
   await expect(page.locator('.st-chapter h3', { hasText: 'The café' })).toBeVisible()
   await tiles.nth(1).click()
@@ -9158,6 +9158,9 @@ test('proto05: somebody comes into the cast from a sketch, gets a basis, a secon
   expect((await boardNow()).board.order.length).toBe(2)
 })
 
+/** Where the open keyframe's framing stands, once the next frame is drawn: a tool with a lower option bar moves the canvas up, and the editor puts
+ *  the picture back in the frame after it (a box read before that was 15 px too high, 2026-12-30). */
+async function framingBox(page: Page) { await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); return (await page.locator('.st-framing-box').boundingBox())! }
 test('proto05: a click finds the outline of a thing in an open picture; it goes into the cast, is somebody, or opens the settings for changing it', async ({ page }) => {
   const [a] = await studio(page, 1), stamp = Date.now().toString(36), name = `Mara ${stamp}`, joe = `Joe ${stamp}`
   await api('POST', '/story/profiles', { name: joe, cls: 'character' })
@@ -9171,7 +9174,7 @@ test('proto05: a click finds the outline of a thing in an open picture; it goes 
   const looks = async () => (await api<{ items: { recipe: { kind: string; points?: unknown[] }; status: string; result?: { selection?: { coverage: number } } }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'segment')
   const before = (await looks()).length
   /** A click on the picture, as parts of it; the picture stands where its framing is drawn (a keyframe's, the whole picture here). */
-  const at = async (x: number, y: number) => { const b = (await page.locator('.st-framing-box').boundingBox())!; await page.mouse.click(b.x + b.width * x, b.y + b.height * y) }
+  const at = async (x: number, y: number) => { const b = await framingBox(page); await page.mouse.click(b.x + b.width * x, b.y + b.height * y) }
   const found = async (n: number) => { await expect.poll(async () => (await looks()).filter((j) => j.status === 'done').length).toBe(before + n); await expect(bar).toContainText('Picked') }
   await at(0.3, 0.5); await found(1)
   // a part left out, by the mouse alone
@@ -9386,7 +9389,7 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
   await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
   await page.locator('.st-board .st-tile').first().dblclick()
   await expect(page.locator('.st-stage canvas').first()).toBeVisible()
-  const bar = page.getByTestId('pick-bar'), pick = async (x: number) => { await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click(); const b = (await page.locator('.st-framing-box').boundingBox())!; await page.mouse.click(b.x + b.width * x, b.y + b.height * 0.5); await expect(bar).toContainText('Picked', { timeout: 30_000 }) }
+  const bar = page.getByTestId('pick-bar'), pick = async (x: number) => { await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click(); const b = await framingBox(page); await page.mouse.click(b.x + b.width * x, b.y + b.height * 0.5); await expect(bar).toContainText('Picked', { timeout: 30_000 }) }
   await pick(0.3)
   const before = (await jobsOf('ai')).length
   await bar.locator('button', { hasText: 'Make this one' }).click()
@@ -9578,6 +9581,187 @@ test('proto05: more people in a picture than its words name is a note on the pic
   await expect.poll(async () => (await barJobs(name)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
   expect((await barJobs(name))[0].recipe.count_after).toMatchObject({ words: 'person' })
   await expect(page.locator('.st-count')).toHaveCount(3, { timeout: 30_000 })
+})
+
+// ---- 2g: the look ---------------------------------------------------------------------------------------------------------------------------
+type LooksNow = { board: string | null; looks: { id: string; name: string; words: string; sentence: string; own_sentence: boolean; shown: boolean; pictures: { asset_id: string }[]; loras: { model_id: string; strength: number }[]; grade: { type: string; on: boolean; opacity: number; params: Record<string, unknown> }[] }[]; keyframes: { keyframe: string; look: string | null; made: string; redone: { picture: string }[] }[] }
+const looksNow = () => api<LooksNow>('GET', '/looks')
+/** What a scenario does with looks, without leaving the board one of its own: every later picture would be made in it. */
+async function withoutLooks(fn: () => Promise<void>) {
+  const had = new Set((await looksNow()).looks.map((l) => l.id)), was = (await looksNow()).board
+  await api('PUT', '/looks/board', { look: null })
+  try { await fn() } finally {
+    for (const l of (await looksNow()).looks) if (!had.has(l.id)) await api('DELETE', `/looks/${l.id}`)
+    await api('PUT', '/looks/board', { look: was })
+  }
+}
+/** The light of a picture on the screen, 0 to 255. */
+const light = (el: import('@playwright/test').Locator) => el.evaluate(async (img: HTMLImageElement) => {
+  await img.decode()
+  const c = document.createElement('canvas'), x = c.getContext('2d')!
+  c.width = c.height = 8
+  const r = await createImageBitmap(await (await fetch(img.src)).blob())
+  x.drawImage(r, 0, 0, 8, 8)
+  const d = x.getImageData(0, 0, 8, 8).data
+  let s = 0
+  for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3
+  return s / 64
+})
+
+test('proto05: a look is made in the Cast from words, pictures and a grade; the board shows the grade, a button takes it off, and it goes into a picture as layers', async ({ page }) => {
+  await withoutLooks(async () => {
+    const [a, b, c, d] = await studio(page, 4), name = `Rain ${Date.now().toString(36)}`
+    await api('POST', '/board/keep', { ids: [a, b], after: null, first: false, again: false })
+    const mine = async () => (await looksNow()).looks.find((l) => l.name.startsWith(name))
+    await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+    await page.locator('.st-looks button', { hasText: 'New look' }).click()
+    await page.locator('.modal input').fill(name); await page.locator('.modal button', { hasText: 'Make it' }).click()
+    const panel = page.getByTestId('look-panel'), row = page.locator('.st-looks .st-member', { hasText: name }), pics = page.locator('.st-cast-part[aria-label="pictures of the look"] .st-part')
+    await expect(row).toHaveClass(/active/)
+    await expect(page.locator('.st-members [aria-label="the cast"] .active')).toHaveCount(0)
+    await panel.locator('#st-l-words').fill('cold rain light, sodium lamps')
+    await expect.poll(async () => (await mine())?.words).toBe('cold rain light, sodium lamps')
+    // its pictures: from the Sketches with a click, moved by the mouse, taken out and back
+    const add = async (id: string) => page.locator(`.st-offer button[data-id="${id}"]`).click()
+    await page.locator('.st-add-basis button').click(); await page.locator('.ctx-menu .item', { hasText: 'From the Sketches' }).click()
+    await add(c); await add(d)
+    await expect(pics).toHaveCount(2)
+    await pics.nth(1).click(); await barMenu(page, 'Board', 'Earlier')
+    await expect.poll(async () => (await mine())!.pictures.map((p) => p.asset_id)).toEqual([d, c])
+    await expect(pics.nth(1)).toHaveAttribute('data-id', c)                                                       // the page has it too: a pointer over a tile that moves away is over nothing
+    await pics.nth(1).hover(); await pics.nth(1).locator('.st-keep').click()
+    await expect(pics).toHaveCount(1)
+    await page.locator('.toast button', { hasText: 'Undo' }).last().click()
+    await expect(pics).toHaveCount(2)
+    // the models are shown them only when that is switched on (D297); the sentence about them: changed, and as it was
+    await expect(page.locator('.st-cast-part[aria-label="pictures of the look"] h3')).toContainText('not shown to the models')
+    await expect(panel.locator('#st-l-sentence')).toHaveCount(0)
+    await panel.locator('label', { hasText: 'show its pictures to the models' }).locator('input').click()
+    await expect.poll(async () => (await mine())!.shown).toBe(true)
+    await panel.locator('#st-l-sentence').fill('Light it like {pictures}.')
+    await expect.poll(async () => (await mine())!.own_sentence).toBe(true)
+    await panel.locator('button', { hasText: 'back to the default' }).click()
+    await expect(panel.locator('#st-l-sentence')).toHaveValue(/light, the colours and the texture of \{pictures\}/)
+    // the grade: an adjustment with its own controls, over every keyframe on the look's page
+    const boardIn = page.locator('.st-cast-part[aria-label="the board in it"] .st-part')
+    await expect(boardIn).toHaveCount(2)
+    const plain = await light(boardIn.nth(0).locator('img'))
+    await panel.locator('.st-grade button', { hasText: 'Add an adjustment' }).click()
+    await page.locator('.ctx-menu .item', { hasText: 'Exposure' }).click()
+    const step = panel.locator('.st-grade-one[data-type="exposure"]'), stops = step.locator('.st-grade-body input').first()
+    await stops.fill('-2'); await stops.press('Enter')
+    await expect.poll(async () => (await mine())!.grade.map((g) => g.type)).toEqual(['exposure'])
+    await expect.poll(async () => light(boardIn.nth(0).locator('img')), { timeout: 20_000 }).toBeLessThan(plain * 0.75)
+    await page.screenshot({ path: 'node_modules/.e2e/w2g-look.png' })
+    // the first look is the board's, until that is taken back
+    const tiles = page.locator('.st-board .st-tile img'), src = (i: number) => tiles.nth(i).getAttribute('src')
+    await page.locator('.st-over button', { hasText: 'The board’s look' }).click()
+    await expect(row.locator('svg')).toHaveCount(0)
+    await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+    expect(await src(0)).not.toContain('/graded/')
+    await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+    await expect(row).toHaveClass(/active/)
+    await page.locator('.st-over button', { hasText: 'Make it the board’s look' }).click()
+    await expect(row.locator('svg')).toBeVisible()
+    await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+    await expect.poll(() => src(0)).toContain('/graded/')
+    await page.locator('.st-over button[aria-label^="Grade over the board"]').click()
+    await expect.poll(() => src(0)).not.toContain('/graded/')
+    await page.locator('.st-over button[aria-label^="Grade over the board"]').click()
+    await expect.poll(() => src(1)).toContain('/graded/')
+    // one keyframe has none
+    await contextSub(page, page.locator('.st-board .st-tile').nth(1), 'Look', 'None')
+    await expect.poll(() => src(1)).not.toContain('/graded/')
+    // the grade into the picture, as a layer; once saved, the board lays none over it
+    await page.locator('.st-board .st-tile').nth(0).dblclick()
+    await expect(page.locator('.st-picture canvas').first()).toBeVisible()
+    await page.locator('[data-testid="keyframe-panel"] button', { hasText: 'Put the grade into the picture' }).click()
+    await expect(page.locator('.toast', { hasText: 'One layer on top of the picture' })).toBeVisible()
+    await barMenu(page, 'File', 'Save')
+    await expect.poll(async () => { const k = (await boardNow()).keyframes.find((x) => x.sketches.includes(a)) as unknown as { picture: string; graded: string[] } | undefined; return !!k && k.graded.includes(k.picture) }, { timeout: 30_000 }).toBe(true)
+    await expect(page.locator('.st-strip .st-tile img').first()).not.toHaveAttribute('src', /graded/)
+    await expect(page.locator('[data-testid="keyframe-panel"] label.chk', { hasText: 'the grade lies over this picture' }).locator('input')).not.toBeChecked()
+  })
+})
+
+test('proto05: the look goes along with the next picture; each of its parts can be left out, and keyframes are made again in it beside the old ones', async ({ page }) => {
+  await withoutLooks(async () => {
+    const [a, b, c, d] = await studio(page, 4), t = Date.now().toString(36), name = `Rain ${t}`
+    await api('POST', '/board/keep', { ids: [a, b], after: null, first: false, again: false })
+    const tile = page.locator('.st-ref.look'), form = page.getByTestId('look-form'), last = async () => (await barJobs(t))[0].recipe as unknown as { style_id: string | null; style_without: string[]; refs: { asset_id: string }[]; style_text: string | null }
+    await expect(tile).toHaveCount(0)                                                                             // no look, nothing about one
+    const id = (await api<LooksNow>('POST', '/looks', { name, copy_of: null })).looks.find((l) => l.name === name)!.id
+    await api('PATCH', `/looks/${id}`, { words: 'cold rain light', pictures: [c, d], propose_sentence: false })
+    await api('PUT', '/looks/board', { look: null })
+    await expect(tile).toContainText('no look')
+    await api('PUT', '/looks/board', { look: id })
+    await expect(tile.locator('img')).toBeVisible()
+    await page.locator('#st-words').fill(`a quay ${t}`)
+    await tile.locator('.st-clay-open').click()
+    await expect(form).toContainText('cold rain light')
+    await expect(form.locator('[data-part="pictures"]')).toContainText('not shown to the models')                 // D297: they stay on its page until that is switched on
+    await expect(form.locator('.st-with-one')).toHaveCount(0)
+    await api('PATCH', `/looks/${id}`, { shown: true, propose_sentence: false })
+    await expect(form.locator('.st-with-one.goes')).toHaveCount(2)
+    await expect(form).toContainText('images 1 and 2')
+    await page.screenshot({ path: 'node_modules/.e2e/w2g-bar.png' })
+    const make = async (n: number) => { await page.locator('.st-make button.primary').click(); await expect.poll(async () => (await barJobs(t)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(n) }
+    await oneAtATime(page)
+    await make(1)
+    expect(await last()).toMatchObject({ style_id: id, refs: [{ asset_id: c }, { asset_id: d }] })
+    expect((await last()).style_text).toBe('cold rain light')
+    // without its pictures; then without the look
+    await form.locator('[data-part="pictures"] input').click()
+    await expect(form.locator('.st-with-one.out')).toHaveCount(2)
+    await make(2)
+    expect(await last()).toMatchObject({ style_id: id, style_without: ['pictures'], refs: [] })
+    await tile.locator('button[aria-label="leave the look out"]').click()
+    await expect(tile).toContainText('no look')
+    await make(3)
+    expect((await last()).style_id ?? null).toBeNull()
+    expect((await last()).style_text ?? '').toBe('')
+    // More like this brings the look back as it went
+    const made = (await api<{ items: { id: string; prompt_text: string; params: { recipe?: { style_without?: string[] } } }[] }>('GET', '/assets?limit=40')).items.find((x) => x.prompt_text?.includes(t) && x.params.recipe?.style_without?.includes('pictures'))!
+    await page.locator(`.st-sketch[data-id="${made.id}"]`).click({ button: 'right' })
+    await page.locator('.ctx-menu .item', { hasText: 'More like this' }).click()
+    await expect(form.locator('[data-part="pictures"] input')).not.toBeChecked()
+    await expect(form.locator('[data-part="words"] input')).toBeChecked()
+    await form.locator('button[aria-label="close the form"]').click()
+    // the board: neither picture was made with it; both again, seen as they will be sent, and only by the form's own button
+    await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+    await page.locator('.st-looks .st-member', { hasText: name }).click()
+    const part = page.locator('.st-cast-part[aria-label="the board in it"]'), redo = page.getByTestId('look-redo-form')
+    await expect(part).toContainText(`2 were not made with ${name}`)
+    await part.locator('button', { hasText: 'Pick those not made with it' }).click()
+    await part.locator('button', { hasText: 'Redo in this look' }).click()
+    await expect(redo).toContainText('The whole picture of keyframes 1 and 2.')
+    await expect(redo.locator('.st-as-sent')).toContainText('cold rain light')
+    await expect(redo.locator('.st-with-one.goes')).toHaveCount(2)
+    expect(await jobsOf('look-redo')).toHaveLength(0)
+    await page.screenshot({ path: 'node_modules/.e2e/w2g-redo.png' })
+    await redo.locator('button.primary', { hasText: 'Redo 2 keyframes' }).click()
+    await expect(part.locator('.st-part.new')).toHaveCount(2, { timeout: 60_000 })
+    const sent = (await jobsOf('look-redo')).map((j) => j.recipe.refs!.map((r) => r.asset_id))
+    expect(sent.map((r) => r[0]).sort()).toEqual([a, b].sort())                                                   // the keyframe's own picture first, the look's after it
+    for (const r of sent) expect(r.slice(1)).toEqual([c, d])
+    expect((await boardNow()).keyframes.map((k) => k.picture)).toEqual([a, b])                                    // nothing on the board changed
+    await page.screenshot({ path: 'node_modules/.e2e/w2g-new.png' })
+    await part.locator('.st-part.new').first().locator('button[aria-label^="not this one"]').click()
+    await expect(part.locator('.st-part.new')).toHaveCount(1)
+    await part.locator('.st-part.new button', { hasText: 'Use it' }).click()
+    await expect.poll(async () => (await looksNow()).keyframes.map((k) => k.made).sort()).toEqual(['this', 'without'])
+    await expect(part).toContainText(`One was not made with ${name}`)
+    await page.locator('.toast button', { hasText: 'Undo' }).last().click()
+    await expect.poll(async () => (await boardNow()).keyframes.map((k) => k.picture)).toEqual([a, b])
+    // it goes with a question, and the pictures stay
+    await part.locator('.st-part').first().click()
+    await page.locator('[data-testid="look-panel"], [data-testid="look-redo-form"]').first().waitFor()
+    await barMenu(page, 'Cast', 'Looks')
+    await page.locator('.ctx-menu button.item', { hasText: 'Delete the look' }).click()
+    await page.locator('.modal button', { hasText: 'Delete' }).click()
+    await expect(page.locator('.st-looks .st-member', { hasText: name })).toHaveCount(0)
+    expect((await boardNow()).keyframes.map((k) => k.picture)).toEqual([a, b])
+  })
 })
 
 test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {

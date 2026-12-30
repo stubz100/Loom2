@@ -1,6 +1,6 @@
 // D85 (17 §3a) / D90 (02 §4.1): the Story style of a generation, picked by its sample image — the world's styles are written only in
 // Story · World; here they are tiles (StyleTiles), the fragment in the tooltip. "default" follows the world's ★ style, "none" overrides it;
-// the server appends the fragment after the prompt (story.resolve_style). Its own file so Fast Refresh keeps working.
+// the server appends the fragment after the prompt (look.resolve). Its own file so Fast Refresh keeps working.
 import { StyleTiles } from '../story/StyleTiles'
 import { useGenerate } from './generateStore'
 

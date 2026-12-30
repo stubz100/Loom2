@@ -1,13 +1,16 @@
 # 05 · What is open
 
-As of 2026-12-29, after wave 1 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-30, after wave 2 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
-**Storyboard first** (D288–D296): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D297): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
-**Wave 2, the cast**, is being built: the author asked for it on 2026-12-29, so it does not wait for their six keyframes. Of its seven steps ([11](../proto05/11-the-cast.md)) the records, the Cast view,
-picking a thing in a picture, names in the words, *Redo in the picked keyframes* with *Make this one …* and *Find them*, and the clay in its own colours (2f) are done; next is the look (2g). 2f missed two of its marks on the card and was taken as it is (2026-12-30): painted over, somebody stood there twice in 2 of 8 keyframes (the mark allows 1), and a woman whose clay is seen from the side faced the camera. The count finds such doubles; what to try is in [11](../proto05/11-the-cast.md). The six keyframes are still wanted, no rush: what the author finds while making them in the Storyboard room (*New version* in the top bar) can change the plan.
+**Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
+Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
+And a look's picture brings its place along with its light, so the look's words do the work (D297).
+
+**Next, on the author's word:** wave 3, the clay ([06 §4](../proto05/06-how-to-build-it.md)). The author's own six keyframes are still wanted before or beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). Not tried
 yet, and worth a small trial before one way is made the default: the same with the place as a clay set.
@@ -24,6 +27,7 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - On Windows a file that is being read cannot be deleted. The Frames bench waits for the reader since 2026-12-29; about 35 other places delete a file directly (`finishers.py`, `cuts.py`, `queue.py` and others).
   None has failed so far; each wants a look, whether a page can be reading its file (`fsio.unlink` waits).
 - The editor's *Pick colour* divides by the transparency once more than it should with WebGPU, so a colour picked from a half-transparent spot with nothing behind it would come out too bright. Read in the code on 2026-12-29, not tried.
+- **The picture area is black for one frame** when a tool makes the option bar higher or lower (from the brush to *Pick a thing*, say): the canvas takes its new size at once and is drawn in the frame after. In both versions; seen in a recording on 2026-12-30, not mended.
 - **Three clicks with Ctrl held in the Bin.** Edge's own *magnify image* opened over a picture when Ctrl was pressed twice above it, and the page took no more clicks. Mended for the tiles of the Storyboard room on 2026-12-29 (the
   browser no longer sees a picture there, only the tile). The Bin's tiles are built the same way and were left as they are; whether loom2's own window does it too was not looked at.
 - **Words find one thing.** SAM 3 gives back only the best match for a few words unless a number follows them (*chair:8*), so *look for it* with "chair" picks one chair. A *how many* beside the words would say so.
@@ -34,6 +38,8 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **A drag round the place's picture is lost when a new picture lands under it** (World ▸ Place ▸ Clay ▸ All round, today's version): the strip is built anew for the new picture and forgets the drag that is under way. Found on 2026-12-30 by a browser scenario that dragged 40 ms after the picture came; one drags again and it works. Not mended.
 - **A close-up with the clay as a guide** still showed the same man twice (keyframe 5; painted over it was right). The trial had already seen that a guide steps back from a close picture.
 - **A model's arms can be longer than its skeleton's** (Walter's are): the skeleton is read from a flat picture, and arms reaching forward look short in it. The clay is bound where the arms really are; the skeleton itself was left as it is.
+- **Words from a look's pictures.** The words bring the look, and today the author writes them. loom2 has a small model that rewrites a prompt from a picture (*Enhance words*, D201); whether it can write down the light and the colours of a look's pictures was not looked at. Proposed, not built.
+- **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 

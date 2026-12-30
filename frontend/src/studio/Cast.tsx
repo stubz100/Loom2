@@ -17,6 +17,8 @@ import { memberPicture, toBasis, versionItems } from './castActions'
 import { goingOn, newest, openForm, takeNew, useRedo } from './redo'
 import { FindForm, RedoForm } from './RedoForm'
 import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
+import { LookHead, LookList, LookPage, LookPanel } from './LookPage'
+import { useLooks } from './looks'
 import { basisMenu, castTileMenu, memberMenu } from './menus'
 import { useSession } from '../store/session'
 import { useStudio } from './studioStore'
@@ -43,6 +45,7 @@ function List({ ms, member }: { ms: Member[]; member: string | null }) {
     <aside className="st-members">
       <div role="listbox" aria-label="the cast">{ms.map((m) => <Row key={m.id} m={m} n={whereIs(m.id, view).length} on={m.id === member} />)}</div>
       <div className="st-col"><CommandButton id="studio.cast.new.character" text /><CommandButton id="studio.cast.new.prop" text /><CommandButton id="studio.cast.new.place" text /></div>
+      <LookList />
     </aside>
   )
 }
@@ -167,22 +170,23 @@ function BasisRow({ m, v }: { m: Member; v: MemberVersion }) {
 
 /** Over the middle: who, in which version, and a picture with them. */
 export function CastHead() {
-  const { view, member, version } = useCast()
+  const { view, member, version, onLook } = useCast(), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
   const m = view?.members.find((x) => x.id === member), v = versionOf(m, version)
+  if (l) return <LookHead l={l} />
   if (!m || !v) return null
   return <><b className="st-cast-name">{m.name}</b><MenuButton label={`Version: ${v.label}`} items={() => [...versionItems(), sep, { cmd: 'studio.cast.version.mean' }]} /><CommandButton id="studio.cast.version.new" text label="New version" />
     {v.id !== m.current && <CommandButton id="studio.cast.version.mean" text label={`@${m.name} means this one`} />}<span className="spacer" /><CommandButton id="studio.cast.use" text label={`Make a picture with ${m.name}`} /></>
 }
 
 export function Cast() {
-  const { view, error, member, version } = useCast(), cell = useStudio((s) => s.cell)
+  const { view, error, member, version, onLook } = useCast(), cell = useStudio((s) => s.cell), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
   if (!view) return <div className="st-cast"><div className="st-empty">{error ?? ''}</div></div>
   const ms = inOrder(view.members), m = view.members.find((x) => x.id === member), v = versionOf(m, version)
   return (
     <div className="st-cast">
-      <List ms={ms} member={member} />
+      <List ms={ms} member={l ? null : member} />
       <div className="st-cast-one">
-        {m && v ? <><SideBySide m={m} v={v} /><BasisRow key={`${m.id}/${v.id}`} m={m} v={v} /><MemberClay m={m} v={v} cell={cell} /></>
+        {l ? <LookPage key={l.id} l={l} /> : m && v ? <><SideBySide m={m} v={v} /><BasisRow key={`${m.id}/${v.id}`} m={m} v={v} /><MemberClay m={m} v={v} cell={cell} /></>
           : <div className="st-empty">Nobody is in the cast yet. Start with a <button className="quiet" onClick={() => runCommand('studio.cast.new.character')}>new character</button>, or right-click a picture in the <button className="quiet" onClick={() => runCommand('studio.sketches')}>Sketches</button> and add it to the cast.</div>}
       </div>
     </div>
@@ -191,8 +195,9 @@ export function Cast() {
 
 /** At the Cast's right: the words about them, or the form that was opened over them. */
 export function CastSide() {
-  const form = useRedo((s) => s.form)
+  const form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook)
   useEffect(() => () => { if (useRedo.getState().form) openForm(null) }, [])
+  if (l) return <LookPanel key={l.id} l={l} />
   return form ? <div className="st-panel">{form === 'redo' ? <RedoForm /> : <FindForm />}</div> : <MemberPanel />
 }
 

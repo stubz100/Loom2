@@ -4,7 +4,7 @@ import { DEFAULT_ID, NONE_ID, SAMPLE_PX, SAMPLE_SEED, findNode, pickSampleModel,
 
 const node = (id: string, cover: string[] = [], children: AlbumNode[] = []): AlbumNode => ({ id, name: id, children, cover_ids: cover, assets: cover.length, groups: children.length, total: cover.length, revision: 1 })
 const tree = node('album', [], [node('g1', ['a1', 'a2']), node('g2', [], [node('g3', ['a9'])])])
-const sty = (id: string, group_id: string | null = null, fragment = ''): WorldStyle => ({ id, name: `Style ${id}`, fragment, group_id })
+const sty = (id: string, group_id: string | null = null, fragment = ''): WorldStyle => ({ id, name: `Style ${id}`, fragment, group_id, pictures: [], shown: false, sentence: '', loras: [], grade: [] })
 
 describe('D90 styles as images', () => {
   it('finds a style\'s face: its group\'s cover, nested groups too; none without a group or a sample', () => {

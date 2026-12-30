@@ -7,7 +7,7 @@ import { paramOf } from '../../frame/params'
 import { Ellipsis, Eye, EyeOff, Link2, Lock, LockOpen, SlidersHorizontal, Sparkles, Trash2, Unlink2, X } from 'lucide-react'
 import { Help } from '../../frame/Help'
 import { PresetPanel } from '../../frame/PresetPanel'
-import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { api, http, unwrap } from '../../api/client'
 import { isDocumentPreview, type DocumentPreview, type DocumentRecipe } from '../../api/types'
@@ -28,7 +28,7 @@ import { ModelCards } from '../../frame/ModelCards'
 import type { ModelCardItem } from '../../frame/modelCardItems'
 import { AiRunButton, BlendSelect, LatchButton, RendererButton, ValueField } from './widgets'
 import { blendLabel, typeLabel } from './labels'
-import { ColorBalanceEditor, CurvesEditor, LevelsEditor, Section } from './propsEditors'
+import { AdjustmentControls, Section } from './propsEditors'
 import { readout, rotateAboutPivot, scaleAboutPivot, type Interp, type TransformMode } from './transform'
 import { magnetic } from './smartselect/magnetic'
 import { probe as probeSmartSelect } from './smartselect/client'
@@ -50,13 +50,6 @@ import { registerKeyHost } from '../../frame/keyHosts'
 
 const TOOLS = TOOL_TABLE.map(([tool, label, key, icon]) => ({ tool, label, key, icon }))
 /** min, max, step for the numeric adjustment / filter parameters (names from compose.py). */
-const PARAM_RANGES: Record<string, [number, number, number]> = {
-  in_black: [0, 255, 1], in_white: [0, 255, 1], out_black: [0, 255, 1], out_white: [0, 255, 1], gamma: [0.1, 5, 0.01],
-  hue: [-180, 180, 1], saturation: [-100, 100, 1], lightness: [-100, 100, 1], brightness: [-100, 100, 1], contrast: [-100, 100, 1],
-  exposure: [-5, 5, 0.01], offset: [-0.5, 0.5, 0.001], r: [0, 100, 1], g: [0, 100, 1], b: [0, 100, 1],
-  radius: [0, 100, 0.1], amount: [0, 500, 1], threshold: [0, 255, 1], seed: [0, 99999, 1],
-  transparency_threshold: [0, 100, 1], opacity_threshold: [0, 100, 1],                      // D49 colour to alpha (%)
-}
 const BRUSH_PRESETS: BrushPreset[] = [
   { name: 'hard round', size: 48, hardness: 1, flow: 1, opacity: 1, spacing: 0.1, smoothing: 0.3, builtin: true },
   { name: 'soft round', size: 64, hardness: 0.5, flow: 0.6, opacity: 1, spacing: 0.15, smoothing: 0.4, builtin: true },
@@ -1114,12 +1107,7 @@ function PropertiesTab() {
   const quick = (QUICK[n.kind] ?? []).filter((id) => { const c = command(id); return !!c && isEnabled(c) })
   const params = n.params ?? {}
   const setParams = (p: Record<string, unknown>) => ed().updateNode(n.id, { params: p })
-  const setParam = (k: string, v: unknown) => setParams({ ...params, [k]: v })
-  const editorProps = { id: n.id, params, set: setParams, start, commit }
-  const editor = n.kind === 'adjustment' && n.type === 'levels' ? <LevelsEditor key={n.id} {...editorProps} />
-    : n.kind === 'adjustment' && n.type === 'curves' ? <CurvesEditor key={n.id} {...editorProps} />
-    : n.kind === 'adjustment' && n.type === 'color_balance' ? <ColorBalanceEditor key={n.id} {...editorProps} />
-    : null
+  const drawn = n.kind === 'adjustment' && ['levels', 'curves'].includes(n.type ?? '')           // these two show a histogram
   const defaults = n.kind === 'adjustment' ? ADJUSTMENT_DEFAULTS[n.type ?? ''] : n.kind === 'filter' ? FILTER_DEFAULTS[n.type ?? ''] : undefined
   return (
     <div className="props">
@@ -1145,22 +1133,12 @@ function PropertiesTab() {
       )}
       {(n.kind === 'adjustment' || n.kind === 'filter') && (
         <Section id="adjustment" title={typeLabel(n.type)}>
-          {editor ?? (
-            <div className="tool-opts">
-              {Object.entries(params).map(([k, v]) => {
-                if (typeof v === 'number') { const [min, max, step] = PARAM_RANGES[k] ?? [-100, 100, 1]; return <Slider key={k} label={k.replace('_', ' ')} value={v} min={min} max={max} step={step} onStart={start} onChange={(x) => setParam(k, x)} onCommit={() => commit(`${n.type} ${k}`)} /> }
-                if (typeof v === 'boolean') return <Fragment key={k}><label>{k.replace('_', ' ')}</label><input type="checkbox" checked={v} onChange={(e) => { start(); setParam(k, e.target.checked); commit(`${n.type} ${k}`) }} /></Fragment>
-                if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) return <Fragment key={k}><label>{k}</label><input type="color" value={v} onFocus={start} onChange={(e) => setParam(k, e.target.value)} onBlur={() => commit(`${n.type} ${k}`)} /></Fragment>
-                return null                                            // D57: no JSON text fields — structured values have their own editors
-              })}
-              {!Object.keys(params).length && <span className="hint full">no parameters</span>}
-            </div>
-          )}
+          <AdjustmentControls key={n.id} id={n.id} type={n.type ?? ''} params={params} set={setParams} start={start} commit={commit} />
           <div className="tool-opts" style={{ marginTop: 8 }}>
             <label>clip</label><label className="chk"><input type="checkbox" checked={n.clip} onChange={(e) => ed().updateNode(n.id, { clip: e.target.checked }, 'clip')} /> clip to the layer below</label>
             <label /><button type="button" className="quiet" style={{ justifySelf: 'start' }} disabled={!defaults} onClick={() => { if (defaults) { start(); setParams(JSON.parse(JSON.stringify(defaults))); commit(`${n.type} reset`) } }}>Reset to defaults</button>
           </div>
-          <p className="hint"><Help text={`Previewed on the canvas with the compositor's own formulas; rendered exactly in the orchestrator on Save / Export.${editor && n.type !== 'color_balance' ? ' The histogram shows the visible pixel layers below this one.' : ''}`} /></p>
+          <p className="hint"><Help text={`Previewed on the canvas with the compositor's own formulas; rendered exactly in the orchestrator on Save / Export.${drawn ? ' The histogram shows the visible pixel layers below this one.' : ''}`} /></p>
         </Section>
       )}
       {n.mask && (

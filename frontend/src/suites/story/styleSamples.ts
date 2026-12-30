@@ -1,6 +1,6 @@
 // D90 (02 §4.1): styles as images — a style's face is the cover of its group (`StoryStyle.group_id`); "Make a sample image" renders the
 // style on a fixed preview scene (a person, a place and an object in one frame) as one t2i on the sample model (D91: Settings › Samples), its
-// fragment appended by the server (story.resolve_style); an image dropped on a style tile becomes a sample and the cover. Pure: tested.
+// fragment appended by the server (look.resolve); an image dropped on a style tile becomes a sample and the cover. Pure: tested.
 import type { AlbumNode, Capabilities, Job, SampleModelCaps, WorldStyle } from '../../api/types'
 import type { DragItem, DragPayload, DropVerdict } from '../../frame/drag'
 import type { PresetIcon } from '../../frame/PresetIcons'

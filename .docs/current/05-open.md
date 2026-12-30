@@ -4,11 +4,13 @@ As of 2026-12-30, after wave 2 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D297): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D299): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
 **Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
 Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
 And a look's picture brings its place along with its light, so the look's words do the work (D297).
+
+**The author's first own project in it** (2026-12-30) changed how pictures are made: the bar at the foot is a band with a selector and three columns (D298), and a picture can be looked at large (D299).
 
 **Next, on the author's word:** wave 3, the clay ([06 §4](../proto05/06-how-to-build-it.md)). The author's own six keyframes are still wanted before or beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
@@ -40,6 +42,7 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **A model's arms can be longer than its skeleton's** (Walter's are): the skeleton is read from a flat picture, and arms reaching forward look short in it. The clay is bound where the arms really are; the skeleton itself was left as it is.
 - **Words from a look's pictures.** The words bring the look, and today the author writes them. loom2 has a small model that rewrites a prompt from a picture (*Enhance words*, D201); whether it can write down the light and the colours of a look's pictures was not looked at. Proposed, not built.
 - **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.
+- **The large look at a picture everywhere.** The small icon is on the pictures of the Storyboard room and its Cast. The Bin, today's World, Shots and Post do not have it yet; the author wants it there later (D299).
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 

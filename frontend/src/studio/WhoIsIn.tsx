@@ -9,6 +9,7 @@ import { openPicture } from './actions'
 import { keyframeOf, useBoard, type Keyframe } from './boardStore'
 import { memberPicture, startWith, whoItems } from './castActions'
 import { inOrder, olderShort, olderWhy, showsWords, useCast, versionOf, whoIn, type Member } from './castStore'
+import { enterKind } from './kinds'
 import { noCast, selectThem, thisIs, usePick } from './pick'
 import { AddForm } from './PickBar'
 import { RedoForm } from './RedoForm'
@@ -40,7 +41,7 @@ function Row({ m, picked }: { m: Member; picked: boolean }) {
   return (
     <div className="st-cast-row" data-id={m.id}>
       <div className="st-row"><b>{m.name}</b>{m.versions.length > 1 && <span className="st-facts">{v?.label}</span>}<span className="spacer" />
-        {picked ? <button className="quiet" onClick={() => void thisIs(m)} title={`What is picked is ${m.name}`}><UserCheck size={12} /> This is {m.name}</button> : <button className="quiet" onClick={() => startWith(m)} title={`${m.name}’s name into the words of a new picture`}>into the words</button>}</div>
+        {picked ? <button className="quiet" onClick={() => void thisIs(m)} title={`What is picked is ${m.name}`}><UserCheck size={12} /> This is {m.name}</button> : <button className="quiet" onClick={() => { enterKind('picture'); startWith(m) }} title={`${m.name}’s name into the words of a new picture`}>into the words</button>}</div>
       <div className="st-its">{basis.map((b) => <button key={b.asset_id} title={`${showsWords(b.shows) || 'A basis picture'}. Drag it into the picture or into the bar below, or click to open it.`} onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id: b.asset_id, media: 'image' }], from: 'cast', thumb: api.thumbUrl(b.asset_id, 256) }))} onClick={() => void openPicture(b.asset_id, null, { member: m.id, version: v!.id })}><img src={api.thumbUrl(b.asset_id, 256)} alt={showsWords(b.shows)} draggable={false} /></button>)}</div>
     </div>
   )

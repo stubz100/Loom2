@@ -14,6 +14,7 @@ import { HelpOverlay } from '../frame/HelpOverlay'
 import { KeyHosts } from '../frame/keyHosts'
 import { LicencePrompt } from '../frame/LicencePrompt'
 import { ModelsSheet } from '../frame/ModelsSheet'
+import { PictureViewer } from '../frame/PictureViewer'
 import { ProjectDialog } from '../frame/ProjectDialog'
 import { onNavigate, settleSuite, type Place } from '../frame/router'
 import { SettingsModal } from '../frame/SettingsModal'
@@ -142,6 +143,7 @@ export function StudioShell() {
         <CommandSearch />
         <span className="spacer" />
         <button className="chip" title="What is being made and what waits" onClick={() => useSession.getState().setUi({ dockOpen: !ui.dockOpen })}><i className={`dot ${running ? 'busy' : ''}`} /> {running ? `${Math.round((running.progress ?? 0) * 100)} %` : 'nothing running'}{counts?.queued ? ` · ${counts.queued} waiting` : ''}</button>
+        {running && <button className="quiet" title="Stop what is being made now; what waits goes on" onClick={() => void useSession.getState().cancelJob(running.id)}>Stop</button>}
       </header>
       <Banner />
       <main className="st-main" aria-label={ROOMS.find(([r]) => r === room)![1]}>
@@ -153,7 +155,7 @@ export function StudioShell() {
       {settingsOpen && <SettingsModal />}
       {projectDialog && <ProjectDialog mode={projectDialog} />}
       {helpOpen && <HelpOverlay />}
-      <ModelsSheet /><AngleSheet /><FilmClipSheet /><MeshSheet /><CopyShotsSheet /><PrintSheet /><AskDialog /><LicencePrompt /><KeyHosts />
+      <ModelsSheet /><AngleSheet /><FilmClipSheet /><MeshSheet /><CopyShotsSheet /><PrintSheet /><PictureViewer /><AskDialog /><LicencePrompt /><KeyHosts />
     </div>
   )
 }

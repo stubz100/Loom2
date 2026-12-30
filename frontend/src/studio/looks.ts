@@ -14,7 +14,7 @@ import { styleSource } from '../suites/story/storyStore'
 import { keyframeOf, useBoard, type Keyframe } from './boardStore'
 import { useCast } from './castStore'
 import { openForm, useRedo } from './redo'
-import { show, useStudio } from './studioStore'
+import { setBand, show, useStudio } from './studioStore'
 
 type S = components['schemas']
 export type LooksView = S['LooksView']
@@ -159,7 +159,8 @@ export const leavePart = (part: LookPart, out: boolean): void => {
 export function lookAsMade(p: Pick<Panel, 'style_id'>): void {
   if (p.style_id && (p.style_id === usualLook()?.id || !lookOf(p.style_id))) useGenerate.getState().set({ style_id: undefined })
 }
-export function openLook(): void { const s = useStudio.getState(); s.set({ beside: s.beside === 'look' && s.making === 'new' ? null : 'look', making: 'new' }) }
+/** The look's part of the band, unfolded and in view. */
+export function openLook(): void { setBand(true, 'look'); requestAnimationFrame(() => document.getElementById('st-part-look')?.scrollIntoView({ block: 'start' })) }
 /** The making in the new version reads its look from here. */
 export function lookFromHere(): () => void {
   styleSource.of = (choice) => nextLook({ style_id: choice })?.id ?? null

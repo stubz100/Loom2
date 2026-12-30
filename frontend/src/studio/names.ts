@@ -7,10 +7,11 @@ import { create } from 'zustand'
 import { useSession } from '../store/session'
 import { useAiPanel } from '../suites/edit/aiPanelStore'
 import { aiModels } from '../suites/edit/aiRecipes'
-import { panelModelOf, useGenerate, type MentionRef, type Panel, type Preview } from '../suites/generate/generateStore'
+import { panelModelOf, promptStrings, useGenerate, type MentionRef, type Panel, type Preview } from '../suites/generate/generateStore'
 import { keyframe, toWords } from './actions'
 import { inOrder, showsWords, useCast, versionOf, type Member, type MemberVersion } from './castStore'
-import { useStudio } from './studioStore'
+import { mainOf, writeMain } from './kinds'
+import { setBand } from './studioStore'
 
 const members = (): Member[] => useCast.getState().view?.members ?? []
 const letter = /[\p{L}\p{N}_]/u
@@ -38,19 +39,21 @@ export function namedAs(text: string, had: MentionRef[], all: Member[], asked: R
     return r && v ? { ...r, name: m.name, group_id: v.group } : refOf(m, asked[m.id])
   }).filter((r): r is MentionRef => !!r)]
 }
-/** Words with names in them, and what was chosen for each name. */
-export interface Bar { id: string; text: () => string; write: (text: string) => void; had: () => MentionRef[]; have: (mentions: MentionRef[]) => void }
-/** The making bar's. */
-export const MAKING: Bar = { id: 'st-words', text: () => useGenerate.getState().panel.text, write: (text) => useGenerate.getState().set({ text }), had: () => useGenerate.getState().panel.mentions ?? [], have: (mentions) => useGenerate.getState().set({ mentions }) }
+/** Words with names in them, and what was chosen for each name. `all`: every text the names are found in, where that is more than this field's (the Tree). */
+export interface Bar { all?: () => string; id: string; text: () => string; write: (text: string) => void; had: () => MentionRef[]; have: (mentions: MentionRef[]) => void }
+/** Every word of the next picture, in the way its prompt is written: in one box, field by field, or as JSON. */
+export function allWords(p: Panel = useGenerate.getState().panel): string { return p.prompt_mode === 'json' ? p.json_text : promptStrings(p).join('\n') }
+/** The making bar's: its one box, or the first field of the Tree. */
+export const MAKING: Bar = { id: 'st-words', text: () => mainOf(useGenerate.getState().panel), write: writeMain, all: allWords, had: () => useGenerate.getState().panel.mentions ?? [], have: (mentions) => useGenerate.getState().set({ mentions }) }
 export const useChangeNames = create<{ mentions: MentionRef[] }>()(() => ({ mentions: [] }))
 /** Those of the change of a picked part (*Change it…*). */
 export const CHANGE: Bar = { id: 'st-change-words', text: () => useAiPanel.getState().prompt, write: (prompt) => useAiPanel.getState().set({ prompt }), had: () => useChangeNames.getState().mentions, have: (mentions) => useChangeNames.setState({ mentions }) }
-const named = (bar: Bar, text = bar.text()): MentionRef[] => namedAs(text, bar.had(), members(), keyframe()?.cast ?? {})
+const named = (bar: Bar, text = (bar.all ?? bar.text)()): MentionRef[] => namedAs(text, bar.had(), members(), keyframe()?.cast ?? {})
 /** Whom the change names, as its recipe carries them. */
 export const inChange = (text: string): MentionRef[] => named(CHANGE, text)
 /** The bar follows its words. */
 export function followWords(bar: Bar = MAKING): void {
-  if ((bar === MAKING && useGenerate.getState().panel.prompt_mode !== 'text') || !useCast.getState().view) return
+  if (!useCast.getState().view) return
   const next = named(bar)
   if (JSON.stringify(next) !== JSON.stringify(bar.had())) bar.have(next)
 }
@@ -149,12 +152,12 @@ export function askName(): void {
   const text = MAKING.text(), f = field(MAKING), at = f ? f.selectionStart : text.length
   if (useNames.getState().at !== null) { hush(); return }
   const lead = at > 0 && !/\s/.test(text[at - 1]) ? ' ' : ''
-  useStudio.getState().set({ making: 'new' })
+  setBand(true)
   write(MAKING, `${text.slice(0, at)}${lead}@${text.slice(at)}`, at + lead.length + 1)
   useNames.setState({ at: at + lead.length, q: '', i: 0, bar: MAKING.id })
   if (!f) toWords()
 }
-export const nobody = (): string | null => (!useSession.getState().project?.open ? 'open a project first' : useGenerate.getState().panel.prompt_mode !== 'text' ? 'the words are in the settings, field by field' : !members().length ? 'nobody is in the cast yet' : null)
+export const nobody = (): string | null => (!useSession.getState().project?.open ? 'open a project first' : useGenerate.getState().panel.prompt_mode === 'json' ? 'in JSON a name is typed: @ and the name' : !members().length ? 'nobody is in the cast yet' : null)
 /** A model's name, and how many basis pictures it takes: the bar's, or the change's. */
 const taking = (id: string): { model: string; max: number } => { const c = useSession.getState().capabilities?.models[id]; return { model: c?.label.replace(/ · JSON$/, '') ?? 'this model', max: c?.max_refs ?? 0 } }
 export const takes = (p: Panel): { model: string; max: number } => taking(panelModelOf(p, useSession.getState().capabilities))

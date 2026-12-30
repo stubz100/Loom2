@@ -4,6 +4,7 @@ import { registerCommands, type Command } from '../frame/commands'
 import { useSession } from '../store/session'
 import * as act from './castActions'
 import { pickedPlaces, plain, shown, useCast, whereIs } from './castStore'
+import { enterKind } from './kinds'
 import { askName, nobody } from './names'
 import { lookIn, newest, openForm, takeNew, useRedo } from './redo'
 import { show, useStudio } from './studioStore'
@@ -27,7 +28,7 @@ registerCommands([
   C({ id: 'studio.cast.new.character', label: 'New character…', icon: UserPlus, placement: ['toolbar', 'topbar'], when: project, why: () => 'open a project first', run: () => void act.newMember('character') }),
   C({ id: 'studio.cast.new.prop', label: 'New prop…', icon: Package, placement: ['toolbar', 'topbar'], when: project, why: () => 'open a project first', run: () => void act.newMember('prop') }),
   C({ id: 'studio.cast.new.place', label: 'New place…', icon: MapPin, placement: ['toolbar', 'topbar'], when: project, why: () => 'open a project first', run: () => void act.newMember('place') }),
-  C({ id: 'studio.cast.use', label: 'Make a picture with them', icon: Sparkles, placement: ['context', 'toolbar', 'topbar'], when: here, why: noOne, hint: 'their name goes into the words below, and they are drawn from their basis', run: () => act.startWith(shown()!.m, shown()!.v.id) }),
+  C({ id: 'studio.cast.use', label: 'Make a picture with them', icon: Sparkles, placement: ['context', 'toolbar', 'topbar'], when: here, why: noOne, hint: 'their name goes into the words below, and they are drawn from their basis', run: () => { enterKind('picture'); act.startWith(shown()!.m, shown()!.v.id) } }),
   C({ id: 'studio.name', label: 'Somebody from the cast into the words', icon: AtSign, placement: ['panel', 'topbar'], when: () => !nobody(), why: () => nobody() ?? '', hint: 'typing @ does the same; their basis pictures come along', run: askName }),
   C({ id: 'studio.cast.version.new', label: 'New version…', icon: UserPlus, placement: ['context', 'toolbar', 'topbar'], when: here, why: noOne, hint: 'another coat, another age: a copy of the words and the basis to change', run: () => void act.newVersion() }),
   C({ id: 'studio.cast.version.mean', label: 'Their name means this version', icon: Check, placement: ['toolbar', 'topbar'], when: () => here() && shown()!.v.id !== shown()!.m.current, why: () => (here() ? 'it does' : noOne()), hint: 'in the words of a new picture', run: () => { const s = shown()!; void useCast.getState().write(s.m.id, { current: s.v.id }, undefined, true) } }),

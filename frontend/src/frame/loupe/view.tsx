@@ -13,7 +13,8 @@ export function fitXf(w: number, h: number, fitFor: { w: number; h: number }): X
   return { s, x: (w - fitFor.w * s) / 2, y: (h - fitFor.h * s) / 2 }
 }
 
-export function useZoomPan(fitFor: { w: number; h: number } | null) {
+/** `wheel`: the wheel alone zooms (the viewer over the screen, D299); without it Ctrl+wheel does, since the page under it may scroll. */
+export function useZoomPan(fitFor: { w: number; h: number } | null, wheel = false) {
   const [xf, setXf] = useState<Xf>({ s: 1, x: 0, y: 0 })
   const ref = useRef<HTMLDivElement>(null)
   const fitted = useRef(true)                                          // review K116: the view shows the fit (no zoom or pan since) — a resize refits it
@@ -52,15 +53,16 @@ export function useZoomPan(fitFor: { w: number; h: number } | null) {
     return () => window.removeEventListener('wheel', guard, { capture: true })
   }, [])
   const onWheel = (e: React.WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return
+    if (!wheel && !e.ctrlKey && !e.metaKey) return
     const el = ref.current
     if (!el) return
     fitted.current = false
     const r = el.getBoundingClientRect()
-    const px = e.clientX - r.left, py = e.clientY - r.top
-    const k = Math.exp(-e.deltaY * 0.0015)
-    setXf((t) => { const s = Math.max(0.05, Math.min(32, t.s * k)); return { s, x: px - (px - t.x) * (s / t.s), y: py - (py - t.y) * (s / t.s) } })
+    about(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015))
   }
+  const about = (px: number, py: number, k: number) => setXf((t) => { const s = Math.max(0.05, Math.min(32, t.s * k)); return { s, x: px - (px - t.x) * (s / t.s), y: py - (py - t.y) * (s / t.s) } })
+  /** Closer or farther by a button: about the middle of the view. */
+  const by = (k: number) => { const el = ref.current; if (el) { fitted.current = false; about(el.clientWidth / 2, el.clientHeight / 2, k) } }
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY, ox: xf.x, oy: xf.y }; (e.target as Element).setPointerCapture?.(e.pointerId) }
   const onPointerMove = (e: React.PointerEvent) => {
@@ -71,7 +73,7 @@ export function useZoomPan(fitFor: { w: number; h: number } | null) {
     setXf((t) => ({ ...t, x, y }))
   }
   const onPointerUp = () => { drag.current = null }
-  return { xf, setXf, ref, fit, one, handlers: { onWheel, onPointerDown, onPointerMove, onPointerUp, 'data-zoompan': '' } }
+  return { xf, setXf, ref, fit, one, by, handlers: { onWheel, onPointerDown, onPointerMove, onPointerUp, 'data-zoompan': '' } }
 }
 
 export const xfStyle = (xf: Xf) => ({ transform: `translate(${xf.x}px, ${xf.y}px) scale(${xf.s})` })

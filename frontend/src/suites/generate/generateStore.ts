@@ -64,7 +64,7 @@ export interface Panel {
 }
 
 /** Every prompt string of the panel (the Text field, the tree's fields, the JSON text) — where an @mention can be written. */
-function promptStrings(p: Panel): string[] {
+export function promptStrings(p: Panel): string[] {
   const out: string[] = [p.text]
   const walk = (v: unknown) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
   if (p.prompt_mode === 'tree') walk(p.tree)

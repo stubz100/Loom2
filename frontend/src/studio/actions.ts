@@ -3,13 +3,14 @@
 import { api, http, unwrap, type ApiError } from '../api/client'
 import type { Asset, Job, JobOrigin } from '../api/types'
 import { settleSuite, navigate } from '../frame/router'
-import { DEFAULT_PANEL, makeContext, maxRefsOf, useGenerate, type Panel, type RefSlot } from '../suites/generate/generateStore'
+import { maxRefsOf, useGenerate, type Panel, type RefSlot } from '../suites/generate/generateStore'
 import { askConfirm, askText, useSession } from '../store/session'
 import { isTauri, pickFiles } from '../shell/tauri'
 import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
-import { memberOf, plain, useCast, versionOf } from './castStore'
-import { lookAsMade, savedWithGrade } from './looks'
-import { homeNow, show, useStudio } from './studioStore'
+import { memberOf, plain, shown, tilesHere, useCast, versionOf } from './castStore'
+import { enterKind, isKind } from './kinds'
+import { lookAsMade, lookShown, savedWithGrade } from './looks'
+import { homeNow, setBand, show, useStudio, type Kind } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
 const st = () => useStudio.getState()
@@ -26,6 +27,14 @@ export function pictures(): string[] {
   if (s.view !== 'sketches') return (s.view === 'board' ? useBoard.getState().picked : useCast.getState().tiles).map((k) => keyframeOf(k)?.picture).filter((x): x is string => !!x)
   return useWall.getState().picked
 }
+/** The pictures the picked one stands among, in their order: what the large view goes through. */
+export function amongHere(): string[] {
+  const s = st(), c = useCast.getState(), board = useBoard.getState().view?.keyframes ?? []
+  if (s.view === 'sketches') return useWall.getState().items.map((i) => i.asset.id)
+  if (s.view === 'cast' && c.pick) return c.onLook ? lookShown()?.pictures.map((p) => p.asset_id) ?? [] : shown()?.v.basis.map((b) => b.asset_id) ?? []
+  if (s.view === 'cast') return tilesHere().map((k) => keyframeOf(k)?.picture).filter((x): x is string => !!x)
+  return board.map((k) => k.picture)
+}
 export const picture = (): string | null => pictures().at(-1) ?? null
 /** The keyframe a command acts on: the open one or the picked one. */
 export const keyframe = (): Keyframe | null => (st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : st().view === 'cast' ? keyframeOf(useCast.getState().tiles.at(-1)) : null)
@@ -33,13 +42,8 @@ export const keyframes = (): string[] => (st().view === 'board' ? useBoard.getSt
 const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
 
 // ---- the making panel ------------------------------------------------------------------------------------------------------------------
-/** The bar has a panel of its own: words in one box, the model picked last. Entered when the new version opens. */
-export function ownPanel(): void {
-  const fresh = makeContext.saved('studio') === undefined && makeContext.key !== 'studio'
-  makeContext.enter('studio')
-  if (fresh) useGenerate.getState().set({ ...structuredClone(DEFAULT_PANEL), prompt_mode: 'text', model_id: useGenerate.getState().panel.model_id })
-}
-export const toWords = (): void => { requestAnimationFrame(() => (document.getElementById('st-words') as HTMLTextAreaElement | null)?.focus()) }
+/** The band open, and the caret in its words. */
+export const toWords = (): void => { setBand(true); requestAnimationFrame(() => (document.getElementById('st-words') as HTMLTextAreaElement | null)?.focus()) }
 
 /** Basis pictures added to the bar, up to what the model takes; returns how many went in. */
 export function addBasis(ids: string[], first = false): number {
@@ -53,25 +57,31 @@ export function addBasis(ids: string[], first = false): number {
 }
 export function useAsBasis(ids: string[]): void {
   if (!addBasis(ids)) return
-  st().set({ making: 'new' }); toWords()
+  setBand(true, 'basis'); toWords()
 }
 /** The nearest size the making takes in the shape of a picture, at about the area the panel has now. */
 export function sizeLike(w: number, h: number, area: number): { width: number; height: number } {
   const r = w / h, snap = (n: number) => Math.max(256, Math.round(n / 16) * 16)
   return { width: snap(Math.sqrt(area * r)), height: snap(Math.sqrt(area / r)) }
 }
-/** Its words, model and shape in the bar again; a picture without them (brought in, painted) becomes the basis instead. */
+/** What a picture was made as, where the band made it. */
+async function madeAs(a: Asset): Promise<Kind> {
+  if (!a.job_id) return 'picture'
+  try { const k = ((await unwrap(http.GET('/jobs/{job_id}', { params: { path: { job_id: a.job_id } } }))) as Job).origin?.payload?.making; return isKind(k) ? k : 'picture' } catch { return 'picture' }
+}
+/** Its words, model and shape in the bar again, as what it was made; a picture without them (brought in, painted) becomes the basis instead. */
 export async function moreLikeThis(id: string): Promise<void> {
   try {
     const a = await assetOf(id), r = (a.params as { recipe?: { kind?: string } } | null)?.recipe, g = useGenerate.getState()
-    st().set({ making: 'new' })
     if (r?.kind === 't2i') {
+      enterKind(await madeAs(a))
       g.loadFromAsset(a, false)
       if (st().view !== 'picture') quiet()
       const p = useGenerate.getState().panel, { asMade } = await import('./names')
       g.set({ mentions: asMade(p.mentions ?? [], (r as { mentions?: { profile_id?: string | null; version?: string | null; without?: string[] }[] }).mentions) })
       lookAsMade(p)
-      if (p.prompt_mode !== 'text') useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
+      const linked = !!p.tree.scene_link || !!p.tree.subjects?.some((s) => s.profile_id || s.holds)          // cards of today's loom2: their words, as they were sent
+      if (p.prompt_mode === 'tree' && linked) useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
     } else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
     toWords()
   } catch (e) { failed('Not read', e) }
@@ -80,9 +90,10 @@ export async function moreLikeThis(id: string): Promise<void> {
 export async function changeByWords(id: string): Promise<void> {
   try {
     const a = await assetOf(id), g = useGenerate.getState()
-    if (!maxRefsOf(g.panel)) { toast('This model cannot start from a picture — pick another model in the settings', 'info'); st().set({ settings: true }); return }
+    if (!maxRefsOf(g.panel)) { toast('This model cannot start from a picture — pick another model', 'info'); setBand(true); return }
+    enterKind('picture')
     g.set({ prompt_mode: 'text', text: '', refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) })
-    st().set({ making: 'new' }); toWords()
+    setBand(true, 'basis'); toWords()
   } catch (e) { failed('Not read', e) }
 }
 export function anotherAngle(id: string): void { useGenerate.getState().setAngle({ asset_id: id }); useGenerate.setState({ angleOpen: true, angleOrigin: originFor() }) }
@@ -90,7 +101,7 @@ export function anotherAngle(id: string): void { useGenerate.getState().setAngle
 /** Where a made picture goes: the open pile (else the Sketches), and the open keyframe's sketches. */
 export function originFor(): JobOrigin {
   const w = useWall.getState(), page = w.pile ?? w.home, kf = st().view === 'picture' ? st().opened?.keyframe : null
-  return { suite: 'generate', surface: 'sketch', ref: null, payload: { ...(page ? { group_id: page } : {}), ...(kf ? { keyframe_id: kf } : {}) } } as JobOrigin
+  return { suite: 'generate', surface: 'sketch', ref: null, payload: { ...(page ? { group_id: page } : {}), ...(kf ? { keyframe_id: kf } : {}), making: st().kind } } as JobOrigin
 }
 let drawing = false                                                                         // the clay is drawn first: a second press meanwhile is the same wish
 export async function make(): Promise<Job[] | null> {

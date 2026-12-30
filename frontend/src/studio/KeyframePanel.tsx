@@ -3,6 +3,7 @@
 import { Plus, X } from 'lucide-react'
 import { api } from '../api/client'
 import { CommandButton } from '../frame/CommandButton'
+import { Eye } from '../frame/PictureViewer'
 import { useSession } from '../store/session'
 import { openPicture } from './actions'
 import { Framed } from './Board'
@@ -47,7 +48,7 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
       <textarea id="st-notes" rows={2} value={k.notes} onChange={(e) => void change(k.id, { notes: e.target.value })} />
       <KeyframeLookPart k={k} open={inPicture} />
       {k.sketches.length > 0 && <><label>Its sketches</label><div className="st-its">
-        {k.sketches.map((id) => <button key={id} title="Show this one in the keyframe" onClick={() => { void change(k.id, { picture: id }, true); if (inPicture) void openPicture(id, k.id) }}><img src={api.thumbUrl(id, 256)} alt="" /></button>)}</div></>}
+        {k.sketches.map((id) => <span key={id} className="has-eye"><button title="Show this one in the keyframe" onClick={() => { void change(k.id, { picture: id }, true); if (inPicture) void openPicture(id, k.id) }}><img src={api.thumbUrl(id, 256)} alt="" /></button><Eye id={id} among={[k.picture, ...k.sketches]} /></span>)}</div></>}
     </div>
   )
 }
@@ -65,7 +66,7 @@ export function SketchPanel({ id }: { id: string }) {
       <p className="st-facts">{a.w} × {a.h}{model ? ` · ${model}` : ''}{a.tags.length ? ` · ${a.tags.join(', ')}` : ''}</p>
       {!!it?.numbers.length && <p className="st-facts">On the board: {it.numbers.join(', ')}</p>}
       {a.prompt_text && <><label>Its words</label><p className="st-words">{a.prompt_text}</p></>}
-      {basis.length > 0 && <><label>Made from</label><div className="st-its">{basis.map((x) => <button key={x} title="Open" onClick={() => void openPicture(x)}><img src={api.thumbUrl(x, 256)} alt="" /></button>)}</div></>}
+      {basis.length > 0 && <><label>Made from</label><div className="st-its">{basis.map((x) => <span key={x} className="has-eye"><button title="Open" onClick={() => void openPicture(x)}><img src={api.thumbUrl(x, 256)} alt="" /></button><Eye id={x} among={[a.id, ...basis]} /></span>)}</div></>}
       <div className="st-col">{['studio.keep', 'studio.moreLike', 'studio.changeWords', 'studio.basis', 'studio.angle'].map((c) => <CommandButton key={c} id={c} text />)}</div>
     </div>
   )

@@ -1,101 +1,74 @@
-// proto05 wave 1 (03 §1.5): making, in one bar at the foot of the room — the words, the basis, the model, how many, the time it takes, and
-// every setting folded behind "settings". One button, one kind of run: the bar says which. Over an open picture its other side changes
-// this picture, with the picture's own tools in the right column.
-import { ChevronDown, ChevronUp, Minus, Plus, Square, X } from 'lucide-react'
-import { useEffect } from 'react'
-import { api } from '../api/client'
-
+// proto05 (D298, before it 03 §1.5): making, in a band at the foot of the room. Folded it is one selector: a picture, a place, a character, a
+// prop. Open it has three columns of one height, each scrolling by itself — the prompt; the model, its sampling, the size and how many; and
+// everything else, in parts that fold. *Make*, and what it will take, stand in the selector's row. Nothing runs before it is pressed.
+import { ChevronDown, RotateCcw } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
 import { CommandButton } from '../frame/CommandButton'
 import { runCommand } from '../frame/commands'
-import { assetIds, onlyAssets, useDropTarget } from '../frame/drag'
-import { imageModelItems } from '../frame/modelCardItems'
 import { useSession } from '../store/session'
-import { CameraSection, ModelSection, PreviewSection, PromptSection, RefsSection, SizeSection } from '../suites/generate/GenerateColumn'
-import { DEFAULT_PANEL, panelModelOf, submitBlock, useGenerate, type Panel } from '../suites/generate/generateStore'
+import { ModelSection, SizeSection } from '../suites/generate/GenerateColumn'
+import { DEFAULT_PANEL, submitBlock, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { secs as said } from '../suites/story/runStale'
-import { addBasis, ownPanel } from './actions'
-import { ClayTile } from './ClayForm'
+import { BasisPart } from './BasisPart'
+import { ClayTile, useClayDrawn } from './ClayForm'
 import { CountSection } from './CountForm'
-import { LookFold, LookTile } from './LookForm'
-import { AlongRow, Words } from './WordsBar'
-import { useStudio } from './studioStore'
+import { enterKind, KINDS, pickKind } from './kinds'
+import { LookParts, useLookAsked, useNext } from './LookForm'
+import { useLooks } from './looks'
+import { PromptColumn } from './PromptColumn'
+import { bandOpen, setBand, useStudio, type Part } from './studioStore'
+import { useFollowed } from './WordsBar'
 
 const SHAPES: [string, number, number][] = [['16:9', 16, 9], ['3:2', 3, 2], ['4:3', 4, 3], ['1:1', 1, 1], ['3:4', 3, 4], ['2:3', 2, 3], ['9:16', 9, 16], ['21:9', 21, 9]]
-const snap = (n: number) => Math.max(256, Math.round(n / 16) * 16)
-/** How many settings behind the fold are not what they are by default — said on the fold, so nothing acts unseen. */
-const FOLDED: (keyof Panel)[] = ['ref_max_px', 'steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'seed_mode', 'turbo', 'loras', 'negative', 'base_shift', 'max_shift', 'weight_dtype', 'te_id', 'te_device', 'tiled_vae']
-const changed = (p: Panel): number => FOLDED.filter((k) => JSON.stringify(p[k] ?? null) !== JSON.stringify(DEFAULT_PANEL[k] ?? null)).length
+const SAMPLING: (keyof Panel)[] = ['steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'seed_mode', 'turbo', 'turbo_strength', 'loras', 'base_shift', 'max_shift', 'weight_dtype', 'te_id', 'te_device', 'tiled_vae', 'tile_size', 'ref_max_px', 'negative']
+const changed = (p: Panel): number => SAMPLING.filter((k) => JSON.stringify(p[k] ?? null) !== JSON.stringify(DEFAULT_PANEL[k] ?? null)).length
+/** The settings as the model has them; words, basis pictures, model, shape and how many stay. */
+const asAtFirst = () => useGenerate.getState().set(Object.fromEntries(SAMPLING.map((k) => [k, structuredClone(DEFAULT_PANEL[k])])))
 
-function Basis() {
-  const refs = useGenerate((g) => g.panel.refs)
-  const g = useGenerate.getState()
-  const { ref, over } = useDropTarget(onlyAssets, (p) => { addBasis(assetIds(p)) }, () => ({ ok: true, label: 'Use as a basis' }))
-  return (
-    <div ref={ref} className={`st-basis${over ? ' over' : ''}`} aria-label="basis pictures">
-      <ClayTile />
-      {refs.map((r, i) => <span key={r.asset_id} className="st-ref" title={r.note || `basis picture ${i + 1}`}><img src={api.thumbUrl(r.asset_id, 256)} alt={`basis picture ${i + 1}`} />
-        <button aria-label={`remove basis picture ${i + 1}`} title="Remove" onClick={() => g.set({ refs: refs.filter((x) => x.asset_id !== r.asset_id) })}><X size={11} /></button></span>)}
-      <span className="st-ref-hint">{refs.length ? '' : 'basis'}</span>
-      <LookTile />
-    </div>
-  )
+function Fold({ part, name, says, children }: { part: Part; name: string; says?: string; children: ReactNode }) {
+  const open = useStudio((s) => s.parts[part])
+  return <section className="st-part-fold" id={`st-part-${part}`} data-open={open}>
+    <button type="button" className="st-part-head" aria-expanded={open} onClick={() => useStudio.setState((s) => ({ parts: { ...s.parts, [part]: !open } }))}><ChevronDown size={13} /><b>{name}</b>{says ? <small>{says}</small> : null}</button>
+    {open && <div className="st-part-body">{children}</div>}</section>
+}
+/** Everything that is neither the prompt nor the model: each part says on its head what it holds. */
+function Rest() {
+  const p = useGenerate((g) => g.panel), pv = useGenerate((g) => g.preview), { l } = useNext(), looks = useLooks((s) => s.view?.looks.length ?? 0), n = pv?.refs ?? p.refs.length
+  return <section className="st-col-part" aria-label="everything else">
+    <Fold part="basis" name="Basis pictures" says={n ? String(n) : undefined}><BasisPart /></Fold>
+    <Fold part="look" name="Look" says={l ? l.name : looks ? 'none' : 'none yet'}><div className="st-redo"><LookParts /></div></Fold>
+    <Fold part="clay" name="Clay behind it" says={p.clay ? (p.clay.way === 'over' ? 'painted over' : 'as a guide') : 'none'}><div className="st-row"><ClayTile /><CommandButton id="studio.clay" text label={p.clay ? 'Which, and how…' : 'Put clay behind it…'} /></div></Fold>
+    <Fold part="count" name="Counting the people" says={p.count_after ? 'in every new picture' : 'off'}><CountSection /></Fold>
+  </section>
 }
 
-function New() {
-  const g = useGenerate(), p = g.panel
-  const caps = useSession((s) => s.capabilities), open = useStudio((s) => s.settings)
-  const project = useSession((s) => !!s.project?.open)
-  const mid = panelModelOf(p, caps), models = imageModelItems(caps, (c) => !!c.recipes.t2i)
-  const set = useStudio.getState().set
-  const why = submitBlock(g, project), n = changed(p), secs = g.preview?.estimate.seconds, refSecs = g.preview?.estimate.refs_seconds, heavy = g.preview?.estimate.refs_fit === 'spill', fits = g.preview?.estimate.refs_fit_px, r = p.width / p.height
-  const shape = SHAPES.find(([, w, h]) => Math.abs(r - w / h) < 0.02)
-  return (
-    <div className="st-new">
-      <Basis />
-      {p.prompt_mode === 'text'
-        ? <Words />
-        : <button className="st-tree" onClick={() => set({ settings: true })}>The words are in the settings, field by field.</button>}
-      <AlongRow />
-      <div className="st-new-row">
-        <CommandButton id="studio.name" /><CommandButton id="studio.clay" /><CommandButton id="studio.look" />
-        <select value={mid} onChange={(e) => g.setModel(e.target.value)} aria-label="model" title={models.find((m) => m.id === mid)?.hint ?? undefined}>{models.map((m) => <option key={m.id} value={m.id} disabled={!!m.off}>{m.label.replace(/ · JSON$/, '')}{m.health === 'missing' ? ' (not on this computer)' : ''}</option>)}</select>
-        <select value={shape?.[0] ?? ''} aria-label="shape" title={`${p.width} × ${p.height}`} onChange={(e) => { const s = SHAPES.find(([x]) => x === e.target.value); if (s) { const a = p.width * p.height, w = Math.sqrt((a * s[1]) / s[2]); g.set({ width: snap(w), height: snap((w * s[2]) / s[1]), tier: 'custom' }) } }}>
-          {!shape && <option value="">{p.width} × {p.height}</option>}{SHAPES.map(([x]) => <option key={x}>{x}</option>)}</select>
-        <span className="stepper" title="how many"><button aria-label="fewer" disabled={p.count <= 1} onClick={() => g.set({ count: p.count - 1 })}><Minus size={12} /></button><b>{p.count}</b><button aria-label="more" disabled={p.count >= 16} onClick={() => g.set({ count: p.count + 1 })}><Plus size={12} /></button></span>
-        <button className={`st-fold${open ? ' active' : ''}`} aria-expanded={open} onClick={() => runCommand('studio.settings')} title="Every setting of the making">{open ? <ChevronDown size={13} /> : <ChevronUp size={13} />} settings{n ? ` · ${n} changed` : ''}</button>
-        {heavy && <span className="st-heavy" title="The basis pictures do not fit on the graphics card beside the model, so each step waits for the computer's memory.">too many for the card{fits ? <button title="Smaller copies are shown to the model; the size is in the settings, under Basis pictures" onClick={() => g.set({ ref_max_px: fits })}>read them at {fits} px</button> : ' — leave some out'}</span>}
-        <span className="st-time" title={refSecs ? `about ${said(Math.max(1, refSecs))} of each picture is for its ${g.preview!.refs} basis picture${g.preview!.refs === 1 ? '' : 's'}` : undefined}>{secs ? `about ${said(secs * p.count)}` : ''}</span>
-        <button className="primary" disabled={!!why} title={why ?? 'Make (Ctrl+Enter)'} onClick={() => runCommand('studio.make')}>Make{p.count > 1 ? ` ${p.count}` : ''}</button>
-      </div>
-    </div>
-  )
-}
-
-/** Every setting, in folds. */
-export function Settings() {
-  return (
-    <div className="st-settings" data-testid="making-settings">
-      {([['Words', PromptSection], ['Basis pictures', RefsSection], ['Look', LookFold], ['Camera', CameraSection], ['Model and sampling', ModelSection], ['Size and how many', SizeSection], ['Counting the people', CountSection]] as const).map(([t, S], i) => (
-        <details key={t} open={i === 4 || i === 5}><summary>{t}</summary><S /></details>))}
-      <PreviewSection />
-      <button className="quiet" onClick={() => { const p = useGenerate.getState().panel; useGenerate.getState().set({ ...structuredClone(DEFAULT_PANEL), style_id: undefined, style_without: [], prompt_mode: 'text', text: p.text, model_id: p.model_id, refs: p.refs, width: p.width, height: p.height, tier: p.tier, count: p.count }) }}>All as they were at first</button>
-    </div>
-  )
+/** What stands beside the selector while the band is open: what it will take, and the one button that starts it. */
+function Go() {
+  const g = useGenerate(), p = g.panel, project = useSession((s) => !!s.project?.open), why = submitBlock(g, project), e = g.preview?.estimate, n = changed(p), heavy = e?.refs_fit === 'spill', fits = e?.refs_fit_px
+  return <>
+    {n > 0 && <button type="button" className="quiet" title="The settings as they were at first; the words, the pictures, the model and the shape stay" onClick={asAtFirst}><RotateCcw size={12} /> {n === 1 ? 'one setting' : `${n} settings`} changed</button>}
+    <span className="spacer" />
+    {heavy && <span className="st-heavy" title="The basis pictures do not fit on the graphics card beside the model, so each step waits for the computer's memory.">too many for the card{fits ? <button type="button" title="Smaller copies are shown to the model" onClick={() => g.set({ ref_max_px: fits })}>read them at {fits} px</button> : ' — leave some out'}</span>}
+    <span className="st-time" title={e?.refs_seconds ? `about ${said(Math.max(1, e.refs_seconds))} of each picture is for its ${g.preview!.refs} basis picture${g.preview!.refs === 1 ? '' : 's'}` : undefined}>{e?.seconds ? `about ${said(e.seconds * p.count)}` : ''}</span>
+    <button type="button" className="primary" disabled={!!why} title={why ?? 'Make (Ctrl+Enter)'} onClick={() => runCommand('studio.make')}>Make{p.count > 1 ? ` ${p.count}` : ''}</button>
+  </>
 }
 
 export function MakeBar() {
-  const view = useStudio((s) => s.view), making = useStudio((s) => s.making), open = useStudio((s) => s.settings)
-  const running = useSession((s) => s.queue?.running ?? null)
-  useEffect(() => { ownPanel(); void useGenerate.getState().refreshPreview() }, [])
-  const set = useStudio.getState().set, inPicture = view === 'picture', here = inPicture && making === 'this'
+  const open = useStudio(bandOpen), kind = useStudio((s) => s.kind)
+  useEffect(() => { enterKind() }, [])
+  useFollowed(); useLookAsked(); useClayDrawn()
   return (
-    <footer className="st-make" aria-label="making">
-      {open && !here && <Settings />}
-      <div className="st-make-bar">
-        {inPicture && <div className="segmented st-which"><button className={here ? '' : 'active'} onClick={() => set({ making: 'new' })}>New picture</button><button className={here ? 'active' : ''} onClick={() => set({ making: 'this' })}>This picture</button></div>}
-        {here ? <div className="st-new-row this"><span className="st-facts">Changing this picture: a part, all of it, by words, or larger. The tools are at the right.</span></div> : <New />}
-        {running && <button className="quiet" title="Stop what is being made" aria-label="stop" onClick={() => void useSession.getState().cancelJob(running)}><Square size={13} /></button>}
+    <footer className={`st-make${open ? ' open' : ''}`} aria-label="making">
+      <div className="st-make-row">
+        <div className="segmented st-kinds" role="group" aria-label="what to make">{KINDS.map((k) => <button key={k.id} type="button" data-kind={k.id} className={open && k.id === kind ? 'active' : ''} aria-pressed={open && k.id === kind} aria-expanded={open && k.id === kind} title={open && k.id === kind ? 'Fold it' : k.hint} onClick={() => pickKind(k.id, open)}><k.icon size={14} /> {k.label}</button>)}</div>
+        {open && <><Go /><button type="button" className="quiet" title="Fold it" aria-label="fold the making" onClick={() => setBand(false)}><ChevronDown size={15} /></button></>}
       </div>
+      {open && <div className="st-columns" data-testid="making-settings">
+        <PromptColumn />
+        <section className="st-col-part st-model" aria-label="the model and the size"><h4>Model and sampling</h4><ModelSection /><h4>Size and how many</h4><SizeSection most={16} aspects={SHAPES} /></section>
+        <Rest />
+      </div>}
     </footer>
   )
 }

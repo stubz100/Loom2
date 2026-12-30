@@ -1,7 +1,7 @@
 // proto05 wave 2, 2d (D295): the words of the making bar with the list of who can be named, and under them who comes along with their
 // basis pictures (names.ts). 2e: the same for the words of *Change it…*.
 import { ChevronDown } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api/client'
 import { runCommand, sep, type MenuItem } from '../frame/commands'
 import { openPressMenu } from '../frame/ContextMenu'
@@ -9,20 +9,27 @@ import { useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import { useAiPanel } from '../suites/edit/aiPanelStore'
 import { useCast, versionOf } from './castStore'
-import { along, bareName, CHANGE, changeTakes, follow, followWords, hush, inVersion, leaveOut, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
+import { allWords, along, bareName, CHANGE, changeTakes, follow, followWords, hush, inVersion, leaveOut, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
 import { show } from './studioStore'
 
+/** The list stands over whatever holds the words, which may scroll and would cut it off: above them, or below where there is more room. */
+function listAt(el: HTMLElement): CSSProperties {
+  const r = el.getBoundingClientRect(), above = r.top - 12, below = window.innerHeight - r.bottom - 12
+  return { left: r.left, ...(above >= Math.min(320, below) ? { bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(320, above) } : { top: r.bottom + 4, maxHeight: Math.min(320, below) }) }
+}
 /** Words, and the list of who can be named in them. `run`: what Ctrl+Enter does. */
-function Named({ bar, text, rows, label, placeholder, run }: { bar: Bar; text: string; rows: number; label: string; placeholder: string; run: string }) {
+export function Named({ bar, text, rows, label, placeholder, run }: { bar: Bar; text: string; rows: number; label: string; placeholder: string; run: string }) {
   const { at, q, i, bar: whose } = useNames(), view = useCast((s) => s.view), list = at === null || whose !== bar.id ? [] : matching(q, view?.members ?? [])
+  const box = useRef<HTMLTextAreaElement>(null), [where, setWhere] = useState<CSSProperties>({}), open = list.length > 0
   useEffect(() => hush, [])
+  useLayoutEffect(() => { if (open && box.current) setWhere(listAt(box.current)) }, [open, text])
   const seen = (e: { currentTarget: HTMLTextAreaElement }) => follow(e.currentTarget.value, e.currentTarget.selectionStart, false, bar)
   return (
     <div className="st-words">
-      {list.length > 0 && <div className="st-names" role="listbox" id="st-names" aria-label="the cast">{list.map((m, n) => { const b = versionOf(m)?.basis.find((x) => x.state === 'here')
+      {list.length > 0 && <div className="st-names" role="listbox" id="st-names" aria-label="the cast" style={where}>{list.map((m, n) => { const b = versionOf(m)?.basis.find((x) => x.state === 'here')
         return <button key={m.id} type="button" role="option" id={`st-name-${n}`} aria-selected={n === i} className={n === i ? 'active' : ''} onPointerDown={(e) => { e.preventDefault(); if (e.button === 0) take(m, bar) }} onPointerMove={() => { if (n !== i) useNames.setState({ i: n }) }}>
           {b ? <img src={api.thumbUrl(b.asset_id, 256)} alt="" /> : <span className="none" />}{m.name}<small>{m.cls}</small></button> })}</div>}
-      <textarea id={bar.id} rows={rows} value={text} aria-label={label} aria-autocomplete="list" aria-controls={list.length ? 'st-names' : undefined} aria-activedescendant={list.length ? `st-name-${i}` : undefined}
+      <textarea ref={box} id={bar.id} rows={rows} value={text} aria-label={label} aria-autocomplete="list" aria-controls={list.length ? 'st-names' : undefined} aria-activedescendant={list.length ? `st-name-${i}` : undefined}
         placeholder={placeholder}
         onChange={(e) => { bar.write(e.target.value); follow(e.target.value, e.target.selectionStart, true, bar) }} onClick={seen} onKeyUp={(e) => { if (/^(Arrow(Left|Right)|Home|End)$/.test(e.key)) seen(e) }} onBlur={hush}
         onKeyDown={(e) => {
@@ -39,10 +46,13 @@ function Named({ bar, text, rows, label, placeholder, run }: { bar: Bar; text: s
 }
 
 export function Words() {
-  const text = useGenerate((g) => g.panel.text), refs = useGenerate((g) => g.panel.refs.length), view = useCast((s) => s.view)
-  const mode = useGenerate((g) => g.panel.prompt_mode), mentions = useGenerate((g) => g.panel.mentions)
-  useEffect(() => followWords(), [text, mode, view, mentions])
-  return <Named bar={MAKING} text={text} rows={2} label="words" placeholder={refs ? 'What should be different?' : 'What do you see? @ names somebody of the cast'} run="studio.make" />
+  const text = useGenerate((g) => g.panel.text), refs = useGenerate((g) => g.panel.refs.length)
+  return <Named bar={MAKING} text={text} rows={7} label="words" placeholder={refs ? 'What should be different?' : 'What do you see? @ names somebody of the cast'} run="studio.make" />
+}
+/** The band's basis follows the names in its words, wherever they stand. */
+export function useFollowed(): void {
+  const text = useGenerate((g) => allWords(g.panel)), view = useCast((s) => s.view), mentions = useGenerate((g) => g.panel.mentions)
+  useEffect(() => followWords(), [text, view, mentions])
 }
 /** The words of *Change it…*, with who comes along under them. */
 export function ChangeWords({ placeholder }: { placeholder: string }) {

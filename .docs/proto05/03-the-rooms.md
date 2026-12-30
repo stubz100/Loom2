@@ -24,11 +24,11 @@ Seven rules, so that the rooms do not grow apart again:
 | **3** | What cannot be used on the thing picked is left out of a right-click menu. In the menu bar it is grey and says why | B7 |
 | **4** | Tools on the left, their options above, what is picked on the right. Always | B5, B6 |
 | **5** | The board's strip is under an open picture and in Shot. It is how one moves through the story. No shot rail, no shot menu, no tree | B5 |
-| **6** | **Making is never on its own page.** One bar under the picture: the words, the model, how many, *settings ▸*, the time it costs, *Make* | B2, B3 |
+| **6** | **Making is never on its own page.** One band under the picture, folded to a selector or open in three columns ([§2, the band](#the-band-making)): the words, the model and its settings, everything else, the time it costs, *Make* | B2, B3 |
 | **7** | One word for one thing: the [dictionary](08-dictionary.md) is the list, and a test refuses the retired words in labels | B8 |
 
-The author's two rules (D269) hold unchanged. *settings ▸* opens the whole list of the model's settings in place, folded in groups, and what
-was changed from the default is marked. No button starts two models in a row.
+The author's two rules (D269) hold unchanged. The band shows every setting of the model in its second column, and says how many of them were changed
+from the default. No button starts two models in a row.
 
 ## 2. Storyboard
 
@@ -38,12 +38,32 @@ Three views of one room: *Sketches · Board · Cast*. Double-click a picture in 
 
 ![The sketches](img/new-sketches.png)
 
-Where work begins. Every picture made or brought in for the project that is not on the board, large, in its own shape, newest first. The making bar is below. An empty project opens **here**,
+Where work begins. Every picture made or brought in for the project that is not on the board, large, in its own shape, newest first. The band is below. An empty project opens **here**,
 with the cursor in the words. That is the whole start sheet.
 
 - **Keep** puts a picture on the board; a kept one stays visible here with its number.
 - *More like this*, *Change by words*, *Another angle* add sketches beside the one they came from.
 - Sketches can be piled together by hand, tagged, and thrown away many at once.
+
+### The band: making
+
+Since 2026-12-30 (D298, the author after their first own project with it). It stands at the foot of all three views and of an open picture.
+
+- **Folded** it is a selector and nothing else: *Picture · Place · Character · Prop*. A click on one opens it, a second click folds it. Under the Sketches it starts open; the board, the Cast and an open picture need the room, there it starts folded.
+- **Open** it has three columns of one fixed height, each scrolling by itself:
+
+| 1 · the prompt, nothing else | 2 · the model | 3 · everything else, in parts that fold |
+| --- | --- | --- |
+| *Text*, *Tree* or *JSON*; `@` names somebody of the cast; the prompt as it is sent | which model, its sampling, LoRA files; shape, size, how many | *Basis pictures*: the chosen ones, only if there are any, above a small Bin to choose from · *Look* · *Clay behind it* · *Counting the people* |
+
+- **Each of the four is its own form**: words, basis pictures, shape and settings are kept apart. A *place* is the background only, so nobody can be put into it (D271). A *character* and a *prop* are one alone; a row *shown* (portrait, full body, from the back …) writes how it is shown into fields one sees and can change.
+- **Camera, light and style** are fields of the Tree and stand only there.
+- *Make*, the time, and whether the basis pictures are too many for the card stand beside the selector, always in view.
+
+### A picture, looked at large
+
+A small icon in a picture's corner opens it over the room (D299): the wheel zooms, a drag moves it, *Fit* and *1:1*, the one before and after, and beside it its size, model, seed, words and what it was made from. A button puts it into a window
+of its own. Nothing is changed there. It is on the Sketches, the board, the Cast, the looks and the band; the rest of loom2 can have it later.
 
 ### The board
 
@@ -58,7 +78,7 @@ keyframe: what happens, its line, how long it holds, who is in it.
 
 PhotoCraft's arrangement around loom2's own editor. The picture has its own shape; the bright part is the framing. What it adds to PhotoCraft:
 
-- **the making bar**, for the whole picture or for the selection. It lists the basis pictures that go along and the time they add;
+- **the band**, folded to its selector until it is wanted. What changes this very picture is the tab *change* at the right;
 - **a click on something in the picture** offers what one can do with it: *Add to the cast*, *Make this one Joe*, *Change it*, *Take it out*, *Onto its own layer*;
 - **Picture · Clay · Both**, over the same frame;
 - the **Cast** beside the layers, to drag from;

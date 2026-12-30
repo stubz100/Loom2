@@ -8,6 +8,7 @@ import { runCommand, type MenuItem } from '../frame/commands'
 import { showMenu } from '../frame/ContextMenu'
 import { assetIds, beginDrag, onlyAssets, useDropTarget } from '../frame/drag'
 import { Help } from '../frame/Help'
+import { Eye } from '../frame/PictureViewer'
 import { useSession } from '../store/session'
 import { LoraSlotsView, useLoraOptions } from '../suites/generate/LoraSlots'
 import { panelModelOf, useGenerate } from '../suites/generate/generateStore'
@@ -55,7 +56,7 @@ function Tile({ k, n, l, view, high, picked, main }: { k: Keyframe; n: number; l
     <div className={`st-part${picked ? ' picked' : ''}${main ? ' main' : ''}${says && !other ? ' older' : ''}`} role="option" aria-selected={picked} data-id={k.id} data-made={at?.made} style={{ height: high, aspectRatio: String(view.aspect) }} title={k.happens || undefined}
       onClick={(e) => pick(k.id, how(e))} onDoubleClick={() => void openPicture(k.picture, k.id)} onContextMenu={(e) => { if (!useCast.getState().tiles.includes(k.id)) pick(k.id); showMenu(e, lookTileMenu()) }}>
       <Framed k={k} view={view} size={high * view.aspect * window.devicePixelRatio > 520 ? 1024 : 512} look={l} />
-      <span className="st-number">{n}</span>
+      <span className="st-number">{n}</span><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} />
       <span className="st-part-foot">{says ? other ? <span>{says}</span> : <em>{says}</em> : null}</span>
       {now && <span className="st-now">{now}</span>}
     </div>
@@ -67,7 +68,7 @@ export function NewOneTile({ k, n, one, l, view, high }: { k: Keyframe; n: numbe
   return (
     <div className="st-part new" role="group" aria-label={`the new one for keyframe ${n}`} data-picture={one.picture} style={{ height: high, aspectRatio: String(view.aspect) }} onDoubleClick={() => void openPicture(one.picture)}>
       <img src={boardPicture({ ...k, picture: one.picture }, 512, looks, grade, its ?? undefined)} alt={`keyframe ${n} made again`} draggable={false} />
-      <span className="st-number">new</span>
+      <span className="st-number">new</span><Eye id={one.picture} among={[k.picture, one.picture]} />
       <span className="st-new-foot">{its && its.id !== l?.id && <span>{its.name}</span>}
         <span><button className="primary" title={`Keyframe ${n} shows this one`} onClick={(e) => { e.stopPropagation(); void takeRedone([{ keyframe: k.id, one }]) }}>Use it</button>
           <button title="Look at it" onClick={() => void openPicture(one.picture)}>open</button>
@@ -102,7 +103,7 @@ function Picture({ l, i, high, picked }: { l: Look; i: number; high: number; pic
       onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id: p.asset_id, media: 'image' }], from: 'look', thumb: api.thumbUrl(p.asset_id, 256) }))}>
       {p.state !== 'gone' && <img src={api.thumbUrl(p.asset_id, 512)} alt={`picture ${i + 1} of the look`} draggable={false} />}
       {p.state !== 'here' && <span className="st-gone">{p.state === 'gone' ? 'the picture is gone' : 'in the Trash'}</span>}
-      <span className="st-number">{i + 1}</span>
+      <span className="st-number">{i + 1}</span>{p.state !== 'gone' && <Eye id={p.asset_id} among={l.pictures.map((x) => x.asset_id)} />}
       <button className="st-keep" title="Take out of the look" aria-label={`take picture ${i + 1} out of the look`} onClick={(e) => { e.stopPropagation(); cast.pickBasis(p.asset_id); runCommand('studio.look.pictures.remove') }}><X size={13} /></button>
     </div>
   )

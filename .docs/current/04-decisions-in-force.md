@@ -55,6 +55,8 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | Skeletons are read from an A-pose picture; hands, feet and shell weights can be corrected by hand | D140, D187–D191, D227–D234 | |
 | The clay keeps a model's own hands and feet as they were made; the fitted ones, which bend, are two settings that are off | D296 | the fitted hands and feet as the default (D136, D187, D188) |
 | Poses and clips fit a character by contacts, without a model | D141 | |
+| Pictures are made in a band at the foot: a selector (*Picture, Place, Character, Prop*), and three columns of one height when open | D298 | the making bar with one fold for all settings (wave 1), the look's own form at the right (2g) |
+| A picture can be looked at large from its corner, over the room or in a window of its own | D299 | |
 | A look is given to the models by its words and LoRA files; its pictures only where the author switches it on, because the place in them comes along | D297 | a look's pictures always shown (D295) |
 | Every prop is a 3D model, and stays its own thing in a hand | D109, D128, D129 | props as cut-outs |
 | A prop can be built from pictures of its four sides: each picked by hand, framed by one tool, built by another; one picture stays the default | D282 | — |

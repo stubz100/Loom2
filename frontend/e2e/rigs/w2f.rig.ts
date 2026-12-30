@@ -65,7 +65,7 @@ test('w2f prepare: every picture asked for in the form, left waiting', async ({ 
     for (const id of s.out) { await page.locator(`.st-with-one.goes[data-id="${id}"]`).click(); await expect(page.locator(`.st-with-one.out[data-id="${id}"]`)).toBeVisible(); clicked.push(`left out ${id}`) }
     return clicked
   }
-  await page.locator('.st-new-row button[aria-label*="Clay behind it"]').click()
+  await page.locator('#st-part-clay .st-part-head').click(); await page.locator('#st-part-clay button', { hasText: 'Put clay behind it' }).click()             // D298: a part of the band
   for (const [s, key] of [...plan.shots.map((x) => [x, String(x.n)] as const), [plan.again, 'again'] as const]) {
     await panel({ ...base, width: 1280, height: 720, refs: [{ asset_id: s.place, note: 'the bookshop they are in' }] })
     await form.locator('#st-clay-which').selectOption({ label: `Keyframe ${s.n}` })

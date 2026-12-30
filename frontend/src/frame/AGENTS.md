@@ -184,4 +184,7 @@ services and the suites' parts; nothing of today's shell is changed by it.
 - **State**: `studioStore` (room, view, what is open), `boardStore` (`/board`; words wait 600 ms and go out by field, one request after the other), `wallStore` (`/board/wall`).
 - **Keys**: scope `studio`, outside fields; over an open picture the editor's win. `quiet()` settles the `story` suite, whose keys nothing here mounts.
 - **`navigate()`** from older commands is caught by `follow` in the shell: a picture opens here, the Bin is the Bin, anything else is offered as a way to today's loom2.
-- **`messages.plain`** (`store/session.ts`): no message for what the window itself shows, such as a finished picture.
+- **`messages.plain`** (`store/session.ts`): no message for what the window itself shows, such as a finished picture. Shared parts of today's Make column read it for their wording.
+- **The band** (`MakeBar.tsx`, D298): `kinds.ts` gives each of the four a panel of its own (`makeContext`: `studio`, `studio/place`, `studio/character`, `studio/prop`); `studioStore.band` is open or folded for each view. What has to go on while a part
+  is folded (names followed, the look asked again, the clay drawn) is a hook the band calls, never an effect of the part itself.
+- **The large look** (`frame/PictureViewer.tsx`, `viewer.ts`, D299): `<Eye id among />` in anything with `position: relative`. It knows nothing of the room, so today's places can use it as well (the shell mounts `<PictureViewer />` once).

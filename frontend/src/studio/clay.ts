@@ -13,7 +13,7 @@ import { FRONT, REACH, showsOf, type Around } from '../suites/stage/around'
 import type { Drawn } from '../suites/stage/clayPicture'
 import { basisWith, memberOf, plain, shown, useCast, versionOf, type Member, type MemberVersion } from './castStore'
 import { leaveOut, namesIn } from './names'
-import { useStudio } from './studioStore'
+import { setBand, useStudio } from './studioStore'
 
 type S = components['schemas']
 export type Clay = S['Clay']
@@ -45,7 +45,12 @@ export const clayNow = (p: Panel = useGenerate.getState().panel): Clay | null =>
 const put = (clay: Clay | null) => useGenerate.getState().set({ clay })
 
 // ---- which clay --------------------------------------------------------------------------------------------------------------------------
-export function openClay(): void { useClay.setState({ hand: 'form' }); useStudio.getState().set({ beside: useStudio.getState().beside === 'clay' && useStudio.getState().making === 'new' ? null : 'clay', making: 'new' }) }
+/** Its form at the right, and its part of the band unfolded; once more, the form goes. */
+export function openClay(): void {
+  const s = useStudio.getState(), there = s.beside === 'clay' && s.making === 'new'
+  useClay.setState({ hand: 'form' }); s.set({ beside: there ? null : 'clay', making: 'new' })
+  if (!there) setBand(true, 'clay')
+}
 /** This clay goes behind the next picture; what is said and set stays. */
 export function behind(taken: ClayFrom): void {
   const was = clayNow()
@@ -157,7 +162,7 @@ export function memberBehind(): void {
   if (!c || !hasClay(c.m, c.v)) return
   useClay.setState({ hand: 'form' })
   behind({ member: c.m.id, version: c.v.id, view: { ...(useClay.getState().turned[`${c.m.id}/${c.v.id}`] ?? FRONT) } })
-  useStudio.getState().set({ beside: 'clay', making: 'new' })
+  useStudio.getState().set({ beside: 'clay', making: 'new' }); setBand(true, 'clay')
 }
 /** The view as a picture of their basis, saying what it shows. */
 export async function memberIntoBasis(size = { width: 832, height: 1024 }): Promise<void> {

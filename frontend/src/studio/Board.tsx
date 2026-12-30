@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { runCommand } from '../frame/commands'
 import { showMenu } from '../frame/ContextMenu'
 import { assetIds, beginDrag, onlyAssets, useDropTarget, type DragPayload } from '../frame/drag'
+import { Eye } from '../frame/PictureViewer'
 import { keep, openPicture } from './actions'
 import { useBoard, type BoardView, type Keyframe } from './boardStore'
 import { framedStyle } from './framing'
@@ -40,7 +41,7 @@ function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: numbe
       onPointerDown={(e) => beginDrag(e, () => { const v = useBoard.getState(), ids = v.picked.includes(k.id) ? v.picked : [k.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, media: 'image' as const, id: v.view!.keyframes.find((x) => x.id === id)!.picture, keyframe: id })), from: 'board', thumb: api.thumbUrl(k.picture, 256) } })}>
       <Framed k={k} view={view} size={size} />
-      <span className="st-number">{n}</span><CountNote picture={k.picture} />
+      <span className="st-number">{n}</span><CountNote picture={k.picture} /><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} />
     </div>
   )
 }

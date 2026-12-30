@@ -1,0 +1,26 @@
+/* D299: a picture looked at large, and the small icon that opens it */
+.viewer-back { position: fixed; inset: 0; z-index: 52; background: var(--scrim); display: grid; place-items: center; }
+.viewer { width: min(1700px, 94vw); height: 92vh; display: flex; flex-direction: column; background: var(--bg1); border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; outline: none; box-shadow: 0 12px 48px var(--shadow); }
+.viewer-bar { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.viewer-bar .spacer { flex: 1; }
+.viewer-bar button { display: inline-flex; align-items: center; min-height: 26px; }
+.viewer-scale { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; color: var(--fg2); }
+.viewer-body { flex: 1; min-height: 0; display: flex; }
+.viewer-view { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--deep); cursor: grab; touch-action: none; }
+.viewer-view:active { cursor: grabbing; }
+.viewer-view img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; }
+.viewer-facts { width: 270px; flex: none; overflow-y: auto; padding: 12px; border-left: 1px solid var(--line); font-size: 12.5px; }
+.viewer-facts dl { margin: 0; display: grid; gap: 4px; }
+.viewer-facts dl > div { display: grid; grid-template-columns: 66px minmax(0, 1fr); }
+.viewer-facts dt { color: var(--fg3); }
+.viewer-facts dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.viewer-facts h4 { margin: 14px 0 4px; font-size: 12px; color: var(--fg3); font-weight: 400; display: flex; align-items: center; gap: 4px; }
+.viewer-facts p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.viewer-from { display: flex; flex-wrap: wrap; gap: 4px; }
+.viewer-from button { padding: 0; border: none; background: none; }
+.viewer-from img { height: 56px; border-radius: 3px; display: block; }
+/* the icon: in the corner of whatever shows a picture, there while the pointer is on it or it has the focus */
+.eye { position: absolute; left: 4px; bottom: 4px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: none; border-radius: 4px; background: #000b; color: #fff; opacity: 0; transition: opacity .1s; }
+.has-eye { position: relative; }
+:hover > .eye, .picked > .eye, .eye:focus-visible { opacity: 1; }
+.eye:hover { background: #000; color: var(--accent); }

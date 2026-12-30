@@ -6,9 +6,10 @@ import { api } from '../api/client'
 import { command, runCommand } from '../frame/commands'
 import { showMenu } from '../frame/ContextMenu'
 import { beginDrag } from '../frame/drag'
+import { Eye } from '../frame/PictureViewer'
 import { useSession } from '../store/session'
 import { listenFileDrop } from '../shell/tauri'
-import { bringIn, openPicture } from './actions'
+import { amongHere, bringIn, openPicture } from './actions'
 import { wallRows } from './layout'
 import { CountNote } from './CountForm'
 import { pileMenu, sketchMenu } from './menus'
@@ -27,7 +28,7 @@ function Sketch({ it, w, h, picked, main }: { it: WallItem; w: number; h: number
       onPointerDown={(e) => beginDrag(e, () => { const ids = useWall.getState().picked.includes(a.id) ? useWall.getState().picked : [a.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, id, media: 'image' as const })), from: 'sketches', thumb: api.thumbUrl(a.id, 256) } })}>
       <img src={api.thumbUrl(a.id, h > 300 ? 1024 : 512)} alt="" loading="lazy" draggable={false} />
-      <CountNote picture={a.id} />
+      <CountNote picture={a.id} /><Eye id={a.id} among={amongHere} />
       {it.numbers.length > 0 && <span className="st-number" title={`on the board: ${it.numbers.join(', ')}`}>{it.numbers.join(' · ')}</span>}
       {!it.numbers.length && <button className="st-keep" title={`${command('studio.keep')?.label} (K)`} aria-label="Keep on the board" onClick={(e) => { e.stopPropagation(); pick(a.id); runCommand('studio.keep') }}><Star size={14} /></button>}
     </div>

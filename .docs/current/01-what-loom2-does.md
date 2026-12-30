@@ -109,8 +109,10 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **The look**: words, pictures, LoRA files and a grade under one name, in the *Cast* under the people; as many as wanted, one of them the board's. New pictures get its words and its LoRA files, and each part can be left out of one picture. Its pictures are for the author; a tick shows them to the models too, which then often take the place in them along with the light (D297).
   The grade is the editor's own adjustments and lies over the board without changing a picture. A keyframe can have another look, or none. *Redo in this look* makes the picked keyframes again as whole pictures, beside the old ones until they are used.
 - **Count the people**: a picture that shows more people than its words name gets a small note, for picked pictures or for every new one. Nothing is changed by it.
-- **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. `@` in the words names somebody of the cast: a row under them shows the version and which of their
-  basis pictures go along, each can be left out. When the pictures are too many for the card, the bar says so and offers to read them smaller. Over an open picture its other side changes that picture.
+- **Making**: a band at the foot. Folded, it is a selector: *Picture, Place, Character, Prop*. Open, it has three columns of one height that scroll by themselves: the prompt; the model with its sampling, the size and how many; and everything else in parts
+  that fold (basis pictures above a small Bin, the look, the clay behind it, counting). Each of the four keeps its own words, basis pictures, shape and settings. The camera, the light and the style are fields of the *Tree* prompt. `@` in the words names
+  somebody of the cast: a row at the basis pictures shows the version and which of theirs go along, each can be left out. When the pictures are too many for the card, the band says so and offers to read them smaller.
+- **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and what is known about it; or in a window of its own.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 
 ## What it does not do

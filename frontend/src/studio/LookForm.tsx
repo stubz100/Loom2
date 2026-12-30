@@ -1,33 +1,25 @@
-// proto05 wave 2, step 2g (D295): the look of the next picture — its tile in the making bar, after the basis pictures, and the form a click on it
-// opens: which look, and which of its parts go (words, pictures, LoRA files). Also the look a keyframe has, in the keyframe's own panel.
-import { X } from 'lucide-react'
+// proto05 wave 2, step 2g (D295, D298): the look of the next picture, a part of the band's third column: which look, and which of its parts go
+// (words, pictures, LoRA files). Also the look a keyframe has, in the keyframe's own panel.
 import { useEffect } from 'react'
 import { api } from '../api/client'
 import { CommandButton } from '../frame/CommandButton'
 import { Help } from '../frame/Help'
 import { useSession } from '../store/session'
 import { panelModelOf, useGenerate, type LookPart } from '../suites/generate/generateStore'
-import { LookSection as Fields } from '../suites/generate/GenerateColumn'
 import { useBoard, type Keyframe } from './boardStore'
-import { giveLook, leavePart, lookOf, madeWith, nextLook, NONE, ofKeyframe, openLook, setGraded, takeLook, useLooks, usualLook, type Look } from './looks'
-import { Head } from './RedoForm'
+import { giveLook, leavePart, lookOf, madeWith, nextLook, NONE, ofKeyframe, setGraded, takeLook, useLooks, usualLook, type Look } from './looks'
 import { useStudio } from './studioStore'
 
 /** The next picture's look, as the bar has it now. */
-function useNext(): { l: Look | null; view: ReturnType<typeof useLooks.getState>['view'] } {
+export function useNext(): { l: Look | null; view: ReturnType<typeof useLooks.getState>['view'] } {
   const view = useLooks((s) => s.view), p = useGenerate((g) => g.panel)
   useStudio((s) => `${s.view}/${s.opened?.keyframe}`); useBoard((s) => s.view)
   return { l: nextLook(p, view), view }
 }
-
-/** The bar's tile: the look the next picture gets, after the basis pictures; with none, that it gets none. */
-export function LookTile() {
-  const { l, view } = useNext(), rev = useLooks((s) => s.rev), left = useGenerate((g) => g.panel.style_without), pic = l?.pictures.find((p) => p.state === 'here')?.asset_id
-  useEffect(() => { if (rev) void useGenerate.getState().refreshPreview() }, [rev, l?.id])                 // another look, or this one changed: what goes, and the time, are asked again
-  if (!view?.looks.length) return null
-  return <span className={`st-ref look${l ? left?.length ? ' partly' : '' : ' none'}`} title={l ? `the look: ${l.name}${left?.length ? ` · without its ${left.map((x) => PART[x]).join(' and its ')}` : ''}` : 'no look for this picture'}>
-    <button type="button" className="st-clay-open" aria-label="the look of the picture" onClick={openLook}>{pic && !left?.includes('pictures') ? <img src={api.thumbUrl(pic, 256)} alt="" /> : <i>{l ? l.name : 'no look'}</i>}{pic && !left?.includes('pictures') && <small>{l!.name}</small>}</button>
-    {l && <button type="button" aria-label="leave the look out" title="Make it without the look" onClick={() => takeLook(null)}><X size={11} /></button>}</span>
+/** Another look, or this one changed: what goes, and the time, are asked again — also while the look's part is folded. */
+export function useLookAsked(): void {
+  const { l } = useNext(), rev = useLooks((s) => s.rev)
+  useEffect(() => { if (rev) void useGenerate.getState().refreshPreview() }, [rev, l?.id])
 }
 
 const PART: Record<LookPart, string> = { words: 'words', pictures: 'pictures', loras: 'LoRA files' }
@@ -59,12 +51,6 @@ export function LookParts() {
       <div className="st-row"><CommandButton id="studio.look.show" text /></div></>}
   </>
 }
-export function LookForm({ close }: { close: () => void }) {
-  return <div className="st-redo" data-testid="look-form"><Head title="The look of the picture" close={close} /><LookParts /></div>
-}
-/** … the same among the settings of the making, with the fields of words given one by one. */
-export const LookFold = () => <Fields picker={<div className="st-redo"><LookParts /></div>} />
-
 /** In a keyframe's panel: the look it has, what its picture was made with, and the grade over it. */
 export function KeyframeLookPart({ k, open }: { k: Keyframe; open: boolean }) {
   const view = useLooks((s) => s.view)

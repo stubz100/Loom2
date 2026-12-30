@@ -22,7 +22,7 @@ import { aspectGlyph, fieldGlyph, tierGlyph } from '../../frame/presetGlyphs'
 import { useColumnSync } from '../../frame/columnSync'
 import { ModelCards } from '../../frame/ModelCards'
 import { imageModelItems } from '../../frame/modelCardItems'
-import { askConfirm, useSession } from '../../store/session'
+import { askConfirm, messages, useSession } from '../../store/session'
 import { appendValue, FIELD_LABEL, REPLACE, type FieldKey } from './fieldPresets'
 import { dropRefs, honoursNegative, onSubject, panelModelOf, refDropFor, runOnSubject, useGenerate, type ModelCap, type Panel as PanelState, type Subject } from './generateStore'
 import { bindingLines, castOffer, composedLines, nameOnly, needsLook, sentIndex, slotsOf } from './subjectCast'
@@ -50,7 +50,10 @@ const partsOf = (field: FieldKey, text: string) => (REPLACE.has(field) ? [text.t
 /** D119 (SC2): a field's presets behind its + — the panel holds every tile of the World library for this field, the words toggle, Save
  *  the current (the field's words under a name) and the verbs for the tile last clicked (its picture, edit in World, move, remove);
  *  beside the + only the tiles in the field's text stay. */
-function FieldPresets({ field, value, onChange, section }: { field: FieldKey; value: string; onChange: (v: string) => void; section: string }) {
+/** Where the presets are kept, in the words of the version on the screen. */
+const home = () => (messages.plain ? 'the library' : 'the library (World\'s Look)')
+function FieldPresets({ field, value, onChange, section, label }: { field: FieldKey; value: string; onChange: (v: string) => void; section: string; label?: string }) {
+  const called = messages.plain && label ? label : FIELD_LABEL[field]      // the new version has its own words for some
   const lib = useLibrary((l) => l.library)
   const showText = useGenerate((g) => !!g.presetText[section])
   const setText = useGenerate((g) => g.setPresetText)
@@ -66,11 +69,11 @@ function FieldPresets({ field, value, onChange, section }: { field: FieldKey; va
   }
   const chosen = items.filter((i) => has.has(i.text.toLowerCase()))
   return (
-    <PresetPanel label={`${FIELD_LABEL[field]} presets`} size={pic ? 44 : 38} showText={showText} onShowText={(on) => setText(section, on)} items={items} chosen={chosen}
-      selected={chosen.map((i) => i.id)} title={`The ${FIELD_LABEL[field]} presets: pick, save the current words, make a picture, edit, remove (World's Look holds them)`}
-      empty={<>No {FIELD_LABEL[field]} presets yet — type the words and save them here.</>}
-      canSave={!!value.trim()} saveWhy={`type ${FIELD_LABEL[field]} words first`} saveLabel={`Save the current ${FIELD_LABEL[field]} as a preset…`}
-      onSave={(name) => useLibrary.getState().add(field, value, name).then((e) => { if (e) useSession.getState().toast(`“${e.name}” is in the library (World's Look)`, 'info') })}
+    <PresetPanel label={`${called} presets`} size={pic ? 44 : 38} showText={showText} onShowText={(on) => setText(section, on)} items={items} chosen={chosen}
+      selected={chosen.map((i) => i.id)} title={`The ${called} presets: pick, save the current words, make a picture, edit, remove${messages.plain ? '' : ' (World\'s Look holds them)'}`}
+      empty={<>No {called} presets yet — type the words and save them here.</>}
+      canSave={!!value.trim()} saveWhy={`type ${called} words first`} saveLabel={`Save the current ${called} as a preset…`}
+      onSave={(name) => useLibrary.getState().add(field, value, name).then((e) => { if (e) useSession.getState().toast(`“${e.name}” is in ${home()}`, 'info') })}
       onPick={(id) => { const it = items.find((i) => i.id === id); if (it) toggle(it.text) }}
       onContext={(id, e) => {
         const it = items.find((i) => i.id === id)
@@ -90,7 +93,7 @@ function FieldPresets({ field, value, onChange, section }: { field: FieldKey; va
 }
 
 /** One prompt field: its input (with @ for the multiline ones), its preset icons and the + that adds the words to the World library. */
-function Field({ label, field, value, onChange, multiline, placeholder, rows, section, id, after }: { label?: string; field: FieldKey; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; rows?: number; section: string; id?: string; after?: React.ReactNode }) {
+export function Field({ label, field, value, onChange, multiline, placeholder, rows, section, id, after }: { label?: string; field: FieldKey; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; rows?: number; section: string; id?: string; after?: React.ReactNode }) {
   const mention = useMentions(value, onChange)
   return (
     <>
@@ -103,7 +106,7 @@ function Field({ label, field, value, onChange, multiline, placeholder, rows, se
           {multiline && mention.button}
         </div>
         {after}
-        <FieldPresets field={field} value={value} onChange={onChange} section={section} />{/* D119 (SC2): the presets behind the +, the chosen beside it */}
+        <FieldPresets field={field} value={value} onChange={onChange} section={section} label={label} />{/* D119 (SC2): the presets behind the +, the chosen beside it */}
       </div>
     </>
   )
@@ -501,7 +504,8 @@ export function ModelSection() {
 }
 
 // ------------------------------------------------------------------ size and count
-export function SizeSection() {
+
+export function SizeSection({ most = 8, aspects = ASPECTS }: { most?: number; aspects?: [string, number, number][] } = {}) {
   const g = useGenerate()
   const p = g.panel
   const caps = useSession((s) => s.capabilities)
@@ -517,8 +521,8 @@ export function SizeSection() {
     <Section id="size" title={`Size · ${p.width}×${p.height}`}>
       <div className="gen-form">
         <label>aspect</label>
-        <PresetIcons label="aspect" size={36} items={ASPECTS.map(([n, aw, ah]) => ({ id: n, label: n, icon: aspectGlyph(aw, ah), hint: n === projectAspect ? 'the project format' : undefined, badge: n === projectAspect ? '★' : undefined }))}
-          selected={ASPECTS.find(([, aw, ah]) => Math.abs(p.width / p.height - aw / ah) < 0.02)?.[0] ?? null} onPick={(id) => { const a = ASPECTS.find(([n]) => n === id); if (a) applyAspect(a[1], a[2]) }} />
+        <PresetIcons label="aspect" size={36} items={aspects.map(([n, aw, ah]) => ({ id: n, label: n, icon: aspectGlyph(aw, ah), hint: n === projectAspect ? 'the project format' : undefined, badge: n === projectAspect ? '★' : undefined }))}
+          selected={aspects.find(([, aw, ah]) => Math.abs(p.width / p.height - aw / ah) < 0.02)?.[0] ?? null} onPick={(id) => { const a = aspects.find(([n]) => n === id); if (a) applyAspect(a[1], a[2]) }} />
         <label>size</label>
         <PresetIcons label="size tier" size={36} items={[...tierItems, { id: 'custom', label: 'custom size', icon: tierGlyph('custom') }]} selected={p.tier}
           onPick={(id) => { const wh = tiers[id]?.[mid] ?? tiers[id]?.[fam]; g.set(id === 'custom' || !wh ? { tier: 'custom' } : { tier: id as PanelState['tier'], width: wh[0], height: wh[1] }) }} />
@@ -526,7 +530,7 @@ export function SizeSection() {
           <div><input type="number" step={16} min={64} max={2048} value={p.width} aria-label="width" onChange={(e) => g.set({ width: snap16(Number(e.target.value)), tier: 'custom' })} style={{ width: 80 }} /> × <input type="number" step={16} min={64} max={2048} value={p.height} aria-label="height" onChange={(e) => g.set({ height: snap16(Number(e.target.value)), tier: 'custom' })} style={{ width: 80 }} />
             <span className="disabled-why"> {Math.round(p.width * p.height / 1e4) / 100} MP</span></div></>}
         <label>count</label>
-        <div className="stepper"><button onClick={() => g.set({ count: Math.max(1, p.count - 1) })} disabled={p.count <= 1} aria-label="fewer"><Minus size={12} /></button><b aria-label="count">{p.count}</b><button onClick={() => g.set({ count: Math.min(8, p.count + 1) })} disabled={p.count >= 8} aria-label="more"><Plus size={12} /></button><span className="disabled-why"> one seed each</span></div>
+        <div className="stepper"><button onClick={() => g.set({ count: Math.max(1, p.count - 1) })} disabled={p.count <= 1} aria-label="fewer"><Minus size={12} /></button><b aria-label="count">{p.count}</b><button onClick={() => g.set({ count: Math.min(most, p.count + 1) })} disabled={p.count >= most} aria-label="more"><Plus size={12} /></button><span className="disabled-why"> one seed each</span></div>
       </div>
       <div className="estimate"><span className={`dot ${pv?.estimate.vram_fit ?? 'ok'}`} />{pv?.estimate.seconds ? `≈ ${Math.round(pv.estimate.seconds)} s each · ${Math.round(pv.estimate.seconds * p.count)} s for ${p.count}` : '…'}{pv?.estimate.vram_gb ? ` · VRAM ≈ ${pv.estimate.vram_gb} of ${pv.estimate.vram_budget_gb ?? '?'} GB` : ''}
         {pv?.estimate.refs_fit === 'spill' && <span className="spill" title={`the references' tokens do not fit beside the model and run from shared memory (≈ 4× slower)${pv.estimate.refs_fit_px ? `; set References › downscale to ≤ ${pv.estimate.refs_fit_px}²` : '; use fewer references'}`}> · refs spill VRAM{pv.estimate.refs_fit_px ? ` · ≤ ${pv.estimate.refs_fit_px}² fits` : ''}</span>}</div>

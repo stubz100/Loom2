@@ -37,14 +37,14 @@ test('w2g prepare: a look, four pictures in it and six again, left waiting', asy
   await page.locator('.st-offer button[aria-label="close"]').click()
   // four in it: 2f's own requests brought back into the bar by More like this, the look with them
   await view(page, 'Sketches')
-  const form = page.getByTestId('look-form'), set = (p: Record<string, unknown>) => page.evaluate((x) => (window as unknown as { __loom2Generate: { getState(): { set(p: unknown): void } } }).__loom2Generate.getState().set(x), p)
+  const form = page.locator('#st-part-look'), set = (p: Record<string, unknown>) => page.evaluate((x) => (window as unknown as { __loom2Generate: { getState(): { set(p: unknown): void } } }).__loom2Generate.getState().set(x), p)
   for (const n of plan.made) {
     const it = page.locator(`.st-sketch[data-id="${plan.guide[n]}"]`)
     await it.scrollIntoViewIfNeeded()
     await it.click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'More like this' }).click()
-    await expect(page.locator('.st-ref.clay')).toBeVisible()
+    await expect(page.locator('#st-part-clay .st-part-head')).not.toContainText('none')
     await set({ seed_mode: 'fixed', seed: plan.seed, count: 1, style_id: undefined })                 // 2f's were made without a look: this one is to have the board's
-    if (!(await form.count())) await page.locator('.st-ref.look .st-clay-open').click()
+    if ((await form.getAttribute('data-open')) !== 'true') await form.locator('.st-part-head').click()
     await expect(form.locator('[data-part="pictures"]')).toContainText('not shown to the models')             // D297; the first run had it go along
     await expect(form.locator('[data-part="words"] input')).toBeChecked()
     if (n === plan.made[0]) { await page.waitForTimeout(1500); await shot(page, 'bar') }
@@ -52,7 +52,6 @@ test('w2g prepare: a look, four pictures in it and six again, left waiting', asy
     expect(r.status(), await r.text()).toBe(200)
     jobs[`made_${n}`] = ((await r.json()) as { jobs: { id: string }[] }).jobs[0].id; note()
   }
-  await form.locator('button[aria-label="close the form"]').click()
   // the six again
   await view(page, 'Cast'); await page.locator('.st-looks .st-member', { hasText: plan.name }).click()
   const part = page.locator('.st-cast-part[aria-label="the board in it"]'), redo = page.getByTestId('look-redo-form')

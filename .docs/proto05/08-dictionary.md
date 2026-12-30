@@ -64,7 +64,8 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | --- | --- |
 | **Room** | Storyboard, Shot, Episode |
 | **Bin** | everything the project holds, in one place: pictures, clips, sounds, models |
-| **Make** | run a model. The button always shows the model and the time |
+| **Make** | run a model. The model and the time stand beside the button |
+| **Band** | the strip at the foot of the Storyboard room where pictures are made: a selector when folded, three columns when open (D298). In older pages: *the making bar* |
 | **Queue** | what waits for the graphics card, one job at a time |
 
 ## 6. Words that go

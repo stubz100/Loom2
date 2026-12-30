@@ -22,12 +22,16 @@ const touched = (hand: 'form' | 'cast') => ({ onPointerDownCapture: () => useCla
 const list = (who: ClayWho[]) => who.map((w) => `${w.name}${TURNED[w.turned ?? ''] ?? ''}`).join(' · ')
 const TURN = ['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther']
 
-/** The bar's tile: what stands behind the next picture, before the basis pictures. */
-export function ClayTile() {
-  const p = useGenerate((g) => g.panel), pic = useClay((s) => s.picture), error = useClay((s) => s.error), c = clayNow(p), of = drawingOf(p)
+/** The clay is drawn as soon as something about it changes, whether its part of the band is unfolded or not. */
+export function useClayDrawn(): void {
+  const p = useGenerate((g) => g.panel), pic = useClay((s) => s.picture), c = clayNow(p), of = drawingOf(p)
   const wants = !!c?.taken && !c.asset_id && pic?.of !== of
   useEffect(() => { void look() }, [])                                                             // the arrangement may have been changed meanwhile
   useEffect(() => { if (!wants) return; const h = setTimeout(() => void look(), 250); return () => clearTimeout(h) }, [wants, of])
+}
+/** The clay behind the next picture, small, in its part of the band. */
+export function ClayTile() {
+  const p = useGenerate((g) => g.panel), pic = useClay((s) => s.picture), error = useClay((s) => s.error), c = clayNow(p), of = drawingOf(p)
   if (!c) return null
   const url = c.asset_id ? api.thumbUrl(c.asset_id, 256) : pic?.of === of ? pic.url : null
   return <span className={`st-ref clay${error ? ' off' : ''}`} title={error ?? (c.way === 'over' ? 'the clay, painted over' : 'the clay, as a guide')}>

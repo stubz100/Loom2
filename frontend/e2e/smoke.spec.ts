@@ -8812,6 +8812,11 @@ const barMenu = async (page: import('@playwright/test').Page, menu: string, entr
   await page.locator('.ctx-menu .item', { hasText: entry }).first().click()
 }
 
+/** Only one picture of it: the second column's *how many*. */
+const oneAtATime = async (page: import('@playwright/test').Page) => page.locator('.st-model .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+/** A part of the band's third column, unfolded. */
+const unfold = async (page: import('@playwright/test').Page, part: 'basis' | 'look' | 'clay' | 'count') => { const head = page.locator(`#st-part-${part} .st-part-head`); if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click(); return page.locator(`#st-part-${part}`) }
+
 test('proto05: sketches kept on the board, put in order with their words, chapters and sizes, and taken off without a loss', async ({ page }) => {
   const [a, b, c] = await studio(page, 3)
   for (const id of [a, b, c]) { const s = page.locator(`.st-sketch[data-id="${id}"]`); await s.hover(); await s.locator('.st-keep').click(); await expect(s.locator('.st-number')).toBeVisible() }
@@ -8860,10 +8865,11 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await expect.poll(async () => (await boardNow()).keyframes[0].framing.width).toBeLessThan(0.95)
   await barMenu(page, 'Image', 'Framing')
   await page.locator('.ctx-menu .ctx-menu .item, .ctx-menu ~ .ctx-menu .item', { hasText: 'Move the framing' }).first().click()       // out of the hand again
-  await page.locator('.st-which button', { hasText: 'This picture' }).click()                                  // its own tools, in the right column
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()                                  // its own tools, in the right column
   await expect(page.locator('[data-testid="change-picture"]')).toBeVisible()
   await page.locator('.st-side .tabs2 button', { hasText: 'layers' }).click()
-  await expect(page.locator('.st-new')).toBeVisible()
+  await expect(page.locator('.st-kinds')).toBeVisible()
+  await expect(page.locator('.st-columns')).toHaveCount(0)                                                     // under an open picture the band stays folded: the picture has the room
   await page.locator('.st-tools .tool', { hasText: 'Brush' }).click()
   const at = await centre(page.locator('.st-stage'))
   await page.mouse.move(at.x - 60, at.y); await page.mouse.down(); await page.mouse.move(at.x + 60, at.y + 20, { steps: 6 }); await page.mouse.up()
@@ -9061,15 +9067,19 @@ test('proto05: a picture with adjustment layers in the Storyboard room, left for
   await adjustedAndBack(page, () => room('Bin'), () => room('Storyboard'))
 })
 
-test('proto05: a picture made from words and a basis lands on the Sketches; every setting is behind one fold', async ({ page }) => {
+test('proto05: a picture made from words and a basis lands on the Sketches; the band shows its settings beside the words, and folds to its selector', async ({ page }) => {
   const [a] = await studio(page, 1)
   await contextChoose(page, page.locator(`.st-sketch[data-id="${a}"]`), 'Change by words')
-  await expect(page.locator('.st-basis .st-ref')).toHaveCount(1)
+  await expect(page.locator('.st-chosen .st-ref')).toHaveCount(1)
   await page.locator('#st-words').fill('the same room at night')
-  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
-  await page.locator('.st-fold').click()
-  await expect(page.locator('[data-testid="making-settings"] summary', { hasText: 'Model and sampling' })).toBeVisible()
-  await page.locator('.st-fold').click()
+  await oneAtATime(page)
+  await expect(page.locator('.st-model .gen-form').first()).toBeVisible()                                       // nothing to unfold for the model and its settings
+  await page.locator('.st-kinds button[data-kind="picture"]').click()                                         // folded: the selector alone
+  await expect(page.locator('.st-columns')).toHaveCount(0)
+  await expect(page.locator('.st-make-row button')).toHaveCount(4)
+  await page.locator('.st-kinds button[data-kind="picture"]').click()                                         // open again, as it was
+  await expect(page.locator('#st-words')).toHaveValue('the same room at night')
+  await expect(page.locator('.st-chosen .st-ref')).toHaveCount(1)
   await page.locator('.st-make button.primary').click()
   type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[] }; result?: { assets?: string[] } | null }
   await expect.poll(async () => (await api<{ items: J[] }>('GET', '/jobs')).items.find((j) => j.kind === 't2i')?.status, { timeout: 30_000 }).toBe('done')
@@ -9077,6 +9087,90 @@ test('proto05: a picture made from words and a basis lands on the Sketches; ever
   expect(j.recipe).toMatchObject({ prompt_text: 'the same room at night', refs: [{ asset_id: a }] })
   await expect(page.locator('.st-sketch').first()).toBeVisible()
   await expect(page.locator('.st-sketch.coming')).toHaveCount(0)
+})
+
+test('proto05: the band makes a picture, a place, a character or a prop: each keeps its own words and shape, and the camera stands with the fields only', async ({ page }) => {
+  await studio(page, 0)
+  const kind = (k: string) => page.locator(`.st-kinds button[data-kind="${k}"]`), words = page.locator('#st-words'), prompt = page.locator('.st-prompt'), tag = Date.now().toString(36)
+  await words.fill(`a bookshop in the morning ${tag}`)
+  await expect(prompt.locator('summary', { hasText: 'Camera' })).toHaveCount(0)                                  // in one box: no camera
+  await expect(page.locator('.st-columns').getByText('Camera', { exact: true })).toHaveCount(0)                   // … nor anywhere else in the band
+  await kind('character').click()
+  await expect(words).toHaveValue('')
+  await expect(prompt.locator('summary', { hasText: 'Camera' })).toBeVisible()                                   // field by field: there it is
+  await words.fill(`an old man in a grey cardigan ${tag}`)
+  await prompt.locator('.st-ways button', { hasText: 'full body' }).click()
+  await expect(prompt.locator('.st-ways button.active')).toHaveText('full body')
+  await kind('place').click()
+  await expect(words).toHaveValue('')
+  await expect(prompt.locator('.st-people')).toHaveCount(0)                                                       // nobody is in a place
+  await kind('character').click()
+  await expect(words).toHaveValue(`an old man in a grey cardigan ${tag}`)
+  await oneAtATime(page)
+  type J = { kind: string; status: string; recipe: { width: number; height: number; prompt?: unknown }; origin?: { payload?: { making?: string } } }
+  const mine = async () => (await api<{ items: J[] }>('GET', '/jobs')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(tag))
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await mine()).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
+  const [j] = await mine()
+  expect(j.recipe.height).toBeGreaterThan(j.recipe.width)                                                         // upright, for somebody
+  expect(JSON.stringify(j.recipe)).toContain('an old man in a grey cardigan')
+  expect(JSON.stringify(j.recipe)).not.toContain('bookshop')
+  expect(j.origin?.payload?.making).toBe('character')
+  await kind('picture').click()
+  await expect(words).toHaveValue(`a bookshop in the morning ${tag}`)
+  // More like this knows what it was made as
+  const made = (await api<{ items: { asset: { id: string; prompt_text: string | null } }[] }>('GET', '/board/wall?limit=20')).items.find((i) => i.asset.prompt_text?.includes(tag))!.asset.id
+  await contextChoose(page, page.locator(`.st-sketch[data-id="${made}"]`), 'More like this')
+  await expect(kind('character')).toHaveClass(/active/)
+  await expect(words).toHaveValue(`an old man in a grey cardigan ${tag}`)
+})
+
+test('proto05: basis pictures come from the small Bin in the band: a click puts one in, another takes it out, and nothing stands there for the ones not chosen', async ({ page }) => {
+  const [a, b] = await studio(page, 2), bin = page.getByTestId('small-bin'), chosen = page.locator('.st-chosen .st-ref')
+  await expect(chosen).toHaveCount(0)
+  await expect(page.locator('.st-chosen')).toHaveCount(0)
+  await bin.locator('.st-home', { hasText: 'Imports' }).click()                                                  // where a picture from the disk is
+  const small = (id: string) => bin.locator(`button[data-id="${id}"]`)
+  await small(a).click(); await small(b).click()
+  await expect(chosen).toHaveCount(2)
+  await expect(small(a)).toHaveAttribute('aria-pressed', 'true')
+  await contextChoose(page, chosen.nth(1), 'Make it the first')
+  await expect(chosen.first()).toHaveAttribute('data-id', b)
+  await small(b).click()
+  await expect(chosen).toHaveCount(1)
+  await chosen.first().locator('button[aria-label="remove basis picture 1"]').click()
+  await expect(page.locator('.st-chosen')).toHaveCount(0)
+})
+
+test('proto05: a picture is looked at large from its small icon: closer, moved, the next one, what is known about it, and nothing behind it is touched', async ({ page }) => {
+  const [, b] = await studio(page, 2), viewer = page.locator('.viewer'), scale = async () => parseInt((await viewer.locator('.viewer-scale').textContent())!)
+  const row = await page.locator('.st-sketch[data-id]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id!)), a = row[row.indexOf(b) + 1]      // as the wall has them: two of one second stand by their ids
+  await inSketches(page, b).hover()
+  await inSketches(page, b).locator('.eye').click()
+  await expect(viewer).toHaveAttribute('data-id', b)
+  await expect(page.locator('.st-sketch.picked')).toHaveCount(0)                                                  // looking is not picking
+  await expect(viewer.locator('.viewer-facts')).toContainText('640 × 360')
+  const img = viewer.locator('.viewer-view img'), at = () => img.evaluate((e) => e.getBoundingClientRect().toJSON() as { x: number; y: number; width: number })
+  await expect(img).toBeVisible()
+  const was = await scale(), p = await centre(viewer.locator('.viewer-view'))
+  await page.mouse.move(p.x, p.y); await page.mouse.wheel(0, -400)
+  await expect.poll(scale).toBeGreaterThan(was)
+  const before = await at()
+  await page.mouse.down(); await page.mouse.move(p.x + 90, p.y + 40, { steps: 4 }); await page.mouse.up()
+  await expect.poll(async () => Math.round((await at()).x - before.x)).toBe(90)
+  await viewer.locator('button', { hasText: '1:1' }).click()
+  await expect.poll(scale).toBe(100)
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer).toHaveAttribute('data-id', a)
+  await page.keyboard.press('k')                                                                                  // the board's key does nothing here
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  expect((await boardNow()).board.order).toEqual([])
+  await inSketches(page, a).click()                                                                                 // and from the menu
+  await barMenu(page, 'Image', 'Look at it large')
+  await expect(viewer).toHaveAttribute('data-id', a)
+  await viewer.locator('button[aria-label="close the picture"]').click()
+  await expect(viewer).toHaveCount(0)
 })
 
 // ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
@@ -9229,7 +9323,7 @@ test('proto05: a picture made with somebody’s name is drawn from their basis, 
   await page.locator('.st-over button', { hasText: 'Make a picture with' }).click()
   await expect(page.locator('#st-words')).toBeFocused()
   await page.locator('#st-words').pressSequentially('waits at the window')
-  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+  await oneAtATime(page)
   await page.locator('.st-make button.primary').click()
   type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[] }; result?: { asset_ids?: string[]; assets?: string[] } | null }
   const mine = async () => (await api<{ items: J[] }>('GET', '/jobs')).items.find((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(name))
@@ -9269,14 +9363,14 @@ test('proto05: @ in the words names somebody of the cast; the bar shows which of
   // by the mouse alone: the @ button, then the name
   await words.fill('')
   await expect(row).toHaveCount(0)
-  await page.locator('.st-new-row button[aria-label*="Somebody from the cast"]').click()
+  await page.locator('.st-prompt button[aria-label*="Somebody from the cast"]').click()
   await list.locator('button', { hasText: name }).click()
   await expect(words).toHaveValue(`@${name} `)
   // one picture left out
   await row.locator(`.st-with-one[data-id="${a}"]`).click()
   await expect(row.locator('.st-with-one.out')).toHaveAttribute('data-id', a)
   await words.pressSequentially('waits')
-  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+  await oneAtATime(page)
   type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[]; mentions?: { version: string; without: string[] }[] } }
   const jobs = async () => (await api<{ items: J[] }>('GET', '/jobs')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(name))
   await page.locator('.st-make button.primary').click()
@@ -9304,7 +9398,7 @@ test('proto05: @ in the words names somebody of the cast; the bar shows which of
   await expect(page.locator('.st-time')).toContainText('min')
   await heavy.locator('button', { hasText: 'read them at 768 px' }).click()
   await expect(heavy).toHaveCount(0)
-  await expect(page.locator('.st-fold')).toContainText('1 changed')
+  await expect(page.locator('.st-make-row')).toContainText('one setting changed')
 })
 
 /** Somebody in two keyframes, said to be there by name only, with two versions: `v1` from the first picture, *red* from the other two. */
@@ -9429,7 +9523,6 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
 /** The recipe of a picture made in the bar, as the clay and the count are read from it. */
 type ClayRecipe = { clay: { way: string; asset_id: string | null; strength: number; sentence: string | null; taken: { stage_id?: string | null; member?: string | null; view?: { turn: number } | null }; who: { profile_id: string; turned: string }[] } | null; count_after: { words: string } | null; refs: { asset_id: string }[]; prompt_text: string }
 const barJobs = async (word: string) => (await api<{ items: { id: string; kind: string; status: string; recipe: ClayRecipe }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(word))
-const oneAtATime = async (page: import('@playwright/test').Page) => page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
 
 test('proto05: an arrangement in the clay stands behind the next picture: who is in it and how they are turned is said, one click names them, and the very clay comes back with More like this', async ({ page }) => {
   const [a, b, c] = await studio(page, 3), tag = Date.now().toString(36), mara = `Mara ${tag}`, tom = `Tom ${tag}`
@@ -9446,7 +9539,7 @@ test('proto05: an arrangement in the clay stands behind the next picture: who is
   await expect.poll(async () => (await castNow()).members.filter((m) => m.name.endsWith(tag)).length).toBe(2)
   const words = page.locator('#st-words'), form = page.getByTestId('clay-form'), who = page.getByTestId('clay-who'), tile = page.locator('.st-ref.clay'), sent = form.locator('.st-as-sent .st-words')
   await words.fill('A quiet shop.')
-  await page.locator('.st-new-row button[aria-label*="Clay behind it"]').click()
+  await (await unfold(page, 'clay')).locator('button', { hasText: 'Put clay behind it' }).click()
   await expect(form).toBeVisible()
   await expect(tile).toHaveCount(0)                                                                                // nothing is put behind it unasked
   await form.locator('#st-clay-which').selectOption({ label: `Shop ${tag}` })
@@ -9688,16 +9781,15 @@ test('proto05: the look goes along with the next picture; each of its parts can 
   await withoutLooks(async () => {
     const [a, b, c, d] = await studio(page, 4), t = Date.now().toString(36), name = `Rain ${t}`
     await api('POST', '/board/keep', { ids: [a, b], after: null, first: false, again: false })
-    const tile = page.locator('.st-ref.look'), form = page.getByTestId('look-form'), last = async () => (await barJobs(t))[0].recipe as unknown as { style_id: string | null; style_without: string[]; refs: { asset_id: string }[]; style_text: string | null }
-    await expect(tile).toHaveCount(0)                                                                             // no look, nothing about one
+    const form = page.locator('#st-part-look'), head = form.locator('.st-part-head'), which = form.locator('#st-look-which'), last = async () => (await barJobs(t))[0].recipe as unknown as { style_id: string | null; style_without: string[]; refs: { asset_id: string }[]; style_text: string | null }
     const id = (await api<LooksNow>('POST', '/looks', { name, copy_of: null })).looks.find((l) => l.name === name)!.id
     await api('PATCH', `/looks/${id}`, { words: 'cold rain light', pictures: [c, d], propose_sentence: false })
     await api('PUT', '/looks/board', { look: null })
-    await expect(tile).toContainText('no look')
+    await expect(head).toContainText('none')
     await api('PUT', '/looks/board', { look: id })
-    await expect(tile.locator('img')).toBeVisible()
+    await expect(head).toContainText(name)                                                                        // folded, it says which
     await page.locator('#st-words').fill(`a quay ${t}`)
-    await tile.locator('.st-clay-open').click()
+    await unfold(page, 'look')
     await expect(form).toContainText('cold rain light')
     await expect(form.locator('[data-part="pictures"]')).toContainText('not shown to the models')                 // D297: they stay on its page until that is switched on
     await expect(form.locator('.st-with-one')).toHaveCount(0)
@@ -9715,8 +9807,8 @@ test('proto05: the look goes along with the next picture; each of its parts can 
     await expect(form.locator('.st-with-one.out')).toHaveCount(2)
     await make(2)
     expect(await last()).toMatchObject({ style_id: id, style_without: ['pictures'], refs: [] })
-    await tile.locator('button[aria-label="leave the look out"]').click()
-    await expect(tile).toContainText('no look')
+    await which.selectOption('none')
+    await expect(head).toContainText('none')
     await make(3)
     expect((await last()).style_id ?? null).toBeNull()
     expect((await last()).style_text ?? '').toBe('')
@@ -9726,7 +9818,6 @@ test('proto05: the look goes along with the next picture; each of its parts can 
     await page.locator('.ctx-menu .item', { hasText: 'More like this' }).click()
     await expect(form.locator('[data-part="pictures"] input')).not.toBeChecked()
     await expect(form.locator('[data-part="words"] input')).toBeChecked()
-    await form.locator('button[aria-label="close the form"]').click()
     // the board: neither picture was made with it; both again, seen as they will be sent, and only by the form's own button
     await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
     await page.locator('.st-looks .st-member', { hasText: name }).click()

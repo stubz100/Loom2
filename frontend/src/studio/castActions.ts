@@ -10,7 +10,8 @@ import { pictures, toWords } from './actions'
 import { keyframeOf } from './boardStore'
 import { basisWith, inOrder, memberOf, plain, shown, useCast, versionOf, whereIs, whoIn, type Kind, type Member } from './castStore'
 import { intoLookItems } from './looks'
-import { followWords, inVersion, namesIn } from './names'
+import { mainOf, writeMain } from './kinds'
+import { allWords, followWords, inVersion, namesIn } from './names'
 import { show, useStudio } from './studioStore'
 
 const toast = useSession.getState().toast
@@ -73,11 +74,12 @@ export async function removeMember(): Promise<void> {
 
 /** Their name in the making bar's words, in this version (the one the name means): they are drawn from its basis. */
 export function startWith(m: Member, version: string | null = null): void {
-  const g = useGenerate.getState(), p = g.panel, v = versionOf(m, version)
+  const v = versionOf(m, version)
   if (!v) return
-  g.set({ prompt_mode: 'text', text: namesIn(p.text, [m]).length ? p.text : `${p.text.trimEnd()}${p.text.trim() ? ' ' : ''}@${m.name} ` })
+  if (useGenerate.getState().panel.prompt_mode === 'json') useGenerate.getState().set({ prompt_mode: 'text' })
+  const p = useGenerate.getState().panel
+  if (!namesIn(allWords(p), [m]).length) { const text = mainOf(p); writeMain(`${text.trimEnd()}${text.trim() ? ' ' : ''}@${m.name} `) }
   followWords(); inVersion(m.id, v.id)
-  useStudio.getState().set({ making: 'new' })
   toWords()
 }
 

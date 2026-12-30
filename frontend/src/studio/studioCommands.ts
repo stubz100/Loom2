@@ -1,5 +1,5 @@
 // proto05 wave 1 (D288): the new version's commands (D32: every action one, each with a place for the mouse — the menu bar names them all).
-import { BookOpen, ChevronLeft, ChevronRight, CopyPlus, Crop, FilePlus2, Frame, GalleryVerticalEnd, Images, ImagePlus, ImageUp, Layers2, LayoutGrid, Maximize, Minus, PanelRightOpen, PenLine, Play, Plus, Printer, RotateCw, SlidersHorizontal, Star, StarOff, Tag, Trash2, Undo2 } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, CopyPlus, Crop, Expand, FilePlus2, Frame, GalleryVerticalEnd, Images, ImagePlus, ImageUp, Layers2, LayoutGrid, Maximize, Minus, PanelRightOpen, PenLine, Play, Plus, Printer, RotateCw, SlidersHorizontal, Star, StarOff, Tag, Trash2, Undo2 } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { askText, useSession } from '../store/session'
 import { http, unwrap } from '../api/client'
@@ -11,7 +11,9 @@ import { shown, tilesHere, useCast } from './castStore'
 import { wholeFraming } from './framing'
 import type { BoardSize } from './layout'
 import { lookShown, shiftPicture } from './looks'
-import { CELL, enter, ROW, show, UNIT, useStudio } from './studioStore'
+import { look } from '../frame/viewer'
+import { KINDS, pickKind } from './kinds'
+import { bandOpen, CELL, enter, ROW, setBand, show, UNIT, useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
 const st = () => useStudio.getState()
@@ -78,6 +80,7 @@ registerCommands([
   C({ id: 'studio.print', label: 'Board on paper…', icon: Printer, when: () => project() && !!useBoard.getState().view?.board.order.length, why: () => 'keep a picture first', run: () => st().set({ printing: true }) }),
   // a picture
   C({ id: 'studio.open', label: 'Open', icon: PenLine, keys: 'Enter', placement: ['context', 'topbar'], when: () => inView('sketches', 'board', 'cast') && some(), why: noPicture, run: open }),
+  C({ id: 'studio.view', label: 'Look at it large', icon: Expand, keys: 'L', placement: ['context', 'topbar'], when: some, why: noPicture, hint: 'zoom, move, and what is known about it', run: () => look(act.picture()!, act.amongHere()) }),
   C({ id: 'studio.back', label: 'Back to where it was opened', icon: ChevronLeft, placement: ['toolbar', 'topbar'], when: () => inView('picture'), why: noOpen, run: act.backFromPicture }),
   C({ id: 'studio.previous', label: 'Previous picture', icon: ChevronLeft, keys: 'PageUp', placement: ['toolbar', 'topbar'], when: () => !!act.neighbour(-1), why: () => 'there is none before it', run: () => act.neighbour(-1)?.() }),
   C({ id: 'studio.next', label: 'Next picture', icon: ChevronRight, keys: 'PageDown', placement: ['toolbar', 'topbar'], when: () => !!act.neighbour(1), why: () => 'there is none after it', run: () => act.neighbour(1)?.() }),
@@ -114,5 +117,6 @@ registerCommands([
   C({ id: 'studio.framing.extend', label: 'Extend the picture to its framing…', icon: Maximize, placement: ['panel', 'topbar'], when: () => opened() && !!past(), why: () => (!kf() ? 'open a keyframe first' : 'the framing lies inside the picture'), run: () => void extend() }),
   // making
   C({ id: 'studio.make', label: 'Make', icon: Play, keys: 'Ctrl+Enter', placement: ['panel', 'topbar'], when: () => !submitBlock(useGenerate.getState(), project()), why: () => submitBlock(useGenerate.getState(), project()), run: () => void act.make() }),
-  C({ id: 'studio.settings', label: 'All settings of the making', icon: SlidersHorizontal, placement: ['panel', 'topbar'], when: () => project() && st().room === 'storyboard', why: () => 'open the Storyboard first', run: () => st().set(st().view === 'picture' && st().making === 'this' ? { making: 'new', settings: true } : { settings: !st().settings }) }),
+  C({ id: 'studio.settings', label: 'The making, open or folded', icon: SlidersHorizontal, placement: ['panel', 'topbar'], when: () => project() && st().room === 'storyboard', why: () => 'open the Storyboard first', run: () => setBand(!bandOpen()) }),
+  ...KINDS.map((k) => C({ id: `studio.kind.${k.id}`, label: k.label, icon: k.icon, placement: ['panel', 'topbar'], when: () => project() && st().room === 'storyboard', why: () => 'open the Storyboard first', hint: k.hint, run: () => pickKind(k.id, false) })),
 ])

@@ -21461,3 +21461,31 @@ The second complete run, alone on the machine: **server 1399, unit 1246 (4 skipp
 Written for the author in this round: where the deliveries of waves 1 and 2 are written down ([06 §4](../proto05/06-how-to-build-it.md), [11 §3](../proto05/11-the-cast.md)).
 
 Next: wave 3, the clay, on the author's word; the author's own six keyframes beside it.
+
+## 2026-12-30 13:54 — The band: a selector, three columns, and pictures looked at large (D298, D299)
+
+The author made a first project of their own in the new version (stubz001) and wrote what was in the way: the three flowing columns of the settings are hard to follow; folded, the bar should be a selector only; ten empty boxes for basis pictures are a waste of space;
+the camera does not belong in a place of its own; and pictures should open larger from where they lie. Built from that, in a copy of the repository beside their open loom2, and put into the folder once it was closed.
+
+**The band (D298).** Folded: *Picture · Place · Character · Prop*. Open: the prompt; the model with its sampling, the size and how many; everything else in parts that fold. One fixed height, each column scrolls by itself. *Make*, the time and *too many for the card* stand beside the selector.
+Each of the four has a panel of its own and the fields that belong to it. The ways of showing a character, a prop or a place are today's framings, written into fields that can be seen. The camera, the light and the style are in the *Tree* only.
+The chosen basis pictures stand above a small Bin, stay in view while it is browsed, and take no room when there are none. *This picture* left the bar (it was the tab *change* at the right), and the look has one form instead of two.
+Under the board, the Cast and an open picture the band starts folded. That came from a test: with the band open in the Cast, somebody's clay lay half under it and could not be turned with the mouse.
+*More like this* brings a picture back as what it was made (the job now says so), and keeps the Tree a picture was made with; before, it put the fields' JSON into the one box.
+
+**Looked at large (D299).** `frame/PictureViewer.tsx`: a small icon on every picture of the Storyboard room; wheel, drag, *Fit*, *1:1*, the one before and after, what is known about it, a window of its own. The rest of loom2 can have the icon later, as the author asked; it is in `05-open`.
+
+**Answered:** Sketches are for any picture. Characters and props had been possible by words and in the Cast; the selector now shows them.
+
+**Watched for:** the clay behind a picture was drawn by its tile in the bar. In a part that folds, the tile is not there, so the drawing, the names in the words and the look's question are now asked by the band itself.
+
+**Tests.** Three new browser scenarios (the four kinds; the small Bin; the large look) and two new files of unit tests. Three failures on the way, each with its cause: the clay under the band, above; a picture from the disk is under *Imports* in the Bin, not under *Sketches*; and two pictures of one second stand by their ids, so
+"the next one" is read from the wall now.
+
+The complete run, alone on the machine: **server 1399, browser 189 of 189**, unit 1256 passed but with **15 unhandled errors**, so not clean. All 15 came from the new test of the four kinds: it entered a kind without replacing the request for the preview, and there is no server in a unit test
+(`unwrap` stops when no server is known, while the request that had already started fails with nobody listening; in the app the server is known before the band is drawn). The test replaces the request now, as its neighbours do, and the unit group alone was run again: **1256 passed, 4 skipped, no unhandled error**.
+The server and browser groups were not run again, because only that test file changed after them. Lint, build, CSP, audits, versions and the API contract clean.
+
+No model ran, nothing was drawn on the graphics card.
+
+Next: wave 3, the clay, on the author's word; the author's own six keyframes beside it.

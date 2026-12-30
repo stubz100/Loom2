@@ -26,6 +26,12 @@ export function Framed({ k, view, size = 512, look }: { k: Keyframe; view: Board
 /** Keyframes of the board are moved; pictures from anywhere are kept there. */
 const fromBoard = (p: DragPayload): string[] | null => (p.from === 'board' ? p.items.map((i) => (i as { keyframe?: string }).keyframe ?? '').filter(Boolean) : null)
 
+/** A picture looked at from keyframe `k` is edited as that keyframe's; another one of the board as its own. */
+export const editKey = (k: Keyframe) => (id: string): void => void openPicture(id, (id === k.picture ? k : useBoard.getState().view?.keyframes.find((x) => x.picture === id))?.id ?? null)
+
+/** The same for a new picture beside the keyframe's: that one is a sketch still, also where the keyframe shows it already. */
+export const editNew = (fresh: string, k: Keyframe) => (id: string): void => { if (id === fresh) void openPicture(id); else editKey(k)(id) }
+
 function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: number; view: BoardView; style?: CSSProperties; picked: boolean; main: boolean; size: 256 | 512 | 1024 }) {
   const el = useRef<HTMLDivElement | null>(null)
   const after = (x: number) => { const r = el.current!.getBoundingClientRect(); return x > r.left + r.width / 2 }
@@ -41,7 +47,7 @@ function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: numbe
       onPointerDown={(e) => beginDrag(e, () => { const v = useBoard.getState(), ids = v.picked.includes(k.id) ? v.picked : [k.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, media: 'image' as const, id: v.view!.keyframes.find((x) => x.id === id)!.picture, keyframe: id })), from: 'board', thumb: api.thumbUrl(k.picture, 256) } })}>
       <Framed k={k} view={view} size={size} />
-      <span className="st-number">{n}</span><CountNote picture={k.picture} /><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} />
+      <span className="st-number">{n}</span><CountNote picture={k.picture} /><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} edit={editKey(k)} />
     </div>
   )
 }

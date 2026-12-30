@@ -139,14 +139,20 @@
 .st-who img { width: 28px; height: 26px; object-fit: cover; object-position: 50% 15%; border-radius: 3px; }
 .st-who small.why { flex-basis: 100%; color: var(--warn, #d9a441); }
 /* an open picture */
-.st-tools .toolbox { grid-template-columns: 1fr; }
-.st-tools .tool.quick-mask { margin-top: 6px; }   /* a state, not a tool: a little apart */
+/* the tools (D301): icons in one column, in more when the height is short (Tools.tsx counts them and knows these sizes) */
+.st-tools { flex: none; border-right: 1px solid var(--line); overflow: hidden; background: var(--bg1); padding: 4px; box-sizing: border-box; }
+.st-tool-group { display: grid; gap: 2px; }
+.st-tool-group + .st-tool-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.st-tools .tool { width: 34px; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; background: none; border-color: transparent; color: var(--fg2); }
+.st-tools .tool:hover:not(:disabled) { background: var(--bg3); color: var(--fg); }
+.st-tools .tool.active { background: var(--bg4); border-color: var(--accent); color: var(--accent); }
 .st-options h3, .st-options h4 { display: none; }
+.st-options > :last-child { flex: 1; min-width: 0; }
+.st-tool-name { flex: none; line-height: 28px; font-weight: 600; }
 .st-options .tool-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .st-options .tool-opts > label:empty { display: none; }
 .st-options .tool-opts input[type=range] { width: 110px; }
-.st-tools { width: 58px; flex: none; border-right: 1px solid var(--line); overflow-y: auto; background: var(--bg1); padding: 4px; }
-.st-options { padding: 4px 10px; border-bottom: 1px solid var(--line); max-height: 96px; overflow-y: auto; flex: none; }
+.st-options { display: flex; gap: 14px; padding: 4px 10px; border-bottom: 1px solid var(--line); max-height: 96px; overflow-y: auto; flex: none; }
 .st-zoom { flex: none; }
 .st-stage { flex: 1; min-height: 0; position: relative; display: flex; }
 .st-stage > * { flex: 1; min-width: 0; }
@@ -223,8 +229,14 @@
 .st-chosen .st-ref img { height: 60px; max-width: 108px; }
 .st-chosen .st-ref > b { position: absolute; left: 3px; top: 3px; min-width: 16px; text-align: center; font-size: 11px; line-height: 16px; border-radius: 3px; background: #000b; color: #fff; pointer-events: none; }
 .st-chosen .st-ref.off img { opacity: .35; filter: grayscale(1); }
-.st-read { color: var(--fg2); font-size: 12px; }
+.st-how-large { color: var(--fg2); font-size: 12px; }
 .st-small-bin { display: grid; gap: 4px; }
+/* in the change form it has a height of its own, so the settings under it stay where they are */
+.st-change-basis .st-small-bin [role=tree] { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.st-change-basis .st-part-fold { border-bottom: none; padding: 0; }
+.st-change-basis .st-chosen { position: static; background: none; }
+.st-change-basis .st-how-large { flex-wrap: nowrap; }
+.st-change-basis .st-how-large select { width: auto; flex: 1; }
 .st-small-bin input[type=search] { width: 100%; box-sizing: border-box; }
 .st-home { display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; background: none; border: none; padding: 2px 0; min-height: 0; color: var(--fg); }
 .st-home:hover { background: var(--bg3); }
@@ -237,8 +249,10 @@
 /* small pictures: a smaller icon, so the picture can still be clicked */
 .st-bin-one .eye, .st-ref .eye, .st-its .eye, .st-strip .eye { width: 18px; height: 18px; left: 2px; bottom: 2px; }
 /* tiles that say something at their foot, or have a button in the corner */
-.st-part > .eye { left: auto; bottom: auto; right: 4px; top: 4px; }
-.st-part:has(> .st-keep) > .eye { right: 32px; }
+.st-part > .eye { left: auto; bottom: auto; right: calc(4px + var(--nth) * 27px); top: 4px; }
+.st-part:has(> .pen) > .eye { --nth: 1; }
+.st-part > .eye.pen { --nth: 0; }      /* the look first, then the pencil, as everywhere */
+.st-part:has(> .st-keep) > .eye { right: calc(32px + var(--nth) * 27px); }
 .st-ref { position: relative; }
 .st-ref img { height: 44px; max-width: 80px; object-fit: cover; display: block; border-radius: 3px; }
 .st-ref button:not(.eye) { position: absolute; right: 1px; top: 1px; padding: 1px; min-height: 0; border: none; background: #000b; color: #fff; }

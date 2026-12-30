@@ -23,7 +23,7 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
   return (
     <div className="st-panel" data-testid="keyframe-panel">
       <h3>Keyframe {numberOf(k.id)}</h3>
-      {!inPicture && <button className="st-shown" style={{ aspectRatio: String(view.aspect) }} title="Open" aria-label="open the picture" onClick={() => void openPicture(k.picture, k.id)}><Framed k={k} view={view} /></button>}
+      {!inPicture && <button className="st-shown" style={{ aspectRatio: String(view.aspect) }} title="Edit the picture" aria-label="edit the picture" onClick={() => void openPicture(k.picture, k.id)}><Framed k={k} view={view} /></button>}
       <label htmlFor="st-happens">What happens</label>
       <textarea id="st-happens" rows={4} value={k.happens} onChange={(e) => void change(k.id, { happens: e.target.value })} />
       <WhoIsIn picture={k.picture} k={k} />
@@ -66,7 +66,7 @@ export function SketchPanel({ id }: { id: string }) {
       <p className="st-facts">{a.w} × {a.h}{model ? ` · ${model}` : ''}{a.tags.length ? ` · ${a.tags.join(', ')}` : ''}</p>
       {!!it?.numbers.length && <p className="st-facts">On the board: {it.numbers.join(', ')}</p>}
       {a.prompt_text && <><label>Its words</label><p className="st-words">{a.prompt_text}</p></>}
-      {basis.length > 0 && <><label>Made from</label><div className="st-its">{basis.map((x) => <span key={x} className="has-eye"><button title="Open" onClick={() => void openPicture(x)}><img src={api.thumbUrl(x, 256)} alt="" /></button><Eye id={x} among={[a.id, ...basis]} /></span>)}</div></>}
+      {basis.length > 0 && <><label>Made from</label><div className="st-its">{basis.map((x) => <span key={x} className="has-eye"><button title="Edit it" onClick={() => void openPicture(x)}><img src={api.thumbUrl(x, 256)} alt="" /></button><Eye id={x} among={[a.id, ...basis]} /></span>)}</div></>}
       <div className="st-col">{['studio.keep', 'studio.moreLike', 'studio.changeWords', 'studio.basis', 'studio.angle'].map((c) => <CommandButton key={c} id={c} text />)}</div>
     </div>
   )

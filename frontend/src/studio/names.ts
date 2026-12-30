@@ -161,6 +161,6 @@ export function askName(): void {
 }
 export const nobody = (): string | null => (!useSession.getState().project?.open ? 'open a project first' : useGenerate.getState().panel.prompt_mode === 'json' ? 'in JSON a name is typed: @ and the name' : !members().length ? 'nobody is in the cast yet' : null)
 /** A model's name, and how many basis pictures it takes: the bar's, or the change's. */
-const taking = (id: string): { model: string; max: number } => { const c = useSession.getState().capabilities?.models[id]; return { model: c?.label.replace(/ · JSON$/, '') ?? 'this model', max: c?.max_refs ?? 0 } }
+export const taking = (id: string): { model: string; max: number } => { const c = useSession.getState().capabilities?.models[id]; return { model: c?.label.replace(/ · JSON$/, '') ?? 'this model', max: c?.max_refs ?? 0 } }
 export const takes = (p: Panel): { model: string; max: number } => taking(panelModelOf(p, useSession.getState().capabilities))
 export const changeTakes = (): { model: string; max: number } => taking(aiModels({ p: useAiPanel.getState(), caps: useSession.getState().capabilities }).inpaintModel)

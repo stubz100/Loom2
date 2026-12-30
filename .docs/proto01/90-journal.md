@@ -21586,3 +21586,20 @@ Next: 3d, the clay of the cast made in the Cast.
 **Complete runs**, alone on the machine: the first clean (1424 / 1301 / 196); after the four repairs once more, on the final code, clean: server 1425, unit 1303 passed and 4 skipped, browser 196 of 196; build, lint, CSP, settings, exposure, model literals, versions and the API contract too. No model ran; the way through this room on the card is part of 3f.
 
 Next: 3e, a keyframe's picture cast onto its place's set.
+
+## 2026-12-30 23:17 — The way into editing a picture, the tool column and the small Bin in a change (D301)
+
+**Asked for** (the author, on their own project): "I just realized that you can open a picture for editing by double clicking on it - this was not very straightforward. Also, here we should replace the grey squares with the mini Bin-browser (in inpaint definitely). The tools on the left rail (move, marque, lasso,etc...) don't fit their allocated area". Then: "Yes, please commence as per your recommendation".
+
+**Built** (D301):
+
+- A pencil beside the small icon of the large look, on every picture a double click opens; the large look has the button *Edit*. The menu entry *Open* is called *Edit the picture*. The double click and Enter stay.
+- A change of the open picture (*Inpaint*, *Refine*, *Outpaint*) takes its basis pictures as the band does: the chosen ones when there are any, above the small Bin, in a part that folds. The numbered empty boxes are gone.
+- The tools are icons in one narrow column, all of them and the quick mask among them; with less height they stand in two columns or more instead of being cut. The name of the tool in hand stands before its options.
+- Today's Edit is unchanged.
+
+**Looked at with real pictures** (the scratch copy `engine/spikes/out/w3`, drawn on the processor, `scripts/w3_clay_rig.py look edit`). Two faults of mine, mended: the column set its own width while it was being measured and the browser reported it as an error; a class name used twice gave *read them* a dark strip.
+
+**Complete runs**, alone on the machine. The first: one of 197 browser scenarios failed, "a prop's clay is made in the Cast". Cause: the scenario looked for the button *Choose* after a picture had been chosen, when it says *Another*; it had passed before only when it clicked faster than the page refreshed. Mended in the scenario, noted with `tests_fast.py failures`. The second, on the final code, clean: server 1425, unit 1305 passed and 4 skipped, browser 197 of 197; build, lint, CSP, settings, exposure, model literals, versions and the API contract too. No model ran.
+
+Next, as approved by the author: every making kept as a small picture beside the selector, a place's name out of the words, the count of the people out of the band, a small trial on the card, then 3e.

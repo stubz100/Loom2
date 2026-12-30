@@ -1,8 +1,9 @@
 // proto05 (D298): the basis pictures of the next picture, in the band's third column — the ones chosen, only when there are any, above a compact
 // Bin to choose from: its homes as a tree, a home unfolded shows its pictures small. A click puts one in or takes it out; anything can be
-// dropped here as well. Under the chosen ones: whoever the words name, with the pictures that go along (WordsBar.tsx).
+// dropped here as well. Under the chosen ones: whoever the words name, with the pictures that go along (WordsBar.tsx). D301: the same for a
+// change of the open picture (ChangeBasis.tsx); whose basis pictures they are is handed in as `Holder`.
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import type { BinNode, BinThing } from '../api/types'
 import { sep, type MenuItem } from '../frame/commands'
@@ -10,7 +11,7 @@ import { showMenu } from '../frame/ContextMenu'
 import { assetIds, beginDrag, onlyAssets, useDropTarget } from '../frame/drag'
 import { Eye } from '../frame/PictureViewer'
 import { useSession } from '../store/session'
-import { maxRefsOf, useGenerate } from '../suites/generate/generateStore'
+import { useGenerate } from '../suites/generate/generateStore'
 import { useBinPanel } from '../ui2/bin/BinPanel'
 import { passes, startBin, useBin } from '../ui2/bin/binStore'
 import { addBasis } from './actions'
@@ -18,18 +19,20 @@ import { AlongRow } from './WordsBar'
 import { takes } from './names'
 
 const READ: [number, string][] = [[512, 'at 512 px'], [768, 'at 768 px'], [1024, 'at 1024 px'], [0, 'at their own size']]
-const outOf = (id: string) => { const g = useGenerate.getState(); g.set({ refs: g.panel.refs.filter((r) => r.asset_id !== id) }) }
-const move = (i: number, to: number) => useGenerate.getState().moveRef(i, to)
+/** Whose basis pictures these are: how many the model takes, and what can be done with them. */
+export interface Holder { refs: { asset_id: string; note?: string | null }[]; model: string; max: number; px: number; add: (ids: string[]) => void; out: (id: string) => void; clear: () => void; move: (from: number, to: number) => void; read: (px: number) => void }
+const Held = createContext<Holder | null>(null)
+const useHeld = () => useContext(Held)!
 
 function Chosen() {
-  const p = useGenerate((g) => g.panel), max = maxRefsOf(p), ids = p.refs.map((r) => r.asset_id)
+  const { refs, max, move, out, clear } = useHeld(), ids = refs.map((r) => r.asset_id)
   const menu = (i: number): MenuItem[] => [{ label: 'Make it the first', disabled: i === 0, run: () => move(i, 0) }, { label: 'Earlier', disabled: i === 0, run: () => move(i, i - 1) }, { label: 'Later', disabled: i >= ids.length - 1, run: () => move(i, i + 1) },
-    sep, { label: 'Take it out', run: () => outOf(ids[i]) }, { label: 'Take all of them out', run: () => useGenerate.getState().set({ refs: [] }) }]
-  if (!p.refs.length) return null
+    sep, { label: 'Take it out', run: () => out(ids[i]) }, { label: 'Take all of them out', run: clear }]
+  if (!refs.length) return null
   return <div className="st-chosen" aria-label="basis pictures" role="list">
-    {p.refs.map((r, i) => <span key={r.asset_id} role="listitem" className={`st-ref${i >= max ? ' off' : ''}`} data-id={r.asset_id} title={i >= max ? (max ? `the model takes ${max}: this one does not go` : 'the model takes no basis pictures') : r.note || undefined} onContextMenu={(e) => showMenu(e, menu(i))}>
+    {refs.map((r, i) => <span key={r.asset_id} role="listitem" className={`st-ref${i >= max ? ' off' : ''}`} data-id={r.asset_id} title={i >= max ? (max ? `the model takes ${max}: this one does not go` : 'the model takes no basis pictures') : r.note || undefined} onContextMenu={(e) => showMenu(e, menu(i))}>
       <img src={api.thumbUrl(r.asset_id, 256)} alt={`basis picture ${i + 1}`} /><b>{i + 1}</b><Eye id={r.asset_id} among={ids} />
-      <button type="button" aria-label={`remove basis picture ${i + 1}`} title="Take it out" onClick={() => outOf(r.asset_id)}><X size={11} /></button></span>)}
+      <button type="button" aria-label={`remove basis picture ${i + 1}`} title="Take it out" onClick={() => out(r.asset_id)}><X size={11} /></button></span>)}
   </div>
 }
 
@@ -41,7 +44,7 @@ export function homesHere(homes: BinNode[]): BinNode[] {
   return [...flat.filter((h) => h.path.endsWith('/sketches')), ...flat.filter((h) => !h.path.endsWith('/sketches'))].filter((h) => h.total > 0)
 }
 function Home({ n, depth }: { n: BinNode; depth: number }) {
-  const open = useBinPanel((s) => !!s.open[n.id]), things = useBinPanel((s) => s.items[n.id]), refs = useGenerate((g) => g.panel.refs), into = new Set(refs.map((r) => r.asset_id))
+  const open = useBinPanel((s) => !!s.open[n.id]), things = useBinPanel((s) => s.items[n.id]), { refs, add, out } = useHeld(), into = new Set(refs.map((r) => r.asset_id))
   const pics = (things?.list ?? []).filter(pictureOf), ids = pics.map((x) => x.asset.id)
   if (!n.total) return null
   return <div role="treeitem" aria-expanded={open} data-path={n.path}>
@@ -49,7 +52,7 @@ function Home({ n, depth }: { n: BinNode; depth: number }) {
     {open && <>{n.children.map((k) => <Home key={k.id} n={k} depth={depth + 1} />)}
       {(pics.length > 0 || things?.next) && <div className="st-home-pics" style={{ marginLeft: depth * 12 + 14 }}>
         {pics.map((it) => { const id = it.asset.id, on = into.has(id)
-          return <span key={id} className={`st-bin-one${on ? ' on' : ''}`}><button type="button" aria-pressed={on} data-id={id} title={`${on ? 'Take it out' : 'Use as a basis'}${it.asset.prompt_text ? ` — ${it.asset.prompt_text.slice(0, 160)}` : ''}`} onClick={() => { if (on) outOf(id); else addBasis([id]) }}
+          return <span key={id} className={`st-bin-one${on ? ' on' : ''}`}><button type="button" aria-pressed={on} data-id={id} title={`${on ? 'Take it out' : 'Use as a basis'}${it.asset.prompt_text ? ` — ${it.asset.prompt_text.slice(0, 160)}` : ''}`} onClick={() => { if (on) out(id); else add([id]) }}
             onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id, media: 'image' }], from: 'bin', thumb: api.thumbUrl(id, 256) }))}><img src={api.thumbUrl(id, 256)} alt="" loading="lazy" draggable={false} /></button><Eye id={id} among={ids} /></span> })}
         {things?.next && <button type="button" className="quiet" onClick={() => void useBinPanel.getState().load(n.id, true)}>more</button>}</div>}</>}
   </div>
@@ -66,13 +69,20 @@ function SmallBin() {
   </div>
 }
 
-export function BasisPart() {
-  const p = useGenerate((g) => g.panel), { model, max } = takes(p), any = p.refs.length > 0 || (p.mentions ?? []).length > 0
-  const { ref, over } = useDropTarget(onlyAssets, (d) => { addBasis(assetIds(d)) }, () => (max ? { ok: true, label: 'Use as a basis' } : { ok: false, reason: `${model} takes no basis pictures` }))
-  return <div ref={ref} className={`st-basis${over ? ' over' : ''}`}>
-    <Chosen /><AlongRow />
-    {!max && <p className="st-facts">{model} takes no basis pictures{p.refs.length ? '; these stay out of the picture' : ''}.</p>}
-    {any && max > 0 && <label className="st-row st-read">read them <select value={p.ref_max_px} aria-label="how large the basis pictures are read" title="smaller ones take less time and less of the card" onChange={(e) => useGenerate.getState().set({ ref_max_px: Number(e.target.value) })}>{READ.map(([n, w]) => <option key={n} value={n}>{w}</option>)}</select></label>}
+/** `named`: somebody comes along by their name, so the size counts without a picture chosen here. */
+export function BasisOf({ held, named, children }: { held: Holder; named: boolean; children?: ReactNode }) {
+  const { refs, model, max, px, add, read } = held
+  const { ref, over } = useDropTarget(onlyAssets, (d) => add(assetIds(d)), () => (max ? { ok: true, label: 'Use as a basis' } : { ok: false, reason: `${model} takes no basis pictures` }))
+  return <Held.Provider value={held}><div ref={ref} className={`st-basis${over ? ' over' : ''}`}>
+    <Chosen />{children}
+    {!max && <p className="st-facts">{model} takes no basis pictures{refs.length ? '; these stay out of the picture' : ''}.</p>}
+    {(refs.length > 0 || named) && max > 0 && <label className="st-row st-how-large">read them <select value={px} aria-label="how large the basis pictures are read" title="smaller ones take less time and less of the card" onChange={(e) => read(Number(e.target.value))}>{READ.map(([n, w]) => <option key={n} value={n}>{w}</option>)}</select></label>}
     {max > 0 && <SmallBin />}
-  </div>
+  </div></Held.Provider>
+}
+/** Those of the next picture, in the band. */
+export function BasisPart() {
+  const p = useGenerate((g) => g.panel), g = useGenerate.getState()
+  const held: Holder = { refs: p.refs, ...takes(p), px: p.ref_max_px, add: (ids) => { addBasis(ids) }, out: (id) => g.set({ refs: useGenerate.getState().panel.refs.filter((r) => r.asset_id !== id) }), clear: () => g.set({ refs: [] }), move: (i, to) => g.moveRef(i, to), read: (n) => g.set({ ref_max_px: n }) }
+  return <BasisOf held={held} named={(p.mentions ?? []).length > 0}><AlongRow /></BasisOf>
 }

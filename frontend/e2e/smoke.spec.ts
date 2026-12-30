@@ -8873,7 +8873,7 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await page.locator('.st-side .tabs2 button', { hasText: 'layers' }).click()
   await expect(page.locator('.st-kinds')).toBeVisible()
   await expect(page.locator('.st-columns')).toHaveCount(0)                                                     // under an open picture the band stays folded: the picture has the room
-  await page.locator('.st-tools .tool', { hasText: 'Brush' }).click()
+  await page.locator('.st-tools [data-tool="brush"]').click()
   const at = await centre(page.locator('.st-stage'))
   await page.mouse.move(at.x - 60, at.y); await page.mouse.down(); await page.mouse.move(at.x + 60, at.y + 20, { steps: 6 }); await page.mouse.up()
   await page.locator('.st-over button.primary', { hasText: 'Save' }).click()
@@ -9032,7 +9032,7 @@ test('proto05: a quick mask becomes a layer mask in the Storyboard room; the bar
   const [a] = await studio(page, 1)
   await page.locator(`.st-sketch[data-id="${a}"]`).dblclick()
   const m = await maskHands(page)
-  await page.locator('.st-tools .tool', { hasText: 'Marquee' }).click()
+  await page.locator('.st-tools [data-tool="marquee"]').click()
   const top = async () => Math.round((await m.at(0, 0)).y)
   await expect.poll(async () => { const t = await top(); await page.waitForTimeout(100); return (await top()) - t }).toBe(0)
   const before = await top(), options = (await page.locator('.st-options').boundingBox())!.height
@@ -9149,7 +9149,7 @@ test('proto05: a picture is looked at large from its small icon: closer, moved, 
   const [, b] = await studio(page, 2), viewer = page.locator('.viewer'), scale = async () => parseInt((await viewer.locator('.viewer-scale').textContent())!)
   const row = await page.locator('.st-sketch[data-id]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id!)), a = row[row.indexOf(b) + 1]      // as the wall has them: two of one second stand by their ids
   await inSketches(page, b).hover()
-  await inSketches(page, b).locator('.eye').click()
+  await inSketches(page, b).locator('.eye').first().click()
   await expect(viewer).toHaveAttribute('data-id', b)
   await expect(page.locator('.st-sketch.picked')).toHaveCount(0)                                                  // looking is not picking
   await expect(viewer.locator('.viewer-facts')).toContainText('640 × 360')
@@ -9174,6 +9174,49 @@ test('proto05: a picture is looked at large from its small icon: closer, moved, 
   await expect(viewer).toHaveAttribute('data-id', a)
   await viewer.locator('button[aria-label="close the picture"]').click()
   await expect(viewer).toHaveCount(0)
+})
+
+test('proto05: a picture is edited from its pencil or from the large look; the tools fit their column at any height; a change takes its basis pictures from the small Bin', async ({ page }) => {
+  const [a, b, c] = await studio(page, 3), tools = page.locator('.st-tools'), change = page.getByTestId('change-picture')
+  await inSketches(page, a).hover()
+  await inSketches(page, a).locator('.st-keep').click()                                                            // one of them on the board
+  await expect.poll(async () => (await boardNow()).board.order.length).toBe(1)
+  await inSketches(page, b).hover()
+  await inSketches(page, b).locator('.eye.pen').click()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('sketch')
+  for (const [height, columns] of [[900, '1'], [620, '2'], [420, '3']] as const) {                                      // every icon whole and inside, no scrollbar
+    await page.setViewportSize({ width: 1500, height })
+    await expect(tools).toHaveAttribute('data-columns', columns)
+    expect(await tools.evaluate((el) => { const o = el.getBoundingClientRect(); return [...el.querySelectorAll('.tool')].filter((t) => { const r = t.getBoundingClientRect(); return r.width < 30 || r.right > o.right || r.bottom > o.bottom }).length + (el.scrollHeight > el.clientHeight ? 1 : 0) })).toBe(0)
+  }
+  await page.setViewportSize({ width: 1500, height: 900 })
+  await expect(tools).toHaveAttribute('data-columns', '1')
+  await expect(page.locator('#crash')).toHaveCount(0)
+  await tools.locator('[data-tool="wand"]').click()                                                                // was behind More tools
+  await expect(page.locator('.st-tool-name')).toHaveText('Magic wand')
+  await barMenu(page, 'Select', 'All')
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Inpaint' }).first().click()
+  await expect(change.locator('.ref-slot')).toHaveCount(0)                                                         // no boxes for pictures not chosen
+  await expect(change.locator('.st-chosen')).toHaveCount(0)
+  const imports = change.locator('.st-home', { hasText: 'Imports' })
+  if ((await change.locator(`button[data-id="${c}"]`).count()) === 0) await imports.click()
+  await change.locator(`.st-bin-one button[data-id="${c}"]`).click()
+  await expect(change.locator('.st-chosen .st-ref')).toHaveCount(1)
+  await page.locator('#st-change-words').fill('a red door in it')
+  await change.locator('button', { hasText: /▶ Inpaint/ }).click()
+  await expect.poll(async () => (await jobsOf('ai')).filter((j) => j.recipe.prompt_text === 'a red door in it').map((j) => j.recipe.refs?.map((r) => r.asset_id))).toContainEqual([c])
+  await change.locator(`.st-bin-one button[data-id="${c}"]`).click()                                               // and out again
+  await expect(change.locator('.st-chosen')).toHaveCount(0)
+  // from the large look a keyframe's picture opens as the keyframe's
+  await page.locator('.st-over button', { hasText: 'Sketches' }).first().click()
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').first().hover()
+  await page.locator('.st-board .st-tile .eye').first().click()
+  await page.locator('.viewer-bar button', { hasText: 'Edit' }).click()
+  await expect(page.locator('.viewer')).toHaveCount(0)
+  await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('keyframe')
 })
 
 // ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
@@ -9267,7 +9310,7 @@ test('proto05: a click finds the outline of a thing in an open picture; it goes 
   await page.locator('.st-board .st-tile').first().dblclick()
   const canvas = page.locator('.st-stage canvas').first(), bar = page.getByTestId('pick-bar')
   await expect(canvas).toBeVisible()
-  await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click()
+  await page.locator('.st-tools [data-tool="ai"]').click()
   const looks = async () => (await api<{ items: { recipe: { kind: string; points?: unknown[] }; status: string; result?: { selection?: { coverage: number } } }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'segment')
   const before = (await looks()).length
   /** A click on the picture, as parts of it; the picture stands where its framing is drawn (a keyframe's, the whole picture here). */
@@ -9490,7 +9533,7 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
   await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
   await page.locator('.st-board .st-tile').first().dblclick()
   await expect(page.locator('.st-stage canvas').first()).toBeVisible()
-  const bar = page.getByTestId('pick-bar'), pick = async (x: number) => { await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click(); const b = await framingBox(page); await page.mouse.click(b.x + b.width * x, b.y + b.height * 0.5); await expect(bar).toContainText('Picked', { timeout: 30_000 }) }
+  const bar = page.getByTestId('pick-bar'), pick = async (x: number) => { await page.locator('.st-tools [data-tool="ai"]').click(); const b = await framingBox(page); await page.mouse.click(b.x + b.width * x, b.y + b.height * 0.5); await expect(bar).toContainText('Picked', { timeout: 30_000 }) }
   await pick(0.3)
   const before = (await jobsOf('ai')).length
   await bar.locator('button', { hasText: 'Make this one' }).click()
@@ -9705,7 +9748,7 @@ test('proto05: a keyframe gets a clay of its own: begun empty, things added and 
   await expect.poll(async () => (await clayOf(k2))?.id).toBe(two.id)
   // back on the picture its tools are the picture's again
   await sideOf(page, 'Picture')
-  await expect(page.locator('.st-tools .toolbox')).toBeVisible()
+  await expect(page.locator('.st-tools .tool').first()).toBeVisible()
   await expect(view).toHaveCount(0)
 })
 
@@ -9972,7 +10015,7 @@ test('proto05: a character’s clay is made in the Cast, one part at a time: a p
   expect.soft(await oldWords(page)).toEqual([])
   // opened with the tools and saved, the new one stands there
   await clay.part('standing').locator('.st-slot[data-slot="back"]').click({ button: 'right' })
-  await page.locator('.ctx-menu .item', { hasText: 'open the picture' }).click()
+  await page.locator('.ctx-menu .item', { hasText: 'edit the picture' }).click()
   await expect(page.locator('.st-over b')).toHaveText(`${name}, from behind`)
   await expect(page.locator('.st-picture canvas').first()).toBeVisible({ timeout: 30_000 })
   await barMenu(page, 'File', 'Save')
@@ -10087,7 +10130,7 @@ test('proto05: a prop’s clay is made in the Cast from one picture or from its 
   await expect(from.locator(`button[data-id="${made}"]`)).toBeVisible({ timeout: 15_000 })
   await from.locator(`button[data-id="${made}"]`).click()
   await expect.poll(async () => (await madeOf(m.id)).anim_ref_asset_id).toBe(made)
-  await clay.part('model').locator('.st-slot[data-slot="model"] button', { hasText: 'Choose' }).click()
+  await clay.part('model').locator('.st-slot[data-slot="model"] button', { hasText: 'Another' }).click()                     // it has one now
   await from.locator('.segmented button', { hasText: 'Sketches' }).click()
   await from.locator(`button[data-id="${a}"]`).click()
   await expect.poll(async () => (await madeOf(m.id)).anim_ref_asset_id).toBe(a)

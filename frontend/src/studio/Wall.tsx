@@ -28,7 +28,7 @@ function Sketch({ it, w, h, picked, main }: { it: WallItem; w: number; h: number
       onPointerDown={(e) => beginDrag(e, () => { const ids = useWall.getState().picked.includes(a.id) ? useWall.getState().picked : [a.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, id, media: 'image' as const })), from: 'sketches', thumb: api.thumbUrl(a.id, 256) } })}>
       <img src={api.thumbUrl(a.id, h > 300 ? 1024 : 512)} alt="" loading="lazy" draggable={false} />
-      <CountNote picture={a.id} /><Eye id={a.id} among={amongHere} />
+      <CountNote picture={a.id} /><Eye id={a.id} among={amongHere} edit={(id) => void openPicture(id)} />
       {it.numbers.length > 0 && <span className="st-number" title={`on the board: ${it.numbers.join(', ')}`}>{it.numbers.join(' · ')}</span>}
       {!it.numbers.length && <button className="st-keep" title={`${command('studio.keep')?.label} (K)`} aria-label="Keep on the board" onClick={(e) => { e.stopPropagation(); pick(a.id); runCommand('studio.keep') }}><Star size={14} /></button>}
     </div>

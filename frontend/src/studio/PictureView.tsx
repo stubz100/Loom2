@@ -12,13 +12,15 @@ import { keyframeOf, numberOf, useBoard } from './boardStore'
 import { memberOf, useCast } from './castStore'
 import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
 import { Beside } from './Beside'
+import { ChangeBasis } from './ChangeBasis'
 import { CountNote } from './CountForm'
 import { Side } from './KeyframePanel'
-import { pictureMenu, TOOL_NAMES } from './menus'
+import { pictureMenu } from './menus'
 import { followPicks, usePick } from './pick'
 import { PickBar, PickOptions } from './PickBar'
 import { PictureHead } from './PictureHead'
 import { sideNow, useStudio } from './studioStore'
+import { toolName, Tools } from './Tools'
 import { CastTab } from './WhoIsIn'
 import { ChangeWords } from './WordsBar'
 import { inChange } from './names'
@@ -72,21 +74,21 @@ export default function PictureView() {
   if (side !== 'picture') return <div className="st-picture"><Suspense fallback={<div className="st-empty">Opening the clay …</div>}><ClayView /></Suspense></div>
   return (
     <div className="st-picture">
-      <aside className="st-tools" aria-label="tools"><EditParts.Toolbox names={TOOL_NAMES} /></aside>
+      <Tools />
       <section className="st-canvas">
         <PictureHead>
           {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}{shown && <CountNote picture={shown} />}
           <span className="spacer" />
           <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
         </PictureHead>
-        <div className="st-options">{tool === 'ai' ? <PickOptions /> : <EditParts.ToolOptions tools={false} />}</div>
+        <div className="st-options"><b className="st-tool-name">{toolName(tool)}</b>{tool === 'ai' ? <PickOptions /> : <EditParts.ToolOptions tools={false} />}</div>
         <div className="strip st-zoom"><EditSuite.Strip /></div>
         <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}<PickBar /></div>
         <BoardStrip />
       </section>
       <aside className={`st-side${beside || tab === 'change' || (tab === 'cast' && again) ? ' wide' : ''}`}>{beside ? <Beside /> : <>
         <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'cast' ? 'active' : ''} onClick={() => setTab('cast')}>cast</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
-        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}</>}
+        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} basis={ChangeBasis} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}</>}
       </aside>
     </div>
   )

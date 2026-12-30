@@ -24,7 +24,7 @@ import { changeSky } from '../suites/story/skyPiece'
 import { setBusyFor } from '../suites/story/storyStore'
 import { useCast, type Member, type MemberVersion } from './castStore'
 import { Fold, Going, In3D, PickFrom, SlotRow } from './clayParts'
-import { roundStands, SLOTS, take, useMemberClay, type Clayed, type PartId, type SlotId } from './memberClay'
+import { openSlot, roundStands, SLOTS, take, useMemberClay, type Clayed, type PartId, type SlotId } from './memberClay'
 import { memberFaceMenu, memberRoundMenu, memberSetMenu, memberSkyMenu } from './menus'
 
 type PlacePart = Extract<PartId, 'set' | 'round' | 'sky'>
@@ -51,7 +51,7 @@ function useMadeHere(m: Member, v: MemberVersion, part: PlacePart): string[] {
 /** The picture of the part, large: another one is dropped on it. */
 function Dropped({ id, v, className, children }: { id: SlotId; v: Clayed; className: string; children: ReactNode }) {
   const { ref, over } = useDropTarget((p) => onlyAssets(p) && v.state === 'open', (p) => void take(id, assetIds(p)[0]), () => ({ ok: true, label: SLOTS[id].label })), pic = SLOTS[id].get(v)
-  return <div ref={ref} className={`st-place-pic has-eye ${className}${over ? ' over' : ''}`} data-large={id}>{children}{pic && <Eye id={pic} />}</div>
+  return <div ref={ref} className={`st-place-pic has-eye ${className}${over ? ' over' : ''}`} data-large={id}>{children}{pic && <Eye id={pic} edit={() => openSlot(id)} />}</div>
 }
 function Picture({ part, v }: { part: PlacePart; v: Clayed }) {
   const ps = v.place_set ?? null, pano = panoOf(v, useSession((s) => s.capabilities)), pic = part === 'set' ? ps?.sources[0]?.asset_id ?? SLOTS.set.get(v) : SLOTS[part].get(v)

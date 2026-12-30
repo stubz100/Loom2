@@ -20,7 +20,7 @@ import { allRound } from '../suites/story/roundStore'
 import { quiet } from './actions'
 import { useBoard } from './boardStore'
 import type { Member, MemberVersion } from './castStore'
-import { chosen, clayed, going, goingSays, jobOf, noteOf, partNow, SLOTS, take, useMemberClay, type Clayed, type From, type PartId, type SlotId } from './memberClay'
+import { chosen, clayed, going, goingSays, jobOf, noteOf, openSlot, partNow, SLOTS, take, useMemberClay, type Clayed, type From, type PartId, type SlotId } from './memberClay'
 import { memberPoseMenu, memberViewMenu, slotMenu } from './menus'
 import { holdAlone } from './ownClay'
 import { useWall } from './wallStore'
@@ -112,7 +112,7 @@ export function SlotRow({ id, v, says }: { id: SlotId; v: Clayed; says?: string 
   const { ref, over } = useDropTarget((p) => onlyAssets(p) && open, (p) => void take(id, assetIds(p)[0]), () => ({ ok: true, label: s.label })), c = (what: string) => `studio.slot.${id}.${what}`
   return (
     <div ref={ref} className={`st-slot${over ? ' over' : ''}${asking ? ' asking' : ''}`} data-slot={id} data-has={pic ? 'yes' : undefined} onContextMenu={(e) => { e.preventDefault(); showMenu(e, slotMenu(id)) }}>
-      {pic && <span className="st-slot-pic has-eye"><img src={api.thumbUrl(pic, 256)} alt={s.label} draggable={false} /><Eye id={pic} /></span>}
+      {pic && <span className="st-slot-pic has-eye"><img src={api.thumbUrl(pic, 256)} alt={s.label} draggable={false} /><Eye id={pic} edit={() => openSlot(id)} pen={false} /></span>}
       <div><b>{s.label}</b> <Help text={`${s.shows[0].toUpperCase()}${s.shows.slice(1)}.`} />{note && <p className="st-facts st-note">{note}</p>}
         <div className="st-row"><CommandButton id={c('choose')} text label={pic ? 'Another' : 'Choose'} active={asking} />{s.make !== false && <CommandButton id={c('make')} text label="Make one" />}{s.turn && <CommandButton id={c('turn')} text />}{chosen(id, v) && <CommandButton id={c('clear')} />}</div></div>
     </div>

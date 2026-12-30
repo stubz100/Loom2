@@ -79,7 +79,7 @@ registerCommands([
   C({ id: 'studio.blank', label: 'New blank picture…', icon: FilePlus2, when: project, why: () => 'open a project first', run: () => void act.blankPicture() }),
   C({ id: 'studio.print', label: 'Board on paper…', icon: Printer, when: () => project() && !!useBoard.getState().view?.board.order.length, why: () => 'keep a picture first', run: () => st().set({ printing: true }) }),
   // a picture
-  C({ id: 'studio.open', label: 'Open', icon: PenLine, keys: 'Enter', placement: ['context', 'topbar'], when: () => inView('sketches', 'board', 'cast') && some(), why: noPicture, run: open }),
+  C({ id: 'studio.open', label: 'Edit the picture', icon: PenLine, keys: 'Enter', placement: ['context', 'topbar'], when: () => inView('sketches', 'board', 'cast') && some(), why: noPicture, run: open }),
   C({ id: 'studio.view', label: 'Look at it large', icon: Expand, keys: 'L', placement: ['context', 'topbar'], when: some, why: noPicture, hint: 'zoom, move, and what is known about it', run: () => look(act.picture()!, act.amongHere()) }),
   C({ id: 'studio.back', label: 'Back to where it was opened', icon: ChevronLeft, placement: ['toolbar', 'topbar'], when: () => inView('picture'), why: noOpen, run: act.backFromPicture }),
   C({ id: 'studio.previous', label: 'Previous picture', icon: ChevronLeft, keys: 'PageUp', placement: ['toolbar', 'topbar'], when: () => !!act.neighbour(-1), why: () => 'there is none before it', run: () => act.neighbour(-1)?.() }),

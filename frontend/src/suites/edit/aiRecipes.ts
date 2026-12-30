@@ -3,6 +3,7 @@
 // same recipe. Pure: the caller hands in the panel settings, the capabilities and the document facts (aiCtx in editCommands.ts).
 import type { Capabilities, DocumentRecipe } from '../../api/types'
 import { byOrder, defaultFirst, heroModel, resolveModel, segmentTool } from '../../store/modelCaps'
+import { say } from '../../frame/say'
 import type { AiOp, AiPanelState } from './aiPanelStore'
 
 export interface AiCtx {
@@ -95,7 +96,7 @@ export function aiReason(c: AiCtx, op: AiOp): string | null {
   if (op === 'select') return selectPlan(c).reason
   const { p } = c
   const m = aiModels(c)
-  return !c.doc ? 'no document' : op === 'inpaint' && !c.hasSel ? 'select the region to repaint first (M, L, W, Q or AI select)'
+  return !c.doc ? 'no document' : op === 'inpaint' && !c.hasSel ? say('select the region to repaint first (M, L, W, Q or AI select)', 'mark the part to change first: Marquee, Lasso, Pick a thing or the quick mask')
     : op === 'refine' && p.refineSource === 'selection' && !c.hasSel ? 'no selection'
     : (op === 'refine' || op === 'upscale') && (op === 'refine' ? p.refineSource : p.upscaleSource) === 'active' && c.activeKind !== 'raster' ? 'the active layer is not a raster layer'
     : op === 'upscale' && !m.upscaleModel ? 'no upscaler offered' : op === 'upscale' && c.health(m.upscaleModel) === 'missing' ? `weights missing: fetch ${m.upscaleModel} in Models`

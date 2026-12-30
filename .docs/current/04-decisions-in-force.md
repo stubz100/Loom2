@@ -57,6 +57,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | Poses and clips fit a character by contacts, without a model | D141 | |
 | Pictures are made in a band at the foot: a selector (*Picture, Place, Character, Prop*), and three columns of one height when open | D298 | the making bar with one fold for all settings (wave 1), the look's own form at the right (2g) |
 | A picture can be looked at large from its corner, over the room or in a window of its own | D299 | |
+| A picture is edited from the pencil in its corner; the tools of an open picture are icons that all show and fit its height; its changes choose basis pictures from the small Bin | D301 | numbered empty boxes in the new version, *More tools* there |
 | A keyframe can have an arrangement of its own, made only when asked for; it is worked on in the Storyboard room, agrees with the picture through the framing, and is copied, never shared | D300 | clay behind a picture only from a scene of today's Clay (2f) |
 | A look is given to the models by its words and LoRA files; its pictures only where the author switches it on, because the place in them comes along | D297 | a look's pictures always shown (D295) |
 | Every prop is a 3D model, and stays its own thing in a hand | D109, D128, D129 | props as cut-outs |

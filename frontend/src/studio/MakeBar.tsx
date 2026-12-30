@@ -25,7 +25,7 @@ const changed = (p: Panel): number => SAMPLING.filter((k) => JSON.stringify(p[k]
 /** The settings as the model has them; words, basis pictures, model, shape and how many stay. */
 const asAtFirst = () => useGenerate.getState().set(Object.fromEntries(SAMPLING.map((k) => [k, structuredClone(DEFAULT_PANEL[k])])))
 
-function Fold({ part, name, says, children }: { part: Part; name: string; says?: string; children: ReactNode }) {
+export function Fold({ part, name, says, children }: { part: Part; name: string; says?: string; children: ReactNode }) {
   const open = useStudio((s) => s.parts[part])
   return <section className="st-part-fold" id={`st-part-${part}`} data-open={open}>
     <button type="button" className="st-part-head" aria-expanded={open} onClick={() => useStudio.setState((s) => ({ parts: { ...s.parts, [part]: !open } }))}><ChevronDown size={13} /><b>{name}</b>{says ? <small>{says}</small> : null}</button>

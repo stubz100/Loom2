@@ -45,15 +45,18 @@ const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch()
 /** The band open, and the caret in its words. */
 export const toWords = (): void => { setBand(true); requestAnimationFrame(() => (document.getElementById('st-words') as HTMLTextAreaElement | null)?.focus()) }
 
+/** Which of these there is still room for among the ones it has; what is left out is said. */
+export function withRoom(had: string[], ids: string[], max: number): string[] {
+  const fresh = [...new Set(ids)].filter((x) => !had.includes(x)), go = fresh.slice(0, Math.max(0, max - had.length))
+  if (!max) toast('This model takes no basis pictures — pick another model in the settings', 'info')
+  else if (fresh.length > go.length) toast(`This model takes ${max} basis pictures — ${fresh.length - go.length} left out`, 'info')
+  return go
+}
 /** Basis pictures added to the bar, up to what the model takes; returns how many went in. */
 export function addBasis(ids: string[], first = false): number {
-  const g = useGenerate.getState(), have = new Set(g.panel.refs.map((r) => r.asset_id)), max = maxRefsOf(g.panel)
-  const fresh = ids.filter((x) => !have.has(x)), room = Math.max(0, max - g.panel.refs.length), go = fresh.slice(0, room)
-  if (!max) { toast('This model takes no basis pictures — pick another model in the settings', 'info'); return 0 }
-  const slots: RefSlot[] = go.map((asset_id) => ({ asset_id }))
-  if (go.length) g.set({ refs: first ? [...slots, ...g.panel.refs] : [...g.panel.refs, ...slots] })
-  if (fresh.length > go.length) toast(`This model takes ${max} basis pictures — ${fresh.length - go.length} left out`, 'info')
-  return go.length
+  const g = useGenerate.getState(), slots: RefSlot[] = withRoom(g.panel.refs.map((r) => r.asset_id), ids, maxRefsOf(g.panel)).map((asset_id) => ({ asset_id }))
+  if (slots.length) g.set({ refs: first ? [...slots, ...g.panel.refs] : [...g.panel.refs, ...slots] })
+  return slots.length
 }
 export function useAsBasis(ids: string[]): void {
   if (!addBasis(ids)) return
@@ -140,6 +143,14 @@ export async function openPicture(id: string, kf: string | null = null, basisOf:
     }
     await ed.openFromAsset(id)
   } catch (e) { failed('Not opened', e); show(st().from) }
+}
+/** From the large look: a picture of the board or the Cast opens as what it is there, any other as a sketch. */
+export function editLooked(id: string): void {
+  const s = st(), c = useCast.getState(), own = s.view === 'cast' && !c.onLook ? shown() : null
+  if (s.view === 'picture' && s.opened?.picture === id) return
+  const keys = s.view === 'board' ? useBoard.getState().view?.keyframes ?? [] : s.view === 'cast' ? tilesHere().map((k) => keyframeOf(k)) : []
+  const k = keys.find((x) => x?.picture === id), basis = !!own?.v.basis.some((b) => b.asset_id === id)
+  void openPicture(id, basis && c.pick === id ? null : k?.id ?? null, basis && (c.pick === id || !k) ? { member: own!.m.id, version: own!.v.id } : null)
 }
 /** Back to the board or the Sketches; the picture stays as it was left. */
 export function backFromPicture(): void { const s = st(); show(s.from); s.set({ opened: null }) }

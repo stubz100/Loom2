@@ -204,17 +204,17 @@ function QuickMaskTool({ on, able }: { on: boolean; able: boolean }) {
   return <button type="button" className={`tool quick-mask${on ? ' active' : ''}`} aria-pressed={on} disabled={!able} title={titleFor(c, on ? 'Leave the quick mask' : 'Quick mask: paint the selection')} onClick={() => runCommand('edit.sel.quickMask')}><b><QuickMaskIcon size={16} /></b><span>Quick mask</span></button>
 }
 
-/** `names`: what the new version calls a tool, where that is another word (proto05). */
-function Toolbox({ names = {} }: { names?: Partial<Record<string, string>> }) {
+/** Today's: the new version has its own column of icons (studio/Tools.tsx, D301). */
+function Toolbox() {
   const tool = useEditor((s) => s.tool)
   const quickMask = useEditor((s) => s.quickMask), hasDoc = useEditor((s) => !!s.doc)
   useKeymap((k) => k.version)                                          // D72: the tooltips follow a remap
-  const label = (x: (typeof TOOLS)[number]) => { const c = command(`edit.tool.${x.tool}`); return c ? titleFor(c, names[x.tool] ?? x.label) : names[x.tool] ?? x.label }
+  const label = (x: (typeof TOOLS)[number]) => { const c = command(`edit.tool.${x.tool}`); return c ? titleFor(c, x.label) : x.label }
   const more = TOOLS.filter((x) => MORE_TOOLS.includes(x.tool)), shown = more.find((x) => x.tool === tool)
   const moreMenu = (): MenuItem[] => more.map((x) => ({ cmd: `edit.tool.${x.tool}`, label: x.label, checked: x.tool === tool }))
   return (
     <div className="toolbox">
-      {TOOLS.filter((x) => !MORE_TOOLS.includes(x.tool)).map((x) => { markUsed(`edit.tool.${x.tool}`); return <button key={x.tool} className={`tool${tool === x.tool ? ' active' : ''}`} title={label(x)} onClick={() => runCommand(`edit.tool.${x.tool}`)}><b>{x.key || <x.icon size={14} />}</b><span>{names[x.tool] ?? x.label}</span></button> })}
+      {TOOLS.filter((x) => !MORE_TOOLS.includes(x.tool)).map((x) => { markUsed(`edit.tool.${x.tool}`); return <button key={x.tool} className={`tool${tool === x.tool ? ' active' : ''}`} title={label(x)} onClick={() => runCommand(`edit.tool.${x.tool}`)}><b>{x.key || <x.icon size={14} />}</b><span>{x.label}</span></button> })}
       <button type="button" className={`tool more${shown ? ' active' : ''}`} aria-haspopup="menu" title={`${shown ? `${label(shown)} · ` : ''}More tools: ${more.map((x) => x.label).join(', ')} — press and drag to one, or click`}
         onPointerDown={(e) => openPressMenu(e, moreMenu)} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') openPressMenu({ button: 0, currentTarget: e.currentTarget, preventDefault: () => e.preventDefault() }, moreMenu, true) }}>
@@ -386,7 +386,7 @@ function RefSlotsAi({ model }: { model: string }) {
   const slots = Array.from({ length: Math.min(10, Math.max(max, p.refs.length)) }, (_, i) => p.refs[i])
   return (
     <>
-      <label>{messages.plain ? 'basis' : 'references'}</label>
+      <label>references</label>
       <div ref={dropRef} className="ref-slots ai-refs" data-max={max}>
         {slots.map((r, i) => (
           <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `reference image ${i + 1}` : `drop a picture from the Bin here · reference ${i + 1} of ${max}`}
@@ -509,8 +509,9 @@ function useDocPreview(recipe: DocumentRecipe | null): DocumentPreview | null {
   return pv && pv.key === key ? pv.value : null
 }
 
-/** `words`: what the words of a masked change are written in, where that is not the plain box (proto05: with names from the cast). */
-function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }> } = {}) {
+/** `words`, `basis`: the new version's own (proto05): words with names from the cast in them, and the basis pictures with its small Bin, which
+ *  stand after the words (D301). Without them, today's plain box and numbered boxes. */
+function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeholder: string }>; basis?: ComponentType<{ model: string; named?: boolean }> } = {}) {
   const c = useAiCtx()
   const { p, doc, caps } = c
   const setP = p.set
@@ -568,9 +569,10 @@ function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }
           {mode !== 'quick_remove' && <><label>model</label><ModelCards label="inpaint model" testId="ai-inpaint-models" items={cards(inpaintIds)} value={inpaintModel} onPick={(id) => setP({ inpaintModel: id, candidates: candidatesFor(id) })} /></>}{/* D186: Fill Hero = the hero model's card (dev + LanPaint: slow, best detail) */}
           {mode === 'remove' && contentAware && <DeclField plain kind="inpaint" k="prefill" value={p.prefill} onChange={(v) => setP({ prefill: !!v })} />}
           {mode === 'quick_remove' && <Help className="full" text={"PhotoCraft's content-aware fill on the CPU — no model, no GPU, a few seconds; best on small or textured areas, it smears large ones."} />}
-          {mode !== 'quick_remove' && mode !== 'remove' && <RefSlotsAi model={inpaintModel} />}
+          {!Basis && mode !== 'quick_remove' && mode !== 'remove' && <RefSlotsAi model={inpaintModel} />}
           {mode !== 'quick_remove' && <><label>prompt</label>{Words && mode !== 'remove' ? <Words placeholder="what to paint there; @ names somebody of the cast" /> : <textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : 'what to paint there'} onChange={(e) => setP({ prompt: e.target.value })} />}
 </>}
+          {Basis && mode !== 'quick_remove' && mode !== 'remove' && <Basis model={inpaintModel} named />}
           {advanced('inpaint', <>
           {mode !== 'quick_remove' && <EncoderPick model={inpaintModel} />}
           {mode !== 'quick_remove' && <DeclField kind="inpaint" k="te_device" value={p.teDevice} fixed={teGguf(inpaintModel) ? 'the GPU — this encoder is a GGUF, it loads on the default device' : undefined} onChange={(v) => setP({ teDevice: v as string | null })} />}
@@ -589,7 +591,7 @@ function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }
         {p.op === 'outpaint' && <>
           <label>grow</label><div className="grow-grid">{(['left', 'top', 'right', 'bottom'] as const).map((k) => <span key={k} className="grow-cell"><small>{k}</small><ValueField bare label={`grow ${k}`} value={p.pad[k]} min={0} max={2048} step={16} unit="px" onChange={(v) => setP({ pad: { ...p.pad, [k]: v } })} /></span>)}</div>
           <label>prompt</label><textarea value={p.prompt} rows={3} placeholder="what continues beyond the edge" onChange={(e) => setP({ prompt: e.target.value })} />
-          <RefSlotsAi model={outpaintModel} />
+          {Basis ? <Basis model={outpaintModel} /> : <RefSlotsAi model={outpaintModel} />}
           <label>model</label><ModelCards label="outpaint model" testId="ai-outpaint-models" items={cards(outpaintIds)} value={outpaintModel} onPick={(id) => setP({ outpaintModel: id, candidates: candidatesFor(id) })} />{/* D186: LanPaint on the card's model; the hero (dev) is slow, best detail */}
           {advanced('outpaint', <>
           <EncoderPick model={outpaintModel} />
@@ -604,7 +606,7 @@ function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }
           <label>on</label><div className="segmented">{(['visible', 'active', 'selection'] as const).map((s) => <button key={s} className={p.refineSource === s ? 'active' : ''} onClick={() => setP({ refineSource: s })}>{s}</button>)}</div>
           <DeclField plain kind="i2i" k="strength" value={p.strength} min={0.1} max={0.8} onChange={(v) => setP({ strength: Number(v) })} />
           <label>prompt</label><textarea value={p.prompt} rows={3} placeholder="defaults to the source asset's prompt when empty" onChange={(e) => setP({ prompt: e.target.value })} />
-          <RefSlotsAi model={refineModel} />
+          {Basis ? <Basis model={refineModel} /> : <RefSlotsAi model={refineModel} />}
           {advanced('refine', <>
           <EncoderPick model={refineModel} />
           <DeclField kind="i2i" k="steps" value={p.refineSteps} onChange={(v) => setP({ refineSteps: v as number | null })} />
@@ -649,7 +651,7 @@ function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }
       </div>}
       {reason && <p className="hint" style={{ marginTop: 6 }}>{reason}</p>}
       {p.op !== 'select' && typeof preview?.params?.refs === 'number' && ((preview.params.refs as number) > 0 || (preview.params.refs_dropped as number) > 0) && (
-        <p className={`hint${(preview.params.refs_dropped as number) > 0 ? ' warn' : ''}`} style={{ marginTop: 6 }}>references {preview.params.refs as number} of {preview.params.max_refs as number}{(preview.params.refs_dropped as number) > 0 ? ` — ${preview.params.refs_dropped as number} over the limit left out` : ''}</p>)}   {/* D152 */}
+        <p className={`hint${(preview.params.refs_dropped as number) > 0 ? ' warn' : ''}`} style={{ marginTop: 6 }}>{messages.plain ? 'basis pictures' : 'references'} {preview.params.refs as number} of {preview.params.max_refs as number}{(preview.params.refs_dropped as number) > 0 ? ` — ${preview.params.refs_dropped as number} over the limit left out` : ''}</p>)}   {/* D152 */}
       {engineSize && <p className="hint" style={{ marginTop: 6 }}>engine image ≈ {engineSize.w}×{engineSize.h} ({engineSize.scale > 1.01 ? `upscaled ×${engineSize.scale.toFixed(2)}` : engineSize.scale < 0.99 ? `downscaled ×${engineSize.scale.toFixed(2)} to stay within 1 MP` : '1:1'})</p>}
       {p.op !== 'select' && <p className="hint" style={{ marginTop: 8 }}><Help text={"Runs on the saved document; results come back as layers in an \"AI\" group with the recipe attached."} />{preview?.estimate?.seconds != null ? ` ≈ ${fmtSeconds(preview.estimate.seconds)} per ${p.op === 'upscale' ? 'run' : 'candidate'} — ${preview.estimate.source}.` : ''}</p>}
       {p.op !== 'select' && preview && preview.missing.length > 0 && <p className="hint warn" style={{ marginTop: 6 }}>weights not fetched: {preview.missing.map((m) => m.model_id).join(', ')} — fetch them in Models</p>}
@@ -1303,4 +1305,4 @@ function EmptyDrop({ children }: { children: React.ReactNode }) {
 
 export const EditSuite: SuiteParts = { Panel, Strip, Stage, Inspector, PrimaryAction }
 /** proto05 (D288): the parts the new version lays out its own way — the tools as a column, a tool's options as a bar, the picture's making. */
-export const EditParts = { Toolbox, ToolOptions, AiTab, SelectControls }
+export const EditParts = { ToolOptions, AiTab, SelectControls }

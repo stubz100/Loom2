@@ -25,7 +25,7 @@ import { useStory } from '../suites/story/storyStore'
 import '../suites/story/story.css'
 import type { Member, MemberVersion } from './castStore'
 import { Fold, Going, In3D, PickFrom, SlotRow } from './clayParts'
-import { follow, going, goingSays, has, jobOf, needs, openPart, PARTS, partNow, SLOTS, slotsOf, take, useMemberClay, type Clayed, type PartId, type SlotId } from './memberClay'
+import { follow, going, goingSays, has, jobOf, needs, openPart, openSlot, PARTS, partNow, SLOTS, slotsOf, take, useMemberClay, type Clayed, type PartId, type SlotId } from './memberClay'
 import { slotMenu } from './menus'
 import { letGo } from './ownClay'
 import { PlaceInside, PlaceMiddle, useCastOn } from './PlaceClayView'
@@ -45,7 +45,7 @@ function Large({ id, v, among }: { id: SlotId; v: Clayed; among: SlotId[] }) {
   const { ref, over } = useDropTarget((p) => onlyAssets(p) && v.state === 'open', (p) => void take(id, assetIds(p)[0]), () => ({ ok: true, label: s.label }))
   if (!pic) return null
   return <figure ref={ref} className={`st-large${over ? ' over' : ''}`} data-large={id} onContextMenu={(e) => showMenu(e, slotMenu(id))} onDoubleClick={() => runCommand(`studio.slot.${id}.open`)}>
-    <img src={api.thumbUrl(pic, 1024)} alt={s.label} draggable={false} /><Eye id={pic} among={() => among.map((x) => SLOTS[x].get(v)).filter((x): x is string => !!x)} /><figcaption>{s.label}</figcaption></figure>
+    <img src={api.thumbUrl(pic, 1024)} alt={s.label} draggable={false} /><Eye id={pic} among={() => among.map((x) => SLOTS[x].get(v)).filter((x): x is string => !!x)} edit={(p) => openSlot(p === pic ? id : among.find((x) => SLOTS[x].get(v) === p) ?? id)} /><figcaption>{s.label}</figcaption></figure>
 }
 function Pictures({ part, v, name }: { part: 'standing' | 'sides'; v: Clayed; name: string }) {
   const ids = slotsOf(part), any = ids.some((id) => SLOTS[id].get(v)), first = ids[0]

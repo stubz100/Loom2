@@ -4,13 +4,15 @@ As of 2026-12-30, after wave 2 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D300): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D301): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
 **Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
 Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
 And a look's picture brings its place along with its light, so the look's words do the work (D297).
 
 **The author's first own project in it** (2026-12-30) changed how pictures are made: the bar at the foot is a band with a selector and three columns (D298), and a picture can be looked at large (D299).
+Their second look at it, the same evening: the way into editing, the tool column and the empty boxes are mended (D301). Three more points wait for their word on the proposals: every run kept as a small picture beside the selector, which brings all its
+fields back; a place that changes from picture to picture (its name is painted as a sign, because it goes into the words; a small trial on the card would compare four ways); and the count of people out of the band, into the menus only.
 
 **Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), *Read from the picture* (3b), the basis pictures that fit the side somebody is seen from (3c), and the clay of the cast made in the Cast (3d).
 Next, in this order: a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).

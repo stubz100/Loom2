@@ -1,7 +1,7 @@
 // D299: a picture looked at large, over whatever is on the screen. The wheel zooms about the pointer and a drag moves it; Fit and 1:1; the one
 // before and after; what is known about it; and a window of its own for a second screen (D155). Nothing is changed here. `Eye` is the small
 // icon a picture carries in its corner; the element it stands in needs `position: relative` and the class `has-eye`.
-import { ChevronLeft, ChevronRight, Copy, Expand, ExternalLink, Info, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Expand, ExternalLink, Info, PenLine, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, http, unwrap } from '../api/client'
 import type { Asset } from '../api/types'
@@ -11,10 +11,12 @@ import { openDetached } from './loupeLink'
 import { beside, look, lookNoMore, step, useViewer } from './viewer'
 import './viewer.css'
 
-export function Eye({ id, among }: { id: string; among?: string[] | (() => string[]) }) {
+/** `edit`: how a picture that stands here is edited; with it a pencil stands beside the icon (D301), unless the picture is too small for two (`pen`). */
+export function Eye({ id, among, edit, pen = true }: { id: string; among?: string[] | (() => string[]); edit?: (id: string) => void; pen?: boolean }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
-  return <button type="button" className="eye" title="Look at it large" aria-label="look at it large" onPointerDown={stop} onDoubleClick={stop}
-    onClick={(e) => { e.stopPropagation(); look(id, typeof among === 'function' ? among() : among) }}><Expand size={13} /></button>
+  return <><button type="button" className="eye" title="Look at it large" aria-label="look at it large" onPointerDown={stop} onDoubleClick={stop}
+    onClick={(e) => { e.stopPropagation(); look(id, typeof among === 'function' ? among() : among, edit) }}><Expand size={13} /></button>
+    {edit && pen && <button type="button" className="eye pen" title="Edit the picture (double-click)" aria-label="edit the picture" onPointerDown={stop} onDoubleClick={stop} onClick={(e) => { e.stopPropagation(); edit(id) }}><PenLine size={13} /></button>}</>
 }
 
 type Recipe = { seeds?: number[]; steps?: number | null; guidance?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null; refs?: { asset_id?: string }[] }
@@ -31,7 +33,7 @@ function Facts({ a }: { a: Asset }) {
 }
 
 function Viewer({ id }: { id: string }) {
-  const facts = useViewer((s) => s.facts), among = useViewer((s) => s.among), [a, setA] = useState<Asset | null>(null), box = useRef<HTMLDivElement>(null)
+  const facts = useViewer((s) => s.facts), among = useViewer((s) => s.among), edit = useViewer((s) => s.edit ?? s.editor), [a, setA] = useState<Asset | null>(null), box = useRef<HTMLDivElement>(null)
   useEffect(() => { let gone = false; unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } })).then((x) => { if (!gone) setA(x as Asset) }).catch(() => { if (!gone) { useSession.getState().toast('That picture is gone', 'error'); lookNoMore() } }); return () => { gone = true } }, [id])
   const here = a?.id === id ? a : null, dims = useMemo(() => (a?.w && a.h ? { w: a.w, h: a.h } : null), [a])
   const { xf, ref, fit, one, by, handlers } = useZoomPan(dims, true)
@@ -52,6 +54,7 @@ function Viewer({ id }: { id: string }) {
         <button type="button" className="quiet" title="Farther away (−)" aria-label="farther away" onClick={() => by(0.8)}>−</button><span className="viewer-scale">{Math.round(xf.s * 100)} %</span><button type="button" className="quiet" title="Closer (+)" aria-label="closer" onClick={() => by(1.25)}>+</button>
         <button type="button" className="quiet" title="The whole picture (0)" onClick={fit}>Fit</button><button type="button" className="quiet" title="One pixel for one pixel (1)" onClick={one}>1:1</button>
         <span className="spacer" />
+        {edit && <button type="button" title="Open it with the tools, layers and masks" onClick={() => { lookNoMore(); edit(id) }}><PenLine size={14} /> Edit</button>}
         <button type="button" className={`quiet${facts ? ' active' : ''}`} aria-pressed={facts} title="What is known about it" onClick={() => useViewer.setState({ facts: !facts })}><Info size={15} /></button>
         <button type="button" className="quiet" title="In a window of its own, for a second screen" aria-label="in a window of its own" onClick={() => { void openDetached(id); lookNoMore() }}><ExternalLink size={15} /></button>
         <button type="button" className="quiet" title="Close (Esc)" aria-label="close the picture" onClick={lookNoMore}><X size={16} /></button>

@@ -72,7 +72,7 @@ function Tile({ p, m, v, view, cell, picked, main }: { p: Place; m: Member; v: M
       <span className="st-number">{n}</span>
       <span className="st-part-foot">{m.versions.length > 1 && <span>{v?.label ?? p.who.version}</span>}{older ? <em>{olderShort(m, p.who, p.asked)}</em> : p.who.left ? <span>left as it is</span> : null}</span>
       {now && <span className="st-now">{now}</span>}
-      <Eye id={p.picture} among={() => whereIs(m.id, useCast.getState().view).map((x) => x.picture)} />
+      <Eye id={p.picture} among={() => whereIs(m.id, useCast.getState().view).map((x) => x.picture)} edit={(id) => void openPicture(id, id === p.picture ? p.keyframe : whereIs(m.id, useCast.getState().view).find((x) => x.picture === id)?.keyframe ?? null)} />
     </div>
   )
 }
@@ -82,7 +82,7 @@ function NewTile({ p, one, m, view, cell }: { p: Place; one: Redone; m: Member; 
   return (
     <div className="st-part new" role="group" aria-label={`the new one for keyframe ${n}`} data-picture={one.picture} style={{ height: cell, aspectRatio: whole || !p.who.box ? String(view?.aspect ?? 16 / 9) : '0.8' }} onDoubleClick={() => void openPicture(one.picture)}>
       <img src={whole ? api.thumbUrl(one.picture, cell * window.devicePixelRatio > 300 ? 1024 : 512) : tileUrl({ picture: one.picture, revision: one.revision, who: { id: one.who } }, tall(cell))} alt={`${m.name} made again for keyframe ${n}`} draggable={false} />
-      <span className="st-number">new</span><Eye id={one.picture} among={[p.picture, one.picture]} />
+      <span className="st-number">new</span><Eye id={one.picture} among={[p.picture, one.picture]} edit={(id) => void openPicture(id, id === one.picture ? null : p.keyframe)} />
       <span className="st-new-foot">{m.versions.length > 1 && <span>{v?.label ?? one.version}</span>}
         <span><button className="primary" title={`Keyframe ${n} shows this one`} onClick={(e) => { e.stopPropagation(); void takeNew(m.id, [{ keyframe: p.keyframe, one }]) }}>Use it</button>
           <button aria-pressed={whole} title={whole ? `Only ${m.name}` : 'The whole picture'} onClick={() => setWhole(!whole)}>{whole ? 'closer' : 'whole'}</button>
@@ -133,7 +133,7 @@ function BasisTile({ b, n, m, v, cell, picked }: { b: Basis; n: number; m: Membe
         onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id: b.asset_id, media: 'image' }], from: 'basis', thumb: api.thumbUrl(b.asset_id, 256) }))}>
         {b.state !== 'gone' && <img src={api.thumbUrl(b.asset_id, 512)} alt={showsWords(b.shows) || `basis picture ${n}`} draggable={false} />}
         {b.state !== 'here' && <span className="st-gone">{b.state === 'gone' ? 'the picture is gone' : 'in the Trash'}</span>}
-        <span className="st-number">{n}</span>{b.state !== 'gone' && <Eye id={b.asset_id} among={v.basis.map((x) => x.asset_id)} />}
+        <span className="st-number">{n}</span>{b.state !== 'gone' && <Eye id={b.asset_id} among={v.basis.map((x) => x.asset_id)} edit={(id) => void openPicture(id, null, { member: m.id, version: v.id })} />}
         {!v.final && <button className="st-keep" title="Take out of the basis" aria-label={`take basis picture ${n} out`} onClick={(e) => { e.stopPropagation(); cast.pickBasis(b.asset_id); runCommand('studio.cast.basis.remove') }}><X size={13} /></button>}
       </div>
       <figcaption>

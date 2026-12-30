@@ -34,7 +34,7 @@ const slot = (id: SlotId): Command[] => {
     ...(s.make === false ? [] : [C({ id: `studio.slot.${id}.make`, label: `${name}: make one`, icon: Sparkles, placement: ['panel', 'context', 'topbar'], when: ok, why: () => notMine(cls), hint: id === 'sky' ? 'the band opens on a wide sky, without the place; Make there starts it' : 'the band opens on one shown this way, with their name in the words; Make there starts it', run: act(() => makeOne(id)) })]),
     ...(s.turn ? [C({ id: `studio.slot.${id}.turn`, label: s.turn.says, icon: RotateCw, placement: ['panel', 'context', 'topbar'], when: () => { const c = mine(cls); return !!c && !!SLOTS[s.turn!.from].get(c.v) }, why: () => (mine(cls) ? `choose the ${SLOTS[s.turn!.from].label.toLowerCase()} first` : notMine(cls)),
       hint: 'a quarter turn, with its model and settings; what is made lies among the Sketches to choose from', run: act(() => turnTo(id)) })] : []),
-    C({ id: `studio.slot.${id}.open`, label: `${name}: open the picture`, icon: ImageIcon, placement: ['context', 'topbar'], when: has, why: () => (mine(cls) ? 'there is none yet' : notMine(cls)), run: () => openSlot(id) }),
+    C({ id: `studio.slot.${id}.open`, label: `${name}: edit the picture`, icon: ImageIcon, placement: ['context', 'topbar'], when: has, why: () => (mine(cls) ? 'there is none yet' : notMine(cls)), run: () => openSlot(id) }),
     C({ id: `studio.slot.${id}.clear`, label: `${name}: take the picture out`, icon: X, placement: ['panel', 'context', 'topbar'], when: own, why: () => (!mine(cls) ? notMine(cls) : has() ? 'it is the first of their pictures, which stands in as long as none is chosen' : 'there is none yet'), hint: 'the picture is kept', run: act(() => void take(id, null)) }),
   ]
 }

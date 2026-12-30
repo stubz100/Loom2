@@ -32,7 +32,7 @@ from the default. No button starts two models in a row.
 
 ## 2. Storyboard
 
-Three views of one room: *Sketches · Board · Cast*. Double-click a picture in any of them and it opens in the editor.
+Three views of one room: *Sketches · Board · Cast*. The pencil in a picture's corner, or a double click, opens it in the editor (D301).
 
 ### Sketches, the wall for prototyping
 
@@ -63,7 +63,7 @@ Since 2026-12-30 (D298, the author after their first own project with it). It st
 ### A picture, looked at large
 
 A small icon in a picture's corner opens it over the room (D299): the wheel zooms, a drag moves it, *Fit* and *1:1*, the one before and after, and beside it its size, model, seed, words and what it was made from. A button puts it into a window
-of its own. Nothing is changed there. It is on the Sketches, the board, the Cast, the looks and the band; the rest of loom2 can have it later.
+of its own. Nothing is changed there; *Edit* opens it in the editor (D301). It is on the Sketches, the board, the Cast, the looks and the band; the rest of loom2 can have it later.
 
 ### The board
 

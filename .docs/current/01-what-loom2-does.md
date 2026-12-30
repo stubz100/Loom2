@@ -119,6 +119,7 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
   that fold (basis pictures above a small Bin, the look, the clay behind it, counting). Each of the four keeps its own words, basis pictures, shape and settings. The camera, the light and the style are fields of the *Tree* prompt. `@` in the words names
   somebody of the cast: a row at the basis pictures shows the version and which of theirs go along, each can be left out. When the pictures are too many for the card, the band says so and offers to read them smaller.
 - **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and what is known about it; or in a window of its own.
+- **A picture edited**: the pencil beside that icon, a double click, or *Edit* in the large look opens it with its tools at the left, all of them as icons, its layers, and the form for changing a part with a model; that form takes its basis pictures from the same small Bin as the band (D301).
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 
 ## What it does not do

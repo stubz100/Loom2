@@ -1,7 +1,7 @@
 // proto05 wave 1 (03 §2.3): a picture open in the middle — the tools at its left, the picked tool's options above it, its layers at the right,
 // the board under it, and over it the framing: the part the film sees. The picture editor itself is the one loom2 has. Wave 2 (2c): what is
 // picked in it has a bar at its foot, and the Cast stands beside the layers.
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CommandButton } from '../frame/CommandButton'
 import { setCanvasMenu, setShowAi } from '../suites/edit/editCommands'
 import { EditParts, EditSuite } from '../suites/edit/EditSuite'
@@ -17,11 +17,14 @@ import { Side } from './KeyframePanel'
 import { pictureMenu, TOOL_NAMES } from './menus'
 import { followPicks, usePick } from './pick'
 import { PickBar, PickOptions } from './PickBar'
-import { useStudio } from './studioStore'
+import { PictureHead } from './PictureHead'
+import { sideNow, useStudio } from './studioStore'
 import { CastTab } from './WhoIsIn'
 import { ChangeWords } from './WordsBar'
 import { inChange } from './names'
 import { aiNames } from '../suites/edit/aiRecipes'
+
+const ClayView = lazy(() => import('./ClayView'))
 
 /** The framing over the picture: a line around it and the rest dimmed; in hand, its inside moves it and its corners size it. */
 function FramingOver({ kid }: { kid: string }) {
@@ -52,7 +55,7 @@ function FramingOver({ kid }: { kid: string }) {
 }
 
 export default function PictureView() {
-  const opened = useStudio((s) => s.opened), framing = useStudio((s) => s.framing), from = useStudio((s) => s.from)
+  const opened = useStudio((s) => s.opened), framing = useStudio((s) => s.framing), side = useStudio(sideNow)
   const doc = useEditor((s) => s.doc), dirty = useEditor((s) => s.docDirty)
   const tool = useEditor((s) => s.tool)
   const kept = useStudio((s) => s.column)
@@ -66,17 +69,16 @@ export default function PictureView() {
   const shown = opened?.picture ?? null, again = usePick((s) => !!s.again)
   useEffect(() => { void useCast.getState().look(shown) }, [shown])
   const n = opened?.keyframe ? numberOf(opened.keyframe) : 0
+  if (side !== 'picture') return <div className="st-picture"><Suspense fallback={<div className="st-empty">Opening the clay …</div>}><ClayView /></Suspense></div>
   return (
     <div className="st-picture">
       <aside className="st-tools" aria-label="tools"><EditParts.Toolbox names={TOOL_NAMES} /></aside>
       <section className="st-canvas">
-        <div className="st-over">
-          <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : 'Sketches'} />
-          <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : of ? `Basis of ${of}` : 'Sketch'}</b><CommandButton id="studio.next" />
+        <PictureHead>
           {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}{shown && <CountNote picture={shown} />}
           <span className="spacer" />
           <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
-        </div>
+        </PictureHead>
         <div className="st-options">{tool === 'ai' ? <PickOptions /> : <EditParts.ToolOptions tools={false} />}</div>
         <div className="strip st-zoom"><EditSuite.Strip /></div>
         <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}<PickBar /></div>

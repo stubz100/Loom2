@@ -12,6 +12,7 @@ import { panelModelOf, useGenerate, type Panel } from '../suites/generate/genera
 import { FRONT, REACH, showsOf, type Around } from '../suites/stage/around'
 import type { Drawn } from '../suites/stage/clayPicture'
 import { basisWith, memberOf, plain, shown, useCast, versionOf, type Member, type MemberVersion } from './castStore'
+import { useBoard } from './boardStore'
 import { leaveOut, namesIn } from './names'
 import { setBand, useStudio } from './studioStore'
 
@@ -20,11 +21,12 @@ export type Clay = S['Clay']
 export type ClayFrom = S['ClayFrom']
 /** What the author sets about it; the rest of the record is which clay, and who is in it. */
 export type ClaySettings = Required<Pick<Clay, 'way' | 'sentence' | 'say_pictures' | 'strength' | 'ground' | 'behind'>>
-export interface Arrangement { id: string; name: string; cameras: { id: string; name: string }[]; camera: string | null; first: number; last: number; members: string[] }
+/** `keyframe`: its number on the board, of a keyframe's own (D300); 0: one of today's Clay. */
+export interface Arrangement { id: string; name: string; keyframe: number; cameras: { id: string; name: string }[]; camera: string | null; first: number; last: number; members: string[] }
 
 interface ClayState {
   mine: Partial<ClaySettings>                              // what the author set, for the next clay too; the rest is as declared
-  arrangements: Arrangement[] | null                       // today's scenes, newest first; null: not read yet
+  arrangements: Arrangement[] | null                       // the keyframes' own in the board's order, then today's scenes, newest first; null: not read yet
   picture: { url: string; of: string } | null              // the drawing in the form and the bar, and what it is a drawing of
   drawing: boolean
   error: string | null
@@ -39,6 +41,9 @@ const toast = useSession.getState().toast
 const says = (e: unknown) => String((e as ApiError).detail ?? (e as Error).message ?? e)
 const params = () => useSession.getState().capabilities?.params?.clay
 const draws = () => import('../suites/stage/clayPicture')
+let first: (() => Promise<void>) | null = null
+/** D300: what must be done before a clay is drawn: a keyframe's own, changed a moment ago, is saved. */
+export const onBeforeDrawing = (fn: () => Promise<void>): void => { first = fn }
 export const claySettings = (): ClaySettings => ({ ...declaredDefaults<ClaySettings>(params()), ...useClay.getState().mine })
 /** The clay behind the next picture. */
 export const clayNow = (p: Panel = useGenerate.getState().panel): Clay | null => p.clay ?? null
@@ -76,8 +81,10 @@ const some = (x: unknown): boolean => (Array.isArray(x) ? x.length > 0 : !!x && 
 export const moves = (d: Pick<StageDoc, 'keyframes' | 'tracks'>): boolean => some(d.keyframes) || some(d.tracks)
 export async function readArrangements(): Promise<void> {
   try {
-    const all = (await unwrap(http.GET('/stages'))).items as unknown as StageDoc[]
-    useClay.setState({ arrangements: [...all].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((d) => ({ id: d.id, name: d.name, camera: d.active_camera ?? null,
+    const read = async (purpose?: 'keyframe') => (await unwrap(http.GET('/stages', { params: { query: purpose ? { purpose } : {} } }))).items as unknown as StageDoc[]
+    const [today, own] = await Promise.all([read(), read('keyframe')]), of = new Map((useBoard.getState().view?.keyframes ?? []).map((k, i) => [k.arrangement, i + 1]))
+    const all = [...own.filter((d) => of.has(d.id)).sort((a, b) => of.get(a.id)! - of.get(b.id)!), ...today.sort((a, b) => b.updated_at.localeCompare(a.updated_at))]
+    useClay.setState({ arrangements: all.map((d) => ({ id: d.id, name: of.has(d.id) ? `Keyframe ${of.get(d.id)}` : d.name, keyframe: of.get(d.id) ?? 0, camera: d.active_camera ?? null,
       cameras: d.cameras.map((c) => ({ id: c.id, name: c.name })), first: d.range?.start ?? 0, last: moves(d) ? d.range?.end ?? 0 : d.range?.start ?? 0, members: d.objects.map((o) => o.profile_id).filter((x): x is string => !!x) })) })
   } catch (e) { useClay.setState({ error: says(e), arrangements: [] }) }
 }
@@ -95,6 +102,7 @@ export async function look(): Promise<void> {
   if (!c?.taken || c.asset_id) return
   useClay.setState({ drawing: true, error: null })
   try {
+    await first?.()
     const f = Math.min(1, 640 / Math.max(p.width, p.height)), d = await (await draws()).drawClay(c.taken, Math.round(p.width * f), Math.round(p.height * f), { ground: c.ground!, behind: !!c.behind })
     if (n !== asks) return
     show(d, of)
@@ -115,6 +123,7 @@ export async function clayForRun(size: { width: number; height: number }): Promi
   if (c.asset_id) return null
   if (!c.taken) { toast('Pick a clay first, or take it away', 'info'); return false }
   try {
+    await first?.()
     const m = await draws(), at = { ground: c.ground!, behind: !!c.behind }, d = await m.drawClay(c.taken, size.width, size.height, at), a = await m.keepClay(d, c.taken, at)
     return { clay: { ...c, asset_id: a.id, who: d.who, taken: { ...c.taken, revision: d.revision } } }
   } catch (e) { toast(`The clay was not drawn: ${says(e)}`, 'error'); return false }

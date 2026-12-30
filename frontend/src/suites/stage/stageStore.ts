@@ -79,7 +79,7 @@ function withModel(o: StageObject): StageObject {
 /** A new object of a kind with every field at its default (a figure standing, its Detailed mannequin; a light aimed ahead). */
 function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?: number[], assetId: string | null = null, yaw = 0): StageObject {
   const scale = kind === 'mannequin' ? (MANNEQUIN_PRESETS[preset ?? 'adult']?.scale ?? 1) : 1
-  return { id: newId(kind === 'mannequin' ? 'fig' : kind), kind, name: `${NAMES[kind] ?? kind} ${cur.objects.filter((o) => o.kind === kind).length + 1}`, preset, asset_id: assetId,
+  return { id: newId(kind === 'mannequin' ? 'fig' : kind), kind, name: `${(cur.purpose === 'keyframe' ? OWN_NAMES : NAMES)[kind] ?? kind} ${cur.objects.filter((o) => o.kind === kind).length + 1}`, preset, asset_id: assetId,
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
@@ -201,6 +201,8 @@ export const NEW_LIGHT = { intensity: 2.3, colour: '#ffffff', softness: 0.3, sha
 /** What a new scatter starts as — every value then the author's. */
 const NEW_SCATTER: NonNullable<StageObject['scatter']> = { entities: [], where: 'area', points: [], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], what: 'figures', things: [], size: [0.9, 1.1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0.3, foot_lock: true, follow_ground: true }
 const NAMES: Record<string, string> = { mannequin: 'Figure', set: 'Set', prop: 'Prop', plane: 'Image', mesh: 'Mesh', light: 'Light' }
+/** D300: in a keyframe's arrangement a *prop* is one of the cast, and a grey box is a block. */
+const OWN_NAMES: Record<string, string> = { ...NAMES, prop: 'Block', plane: 'Picture', mesh: '3D model', set: 'Place' }
 /** D119 (SC2): what a stage template holds — the arrangement, not the cast (figures are bound per shot) nor the cameras. */
 export const TEMPLATE_KINDS: ReadonlySet<string> = new Set(['set', 'prop', 'mesh', 'plane', 'light'])
 

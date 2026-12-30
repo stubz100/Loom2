@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import look
+from .. import arrangement, look
 from ..catalogue import AssetQuery, AssetRecord
 from ..story import StoryStore
 from ..storyboard import Board, BoardPrint, BoardSize, BoardStore, Chapter, Keyframe, StaleBoard, format_aspect, pdf_bytes, print_pages
@@ -59,6 +59,17 @@ class IdsBody(BaseModel):
 class KeyframePatch(BaseModel):
     changes: dict[str, Any]
     revision: int | None = None
+
+
+class BeginClayBody(BaseModel):
+    start: arrangement.Start
+
+
+class ClayBegun(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    view: BoardView
+    arrangement: str
+    begun: arrangement.Begun
 
 
 class ArrangeBody(BaseModel):
@@ -251,6 +262,16 @@ async def keyframe_patch(svc: Svc, kid: str, body: KeyframePatch):
     k = await _do(run)
     _changed(svc, "keyframe", kid, k.revision)
     return await _do(_view, svc)
+
+
+@router.post("/board/keyframes/{kid}/clay", response_model=ClayBegun)
+async def keyframe_clay(svc: Svc, kid: str, body: BeginClayBody):
+    """D300: the keyframe's first arrangement, made in the way asked for; one it had stays in the project (an Undo gives it back)."""
+    ws, cat, _ = svc.require_project()
+    k, begun = await _do(arrangement.begin, ws, cat, kid, body.start)
+    svc.hub.broadcast("stage.updated", {"id": k.arrangement, "revision": 0})
+    _changed(svc, "keyframe", kid, k.revision)
+    return ClayBegun(view=await _do(_view, svc), arrangement=k.arrangement or "", begun=begun)
 
 
 @router.post("/board/keyframes/{kid}/put-back", response_model=BoardView)

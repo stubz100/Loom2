@@ -25,8 +25,9 @@ from PIL import Image, ImageOps
 from .. import native, panorama
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
+from ..people import fov_of
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
 from .graphs import (inpaint_words, kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
@@ -87,7 +88,7 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
         needs.append("source")
-    if isinstance(recipe, (FrameSides, CountPeople)):
+    if isinstance(recipe, (FrameSides, CountPeople, ReadPeople)):
         needs.append("source")
     if isinstance(recipe, T2I) and recipe.clay is not None:
         needs.append("clay")
@@ -224,6 +225,13 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         params = {"model_id": recipe.model_id, "label": spec.label if spec else recipe.model_id, "pictures": len(recipe.pictures), "words": recipe.words, "most": recipe.most,
                   "least": recipe.least, "threshold": recipe.threshold}
         est = {"seconds": round((spec.estimates.doc_seconds or 3.5 if spec else 3.5) + 0.3 * len(recipe.pictures), 1), "source": "baseline (2e 2026-12-29: 48 pictures in 13 s)"}
+    elif isinstance(recipe, ReadPeople):                              # D300 (3b)
+        spec = registry.get(recipe.model_id)
+        if spec is None or not spec.recipes.people:
+            raise CompileError(f"{recipe.model_id!r} does not read people as bodies")
+        params = {"model_id": spec.id, "label": spec.label, "words": recipe.words, "most": recipe.most, "threshold": recipe.threshold,
+                  "lens_mm": recipe.lens_mm, "hands": recipe.hands}
+        est = {"seconds": spec.estimates.doc_seconds or 2.0, "source": "baseline (T1 2026-12-30, warm; 10 s more the first time)"}
     elif isinstance(recipe, StageShot):                               # P13 ST3 (D78): the method's model in this build and E10's measured time
         try:
             mid = stage_model_id(recipe, variant)
@@ -311,6 +319,8 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
         return {"clay": img} if recipe.clay is not None and recipe.clay.way == "over" else {}
     if isinstance(recipe, CountPeople):
         return {"images": [img for _ in recipe.pictures]}
+    if isinstance(recipe, ReadPeople):
+        return {"image": img, "fov": 47.0}
     if isinstance(recipe, DOCUMENT_KINDS):
         return {"image": img, "mask": img, "w": 1024, "h": 576, "points": [], "box": None}
     if isinstance(recipe, ImageToMesh):
@@ -430,6 +440,14 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
             with Image.open(fitted) as im:
                 sizes.append([im.width, im.height])
         inputs = {"images": names, "sizes": sizes}
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
+    if isinstance(recipe, ReadPeople):                                 # D300 (3b)
+        q.progress(job, "uploading the picture")
+        fitted = await asyncio.to_thread(fit_reference, q, picture_file(q, recipe.picture, "the picture"), 1536, f"read-{recipe.picture}")
+        with Image.open(fitted) as im:
+            w, h = im.size
+        inputs = {"image": await q.engine.client.upload_image(fitted), "size": [w, h], "fov": fov_of(recipe.lens_mm, w, h)}
         object_info = await q.object_info_refresh()
         q.check_cancel(job)
     if isinstance(recipe, DOCUMENT_KINDS):                             # M5: crops of the document go in through /upload/image

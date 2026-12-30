@@ -98,8 +98,14 @@ function bonesOf(root: THREE.Object3D, rig: RigName): Record<Part, THREE.Object3
   return Object.fromEntries((Object.entries(RIGS[rig]) as [Part, string][]).map(([p, n]) => [p, byName.get(norm(n))!])) as Record<Part, THREE.Object3D>
 }
 
+/** A skeleton at one moment, standing upright and turned to the figure's facing: where each mapped bone is and how it is turned; the toes' turns
+ *  for a rig that has them. */
+export interface Snap { pos: Record<Part, THREE.Vector3>; rot: Record<Part, THREE.Quaternion>; toe?: { r: THREE.Quaternion | null; l: THREE.Quaternion | null } }
+/** What a skeleton at rest gives every pose of it. */
+export interface Rest { inv: Record<Part, THREE.Quaternion>; toeInv: { r: THREE.Quaternion | null; l: THREE.Quaternion | null }; align: Map<Joint, THREE.Quaternion> }
+
 /** World pose of the mapped bones in the source root's space, turned to the figure's facing by `turn`. */
-function snapshot(root: THREE.Object3D, bones: Record<Part, THREE.Object3D>, turn: THREE.Quaternion) {
+function snapshot(root: THREE.Object3D, bones: Record<Part, THREE.Object3D>, turn: THREE.Quaternion): Snap {
   root.updateMatrixWorld(true)
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert()
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
@@ -110,6 +116,65 @@ function snapshot(root: THREE.Object3D, bones: Record<Part, THREE.Object3D>, tur
     rot[part] = turn.clone().multiply(q)
   }
   return { pos, rot }
+}
+
+/** The skeleton at rest, as every pose of it needs it: each figure joint's rest direction laid onto the source bone's. */
+export function restOf(at: Snap): Rest {
+  const inv = Object.fromEntries(Object.entries(at.rot).map(([k, q]) => [k, q.clone().invert()])) as Record<Part, THREE.Quaternion>
+  // rest alignment: the figure joint's rest direction onto the source bone's rest direction
+  const align = new Map<Joint, THREE.Quaternion>()
+  for (const l of LINKS) {
+    const from = new THREE.Vector3(...l.rest)
+    const dir = l.to === l.bone ? new THREE.Vector3(0, 1, 0).applyQuaternion(at.rot[l.bone]) : at.pos[l.to].clone().sub(at.pos[l.from ?? l.bone])
+    align.set(l.joint, dir.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(from, dir.normalize()) : new THREE.Quaternion())
+  }
+  if (align.has('head')) align.set('head', align.get('neck')!.clone())          // the head's own axis varies by rig: it follows the neck's alignment
+  return { inv, toeInv: { r: at.toe?.r?.clone().invert() ?? null, l: at.toe?.l?.clone().invert() ?? null }, align }
+}
+
+/** One moment of a skeleton as the figure's twelve joints and its feet's turns. */
+export function poseOf(rest: Rest, now: Snap): { joints: Record<Joint, number[]>; feet: FootTurns } {
+  const world = new Map<Joint, THREE.Quaternion>()
+  world.set('root', now.rot.hips.clone().multiply(rest.inv.hips))             // the hips' turn from rest is the root joint's
+  for (const l of LINKS) {
+    const q = now.rot[l.bone].clone().multiply(rest.inv[l.bone]).multiply(rest.align.get(l.joint)!)
+    if (l.to !== l.bone) {                                                   // swing onto where the source segment really points (several bones fold
+      const want = now.pos[l.to].clone().sub(now.pos[l.from ?? l.bone])      // into one, a child offset may move); the twist stays the bone's
+      const have = new THREE.Vector3(...l.rest).applyQuaternion(q)
+      if (want.lengthSq() > 1e-10) q.premultiply(new THREE.Quaternion().setFromUnitVectors(have.normalize(), want.normalize()))
+    }
+    world.set(l.joint, q)
+  }
+  // CA1b (D104): the legs from two directions — each segment's own and the source foot's forward — so the knee is a hinge (no twist left
+  // over from the rigs' different bone rolls: E23b's Idle had 42° on one knee) and the figure's foot points where the source's foot does
+  for (const [hipJ, kneeJ, thigh, calf, foot] of LEGS) {
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(rest.inv[foot]))
+    const qh = segmentFrame(now.pos[calf].clone().sub(now.pos[thigh]), fwd)
+    const qk = segmentFrame(now.pos[foot].clone().sub(now.pos[calf]), fwd)
+    if (qh && qk) { world.set(hipJ, qh); world.set(kneeJ, qk) }
+  }
+  // RG2b: each foot's turn at the ankle (its forward against the shin's way down) and at the ball (the toes' forward against the foot's)
+  const turns = { r: [0, 0] as [number, number], l: [0, 0] as [number, number] }
+  for (const [side, calf, foot] of [['r', 'r_calf', 'r_foot'], ['l', 'l_calf', 'l_foot']] as const) {
+    const shin = now.pos[foot].clone().sub(now.pos[calf])
+    if (shin.lengthSq() < 1e-10) continue
+    shin.normalize()
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(rest.inv[foot]))
+    turns[side][0] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, fwd.dot(shin)))))
+    const toe = now.toe?.[side], inv = rest.toeInv[side]
+    if (toe && inv) {
+      const toeFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(toe.clone().multiply(inv))
+      const down = shin.clone().addScaledVector(fwd, -shin.dot(fwd))                   // the foot's own down (across its sole)
+      if (down.lengthSq() > 1e-10) turns[side][1] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, -toeFwd.dot(down.normalize())))))
+    }
+  }
+  const joints = {} as Record<Joint, number[]>
+  joints.root = eulerDeg(world.get('root')!)
+  for (const l of LINKS) {
+    const local = world.get(l.parent!)!.clone().invert().multiply(world.get(l.joint)!)
+    joints[l.joint] = eulerDeg(local)
+  }
+  return { joints, feet: turns }
 }
 
 /** The clip, sampled at the stage's rate and retargeted onto the figure's 12 joints, with its root motion. */
@@ -130,17 +195,9 @@ export function retarget(root: THREE.Object3D, clip: THREE.AnimationClip, opts: 
   const right = rest0.pos.r_upper.clone().sub(rest0.pos.l_upper).setY(0).normalize()
   const turn = new THREE.Quaternion().setFromUnitVectors(right.lengthSq() > 0.5 ? right : new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-1, 0, 0))
   const rest = snapshot(root, bones, turn)
-  const restInv = Object.fromEntries(Object.entries(rest.rot).map(([k, q]) => [k, q.clone().invert()])) as Record<Part, THREE.Quaternion>
   const toeRot = (b: THREE.Object3D) => { root.updateMatrixWorld(true); const q = new THREE.Quaternion(); new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(b.matrixWorld).decompose(new THREE.Vector3(), q, new THREE.Vector3()); return turn.clone().multiply(q) }
-  const toeRestInv = { r: toes.r ? toeRot(toes.r).invert() : null, l: toes.l ? toeRot(toes.l).invert() : null }
-  // rest alignment: the figure joint's rest direction onto the source bone's rest direction
-  const align = new Map<Joint, THREE.Quaternion>()
-  for (const l of LINKS) {
-    const from = new THREE.Vector3(...l.rest)
-    const dir = l.to === l.bone ? new THREE.Vector3(0, 1, 0).applyQuaternion(rest.rot[l.bone]) : rest.pos[l.to].clone().sub(rest.pos[l.from ?? l.bone])
-    align.set(l.joint, dir.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(from, dir.normalize()) : new THREE.Quaternion())
-  }
-  if (align.has('head')) align.set('head', align.get('neck')!.clone())          // the head's own axis varies by rig: it follows the neck's alignment
+  const toe = () => ({ r: toes.r ? toeRot(toes.r) : null, l: toes.l ? toeRot(toes.l) : null })
+  const from = restOf({ ...rest, toe: toe() })
   // scale: hip above the ankles, source against the figure
   const srcHip = rest.pos.hips.y - Math.min(rest.pos.r_foot.y, rest.pos.l_foot.y)
   const s = srcHip > 1e-6 ? (opts.hip ?? 0.91) / srcHip : 1
@@ -156,51 +213,12 @@ export function retarget(root: THREE.Object3D, clip: THREE.AnimationClip, opts: 
   for (let i = 0; i < n; i++) {
     const t = Math.min(t1, t0 + (i / opts.fps) * speed)
     mixer.setTime(t)
-    const now = snapshot(root, bones, turn)
-    const world = new Map<Joint, THREE.Quaternion>()
-    world.set('root', now.rot.hips.clone().multiply(restInv.hips))             // the hips' turn from rest is the root joint's
-    for (const l of LINKS) {
-      const q = now.rot[l.bone].clone().multiply(restInv[l.bone]).multiply(align.get(l.joint)!)
-      if (l.to !== l.bone) {                                                   // swing onto where the source segment really points (several bones fold
-        const want = now.pos[l.to].clone().sub(now.pos[l.from ?? l.bone])      // into one, a child offset may move); the twist stays the bone's
-        const have = new THREE.Vector3(...l.rest).applyQuaternion(q)
-        if (want.lengthSq() > 1e-10) q.premultiply(new THREE.Quaternion().setFromUnitVectors(have.normalize(), want.normalize()))
-      }
-      world.set(l.joint, q)
-    }
-    // CA1b (D104): the legs from two directions — each segment's own and the source foot's forward — so the knee is a hinge (no twist left
-    // over from the rigs' different bone rolls: E23b's Idle had 42° on one knee) and the figure's foot points where the source's foot does
-    for (const [hipJ, kneeJ, thigh, calf, foot] of LEGS) {
-      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(restInv[foot]))
-      const qh = segmentFrame(now.pos[calf].clone().sub(now.pos[thigh]), fwd)
-      const qk = segmentFrame(now.pos[foot].clone().sub(now.pos[calf]), fwd)
-      if (qh && qk) { world.set(hipJ, qh); world.set(kneeJ, qk) }
-    }
-    // RG2b: each foot's turn at the ankle (its forward against the shin's way down) and at the ball (the toes' forward against the foot's)
-    const turns = { r: [0, 0] as [number, number], l: [0, 0] as [number, number] }
-    for (const [side, calf, foot] of [['r', 'r_calf', 'r_foot'], ['l', 'l_calf', 'l_foot']] as const) {
-      const shin = now.pos[foot].clone().sub(now.pos[calf])
-      if (shin.lengthSq() < 1e-10) continue
-      shin.normalize()
-      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(restInv[foot]))
-      turns[side][0] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, fwd.dot(shin)))))
-      const toe = toes[side], inv = toeRestInv[side]
-      if (toe && inv) {
-        const toeFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(toeRot(toe).multiply(inv))
-        const down = shin.clone().addScaledVector(fwd, -shin.dot(fwd))                   // the foot's own down (across its sole)
-        if (down.lengthSq() > 1e-10) turns[side][1] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, -toeFwd.dot(down.normalize())))))
-      }
-    }
-    const joints = {} as Record<Joint, number[]>
-    joints.root = eulerDeg(world.get('root')!)
-    for (const l of LINKS) {
-      const local = world.get(l.parent!)!.clone().invert().multiply(world.get(l.joint)!)
-      joints[l.joint] = eulerDeg(local)
-    }
+    const now = { ...snapshot(root, bones, turn), toe: toe() }
+    const { joints, feet } = poseOf(from, now)
     start ??= now.pos.hips.clone()
     const d = now.pos.hips.clone().sub(start)
     const up = now.pos.hips.y - rest.pos.hips.y
-    frames.push({ joints, offset: [opts.inPlace ? 0 : d.x * s, up * s, opts.inPlace ? 0 : d.z * s], feet: turns })
+    frames.push({ joints, offset: [opts.inPlace ? 0 : d.x * s, up * s, opts.inPlace ? 0 : d.z * s], feet })
   }
   mixer.stopAllAction(); mixer.uncacheRoot(root)
   root.updateMatrixWorld(true)

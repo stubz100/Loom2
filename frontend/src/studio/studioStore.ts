@@ -11,6 +11,10 @@ export type Home = Exclude<View, 'picture'>
 export type Kind = 'picture' | 'place' | 'character' | 'prop'
 /** The parts of the band's third column; each folds. */
 export type Part = 'basis' | 'look' | 'clay' | 'count'
+/** D300: what of an open keyframe shows — its picture, its clay, or the picture over the clay. */
+export type Side = 'picture' | 'clay' | 'both'
+/** What stands at the right of the clay. */
+export type ClayTab = 'about' | 'picked' | 'in' | 'add'
 /** An open picture, and what it was opened as: a keyframe's, or a basis picture of somebody in the cast. */
 export interface Opened { picture: string; keyframe: string | null; basisOf?: { member: string; version: string } | null }
 
@@ -30,6 +34,10 @@ export interface StudioState {
   column: 'about' | 'layers' | 'cast'                      // what stands at an open picture's right, unless it is being changed
   framing: boolean                                         // the framing shown over an open picture
   reframing: boolean                                       // … and in hand
+  side: Side                                               // D300: … and which side of the open keyframe shows
+  both: { how: 'fade' | 'split'; at: number }              // … how the picture lies over the clay: faded by so much, or shown up to there
+  clayTab: ClayTab
+  beginning: boolean                                       // the ways to begin show although there is clay
   printing: boolean                                        // the sheet with the board on paper
   grade: boolean                                           // 2g: the looks' grades lie over the board
   sketchesOnly: boolean                                    // the wall leaves out the kept ones
@@ -42,12 +50,12 @@ export interface StudioState {
 const asked = new URLSearchParams(location.search).get('next')
 
 export const useStudio = create<StudioState>()(persist((set) => ({
-  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, count: false }, making: 'new', beside: null, column: 'about', framing: true, reframing: false, printing: false, grade: true,
+  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, count: false }, making: 'new', side: 'picture', both: { how: 'fade', at: 0.5 }, clayTab: 'about', beginning: false, beside: null, column: 'about', framing: true, reframing: false, printing: false, grade: true,
   sketchesOnly: false, row: 220, unit: 150, cell: 240,
   set: (p) => set(p),
 }), {
   name: 'loom2.studio',
-  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell, grade: s.grade, kind: s.kind, band: s.band, parts: s.parts }) as never,
+  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell, grade: s.grade, kind: s.kind, band: s.band, parts: s.parts, both: s.both }) as never,
   merge: (kept, now) => ({ ...now, ...(kept as Partial<StudioState>), ...(asked === '1' || asked === '0' ? { on: asked === '1' } : {}) }),
 }))
 
@@ -62,6 +70,8 @@ export function startWish(start: string | undefined, address: string, kept: Pick
 const wish = import.meta.env.DEV ? startWish(import.meta.env.VITE_LOOM2_START as string | undefined, location.search, sessionStorage) : null
 if (wish !== null) useStudio.setState({ on: wish })
 
+/** The side that shows: only a keyframe that is open has more than its picture. */
+export const sideNow = (s: Pick<StudioState, 'room' | 'view' | 'opened' | 'side'> = useStudio.getState()): Side => (s.room === 'storyboard' && s.view === 'picture' && s.opened?.keyframe ? s.side : 'picture')
 /** The band is open where one is now. */
 export const bandOpen = (s: Pick<StudioState, 'view' | 'band'> = useStudio.getState()): boolean => s.band[s.view]
 /** Open it (or fold it to its selector), with one of its parts unfolded when that is what was asked for. */
@@ -72,7 +82,7 @@ export function setBand(open: boolean, part?: Part): void {
 export const ROW = { min: 100, max: 480, step: 40 }, UNIT = { min: 80, max: 320, step: 30 }, CELL = { min: 140, max: 480, step: 40 }
 
 /** Show the Sketches, the board or the cast. */
-export const show = (view: Home): void => { useStudio.setState({ room: 'storyboard', view, from: view, reframing: false }) }
+export const show = (view: Home): void => { useStudio.setState({ room: 'storyboard', view, from: view, reframing: false, side: 'picture', beginning: false }) }
 /** Another room, or the Bin. */
 export const enter = (room: Room): void => { useStudio.setState({ room, drawer: false, reframing: false }) }
 /** Where a picture opened now goes back to. */

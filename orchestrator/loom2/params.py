@@ -23,7 +23,7 @@ STRUCTURAL = {
     "kind", "document_id", "layer_id", "asset_id", "stage_id", "camera_id", "final_id", "clip_id", "timeline_id", "group_id", "profile_id", "version",
     "replace_set_id", "start_asset", "end_asset", "references", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
     "prompt_json", "chain", "frame", "empty", "extend_from", "audio", "bind_refs", "auto_lora", "outpaint", "settings", "voice_id", "step", "scope", "conform",
-    "session_id", "sides", "pictures", "who", "taken",
+    "session_id", "sides", "pictures", "picture", "who", "taken",
 }
 
 # not the author's to set, each with its reason
@@ -152,7 +152,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .look_redo import LookRedo
     from .redo import CastFind, CastRedo
     from .panorama import PanoStand
-    from .recipes import Clay, CountHow, PanoDepth, PanoRun
+    from .recipes import Clay, CountHow, PanoDepth, PanoRun, ReadHow
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
             "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None),
             "body_fit": (FitSettings, None),                           # D232: the body fit's run form
@@ -161,6 +161,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
             "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
             "look_redo": (LookRedo, None),                            # D295 (2g): keyframes made again in their look
             "clay": (Clay, ("way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
+            "read": (ReadHow, None),                                  # D300 (3b): the people of a picture read as bodies
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes
             "edit_calc": (EditCalc, None)}                            # D237: Edit's retouch calculation

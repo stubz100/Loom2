@@ -79,7 +79,7 @@ describe('the clay behind the next picture', () => {
     expect([cannot('guide'), cannot('over')]).toEqual(['Plain takes no pictures beside the words', 'Plain cannot start from a picture'])
   })
   it('starts at an arrangement’s own camera and first frame', () => {
-    expect(ofArrangement({ id: 's', name: 'shop', cameras: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], camera: 'b', first: 12, last: 40, members: [] })).toEqual({ stage_id: 's', camera_id: 'b', frame: 12 })
+    expect(ofArrangement({ id: 's', name: 'shop', cameras: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], camera: 'b', keyframe: 0, first: 12, last: 40, members: [] })).toEqual({ stage_id: 's', camera_id: 'b', frame: 12 })
   })
 })
 

@@ -192,6 +192,24 @@ class CountPeople(CountHow):
     pictures: list[str] = Field(min_length=1, max_length=64)
 
 
+class ReadHow(BaseModel):
+    """D300 (3b): how the people of a picture are read as bodies. SAM 3 finds them, SAM 3D Body reads each one."""
+    model_id: str = _default("read_people", "The size of the weights that read a body. Both read as well as each other (T1); the small one loads faster and leaves the card more room.")
+    words: str = Field("person", min_length=1, max_length=200, json_schema_extra=p("read"), description="Who is read, in a plain word (person, child).")
+    most: int = Field(8, ge=1, le=16, json_schema_extra=p("at most", step=1), description="How many are read in one picture.")
+    threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p(same_as="segment.threshold"))
+    lens_mm: float | None = Field(None, ge=8.0, le=400.0, allow_inf_nan=False, json_schema_extra=p("the picture's lens", unit="mm", step=1),
+        description="The lens the whole picture looks taken with. It says how far away everybody is. Empty: the model's own guess, about 41 mm for a 16:9 picture.")
+    hands: bool = Field(True, json_schema_extra=p("a closer look at the hands", more=True),
+        description="Each hand is read once more from close up. It turns the forearms better and takes a little longer.")
+
+
+class ReadPeople(ReadHow):
+    """The people of a picture read as bodies; the reading is kept with the picture (people.py)."""
+    kind: Literal["read_people"] = "read_people"
+    picture: str
+
+
 class T2I(BaseModel):
     kind: Literal["t2i"] = "t2i"
     model_id: str = _default("t2i", "The model that makes the picture; its tile says how long it takes on this card.")
@@ -1110,9 +1128,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople, ReadPeople],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople | ReadPeople
 
 
 class RecipeEnvelope(BaseModel):

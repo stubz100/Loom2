@@ -153,4 +153,4 @@ Words as in the [dictionary](08-dictionary.md). What has no row here is in [05](
 | N11 | The arrangements of two keyframes become keys of the movement | shot keys, the other way round | 4 |
 | N12 | One timeline from keyframes to frame fixes | three timelines there are | 4–5 |
 | N13 | The board as the cut's guide track, keyframes standing in for clips | the cut's tracks | 6 |
-| N14 | *Read the camera* and *Read the figures* from a picture: a help for the first arrangement, no longer something the plan leans on | MoGe-2 (used for sets), SAM 3D Body (**not tried**) | after T1 |
+| N14 | *Read the camera* and *Read the figures* from a picture: a help for the first arrangement, no longer something the plan leans on | SAM 3D Body: it reads both, the people and the camera (T1 passed, 2026-12-30) | wave 3, step 3b: built |

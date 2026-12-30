@@ -14,8 +14,11 @@ import './studioCommands'
 import './castCommands'
 import './clayCommands'
 import './pickCommands'
+import './ownClayCommands'
 import { KINDS } from './kinds'
-import { bandOpen, useStudio } from './studioStore'
+import { bandOpen, sideNow, useStudio } from './studioStore'
+import { useOwnClay } from './ownClay'
+import { useStage } from '../suites/stage/stageStore'
 import { useWall } from './wallStore'
 
 export interface Menu { id: string; label: string; items: () => MenuItem[] }
@@ -26,8 +29,36 @@ export const TOOL_NAMES: Partial<Record<string, string>> = { ai: 'Pick a thing' 
 
 /** The picture tools' commands were made for toolbars, so most say nothing when they cannot be used. In a menu bar each one does. */
 export function giveReasons(): void {
+  for (const c of allCommands()) if (c.scope === 'stage' && !c.why) c.why = () => (!S().on ? null : clayShows() ? 'not possible with what is picked now' : 'show a keyframe’s clay first')
   for (const c of allCommands()) if (c.scope === 'edit' && !c.why) c.why = () => (S().view === 'picture' ? 'not possible with what is picked now' : 'open a picture first')
 }
+
+// ---- a keyframe's own clay (D300): the 3D view's commands, loaded with the first clay that is shown, by the names the new version has for them
+const clayShows = (): boolean => sideNow() !== 'picture' && !!command('stage.tool.select')
+export const CLAY_NAMES: Partial<Record<string, string>> = {
+  'stage.tool.select': 'Pick', 'stage.tool.move': 'Move', 'stage.tool.rotate': 'Turn', 'stage.tool.scale': 'Size', 'stage.tool.draw': 'Draw over it by hand', 'stage.tool.erase': 'Rub out what was drawn', 'stage.snap': 'In steps',
+  'stage.sketch.layer.add': 'Another layer to draw on', 'stage.add.prop.block': 'Block', 'stage.add.ground': 'Ground', 'stage.add.sky': 'Sky', 'stage.add.scatter': 'Many of one thing', 'stage.add.light': 'Light', 'stage.camera.add': 'Another camera',
+  'stage.object.hide': 'Hide or show', 'stage.object.lock': 'Hold it, or let it be moved', 'stage.object.reset': 'Back to where it began', 'stage.object.standHere': 'Put what is picked here', 'stage.scatter.things': 'Strew them about',
+  'stage.pose.mode': 'Pose somebody', 'stage.pose.save': 'Save the pose…', 'stage.view.camera': 'Through the camera', 'stage.view.free': 'Freely', 'stage.camera.setFromView': 'The camera goes where you look from', 'stage.guides': 'Thirds and middle',
+  'stage.view.pip': 'Small picture of what it sees', 'stage.frameAll': 'Show everything', 'stage.frameSel': 'Show what is picked' }
+const CLAY_ON: Partial<Record<string, () => boolean>> = { 'stage.view.camera': () => useStage.getState().view === 'camera', 'stage.view.free': () => useStage.getState().view === 'free', 'stage.guides': () => useStage.getState().guides,
+  'stage.view.pip': () => useStage.getState().pip, 'stage.snap': () => useStage.getState().snap, 'stage.pose.mode': () => useStage.getState().posing, 'studio.ownClay.steer': () => useOwnClay.getState().steer,
+  ...Object.fromEntries((['select', 'move', 'rotate', 'scale', 'draw', 'erase'] as const).map((t) => [`stage.tool.${t}`, () => useStage.getState().tool === t])) }
+const clay = (items: MenuItem[]): MenuItem[] => items.map((i) => ('cmd' in i ? { ...i, label: i.label ?? CLAY_NAMES[i.cmd], checked: i.checked ?? CLAY_ON[i.cmd]?.() } : 'items' in i ? { ...i, items: clay(i.items) } : i))
+/** What the clay's view gives the menus once it is loaded: whose hand can hold the thing picked. */
+export const clayHands: { items?: () => MenuItem[] } = {}
+/** The people of the picture whose pose the picked figure can take (readPeople.ts). */
+export const clayPoses: { items?: () => MenuItem[] } = {}
+const fromPicture = (): MenuItem[] => { const items = clayPoses.items?.() ?? []; return items.length ? [{ label: 'Pose from the picture', items }] : [] }
+const clayAdd = (): MenuItem[] => [...list(['stage.add.prop.block', 'stage.add.ground', 'stage.add.sky', 'stage.add.scatter', 'stage.add.light', 'stage.camera.add', '']), { label: 'The cast, pictures and 3D models…', run: () => useStudio.setState({ clayTab: 'add', beside: null }) }]
+const clayPose = (): MenuItem[] => [...fromPicture(), ...list(['stage.pose.mode', 'stage.pose.mirror', 'stage.pose.reset', 'stage.pose.save', 'stage.pose.saveForCharacter', '', 'stage.pose.pinFeet', 'stage.pose.pinHands', 'stage.pose.release', 'stage.pose.unpin', '', 'stage.pose.lookAtCamera', 'stage.pose.lookAway', 'stage.pose.finger.straighten'])]
+const clayPart = (): MenuItem[] => (!clayShows() ? [{ label: 'Its tools are here while the clay shows', disabled: true, run: () => {} }] : clay([
+  { label: 'Add', items: clayAdd() }, { label: 'Tools', items: list(['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.snap', '', 'stage.tool.draw', 'stage.tool.erase', 'stage.sketch.layer.add']) },
+  { label: 'What is picked', items: [...list(['stage.object.rename', 'stage.object.toSurface', 'stage.object.duplicate', 'stage.object.repeat', 'stage.object.hide', 'stage.object.lock', 'stage.object.reset', '', 'stage.arrange.align', 'stage.arrange.distribute', 'stage.scatter.things', '']), ...(clayHands.items?.() ?? []),
+    ...list(['stage.object.letGo', 'stage.set.things', 'stage.ground.path', 'stage.place.apart', 'stage.place.back', '', 'studio.ownClay.member', 'stage.object.delete'])] },
+  { label: 'Pose', items: clayPose() },
+  { label: 'Camera', items: list(['stage.view.camera', 'stage.view.free', 'studio.ownClay.steer', 'stage.camera.setFromView', 'stage.camera.middle', '', 'stage.camera.add', 'stage.camera.rename', 'stage.camera.delete', '', 'stage.guides', 'stage.view.pip']) }, sep,
+  ...list(['stage.frameAll', 'stage.frameSel', '', 'stage.undo', 'stage.redo'])]))
 
 const recent = (): MenuItem[] => useSession.getState().recents.map((r) => ({ label: r.split(/[\\/]/).pop() ?? r, run: () => void useSession.getState().openProject(r) }))
 const piles = (): MenuItem[] => { const w = useWall.getState(), ids = act.pictures()
@@ -37,7 +68,7 @@ export const MENUS: Menu[] = [
   { id: 'file', label: 'File', items: () => [{ cmd: 'global.project.new' }, { cmd: 'global.project.open' }, ...(recent().length ? [{ label: 'Recent projects', items: recent() }] : []), { cmd: 'global.project.notes' }, sep,
     { cmd: 'studio.bringIn' }, { cmd: 'studio.blank' }, sep, { cmd: 'edit.save' }, { cmd: 'studio.saveSketch' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'studio.print' }, sep,
     { cmd: 'global.settings' }, { cmd: 'global.refresh' }, { cmd: 'studio.today' }] },
-  { id: 'edit', label: 'Edit', items: () => list(['edit.undo', 'edit.redo', '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
+  { id: 'edit', label: 'Edit', items: () => list([...(clayShows() ? ['stage.undo', 'stage.redo'] : ['edit.undo', 'edit.redo']), '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
   { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.view', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }, sep,
     { label: 'Framing', items: [{ cmd: 'studio.framing.show', checked: S().framing }, { cmd: 'studio.framing.move', checked: S().reframing }, { cmd: 'studio.framing.inside' }, { cmd: 'studio.framing.around' }, { cmd: 'studio.framing.extend' }] },
     { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
@@ -67,6 +98,8 @@ export const MENUS: Menu[] = [
     { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.redo', 'studio.cast.useNew', 'studio.cast.useNew.all', '', 'studio.cast.leave', 'studio.cast.mark', '', 'studio.cast.find', 'studio.cast.notThem', 'studio.cast.notThere']) },
     { label: 'Clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
     ...list(['studio.cast.clay', 'studio.cast.today', '', 'studio.cast.remove'])] },
+  { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', '']), ...clayPart(),
+    ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer']) }, { cmd: 'studio.ownClay.member' }])] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
   { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models']) },
@@ -106,6 +139,12 @@ export const pictureMenu = (): MenuItem[] => {
   return usable([{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add', checked: usePick.getState().form }, { label: 'Make this one', items: makeThisItems() }, { cmd: 'studio.pick.change' }, { cmd: 'studio.pick.out' }, { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }, sep,
     ...own.filter((i) => 'items' in i)])
 }
+const clayMore = (): MenuItem[] => usable([...list(['stage.frameSel', 'stage.object.repeat', 'stage.object.reset', 'stage.arrange.align', 'stage.arrange.distribute', '']), ...(clayHands.items?.() ?? []), ...list(['stage.object.letGo', 'stage.set.things'])])
+/** Somebody or something in a keyframe's clay, the floor there, and its camera. */
+export const clayThingMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.rename' }, { cmd: 'stage.pose.mode' }, ...fromPicture(), { cmd: 'stage.object.toSurface' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.lock' }, { cmd: 'studio.ownClay.member' },
+  { label: 'More', items: clayMore() }, sep, { cmd: 'stage.object.delete' }]))
+export const clayFloorMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.standHere' }, { label: 'Add', items: clayAdd() }, sep, { cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.frameAll' }, sep, { cmd: 'studio.ownClay.draw' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]))
+export const clayCameraMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.middle' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, { cmd: 'studio.ownClay.draw' }, sep, { cmd: 'stage.camera.delete' }]))
 export const pileMenu = (): MenuItem[] => usable([{ cmd: 'studio.pile.rename' }, { cmd: 'studio.pile.remove' }, { cmd: 'studio.pile.new' }])
 /** Somebody in the Cast's list. */
 export const memberMenu = (): MenuItem[] => usable([{ cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, sep, { cmd: 'studio.cast.clay' }, { cmd: 'studio.cast.today' }, sep, { cmd: 'studio.cast.remove' }])

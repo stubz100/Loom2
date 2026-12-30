@@ -26,7 +26,8 @@ from .engine.pipeline import JobCancelled, finalize, plan, quiet_nodes
 from .engine.supervisor import EngineSupervisor
 from .events import EventHub
 from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
-from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Render, Segment, StageShot, TTS, TrainLora, inpaint_model_id, parse_recipe, stage_spec, warm_group
+from .people import plainly
+from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Render, Segment, StageShot, TTS, TrainLora, ReadPeople, inpaint_model_id, parse_recipe, stage_spec, warm_group
 from . import look
 from .clay_picture import with_clay, without_clay
 from .documents import DocumentStore
@@ -1003,7 +1004,7 @@ class JobQueue:
                 if self.halted is None and ((job.error or "").startswith("engine process died") or gpu_fault(" ".join([job.error or ""] + job.log_tail[-8:]))):
                     await self._gpu_fault(job)
                     return
-                self._fail(job, job.error or "engine reported an error")
+                self._fail(job, plainly(recipe, job.error or "engine reported an error") if isinstance(recipe, ReadPeople) else job.error or "engine reported an error")
                 return
             await self.irreversible(job)                     # C8: the engine's work is done; what follows must never run twice
             files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) in ("keypoints", "count_people") or (getattr(recipe, "kind", None) == "layer_pass"

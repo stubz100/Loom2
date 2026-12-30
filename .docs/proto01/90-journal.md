@@ -21489,3 +21489,48 @@ The server and browser groups were not run again, because only that test file ch
 No model ran, nothing was drawn on the graphics card.
 
 Next: wave 3, the clay, on the author's word; the author's own six keyframes beside it.
+
+## 2026-12-30 14:18 — Wave 3 begins: the plan (D300), and the trial T1, figures read from pictures, passes
+
+The author: "Great! start wave 3, the clay". The plan is `.docs/proto05/12-the-clay.md`: a keyframe can have an arrangement of its own, the same record as a scene of today's Clay, worked on in the Storyboard room (D300). Six steps, 3a to 3f, with T1 beside the first.
+
+**T1** (`engine/spikes/t1_read_poses.py`): SAM 3D Body on 12 pictures with 19 people, 195 joints marked by hand before the run. The mark was 9 of 12 with nine in ten visible joints within 5 % of the figure's height. One job at a time, no fault.
+
+| Weights | Pictures passed | Middle error, per picture | A picture, warm | The first, with loading |
+| --- | --- | --- | --- | --- |
+| bf16, 2.7 GB | 9 of 12 | 1.3 to 3.6 % | 0.8 to 1.2 s | 13.4 s |
+| int8, 1.9 GB | 9 of 12 | the same | 0.8 to 1.2 s | 9.6 s |
+
+Missed with both: small in a wide view (10 of 12 joints), from above (17 of 22), from behind (15 of 18). Everybody was found in every picture. The people are found by SAM 3 (its boxes go to the reader), so loom2's own outlines can take that place.
+
+One mistake on the way: the first start was refused because `BuildPoseFile` needs `format.bone_smooth_window`; the engine had stopped cleanly.
+
+So *Read from the picture* gets built (3b), with int8 as the default. Owed there: the same joints after loom2's own figure has taken the pose. Licence read at the source: SAM License of 2025-11-19, worldwide, no military use; the body model MHR is Apache 2.0.
+
+Next: 3a.
+
+## 2026-12-30 15:57 — Wave 3, steps 3a and 3b: a keyframe's own clay, and *Read from the picture* (D300)
+
+**3a.** An open keyframe has a switch, *Picture · Clay · Both*. Without clay it shows the ways to begin side by side: who is in the picture (by their outlines), like another keyframe, a place, from today's Clay at one frame, empty. The arrangement is today's stage record with the purpose `keyframe`: out of today's scenes, copied and never shared.
+In the view: the camera moved with the mouse or looked through, the lens, what is picked, the list, adding from the cast, blocks, ground, sky, pictures and lights; *Both* fades or splits the picture over what the camera sees, through the framing; *Draw over it…* opens the form of the clay behind the next picture. A *Clay* menu holds every command.
+
+**3b.** *Read from the picture*: one job, SAM 3 finds the people and SAM 3D Body reads them; the reading stays with the picture. The card draws the bones over the picture with a number on everybody, takes who is who from the outlines and lets the author change it, shows the camera's tilt and height as worked out and lets them be typed over. *Pose from the picture* gives a figure picked in the clay one person's pose.
+The poses go through the maths a library motion goes through (`retarget.ts`, its result unchanged); the camera is worked out from the people (`frontend/src/studio/reading.ts`).
+
+On the card, one short job at a time, no fault: the six bookshop keyframes of 2f and T1's twelve pictures. First picture 21 to 22 s with loading, then about 2 s each; everybody found in all of them.
+
+| Against | Result |
+| --- | --- |
+| the arrangements the six were drawn over | tilt 0 to 10° off, height 3 to 31 cm, turns within 20°; distance 16 % off in the middle, 81 % at worst, where the picture itself had drawn people smaller than its clay |
+| T1's 195 hand-marked joints, loom2's own grey figure instead of the reading | middle 2.7 % of the figure's height, 84 % of the joints within 5 %, 99 % within 10 %; 6 of 12 pictures by T1's rule (the reading itself: 9) |
+
+What the measuring changed:
+- everybody stooped, because the reading's body leans 4° in the trunk and 17° in the neck at rest and loom2's figure stands straight: the lines are taken away from rest now; heads were read 8° too far down;
+- somebody whose height nobody said was put down as 1.75 m tall and so off the floor (69 % of the joints within 5 % before): they are as tall as the floor under their feet makes them now, a child included;
+- a man at the back was taken for a face on a poster: nobody is "very small" who takes up a quarter of the picture's height.
+
+Mended on the way: the count's refresh after an upload had slipped into the new job's block (three tests of the counting caught it), and the contract check now also looks into settings inside settings.
+
+A complete run after 3a had two failures, both the tests' own: the list of addresses lacked the new one, and a scenario asked the server once for something the room writes a moment later. **The complete run on the final code is clean**: server 1423, unit 1281 passed and 4 skipped, browser 192 of 192; build, lint, CSP, settings, exposure, model literals, versions and the API contract too.
+
+Next: 3c, the basis pictures that fit the side somebody is seen from.

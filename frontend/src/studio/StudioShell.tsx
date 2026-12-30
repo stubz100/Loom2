@@ -41,12 +41,13 @@ import { MenuBar } from './MenuBar'
 import { followLooks, someGrade, useLooks } from './looks'
 import { useLookRedo } from './lookRedo'
 import { PrintSheet } from './PrintSheet'
-import { enter, homeNow, useStudio, type Room } from './studioStore'
+import { enter, homeNow, sideNow, useStudio, type Room } from './studioStore'
 import { Wall } from './Wall'
 import { followWall, useWall } from './wallStore'
 import './studioCommands'
 import './castCommands'
 import './clayCommands'
+import './ownClayCommands'
 import './lookCommands'
 import '../frame/frame.css'
 import '../ui2/shell.css'
@@ -99,7 +100,7 @@ export function StudioShell() {
   const ui = useSession((s) => s.ui), project = useSession((s) => s.project), init = useSession((s) => s.init)
   const settingsOpen = useSession((s) => s.settingsOpen), projectDialog = useSession((s) => s.projectDialog), helpOpen = useSession((s) => s.helpOpen)
   const running = useSession(selectRunningJob), counts = useSession((s) => s.queue?.counts)
-  const room = useStudio((s) => s.room), view = useStudio((s) => s.view), drawer = useStudio((s) => s.drawer)
+  const room = useStudio((s) => s.room), view = useStudio((s) => s.view), drawer = useStudio((s) => s.drawer), side = useStudio(sideNow)
   useKeyboardMap()
   useEffect(() => { void init() }, [init])
   useEffect(() => onNavigate(follow), [])
@@ -109,7 +110,7 @@ export function StudioShell() {
   const path = (project?.open && project.path) || null
   useEffect(() => {                                                       // a project opens on its Sketches
     if (shown !== path) {
-      if (shown) useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', opened: null })
+      if (shown) useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, side: 'picture', beginning: false })
       shown = path
       useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, onLook: null }); useLooks.setState({ view: null, error: null }); useLookRedo.setState({ look: null, plan: null, error: null }); useCounts.setState({ counts: {} }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
     }
@@ -122,8 +123,8 @@ export function StudioShell() {
   // whose keys are live: the Bin's while it shows, the picture's tools while one is open, else only the new version's own
   useEffect(() => {
     if (room === 'bin' || drawer) useLayer.getState().setLayer('bin')
-    else { useLayer.setState({ layer: 'edit' }); if (room !== 'storyboard' || view !== 'picture') quiet(); else settleSuite({ suite: 'edit' }) }
-  }, [room, view, drawer])
+    else { useLayer.setState({ layer: 'edit' }); if (room !== 'storyboard' || view !== 'picture') quiet(); else settleSuite({ suite: side === 'picture' ? 'edit' : 'stage' }) }
+  }, [room, view, drawer, side])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState()

@@ -188,6 +188,7 @@
  "POST /bin/homes/{gid}/rehome",
  "POST /bin/move",
  "POST /board/keep",
+ "POST /board/keyframes/{kid}/clay",
  "POST /board/keyframes/{kid}/put-back",
  "POST /board/print",
  "POST /board/take-off",

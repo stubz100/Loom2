@@ -32,7 +32,7 @@ class StageCreate(BaseModel):
 
 
 @router.get("/stages", response_model=StageList)
-async def stages_list(svc: Svc, purpose: Literal["stage", "bench", "lineup", "animation", "all"] = "stage"):
+async def stages_list(svc: Svc, purpose: Literal["stage", "bench", "lineup", "animation", "keyframe", "all"] = "stage"):
     """The project's stages — D142: the stages proper by default; a Cast version's bench and the line-up only when asked for."""
     ws, _, _ = svc.require_project()
     return {"items": [s.model_dump() for s in await asyncio.to_thread(StageStore(ws).list) if purpose == "all" or s.purpose == purpose]}

@@ -12,7 +12,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ReadPeople, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from .. import clay_picture, look, panorama
@@ -1744,6 +1744,30 @@ def build_count(recipe: CountPeople, roster: Roster, images: list[str]) -> Compi
     return Compiled(graph=g, output_node="d0", summary={"model_id": recipe.model_id, "pictures": len(images), "words": recipe.words, "threshold": recipe.threshold})
 
 
+def build_read_people(recipe: ReadPeople, roster: Roster, image: str, fov: float, out_prefix: str = "loom2/read") -> Compiled:
+    """D300 (3b, T1): SAM 3 boxes everybody the words name, SAM 3D Body reads each one, and the core's own writer gives the bodies as a GLB —
+    every bone at rest and as it is, where the camera sees it."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.people:
+        raise CompileError(f"{recipe.model_id!r} does not read people as bodies")
+    _, finder = roster.require(spec.roles.extra["finder"])
+    _, weights = roster.require(spec.id)
+    skeleton = {"format": "glb", "format.bone_smooth_window": 0, "format.mesh_style": "bones_only", "format.mesh_style.bone_vis": "octahedrons",
+                "format.mesh_style.bone_vis.bone_vis_radius_m": 0.02, "format.mesh_style.bone_vis.bone_vis_color": "white"}
+    g: dict[str, Any] = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": finder}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": f"{recipe.words.strip()}:{recipe.most}", "clip": ["1", 1]}},
+        "3": {"class_type": "SAM3DBody_Loader", "inputs": {"model_file": weights}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": image}},
+        "5": {"class_type": "SAM3_Detect", "inputs": {"model": ["1", 0], "image": ["4", 0], "conditioning": ["2", 0], "threshold": float(recipe.threshold),
+                                                      "refine_iterations": 0, "individual_masks": True}},
+        "6": {"class_type": "SAM3DBody_Predict", "inputs": {"sam3d_body_model": ["3", 0], "image": ["4", 0], "bboxes": ["5", 1], "run_hand_refinement": recipe.hands,
+                                                            "fov": round(fov, 4), "batch_size": 8}},
+        "7": {"class_type": "BuildPoseFile", "inputs": {"pose_data": ["6", 0], "sam3d_body_model": ["3", 0], **skeleton, "fps": 24.0, "camera_translation": "absolute", "track_index": -1}},
+        "8": {"class_type": "SaveGLB", "inputs": {"mesh": ["7", 0], "filename_prefix": out_prefix}}}
+    return Compiled(graph=g, output_node="8", summary={"model_id": spec.id, "words": recipe.words, "threshold": recipe.threshold, "hands": recipe.hands, "fov": round(fov, 2)})
+
+
 def build_keypoints(recipe: Keypoints, roster: Roster, image_name: str, read_name: str | None = None, out_prefix: str = "loom2/keypoints") -> Compiled:
     """CA1b (D104): E10's scorer as a job — RT-DETR boxes the people, SDPose wholebody reads each one; PreviewAny returns the keypoints as
     text (the finisher parses them; nothing is saved to the Catalogue). RG1 (E62 a): without the boxes SDPose reads the whole picture — the
@@ -2281,6 +2305,11 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         if not i.get("images"):
             raise CompileError("count_people needs the uploaded pictures (pipeline.finalize)")
         c = build_count(recipe, roster, i["images"])
+    elif isinstance(recipe, ReadPeople):
+        i = inputs or {}
+        if not i.get("image"):
+            raise CompileError("read_people needs the uploaded picture (pipeline.finalize)")
+        c = build_read_people(recipe, roster, i["image"], i["fov"], out_prefix)
     elif isinstance(recipe, MatteSequence):
         i = inputs or {}
         if "video" not in i:
@@ -2339,7 +2368,7 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         return [recipe.model_id]                                      # LT2: the base's transformer (its encoder comes from HF_HOME, its VAE from the hub)
     if isinstance(recipe, TTS):
         return []                                                     # CN2: the TTS models live in HF_HOME, not the roster
-    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence, CountPeople)):
+    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence, CountPeople, ReadPeople)):
         spec = registry.get(recipe.model_id)
         ids = spec.weights() if spec else [recipe.model_id]            # P18: the transformer, both VAEs, DINOv3, MoGe, BiRefNet; CA1b: SDPose + RT-DETR
         if isinstance(recipe, Keypoints) and recipe.matte:             # RG1: the subject matte beside the read

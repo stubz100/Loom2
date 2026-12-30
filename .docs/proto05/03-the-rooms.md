@@ -91,7 +91,7 @@ PhotoCraft's arrangement around loom2's own editor. The picture has its own shap
 Only for the keyframes that want one. The tools on the left change to those of the clay; everything else stays where it was. *Both* lays the picture over the clay, so one sees whether they agree. The bar
 draws a new picture over it, led by the grey clay or by the clay in its own colours ([09 §4](09-consistency.md)). No timeline here.
 
-The first arrangement can be copied from another keyframe, set by hand over the picture, or read from the picture where that proves to work (T1).
+The first arrangement can be copied from another keyframe, set by hand over the picture, or read from the picture (T1 passed; built in 3b, [12](12-the-clay.md)).
 
 ### The cast
 

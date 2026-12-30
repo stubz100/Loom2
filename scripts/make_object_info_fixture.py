@@ -73,6 +73,8 @@ CLASSES = [
     "MiniMaxH3AddGuide",
     # D278 (KY7): a clip from reference pictures (merged from the v0.39.0 capture 2026-12-28)
     "MiniMaxH3ReferenceToVideo",
+    # D300 (proto05 wave 3): the people of a picture read as bodies (merged from the v0.39.0 capture 2026-12-30)
+    "SAM3DBody_Loader", "SAM3DBody_Predict", "BuildPoseFile",
 ]
 
 

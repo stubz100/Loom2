@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
-                "wan22", "wan22_vace", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
+                "wan22", "wan22_vace", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "body", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
 
 
 class Strict(BaseModel):
@@ -104,6 +104,7 @@ class Recipes(Strict):
     set: bool = False                              # SC3 (D120): image → set (MoGe's relief of a picture of a place)
     panorama_lora: str | None = None               # D279 (E-W1): the 360° LoRA's roster id — the model paints a place all round
     panorama_seconds: float | None = None          # … E-W1's measured seconds for one 2048×1024 picture
+    people: bool = False                           # D300 (3b): everybody in a picture read as a body (SAM 3D Body)
     keypoints: bool = False                        # CA1b (D104): body keypoints of an image (SDPose wholebody)
     train: Train | None = None                     # LT2 (D86): a LoRA base ai-toolkit trains on this card
     sample: bool = False                           # D91: may render the style samples and the preset swatches (Settings › Samples › Sample model)

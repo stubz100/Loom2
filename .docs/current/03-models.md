@@ -54,6 +54,7 @@ to it in the first second.
 | SAM 3 | select by words, points or a box | Meta's SAM licence | full |
 | BiRefNet | cut out the subject; a prop's sides (D282) | MIT | both |
 | SDPose | read a body's pose | MIT | both |
+| SAM 3D Body | everybody in a picture as a body: their pose, where they stand, the camera (D300); 8-bit by default, 2 GB, a picture in 1 to 2 s | Meta's SAM licence | full |
 | SeedVR2 3B, Real-ESRGAN | enlarge: SeedVR2 adds detail, Real-ESRGAN is cheap | Apache 2.0; BSD | both |
 | Gemma-4 E2B | rewrite a clip's words (*Enhance*), in an engine of its own | Apache 2.0 | both |
 | RIFE | 16 to 24 frames a second | runs outside the engine | both |

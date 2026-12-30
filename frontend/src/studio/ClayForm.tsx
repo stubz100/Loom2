@@ -52,11 +52,12 @@ function Which({ c }: { c: Clay | null }) {
   return <><label htmlFor="st-clay-which">Which clay</label>
     <select id="st-clay-which" value={now} onChange={(e) => pick(e.target.value)}>
       <option value="">none</option>
-      {!!all?.length && <optgroup label="Arrangements">{all.map((a) => <option key={a.id} value={`a:${a.id}`} disabled={!a.cameras.length}>{a.name}{a.cameras.length ? '' : ' (no camera)'}</option>)}</optgroup>}
+      {!!all?.some((a) => a.keyframe) && <optgroup label="A keyframe’s own">{all.filter((a) => a.keyframe).map((a) => <option key={a.id} value={`a:${a.id}`}>{a.name}</option>)}</optgroup>}
+      {!!all?.some((a) => !a.keyframe) && <optgroup label="From today’s Clay">{all.filter((a) => !a.keyframe).map((a) => <option key={a.id} value={`a:${a.id}`} disabled={!a.cameras.length}>{a.name}{a.cameras.length ? '' : ' (no camera)'}</option>)}</optgroup>}
       {own.length > 0 && <optgroup label="One of the cast alone">{own.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.name}</option>)}</optgroup>}
       {now.startsWith('a:') && all && !all.some((a) => `a:${a.id}` === now) && <option value={now}>an arrangement that is gone</option>}
     </select>
-    {all && !all.length && !own.length && <p className="st-facts">There is no clay yet: arrangements are made in today’s Clay, and somebody’s clay on their page there.</p>}</>
+    {all && !all.length && !own.length && <p className="st-facts">There is no clay yet. Open a keyframe and show its clay to arrange one.</p>}</>
 }
 
 function From({ c }: { c: Clay }) {

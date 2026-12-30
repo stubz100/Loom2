@@ -15,7 +15,7 @@ from loom2.recipes import ImageToMesh
 
 def test_every_kind_declares_and_marks_its_roles():
     kinds = recipe_models()
-    assert len(kinds) == 26 and "count_people" in kinds and "film_clip" in kinds and "panorama" in kinds and "frame_sides" in kinds and "frames_open" in kinds and "frames_words" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
+    assert len(kinds) == 27 and "read_people" in kinds and "count_people" in kinds and "film_clip" in kinds and "panorama" in kinds and "frame_sides" in kinds and "frames_open" in kinds and "frames_words" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
     for k in kinds:
         ps = declare(k)
         assert ps and all(x.key != "kind" for x in ps)
@@ -79,7 +79,7 @@ def test_settings_records_are_declared_in_full():
     the turn test) are declared like recipes — every field with its label and help."""
     from loom2.params import settings_models
     names = set(settings_models())
-    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings", "body_fit", "guide", "shell_rig", "figure_motion", "edit_calc", "surface_paint", "cast_redo", "cast_find", "look_redo", "clay", "count", "pano", "pano_depth", "pano_stand"}   # K1d: + the pass, the render; D232: + the body fit; D234: + the guide, the shell weights
+    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings", "body_fit", "guide", "shell_rig", "figure_motion", "edit_calc", "surface_paint", "cast_redo", "cast_find", "look_redo", "clay", "count", "read", "pano", "pano_depth", "pano_stand"}   # K1d: + the pass, the render; D232: + the body fit; D234: + the guide, the shell weights
     for n in names:
         undeclared = [x.key for x in declare(n) if not x.declared]
         assert not undeclared, f"{n}: {undeclared}"

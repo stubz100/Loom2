@@ -223,7 +223,7 @@ class FakeComfy:
         if self.behaviour == "silent":
             return
         if self.behaviour in ("error", "fault"):            # fault: what ROCm reported on 2026-11-17 when the GPU itself faulted
-            msg = "fake failure" if self.behaviour == "error" else "aimdo memory compile error"
+            msg = (getattr(self, "says", None) or "fake failure") if self.behaviour == "error" else "aimdo memory compile error"
             tb = ["boom"] if self.behaviour == "error" else ["torch.AcceleratorError: CUDA error: unspecified launch failure",
                                                               "Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/"]
             err = {"prompt_id": pid, "node_type": "TextGenerateLTX2Prompt" if self.behaviour == "fault" else "KSampler", "exception_message": msg, "traceback": tb}
@@ -284,6 +284,7 @@ class FakeComfy:
             gdir.mkdir(parents=True, exist_ok=True)
             gname = f"{gbase}_{sum(1 for p in gdir.glob(f'{gbase}_*.glb')) + 1:05d}_.glb"
             (gdir / gname).write_bytes((self.glb_for(graph) if self.glb_for else None)
+                                         or (people_glb(getattr(self, "read_people", None)) if graph[save3d]["class_type"] == "SaveGLB" and any(n.get("class_type") == "BuildPoseFile" for n in graph.values()) else None)
                                          or (room_glb() if any(n.get("class_type") == "MoGePanoramaInference" for n in graph.values()) else minimal_glb()))
             outputs[save3d] = {"3d": [{"filename": gname, "subfolder": gsub, "type": "output"}]}
         save_audio = next((k for k, n in graph.items() if n.get("class_type") == "SaveAudio"), None)
@@ -497,6 +498,33 @@ def minimal_glb() -> bytes:
     js += b" " * ((4 - len(js) % 4) % 4)
     binc = positions + b"\x00" * ((4 - len(positions) % 4) % 4)
     body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binc), 0x004E4942) + binc
+    return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
+
+
+def people_glb(read: dict | None = None) -> bytes:
+    """What SAM 3D Body's writer gives for the people of a picture (D300): of each a skeleton of 127 bones, as it is and, in the skin, at rest.
+    Without `read`: the reading kept in fixtures/people_read.json. Only the bones loom2 follows are where they belong."""
+    import struct
+
+    import numpy as np
+    from loom2.people import BONES, _matrix
+    read = read or json.loads((Path(__file__).resolve().parent / "fixtures" / "people_read.json").read_text(encoding="utf-8"))
+    at = {j: k for k, j in BONES.items()}
+    inverse = np.stack([np.linalg.inv(_matrix({"translation": read["rest"][at[j]][:3], "rotation": read["rest"][at[j]][3:]})).T if j in at else np.eye(4) for j in range(127)]).astype("<f4").tobytes()
+    nodes: list[dict] = []
+    skins, roots = [], []
+    for p in read["people"]:
+        first = len(nodes) + 1
+        roots.append(len(nodes))
+        nodes.append({"name": f"track{len(roots) - 1:02d}", "children": list(range(first, first + 127))})
+        nodes += [{"name": f"bone_{j:03d}", **({"translation": p["now"][at[j]][:3], "rotation": p["now"][at[j]][3:]} if j in at else {})} for j in range(127)]
+        skins.append({"joints": list(range(first, first + 127)), "inverseBindMatrices": 0})
+    gltf = {"asset": {"version": "2.0", "generator": "loom2 fake engine"}, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "skins": skins,
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 127, "type": "MAT4"}],
+            "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(inverse)}], "buffers": [{"byteLength": len(inverse)}]}
+    js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(inverse), 0x004E4942) + inverse
     return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
 
 

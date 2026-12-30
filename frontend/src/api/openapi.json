@@ -1135,6 +1135,89 @@
         "title": "ArrangeBody",
         "type": "object"
       },
+      "AsRead": {
+        "description": "One person of the picture, read as a body and turned into loom2's own pose by the client (`studio/reading.ts`).",
+        "properties": {
+          "extra": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "title": "Extra",
+            "type": "object"
+          },
+          "ground": {
+            "default": 0.0,
+            "title": "Ground",
+            "type": "number"
+          },
+          "joints": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "title": "Joints",
+            "type": "object"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Pos",
+            "type": "array"
+          },
+          "size": {
+            "default": 1.0,
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Size",
+            "type": "number"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "yaw": {
+            "default": 0.0,
+            "title": "Yaw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pos",
+          "joints"
+        ],
+        "title": "AsRead",
+        "type": "object"
+      },
       "AssembleReport": {
         "description": "U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by\nAssemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left\nout, or kept as they are when already on the cut), held for their lines, too short for them, the clips renamed after their shots.",
         "properties": {
@@ -2122,6 +2205,74 @@
           "asset_id"
         ],
         "title": "Beat",
+        "type": "object"
+      },
+      "BeginClayBody": {
+        "properties": {
+          "start": {
+            "discriminator": {
+              "mapping": {
+                "empty": "#/components/schemas/Empty",
+                "keyframe": "#/components/schemas/Like",
+                "people": "#/components/schemas/WhereTheyStand",
+                "place": "#/components/schemas/InPlace",
+                "read": "#/components/schemas/FromPicture",
+                "scene": "#/components/schemas/FromScene"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Empty"
+              },
+              {
+                "$ref": "#/components/schemas/Like"
+              },
+              {
+                "$ref": "#/components/schemas/InPlace"
+              },
+              {
+                "$ref": "#/components/schemas/FromScene"
+              },
+              {
+                "$ref": "#/components/schemas/WhereTheyStand"
+              },
+              {
+                "$ref": "#/components/schemas/FromPicture"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "title": "BeginClayBody",
+        "type": "object"
+      },
+      "Begun": {
+        "description": "What was made, and what the author should look at in it.",
+        "properties": {
+          "guessed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guessed",
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guessed",
+          "left_out"
+        ],
+        "title": "Begun",
         "type": "object"
       },
       "BenchOpen": {
@@ -4618,6 +4769,27 @@
           }
         },
         "title": "Clay",
+        "type": "object"
+      },
+      "ClayBegun": {
+        "properties": {
+          "arrangement": {
+            "title": "Arrangement",
+            "type": "string"
+          },
+          "begun": {
+            "$ref": "#/components/schemas/Begun"
+          },
+          "view": {
+            "$ref": "#/components/schemas/BoardView"
+          }
+        },
+        "required": [
+          "view",
+          "arrangement",
+          "begun"
+        ],
+        "title": "ClayBegun",
         "type": "object"
       },
       "ClayBody": {
@@ -8925,6 +9097,19 @@
           "timeout_s"
         ],
         "title": "EffectCraftSettings",
+        "type": "object"
+      },
+      "Empty": {
+        "description": "A floor and a camera.",
+        "properties": {
+          "kind": {
+            "const": "empty",
+            "default": "empty",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "Empty",
         "type": "object"
       },
       "EnginePin": {
@@ -14336,6 +14521,115 @@
           "freed"
         ],
         "title": "Freed",
+        "type": "object"
+      },
+      "FromPicture": {
+        "description": "The people of the picture in the poses that were read from it, and the camera it looks taken with. Things of the cast stand by their outline.",
+        "properties": {
+          "kind": {
+            "const": "read",
+            "default": "read",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lens_mm": {
+            "maximum": 400.0,
+            "minimum": 8.0,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AsRead"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "People",
+            "type": "array"
+          },
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Pos",
+            "type": "array"
+          },
+          "target": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Target",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pos",
+          "target",
+          "lens_mm",
+          "people"
+        ],
+        "title": "FromPicture",
+        "type": "object"
+      },
+      "FromScene": {
+        "description": "A scene of today's Clay at one moment: its things and cameras as they stand there (sampled by the client, which plays the scene).",
+        "properties": {
+          "active_camera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Camera"
+          },
+          "ambient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambient"
+          },
+          "cameras": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Cameras",
+            "type": "array"
+          },
+          "kind": {
+            "const": "scene",
+            "default": "scene",
+            "title": "Kind",
+            "type": "string"
+          },
+          "objects": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 2000,
+            "title": "Objects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cameras"
+        ],
+        "title": "FromScene",
         "type": "object"
       },
       "FromTake": {
@@ -19785,6 +20079,37 @@
         "title": "ImportRequest",
         "type": "object"
       },
+      "InPlace": {
+        "description": "A place's set, seen by its own camera.",
+        "properties": {
+          "kind": {
+            "const": "place",
+            "default": "place",
+            "title": "Kind",
+            "type": "string"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "InPlace",
+        "type": "object"
+      },
       "Inner": {
         "properties": {
           "asset_id": {
@@ -21067,6 +21392,17 @@
       },
       "Keyframe": {
         "properties": {
+          "arrangement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrangement"
+          },
           "cast": {
             "additionalProperties": {
               "type": "string"
@@ -21189,6 +21525,7 @@
           "graded",
           "passed",
           "sketches",
+          "arrangement",
           "off_at",
           "revision",
           "created_at",
@@ -21590,6 +21927,30 @@
           "revision"
         ],
         "title": "LayoutReply",
+        "type": "object"
+      },
+      "LeftOut": {
+        "description": "In the picture, but nothing of them can stand there yet: no outline, no 3D model, no height.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "outline",
+              "model",
+              "height"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why"
+        ],
+        "title": "LeftOut",
         "type": "object"
       },
       "LevelEdge": {
@@ -22186,6 +22547,26 @@
           "target"
         ],
         "title": "LightSpec",
+        "type": "object"
+      },
+      "Like": {
+        "description": "A copy of another keyframe's.",
+        "properties": {
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "kind": {
+            "const": "keyframe",
+            "default": "keyframe",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyframe"
+        ],
+        "title": "Like",
         "type": "object"
       },
       "Line": {
@@ -25480,7 +25861,8 @@
               "background_removal",
               "embeddings",
               "geometry_estimation",
-              "latent_upscale_models"
+              "latent_upscale_models",
+              "detection"
             ],
             "title": "Folder",
             "type": "string"
@@ -28876,6 +29258,49 @@
         "title": "PathStep",
         "type": "object"
       },
+      "PeopleRead": {
+        "description": "D300 (3b): the people of a picture read as bodies (people.py): metres, x to the right, y up, z towards the camera, which stands at 0.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "lens_mm": {
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRead"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "rest": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Rest",
+            "type": "object"
+          }
+        },
+        "required": [
+          "model_id",
+          "lens_mm",
+          "rest",
+          "people",
+          "at"
+        ],
+        "title": "PeopleRead",
+        "type": "object"
+      },
       "PerformSettings-Input": {
         "additionalProperties": false,
         "description": "RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the\nguide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they\nmostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these\ndefaults, which every performance before RS6d ran with.",
@@ -29144,6 +29569,41 @@
         "title": "PerformSettings",
         "type": "object"
       },
+      "PersonRead": {
+        "description": "One person of a picture as a body: where each bone is and how it is turned (x, y, z and a quaternion x, y, z, w), before the camera.",
+        "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "now": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Now",
+            "type": "object"
+          }
+        },
+        "required": [
+          "box",
+          "now"
+        ],
+        "title": "PersonRead",
+        "type": "object"
+      },
       "PictureCastView": {
         "properties": {
           "counted": {
@@ -29159,6 +29619,16 @@
           "picture": {
             "title": "Picture",
             "type": "string"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeopleRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision": {
             "title": "Revision",
@@ -29176,7 +29646,8 @@
           "picture",
           "revision",
           "who",
-          "counted"
+          "counted",
+          "read"
         ],
         "title": "PictureCastView",
         "type": "object"
@@ -33840,6 +34311,11 @@
               }
             ],
             "title": "Panorama Seconds"
+          },
+          "people": {
+            "default": false,
+            "title": "People",
+            "type": "boolean"
           },
           "reangle": {
             "anyOf": [
@@ -41485,7 +41961,8 @@
               "stage",
               "bench",
               "lineup",
-              "animation"
+              "animation",
+              "keyframe"
             ],
             "title": "Purpose",
             "type": "string"
@@ -48003,6 +48480,16 @@
             "title": "Basis",
             "type": "array"
           },
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Body-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "chosen": {
             "title": "Chosen",
             "type": "boolean"
@@ -48086,6 +48573,7 @@
           "marks",
           "height_m",
           "clay",
+          "body",
           "has_set"
         ],
         "title": "VersionView",
@@ -48840,6 +49328,52 @@
           "total"
         ],
         "title": "WallPage",
+        "type": "object"
+      },
+      "WhereTheyStand": {
+        "description": "Everybody of the cast with an outline in the picture, where the outline is. Whatever is None is read from the picture.",
+        "properties": {
+          "height_m": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.05,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "kind": {
+            "const": "people",
+            "default": "people",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lens_mm": {
+            "default": 35.0,
+            "maximum": 400.0,
+            "minimum": 8.0,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "tilt_deg": {
+            "anyOf": [
+              {
+                "maximum": 80.0,
+                "minimum": -45.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilt Deg"
+          }
+        },
+        "title": "WhereTheyStand",
         "type": "object"
       },
       "WhoPatch": {
@@ -51787,6 +52321,59 @@
           }
         },
         "summary": "Keyframe Patch",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/keyframes/{kid}/clay": {
+      "post": {
+        "description": "D300: the keyframe's first arrangement, made in the way asked for; one it had stays in the project (an Undo gives it back).",
+        "operationId": "keyframe_clay_board_keyframes__kid__clay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginClayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClayBegun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keyframe Clay",
         "tags": [
           "board"
         ]
@@ -61146,6 +61733,7 @@
                 "bench",
                 "lineup",
                 "animation",
+                "keyframe",
                 "all"
               ],
               "title": "Purpose",

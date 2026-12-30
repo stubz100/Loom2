@@ -6,5 +6,6 @@ import { edgeUse, previewServer } from './playwright.config'
 export default defineConfig({
   testDir: './e2e/rigs', testMatch: '*.rig.ts', outputDir: './node_modules/.e2e/rigs', workers: 1, retries: 0,
   timeout: 3 * 3600_000, expect: { timeout: 30_000 }, reporter: 'list',
-  use: { ...edgeUse, actionTimeout: 120_000, trace: 'retain-on-failure', screenshot: 'only-on-failure' }, webServer: previewServer,
+  // RIG_CPU: only pictures of the screens are wanted, so the browser draws on the processor and leaves the card alone (rule 10)
+  use: { ...edgeUse, launchOptions: { args: [...edgeUse.launchOptions.args, ...(process.env.RIG_CPU ? ['--use-angle=swiftshader'] : [])] }, actionTimeout: 120_000, trace: 'retain-on-failure', screenshot: 'only-on-failure' }, webServer: previewServer,
 })

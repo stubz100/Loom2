@@ -143,7 +143,9 @@ export class StageEngine {
    *  passes override or swap every material, and the shell takes over when it arrives (dressShell gives the hands clay back). */
   private ghostMat = new THREE.MeshLambertMaterial({ color: 0x9a9ca3, transparent: true, opacity: 0.38, depthWrite: false })
   /** D183: a figure bound to a character whose shell is not here yet. */
-  private ghost(o: StageObject): boolean { return !!o.profile_id && !o.shadow_proxy && o.kind === 'mannequin' }
+  /** D300: in a keyframe's arrangement somebody without a 3D body is a plain figure of clay, not see-through: the picture is drawn after it. */
+  private solidCast = false
+  private ghost(o: StageObject): boolean { return !this.solidCast && !!o.profile_id && !o.shadow_proxy && o.kind === 'mannequin' }
   private setMat = setMaterial()
   private texLoader = new THREE.TextureLoader()
   private disposed = false
@@ -885,10 +887,12 @@ export class StageEngine {
     this.setSketch((doc as { sketch?: SketchLayer[] }).sketch)                    // K5b: the strokes at the frame
     const seen = new Set<string>()
     let rebuilt = false
+    const was = this.solidCast
+    this.solidCast = doc.purpose === 'keyframe'
     for (const o of doc.objects) {
       seen.add(o.id)
       let e = this.entries.get(o.id)
-      if (!e || e.doc.kind !== o.kind || e.doc.preset !== o.preset || e.doc.asset_id !== o.asset_id || JSON.stringify((e.doc as { body?: unknown }).body ?? null) !== JSON.stringify((o as { body?: unknown }).body ?? null)
+      if (!e || (was !== this.solidCast && o.kind === 'mannequin' && !!o.profile_id && !o.shadow_proxy) || e.doc.kind !== o.kind || e.doc.preset !== o.preset || e.doc.asset_id !== o.asset_id || JSON.stringify((e.doc as { body?: unknown }).body ?? null) !== JSON.stringify((o as { body?: unknown }).body ?? null)
         || (e.doc.detail ?? null) !== (o.detail ?? null) || (e.doc.shadow_proxy ?? null) !== (o.shadow_proxy ?? null) || (e.doc.floor_y ?? null) !== (o.floor_y ?? null)
         || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)
         || JSON.stringify(e.doc.surfaces ?? {}) !== JSON.stringify(o.surfaces ?? {})                        // PW2a: a block's faces

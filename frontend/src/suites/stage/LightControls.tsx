@@ -47,13 +47,13 @@ export function LightControls({ o }: { o: StageObject }) {
 }
 
 /** The stage's ambient level — the sky's fill under the lights (0.85 by default, 1.1 with no light). */
-export function AmbientControl() {
+export function AmbientControl({ label = 'ambient' }: { label?: React.ReactNode } = {}) {
   const doc = useStage((s) => s.current)
   if (!doc) return null
   const lit = doc.objects.some((o) => o.kind === 'light' && o.visible)
   const v = doc.ambient ?? (lit ? 0.85 : 1.1)
   return (
-    <div className="kv"><span>ambient</span><span className="range-row"><input type="range" min={0} max={2} step={0.05} value={v} aria-label="ambient light" onChange={(e) => st().setAmbient(Number(e.target.value))} />
+    <div className="kv"><span>{label}</span><span className="range-row"><input type="range" min={0} max={2} step={0.05} value={v} aria-label="ambient light" onChange={(e) => st().setAmbient(Number(e.target.value))} />
       <span className="n">{v.toFixed(2)}</span>{doc.ambient != null && <button className="quiet" title="Back to the default for the lights on the stage" onClick={() => st().setAmbient(null)}>default</button>}</span></div>
   )
 }

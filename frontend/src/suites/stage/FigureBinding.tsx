@@ -39,6 +39,9 @@ export function FigureCharacter({ o }: { o: StageObject }) {
   useEffect(() => { if (!loaded) profilesForMentions() }, [loaded])
   const chars = profiles.filter((p) => p.cls === 'character')
   const p = o.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
+  const still = useStage((s) => s.current?.purpose === 'keyframe')
+  if (still) return <Who o={o} p={p} all={chars} none="nobody in particular" onPick={(id, v) => st().bindFigure(o.id, id, v)}>
+    {p && <div className="kv"><span>body</span><span className="hint">{o.shadow_proxy ? 'their own 3D body' : 'a plain one: there is no 3D body of them yet'}{o.body ? ` · ${o.body.height_m.toFixed(2)} m` : ''}</span></div>}</Who>
   const items: PresetIcon[] = [...chars.map((c): PresetIcon => ({ id: c.id, label: c.name, hint: `${c.current} — its reference images and sheet go into this figure's place in the frame`, icon: fieldGlyph('character'), img: heroOf(c) })),
     { id: NONE, label: 'no character', hint: 'a grey figure the prompt describes', icon: fieldGlyph('free') }]
   return (
@@ -64,6 +67,15 @@ export function FigureCharacter({ o }: { o: StageObject }) {
   )
 }
 const NONE = '__none'
+
+/** D300: in a keyframe's arrangement — who (or what) of the cast it is, in which version; nothing about shots, finals or World. */
+function Who({ o, p, all, none, onPick, children }: { o: StageObject; p: Profile | undefined; all: Profile[]; none: string; onPick: (id: string | null, version: string | null) => void; children?: React.ReactNode }) {
+  return <>
+    <div className="kv"><span>who</span><select value={p?.id ?? ''} aria-label="who of the cast it is" onChange={(e) => onPick(e.target.value || null, null)}><option value="">{none}</option>{all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+    {p && p.versions.length > 1 && <div className="kv"><span>version</span><select value={o.version ?? ''} aria-label="their version" onChange={(e) => onPick(p.id, e.target.value || null)}>
+      <option value="">what the name means now</option>{p.versions.map((v) => <option key={v.id} value={v.id}>{v.label || v.id}</option>)}</select></div>}
+    {children}</>
+}
 
 const ON_THE_WAY = ['queued', 'running', 'staged'] as string[]
 /** D183 (C2c): the figure's shell — here, on its way (its job queued or running), or owed with the way to make it; a figure without
@@ -131,6 +143,11 @@ export function MeshProp({ o }: { o: StageObject }) {
   const props = profiles.filter((p) => p.cls === 'prop' && p.versions.some((v) => v.model_asset_id))
   const p = o.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
   const ver = p?.versions.find((v) => v.id === (o.version ?? p.current))
+  const still = useStage((s) => s.current?.purpose === 'keyframe')
+  if (still) return <Who o={o} p={p} all={props} none="a 3D model of its own" onPick={(id, v) => st().bindProp(o.id, id, v)}>
+    <div className="kv"><span>height</span>{p ? <span className="hint">{heightWords(o.height_m ?? ver?.height_m ?? null)}, the same everywhere</span>
+      : <span><input type="number" key={`h${o.height_m ?? ''}`} defaultValue={o.height_m ?? ''} min={0.01} max={100} step={0.05} placeholder="its own size" aria-label="its height in metres"
+        onBlur={(e) => { const v = e.target.value.trim(), h = v ? Number(v) : null; if (h !== (o.height_m ?? null) && (h === null || h > 0)) st().setHeight(o.id, h) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> m</span>}</div></Who>
   const items: PresetIcon[] = [...props.map((c): PresetIcon => ({ id: c.id, label: c.name, hint: `${c.current} — its 3D model, made in World`, icon: fieldGlyph('prop'), img: propThumb(c) })),
     { id: NONE, label: 'no prop', hint: 'a mesh of its own, not a World prop', icon: fieldGlyph('free') }]
   return (

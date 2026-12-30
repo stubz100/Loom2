@@ -26,6 +26,11 @@ from pathlib import Path
 from typing import Callable
 
 MANIFEST = [
+    # ---- T1 (proto05 wave 3): the figures of a finished picture read into poses, by core ComfyUI's SAM 3D Body nodes. Both files are tried: one of
+    #      them is reported not to work in a later ComfyUI (Comfy-Org/ComfyUI issue 16494). SAM License (2025-11-19): worldwide, no earnings limit, EEA users with Meta
+    #      Ireland, as SAM 3 here; its body model MHR is Apache 2.0. Read 2026-12-30.
+    dict(spike="t1", repo="Comfy-Org/sam-3d-body", file="detection/sam_3d_body_dinov3_bf16.safetensors", dest="detection", license="sam-license (Meta; full only)"),
+    dict(spike="t1", repo="Comfy-Org/sam-3d-body", file="detection/sam_3d_body_dinov3_int8_convrot.safetensors", dest="detection", license="sam-license (Meta; full only)"),
     # ---- M5 Edit AI tools ----
     dict(spike="m5", repo="ai-forever/Real-ESRGAN", file="RealESRGAN_x2.pth", dest="upscale_models", license="bsd-3-clause"),
     dict(spike="m5", repo="ai-forever/Real-ESRGAN", file="RealESRGAN_x4.pth", dest="upscale_models", license="bsd-3-clause"),

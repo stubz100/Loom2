@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, T2I, TTS, CountPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import count, ideas, look_redo, panorama, redo, sides, place_sets, place_things, surface_paint
+from .. import count, ideas, look_redo, panorama, people, redo, sides, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -161,6 +161,15 @@ class CountFinisher:
 
     async def finish(self, job: JobRecord, recipe: CountPeople, files: list[dict], sub: Submission, q: JobQueue) -> None:
         await asyncio.to_thread(count.landed, q, job, recipe, files, sub.inputs["sizes"])
+
+
+class PeopleFinisher:
+    """D300 (3b): the people of each picture as bodies, kept with it (people.py)."""
+    frees_cache = False
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: ReadPeople, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        await asyncio.to_thread(people.landed, q, job, recipe, files, sub)
 
 
 class SelectionFinisher:
@@ -1912,6 +1921,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return KeypointsFinisher()
     if isinstance(recipe, CountPeople):
         return CountFinisher()
+    if isinstance(recipe, ReadPeople):
+        return PeopleFinisher()
     if isinstance(recipe, ImageToSet):
         return SetFinisher()
     if isinstance(recipe, FrameSides):

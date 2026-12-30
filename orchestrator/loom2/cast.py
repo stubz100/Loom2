@@ -60,6 +60,23 @@ class Counted(BaseModel):
     at: str = Field(default_factory=utc_now)
 
 
+class PersonRead(BaseModel):
+    """One person of a picture as a body: where each bone is and how it is turned (x, y, z and a quaternion x, y, z, w), before the camera."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    box: list[float] | None = None                 # left, top, right, bottom as parts of the picture, by the bones
+    now: dict[str, list[float]]
+
+
+class PeopleRead(BaseModel):
+    """D300 (3b): the people of a picture read as bodies (people.py): metres, x to the right, y up, z towards the camera, which stands at 0."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    model_id: str
+    lens_mm: float                                 # what the whole picture was taken to be shot with
+    rest: dict[str, list[float]]                   # the same bones before anybody is posed
+    people: list[PersonRead] = Field(default_factory=list)
+    at: str = Field(default_factory=utc_now)
+
+
 class PictureCast(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = CAST_SCHEMA_VERSION
@@ -68,6 +85,7 @@ class PictureCast(BaseModel):
     h: int
     people: list[InPicture] = Field(default_factory=list)
     counted: Counted | None = None
+    read: PeopleRead | None = None
     revision: int = 0
     updated_at: str = Field(default_factory=utc_now)
 
@@ -212,6 +230,10 @@ class CastStore:
     def count(self, rec: "AssetRecord", counted: Counted) -> PictureCast:
         with _LOCK:
             return self._write(self.of(rec).model_copy(update={"counted": counted}))
+
+    def keep_reading(self, rec: "AssetRecord", read: PeopleRead) -> PictureCast:
+        with _LOCK:
+            return self._write(self.of(rec).model_copy(update={"read": read}))
 
     def count_is_right(self, rec: "AssetRecord", right: bool) -> PictureCast:
         with _LOCK:

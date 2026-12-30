@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../api/client'
 import { basisWith, inOrder, olderShort, olderWhy, plain, showsKey, showsWords, shown, useCast, whereIs, withWords, type CastView, type Member } from './castStore'
 
-const version = (id: string, p: object = {}) => ({ id, label: id, group: `g_${id}`, final: false, chosen: true, basis: [], words: '', appearance: '', outfit: '', colours: [], marks: '', height_m: null, clay: null, has_set: false, ...p })
+const version = (id: string, p: object = {}) => ({ id, label: id, group: `g_${id}`, final: false, chosen: true, basis: [], words: '', appearance: '', outfit: '', colours: [], marks: '', height_m: null, clay: null, body: null, has_set: false, ...p })
 const member = (id: string, name: string, cls: Member['cls'] = 'character', p: object = {}): Member => ({ id, name, cls, current: 'v1', revision: 1, picture: null, voice_id: null, versions: [version('v1')], ...p }) as Member
 const who = (id: string, m: string, p: object = {}) => ({ id, member: m, version: 'v1', how: 'said' as const, box: null, older: [], left: false, ...p })
 const view = (p: Partial<CastView> = {}): CastView => ({ members: [member('m1', 'Mara'), member('m2', 'Joe')], keyframes: [], ...p }) as CastView

@@ -14,7 +14,8 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import redo
-from ..cast import CastStore, InPicture, basis_ids, box_of, cut_out, older, tile, words_of
+from ..body import Body
+from ..cast import CastStore, InPicture, PeopleRead, basis_ids, box_of, cut_out, older, tile, words_of
 from ..catalogue import AssetRecord
 from ..models import registry
 from ..recipes import parse_recipe
@@ -51,7 +52,8 @@ class VersionView(BaseModel):
     marks: str = ""
     height_m: float | None = None                  # a prop's
     clay: str | None = None                        # its clay body or model (a mesh asset)
-    has_set: bool = False                          # a place with a set
+    body: Body | None = None                       # a character's own proportions: how large they are in a picture says how far away
+    has_set: bool = False                          # a place with a set, or one of pieces (all round, sky)
 
 
 class MemberView(BaseModel):
@@ -119,6 +121,7 @@ class PictureCastView(BaseModel):
     revision: int
     who: list[WhoView]
     counted: CountView | None = None
+    read: PeopleRead | None = None                 # D300 (3b): its people as bodies, when somebody asked for it
 
 
 class CountsView(BaseModel):
@@ -317,7 +320,7 @@ class _Reader:
                 views.append(BasisView(**b.model_dump(), **({"w": r.w, "h": r.h, "state": "trashed" if r.trashed_at else "here", "copy_of_basis": bool(_made_from(r) & (ids - {r.id}))} if r else {"state": "gone"})))
             versions.append(VersionView(id=v.id, label=v.label or v.id, group=v.group_id, final=v.state != "open", chosen=chosen, basis=views, words=words_of(p, v),
                                         appearance=v.appearance, outfit=v.outfit, colours=v.colours, marks=v.marks, height_m=v.height_m,
-                                        clay=v.shell_asset_id or v.model_asset_id, has_set=v.place_set is not None))
+                                        clay=v.shell_asset_id or v.model_asset_id, body=v.body if p.cls == "character" else None, has_set=v.place_set is not None or bool(v.pieces)))
         now = next(x for x in versions if x.id == p.current)
         return MemberView(id=p.id, name=p.name, cls=p.cls, current=p.current, revision=p.revision, versions=versions, voice_id=p.voice_id,
                           picture=next((b.asset_id for b in now.basis if b.state == "here"), None) or p.version().hero_asset_id)
@@ -454,7 +457,7 @@ async def picture_cast(svc: Svc, aid: str):
         r = _Reader(svc)
         rec = _picture(r.cat, aid)
         rev, who = r.who(rec, {})
-        return PictureCastView(picture=aid, revision=rev, who=who, counted=r.counted(rec))
+        return PictureCastView(picture=aid, revision=rev, who=who, counted=r.counted(rec), read=r.cast.of(rec).read)
     return await _do(read)
 
 

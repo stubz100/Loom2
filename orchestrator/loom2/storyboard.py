@@ -70,6 +70,7 @@ class Keyframe(BaseModel):
     graded: list[str] = Field(default_factory=list)     # D295 (2g): pictures of it with the grade in them already: the board lays none over these
     passed: list[str] = Field(default_factory=list)     # pictures made again in its look that are no longer offered beside it (they stay sketches)
     sketches: list[str] = Field(default_factory=list)   # other pictures made for it, newest first (what it showed before among them)
+    arrangement: str | None = None                 # D300: its clay — a stage of purpose `keyframe`, this keyframe's alone (arrangement.py); its picture is what the active camera sees
     off_at: str | None = None                      # taken off the board (its words stay)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
@@ -101,7 +102,7 @@ class Board(BaseModel):
     updated_at: str = Field(default_factory=utc_now)
 
 
-KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches", "cast", "look", "graded", "passed"}
+KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches", "cast", "look", "graded", "passed", "arrangement"}
 SKETCHES_KEPT = 200
 
 
@@ -263,6 +264,8 @@ class BoardStore:
             if revision is not None and revision != k.revision:
                 raise StaleBoard(f"{kid} moved on (revision {k.revision}, sent {revision})")
             new = Keyframe.model_validate({**k.model_dump(), **changes})
+            if new.arrangement and new.arrangement != k.arrangement:
+                self._its_own(kid, new.arrangement)
             if new.picture != k.picture:
                 new.sketches = [x for x in dict.fromkeys([k.picture, *new.sketches]) if x != new.picture][:SKETCHES_KEPT]
                 if "framing" not in changes and size is not None:
@@ -270,6 +273,15 @@ class BoardStore:
                     if not (w and h and w0 and h0) or abs(w / h - w0 / h0) > 0.01:
                         new.framing = whole_framing(w, h, format_aspect(self.ws), bars=k.framing.bars)
             return self._write(new)
+
+    def _its_own(self, kid: str, st_id: str) -> None:
+        """D300: an arrangement belongs to one keyframe, on the board or off it."""
+        from .stages import StageStore
+        st = StageStore(self.ws).get(st_id)
+        if st is None or st.purpose != "keyframe":
+            raise ValueError(f"{st_id} is not a keyframe's clay")
+        if any(o.arrangement == st_id for o in [*self.keyframes(), *self.keyframes(True)] if o.id != kid):
+            raise ValueError("that clay is another keyframe's: copy it")
 
     def add_sketches(self, kid: str, ids: list[str]) -> Keyframe:
         """Pictures made for a keyframe join its sketches, the newest first; the one it shows stays."""

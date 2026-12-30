@@ -515,7 +515,7 @@ class StageRange(BaseModel):
     end: int = 120
 
 
-Purpose = Literal["stage", "bench", "lineup", "animation"]   # D182 (C2b): the animation bench stays out of the pickers too
+Purpose = Literal["stage", "bench", "lineup", "animation", "keyframe"]   # D182 (C2b): the animation bench stays out of the pickers too; D300: a keyframe's arrangement
 
 
 class StageBound(BaseModel):
@@ -893,6 +893,8 @@ def check(st: Stage) -> None:
         raise ValueError(f"a scene is at most {SCENE_SECONDS_MAX} s long ({SCENE_SECONDS_MAX * fps} frames at {fps} fps)")
     if st.length and st.range.end >= st.length:
         raise ValueError(f"the range runs to frame {st.range.end} but the scene is {st.length} frames long — lengthen the scene first (F37: its length never grows by itself)")
+    if st.purpose == "keyframe" and (any(st.tracks.values()) or any(any(rows.values()) for rows in st.keyframes.values() if isinstance(rows, dict))):
+        raise ValueError("a keyframe's arrangement does not move")           # D300: movement is the Shot room's
     for o in st.objects:
         if o.kind == "set" and o.preset == "built" and o.place_set is None and not (o.pieces or o.pieces_out or o.profile_id):
             raise ValueError(f"object {o.id}: a built set needs its place_set (CW6), or its pieces (D275)")

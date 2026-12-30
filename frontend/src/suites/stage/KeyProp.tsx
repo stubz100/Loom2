@@ -12,8 +12,8 @@ export const propMenu = (id: string, path: string) => { st().setPropTarget({ id,
 export function KeyProp({ o, path }: { o: StageObject; path: string }) {
   const keys = useStage((s) => (s.current ? propKeysOf(s.current)[o.id]?.[path] : undefined))
   const frame = useStage((s) => s.frame)
-  const k = keyable(path)
-  if (!k) return null
+  const k = keyable(path), still = useStage((s) => s.current?.purpose === 'keyframe')                           // D300: a keyframe's arrangement does not move
+  if (!k || still) return null
   const here = !!keys?.some((x) => x.frame === frame)
   const state = here ? 'here' : keys?.length ? 'keyed' : 'none'
   return (

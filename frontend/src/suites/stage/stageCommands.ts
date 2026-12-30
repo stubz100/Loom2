@@ -32,6 +32,8 @@ import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
 
 const hasStage = () => !!st().current
+/** D300: a keyframe's own arrangement does not move, and no pictures are rendered from it here: keys, clips and passes are a scene's. */
+const moves = () => hasStage() && st().current?.purpose !== 'keyframe'
 /** CV1 (D242): the keys the way-in and *Key between* commands work on — the selected object's (when it has keys), else the active camera's. */
 export function keyRow(): { row: string; keys: { frame: number; ease: Ease }[] } | null {
   const cur = st().current
@@ -69,7 +71,7 @@ export const landAt = (): number[] => { const s = st(); return landing(s.activeC
 export const yawAt = (p: number[]): number | undefined => { const cam = st().activeCamera(); return cam ? faceCamera(p, cam.pos) : undefined }
 
 const tool = (id: Tool, label: string, icon: typeof MousePointer2, key: string): Command => ({
-  id: `stage.tool.${id}`, scope: 'stage', label, icon, keys: key, placement: ['toolbar', 'context'], when: hasStage, run: () => st().setTool(id),
+  id: `stage.tool.${id}`, scope: 'stage', label, icon, keys: key, placement: ['toolbar', 'context'], when: id === 'path' ? () => hasStage() && (moves() || !!sel()?.ground || !!sel()?.scatter) : hasStage, run: () => st().setTool(id),
 })
 const addCmd = (kind: Kind, preset: string, label: string, icon: typeof Box): Command => ({
   id: `stage.add.${kind}.${preset}`, scope: 'stage', label, icon, placement: ['panel', 'context'],
@@ -374,13 +376,13 @@ registerCommands([
   // ST3: the frame (the Render tab; D90 02 §8.1: a shot is a Story shot)
   { id: 'stage.shot.generate', scope: 'stage', label: 'Render frame', icon: Aperture, placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !st().rendering,
     run: () => void st().generateShot() },
-  { id: 'stage.shot.passes', scope: 'stage', label: 'Render the passes', icon: Layers, keys: 'Ctrl+Enter', placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !st().rendering, run: () => void st().renderPasses() },
+  { id: 'stage.shot.passes', scope: 'stage', label: 'Render the passes', icon: Layers, keys: 'Ctrl+Enter', placement: ['panel', 'context'], when: () => moves() && !!st().activeCamera() && !st().rendering, run: () => void st().renderPasses() },
   { id: 'stage.shot.clearRefs', scope: 'stage', label: 'Clear the references', icon: X, placement: ['panel'], when: () => st().shot.refs.length > 0, run: () => st().setShot({ refs: [] }) },
   // ST4: keyframes and the clip — D90 (02 §8.2): the transport keys of Animate and the Episode lane; the previous / next key moved to Alt+← / →
   // D121 (AW2): play, step, first / last, the range's ends and previous / next key are the one transport's (anim.*, transport.ts); the stage's
   // own timeline verbs are the keys
-  { id: 'stage.anim.keyCamera', scope: 'stage', label: 'Key the camera here', icon: Diamond, placement: ['strip', 'context'], when: () => hasStage() && !!st().activeCamera(), run: () => st().keyCamera() },
-  { id: 'stage.anim.keyObject', scope: 'stage', label: 'Key the selection here (the object; nothing selected: the camera)', icon: Diamond, keys: 'Shift+K', placement: ['strip', 'inspector', 'context'], when: () => hasStage() && (!!st().selected || !!st().activeCamera()),
+  { id: 'stage.anim.keyCamera', scope: 'stage', label: 'Key the camera here', icon: Diamond, placement: ['strip', 'context'], when: () => moves() && !!st().activeCamera(), run: () => st().keyCamera() },
+  { id: 'stage.anim.keyObject', scope: 'stage', label: 'Key the selection here (the object; nothing selected: the camera)', icon: Diamond, keys: 'Shift+K', placement: ['strip', 'inspector', 'context'], when: () => moves() && (!!st().selected || !!st().activeCamera()),
     run: () => { const id = st().selected; if (id) st().keyObject(id); else st().keyCamera() } },   // D99 (UX0 #19): Shift+K keys the selection, else the camera
   // CV1 (D242, proto04_keys 06 §2): how the key at the playhead is reached, and a key placed between two
   ...WAYS.map(({ ease, label }): Command => ({ id: `stage.anim.way.${ease}`, scope: 'stage', label, icon: Diamond, placement: ['strip', 'context'],
@@ -466,12 +468,12 @@ export function bindItems(): MenuItem[] {
 }
 
 /** D129 (HP1): *Hold ▸ <figure> · right hand / left hand* for a prop (a 3D model, a stand-in or an image plane), and *Take it out of the hand*. */
-function holdItems(): MenuItem[] {
+export function holdItems(nobody = 'no figure on the stage'): MenuItem[] {
   const o = sel()
   if (!o || !canHold(o)) return []
   const figs = holders(st().current?.objects ?? [])
   const items: MenuItem[] = figs.length ? figs.flatMap((f): MenuItem[] => (['r_hand', 'l_hand'] as const).map((h) => ({ label: `${f.name} · ${HAND_LABEL[h]}`, checked: o.parent === f.id && o.parent_joint === h,
-    run: () => st().hold(o.id, f.id, h) }))) : [{ label: 'no figure on the stage', disabled: true, run: () => {} }]
+    run: () => st().hold(o.id, f.id, h) }))) : [{ label: nobody, disabled: true, run: () => {} }]
   return [{ label: 'Hold in a hand', icon: Hand, items: [...items, sep, { cmd: 'stage.object.letGo' }] }, sep]
 }
 

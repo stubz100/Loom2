@@ -78,6 +78,7 @@ The marks were not changed. The script is `scripts/t4_both_rig.py`.
 
 T3 of the first version (a picture over the clay with the right person in the right place) is now part of T2.
 
+**T1 passed on 2026-12-30**, 9 pictures of 12, about a second each ([12 §4](12-the-clay.md#4-the-trials-with-their-marks-written-before-the-run)).
 **T1 moved.** The study first wanted it early, because every picture was to get a clay read from it. Now clay is made for a few keyframes and mostly arranged by hand or copied, so T1 decides about a help, not about
 the plan. T2 took its place: consistency is what the storyboard stands on.
 

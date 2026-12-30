@@ -73,6 +73,7 @@
   "BakeTextureFromVoxel",
   "BasicGuider",
   "BasicScheduler",
+  "BuildPoseFile",
   "CFGGuider",
   "CFGNorm",
   "CFGOverride",
@@ -172,6 +173,8 @@
   "RenderMesh",
   "RepeatImageBatch",
   "RescaleCFG",
+  "SAM3DBody_Loader",
+  "SAM3DBody_Predict",
   "SAM3_Detect",
   "SDPoseDrawKeypoints",
   "SDPoseKeypointExtractor",
@@ -14507,6 +14510,691 @@
    "api_node": false,
    "price_badge": null,
    "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "SAM3DBody_Loader": {
+   "input": {
+    "required": {
+     "model_file": [
+      "COMBO",
+      {
+       "multiselect": false,
+       "options": [
+        "sam_3d_body_dinov3_bf16.safetensors",
+        "sam_3d_body_dinov3_int8_convrot.safetensors"
+       ]
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "model_file"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "SAM3D_BODY_MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "sam3d_body_model"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "SAM3DBody_Loader",
+   "display_name": "Load SAM3D Body Model",
+   "description": "",
+   "python_module": "comfy_extras.nodes_sam3d_body",
+   "category": "image/detection",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "SAM3DBody_Predict": {
+   "input": {
+    "required": {
+     "sam3d_body_model": [
+      "SAM3D_BODY_MODEL",
+      {}
+     ],
+     "image": [
+      "IMAGE",
+      {}
+     ],
+     "run_hand_refinement": [
+      "BOOLEAN",
+      {
+       "tooltip": "Improves hand pose at the cost of extra inference time and memory use",
+       "default": true
+      }
+     ],
+     "fov": [
+      "FLOAT",
+      {
+       "tooltip": "Vertical FoV in degrees. Affects predicted depth and absolute scale. 0 = fall back to ~53° (16:9).",
+       "advanced": true
+      }
+     ],
+     "batch_size": [
+      "INT",
+      {
+       "tooltip": "Max person crops to process as a batch. Larger values use more VRAM for faster inference.",
+       "advanced": true,
+       "default": 64,
+       "min": 1,
+       "max": 512,
+       "step": 1
+      }
+     ]
+    },
+    "optional": {
+     "track_data": [
+      "SAM3_TRACK_DATA",
+      {
+       "tooltip": "Tracking data from SAM3 Video Track, required for multi-person detection"
+      }
+     ],
+     "bboxes": [
+      "BOUNDING_BOX",
+      {
+       "tooltip": "Per-frame bounding boxes used for better detection. Can be used as an alternative to tracking data. ",
+       "default": {
+        "x": 0,
+        "y": 0,
+        "width": 512,
+        "height": 512
+       },
+       "socketless": true,
+       "forceInput": true
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "sam3d_body_model",
+     "image",
+     "run_hand_refinement",
+     "fov",
+     "batch_size"
+    ],
+    "optional": [
+     "track_data",
+     "bboxes"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "MHR_POSE_DATA"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "mhr_pose_data"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "SAM3DBody_Predict",
+   "display_name": "Run SAM3D Body Prediction",
+   "description": "",
+   "python_module": "comfy_extras.nodes_sam3d_body",
+   "category": "image/detection",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "BuildPoseFile": {
+   "input": {
+    "required": {
+     "pose_data": [
+      "MHR_POSE_DATA,KIMODO_POSE_DATA",
+      {
+       "tooltip": "3D pose data."
+      }
+     ],
+     "format": [
+      "COMFY_DYNAMICCOMBO_V3",
+      {
+       "tooltip": "Output format, both fed to Save 3D Model to write to disk. 'glb' = animated GLB (mesh / bones / openpose / scail). 'bvh' = BVH mocap clip (one skeleton; needs the model).",
+       "options": [
+        {
+         "key": "glb",
+         "inputs": {
+          "required": {
+           "mesh_style": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+             "tooltip": "'body_mesh' = real Armature (127 bones, skinning, TRS keyframes, 72 face morphs; needs model). 'bones_only' = bone-shape primitives at each joint (preview armature). 'openpose' = OpenPose-18 3D skeleton from keypoints 'scail' = SCAIL 3D capsule rig (open cylinders capped flush by joint spheres).",
+             "options": [
+              {
+               "key": "body_mesh",
+               "inputs": {
+                "required": {
+                 "bone_vis": [
+                  "COMFY_DYNAMICCOMBO_V3",
+                  {
+                   "tooltip": "Bone vis shape, rigidly skinned to each joint. ",
+                   "options": [
+                    {
+                     "key": "off",
+                     "inputs": {
+                      "required": {}
+                     }
+                    },
+                    {
+                     "key": "octahedrons",
+                     "inputs": {
+                      "required": {
+                       "bone_vis_radius_m": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Radius in m (sphere radius / octahedron half-width).",
+                         "advanced": true,
+                         "default": 0.02,
+                         "min": 0.005,
+                         "max": 0.5,
+                         "step": 0.005
+                        }
+                       ],
+                       "bone_vis_color": [
+                        "COMBO",
+                        {
+                         "tooltip": "Per-bone vertex colors (unlit material). 'white' = none, 'rainbow_y' = head→toe jet.",
+                         "default": "rainbow_y",
+                         "multiselect": false,
+                         "options": [
+                          "white",
+                          "rainbow_y"
+                         ]
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "shader": [
+                  "COMFY_DYNAMICCOMBO_V3",
+                  {
+                   "tooltip": "Bake per-vertex colors matching the Render node's shaders (COLOR_0 + KHR_materials_unlit). 'default' = no colors.",
+                   "options": [
+                    {
+                     "key": "default",
+                     "inputs": {
+                      "required": {}
+                     }
+                    },
+                    {
+                     "key": "rainbow",
+                     "inputs": {
+                      "required": {
+                       "rainbow_tilt_z": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around Z (forward). Differentiates left/right.",
+                         "default": -35.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "rainbow_tilt_x": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around X (right). Differentiates front/back.",
+                         "default": 0.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "person_palette_falloff": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Per-person desaturation: each track gets (1 - falloff^k) pastel mix.",
+                         "default": 0.6,
+                         "min": 0.1,
+                         "max": 1.0,
+                         "step": 0.05
+                        }
+                       ]
+                      }
+                     }
+                    },
+                    {
+                     "key": "rainbow_face_normal",
+                     "inputs": {
+                      "required": {
+                       "rainbow_tilt_z": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around Z (forward). Differentiates left/right.",
+                         "default": -35.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "rainbow_tilt_x": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around X (right). Differentiates front/back.",
+                         "default": 0.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "person_palette_falloff": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Per-person desaturation: each track gets (1 - falloff^k) pastel mix.",
+                         "default": 0.6,
+                         "min": 0.1,
+                         "max": 1.0,
+                         "step": 0.05
+                        }
+                       ]
+                      }
+                     }
+                    },
+                    {
+                     "key": "rainbow_face_semantic",
+                     "inputs": {
+                      "required": {
+                       "rainbow_tilt_z": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around Z (forward). Differentiates left/right.",
+                         "default": -35.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "rainbow_tilt_x": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Rotate rainbow jet axis around X (right). Differentiates front/back.",
+                         "default": 0.0,
+                         "min": -90.0,
+                         "max": 90.0,
+                         "step": 0.5
+                        }
+                       ],
+                       "person_palette_falloff": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Per-person desaturation: each track gets (1 - falloff^k) pastel mix.",
+                         "default": 0.6,
+                         "min": 0.1,
+                         "max": 1.0,
+                         "step": 0.05
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "key": "bones_only",
+               "inputs": {
+                "required": {
+                 "bone_vis": [
+                  "COMFY_DYNAMICCOMBO_V3",
+                  {
+                   "tooltip": "Bone vis shape, rigidly skinned to each joint. 'octahedrons' = Blender-style directional bones (joint → primary child).",
+                   "options": [
+                    {
+                     "key": "octahedrons",
+                     "inputs": {
+                      "required": {
+                       "bone_vis_radius_m": [
+                        "FLOAT",
+                        {
+                         "tooltip": "Radius in m (sphere radius / octahedron half-width).",
+                         "advanced": true,
+                         "default": 0.02,
+                         "min": 0.005,
+                         "max": 0.5,
+                         "step": 0.005
+                        }
+                       ],
+                       "bone_vis_color": [
+                        "COMBO",
+                        {
+                         "tooltip": "Per-bone vertex colors (unlit material). 'white' = none, 'rainbow_y' = head→toe jet.",
+                         "default": "rainbow_y",
+                         "multiselect": false,
+                         "options": [
+                          "white",
+                          "rainbow_y"
+                         ]
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "key": "openpose",
+               "inputs": {
+                "required": {
+                 "marker_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Sphere radius in m.",
+                   "advanced": true,
+                   "default": 0.01,
+                   "min": 0.005,
+                   "max": 0.1,
+                   "step": 0.001
+                  }
+                 ],
+                 "stick_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Limb half-width in m. Auto-clamped to bone_length x 0.1.",
+                   "advanced": true,
+                   "default": 0.008,
+                   "min": 0.002,
+                   "max": 0.05,
+                   "step": 0.001
+                  }
+                 ],
+                 "include_hands": [
+                  "BOOLEAN",
+                  {
+                   "tooltip": "Append 21+21 OpenPose hands (wrist + 5 fingers x 4 joints, base→tip) sourced from pred_keypoints_3d.",
+                   "default": false
+                  }
+                 ],
+                 "hand_marker_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Hand sphere radius in m.",
+                   "advanced": true,
+                   "default": 0.005,
+                   "min": 0.001,
+                   "max": 0.1,
+                   "step": 0.001
+                  }
+                 ],
+                 "hand_stick_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Hand limb half-width in m.",
+                   "advanced": true,
+                   "default": 0.003,
+                   "min": 0.001,
+                   "max": 0.05,
+                   "step": 0.001
+                  }
+                 ],
+                 "face_style": [
+                  "COMBO",
+                  {
+                   "tooltip": "Face-contour landmarks sampled from pred_vertices at fixed head-mesh vertex IDs (needs canonical_colors on pose_data). 'full' = all ~30 points; 'eyes_mouth' = eyes + outer lips only.",
+                   "default": "disabled",
+                   "multiselect": false,
+                   "options": [
+                    "disabled",
+                    "full",
+                    "eyes_mouth"
+                   ]
+                  }
+                 ],
+                 "face_marker_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Face dot radius. 0 = auto = 0.3 x marker_radius_m.",
+                   "advanced": true,
+                   "default": 0.0,
+                   "min": 0.0,
+                   "max": 0.05,
+                   "step": 0.0005
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "key": "scail",
+               "inputs": {
+                "required": {
+                 "stick_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Cylinder radius in m. Bones are open cylinders at constant radius; joint spheres (auto-sized to match) cap the open ends. SCAIL reference = 0.0215 m.",
+                   "advanced": true,
+                   "default": 0.022,
+                   "min": 0.002,
+                   "max": 0.1,
+                   "step": 0.001
+                  }
+                 ],
+                 "marker_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Joint sphere radius. 0 = auto = stick_radius_m (flush cap).",
+                   "advanced": true,
+                   "default": 0.0,
+                   "min": 0.0,
+                   "max": 0.1,
+                   "step": 0.001
+                  }
+                 ],
+                 "material_roughness": [
+                  "FLOAT",
+                  {
+                   "tooltip": "PBR roughness. SCAIL ref = 0.3. 1 = matte; 0 = chrome.",
+                   "advanced": true,
+                   "default": 0.3,
+                   "min": 0.0,
+                   "max": 1.0,
+                   "step": 0.05
+                  }
+                 ],
+                 "include_hands": [
+                  "BOOLEAN",
+                  {
+                   "tooltip": "Append 21+21 hand keypoints + capsule sticks per track.",
+                   "default": false
+                  }
+                 ],
+                 "hand_marker_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Hand sphere radius in m.",
+                   "advanced": true,
+                   "default": 0.005,
+                   "min": 0.001,
+                   "max": 0.05,
+                   "step": 0.001
+                  }
+                 ],
+                 "hand_stick_radius_m": [
+                  "FLOAT",
+                  {
+                   "tooltip": "Hand cylinder radius in m.",
+                   "advanced": true,
+                   "default": 0.003,
+                   "min": 0.001,
+                   "max": 0.05,
+                   "step": 0.001
+                  }
+                 ],
+                 "face_style": [
+                  "COMBO",
+                  {
+                   "tooltip": "Face-contour landmarks sampled from pred_vertices (needs canonical_colors on pose_data). 'full' = all ~30 points; 'eyes_mouth' = eyes + outer lips only.",
+                   "default": "disabled",
+                   "multiselect": false,
+                   "options": [
+                    "disabled",
+                    "full",
+                    "eyes_mouth"
+                   ]
+                  }
+                 ]
+                }
+               }
+              }
+             ]
+            }
+           ],
+           "bone_smooth_window": [
+            "INT",
+            {
+             "tooltip": "Gaussian smoothing window on per-bone rotation keyframes / keypoint tracks. 0 = off. 7-15 calms spins/jitter where upstream Smooth misses spikes.",
+             "default": 0,
+             "min": 0,
+             "max": 51,
+             "step": 2
+            }
+           ]
+          }
+         }
+        },
+        {
+         "key": "bvh",
+         "inputs": {
+          "required": {
+           "units": [
+            "COMBO",
+            {
+             "tooltip": "BVH OFFSET/position units. 'cm' is the mocap standard.",
+             "default": "cm",
+             "multiselect": false,
+             "options": [
+              "cm",
+              "m"
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "fps": [
+      "FLOAT",
+      {
+       "tooltip": "Animation frame rate.",
+       "default": 24.0,
+       "min": 1.0,
+       "max": 240.0,
+       "step": 1.0
+      }
+     ],
+     "camera_translation": [
+      "COMBO",
+      {
+       "tooltip": "Bake pred_cam_t into the root's translation 'off' = bind position 'centered' = delta from frame 0 'absolute' = raw (Z is camera depth — usually meters away).",
+       "default": "off",
+       "multiselect": false,
+       "options": [
+        "off",
+        "centered",
+        "absolute"
+       ]
+      }
+     ],
+     "track_index": [
+      "INT",
+      {
+       "tooltip": "-1 = all tracks; ≥0 = single track.",
+       "default": -1,
+       "min": -1,
+       "max": 15
+      }
+     ]
+    },
+    "optional": {
+     "sam3d_body_model": [
+      "SAM3D_BODY_MODEL",
+      {}
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "pose_data",
+     "format",
+     "fps",
+     "camera_translation",
+     "track_index"
+    ],
+    "optional": [
+     "sam3d_body_model"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "FILE_3D"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "model_3d"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "BuildPoseFile",
+   "display_name": "Create 3D Animation File",
+   "description": "Build an animated GLB from pose data, or save a BVH mocap file.",
+   "python_module": "comfy_extras.nodes_sam3d_body",
+   "category": "3d",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": [
+    "pose animation",
+    "mocap",
+    "glb",
+    "bvh",
+    "build pose file",
+    "save pose file"
+   ],
    "essentials_category": null,
    "has_intermediate_output": false
   }

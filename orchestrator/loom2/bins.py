@@ -535,7 +535,10 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
             out.append({"kind": "shot", "id": f.shot_id, "version": f.shot_version, "role": "final",
                         "name": f"{s.name if s else f.shot_id}{f' · {earlier_version(f.shot_version)}' if old else ''}"})
     from .storyboard import BoardStore                                        # proto05: a keyframe shows it, or has it among its sketches
+    clay: dict[str, tuple[str, int]] = {}                                     # D300: a keyframe's own clay is named by its keyframe
     for i, k in enumerate(BoardStore(ws).keyframes()):
+        if k.arrangement:
+            clay[k.arrangement] = (k.id, i + 1)
         if aid == k.picture or aid in k.sketches:
             out.append({"kind": "keyframe", "id": k.id, "version": None, "name": f"keyframe {i + 1}", "role": "picture" if aid == k.picture else "sketch"})
     from .stages import StageStore
@@ -550,7 +553,9 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                 role = "surface"
             elif aid in pictures_of(o):                                        # PW4: a sky, a ground's heights or path, a scattered thing
                 role = "sky" if o.sky is not None else "ground" if o.ground is not None else "piece" if o.scatter is None else "scatter"
-        if role:
+        if role and stg.id in clay:
+            out.append({"kind": "keyframe", "id": clay[stg.id][0], "version": None, "name": f"keyframe {clay[stg.id][1]}", "role": "clay"})
+        elif role:
             out.append({"kind": "stage", "id": stg.id, "version": None, "name": stg.name, "role": role})
     return out
 

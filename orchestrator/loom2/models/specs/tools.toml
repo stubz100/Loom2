@@ -56,6 +56,31 @@ graph = "sam"
 recipes = { default_for = ["count_people"], segment = ["text", "points", "box"] }
 estimates = { vram_gb = 5.0, doc_seconds = 3.5 }
 
+# T1 → D300 (2026-12-30): the people of a picture as bodies. SAM 3 boxes them, SAM 3D Body reads each; both sizes passed alike (9 pictures of 12).
+[[model]]
+id = "sam3d-body-int8"
+family = "tools"
+label = "SAM 3D Body · small"
+short = "small"
+hint = "8 bit, 2.0 GB: as good as the large one, and it loads faster"
+order = 92
+graph = "body"
+roles.extra = { finder = "sam3" }
+recipes = { default_for = ["read_people"], people = true }
+estimates = { vram_gb = 6.0, doc_seconds = 2.0, cold_seconds = 12.0 }
+
+[[model]]
+id = "sam3d-body-bf16"
+family = "tools"
+label = "SAM 3D Body · large"
+short = "large"
+hint = "16 bit, 2.8 GB"
+order = 93
+graph = "body"
+roles.extra = { finder = "sam3" }
+recipes = { people = true }
+estimates = { vram_gb = 7.0, doc_seconds = 2.0, cold_seconds = 13.0 }
+
 # SC3 (D120, E30 2026-10-22): a set from an image — MoGe-2's metric point map of a picture of a place, triangulated by the engine into a
 # textured relief (MoGePointMapToMesh); the camera that took the picture at the origin. Under a second an image once loaded, 1.4 GB.
 [[model]]

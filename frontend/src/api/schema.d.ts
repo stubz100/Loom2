@@ -483,6 +483,26 @@ export interface paths {
         patch: operations["keyframe_patch_board_keyframes__kid__patch"];
         trace?: never;
     };
+    "/board/keyframes/{kid}/clay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keyframe Clay
+         * @description D300: the keyframe's first arrangement, made in the way asked for; one it had stays in the project (an Undo gives it back).
+         */
+        post: operations["keyframe_clay_board_keyframes__kid__clay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/board/keyframes/{kid}/put-back": {
         parameters: {
             query?: never;
@@ -7713,6 +7733,41 @@ export interface components {
             } | null;
         };
         /**
+         * AsRead
+         * @description One person of the picture, read as a body and turned into loom2's own pose by the client (`studio/reading.ts`).
+         */
+        AsRead: {
+            /** Extra */
+            extra?: {
+                [key: string]: number[];
+            };
+            /**
+             * Ground
+             * @default 0
+             */
+            ground?: number;
+            /** Joints */
+            joints: {
+                [key: string]: number[];
+            };
+            /** Member */
+            member?: string | null;
+            /** Pos */
+            pos: number[];
+            /**
+             * Size
+             * @default 1
+             */
+            size?: number;
+            /** Version */
+            version?: string | null;
+            /**
+             * Yaw
+             * @default 0
+             */
+            yaw?: number;
+        };
+        /**
          * AssembleReport
          * @description U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by
          *     Assemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left
@@ -8047,6 +8102,21 @@ export interface components {
              * @default 1
              */
             strength?: number;
+        };
+        /** BeginClayBody */
+        BeginClayBody: {
+            /** Start */
+            start: components["schemas"]["Empty"] | components["schemas"]["Like"] | components["schemas"]["InPlace"] | components["schemas"]["FromScene"] | components["schemas"]["WhereTheyStand"] | components["schemas"]["FromPicture"];
+        };
+        /**
+         * Begun
+         * @description What was made, and what the author should look at in it.
+         */
+        Begun: {
+            /** Guessed */
+            guessed: string[];
+            /** Left Out */
+            left_out: components["schemas"]["LeftOut"][];
         };
         /** BenchOpen */
         BenchOpen: {
@@ -9117,6 +9187,13 @@ export interface components {
             way?: "guide" | "over";
             /** Who */
             who?: components["schemas"]["ClayWho"][];
+        };
+        /** ClayBegun */
+        ClayBegun: {
+            /** Arrangement */
+            arrangement: string;
+            begun: components["schemas"]["Begun"];
+            view: components["schemas"]["BoardView"];
         };
         /** ClayBody */
         ClayBody: {
@@ -10843,6 +10920,17 @@ export interface components {
              * @default 120
              */
             timeout_s: number;
+        };
+        /**
+         * Empty
+         * @description A floor and a camera.
+         */
+        Empty: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "empty";
         };
         /** EnginePin */
         EnginePin: {
@@ -13005,6 +13093,48 @@ export interface components {
         Freed: {
             /** Freed */
             freed: boolean;
+        };
+        /**
+         * FromPicture
+         * @description The people of the picture in the poses that were read from it, and the camera it looks taken with. Things of the cast stand by their outline.
+         */
+        FromPicture: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "read";
+            /** Lens Mm */
+            lens_mm: number;
+            /** People */
+            people: components["schemas"]["AsRead"][];
+            /** Pos */
+            pos: number[];
+            /** Target */
+            target: number[];
+        };
+        /**
+         * FromScene
+         * @description A scene of today's Clay at one moment: its things and cameras as they stand there (sampled by the client, which plays the scene).
+         */
+        FromScene: {
+            /** Active Camera */
+            active_camera?: string | null;
+            /** Ambient */
+            ambient?: number | null;
+            /** Cameras */
+            cameras: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scene";
+            /** Objects */
+            objects?: {
+                [key: string]: unknown;
+            }[];
         };
         /**
          * FromTake
@@ -15321,6 +15451,21 @@ export interface components {
             /** To */
             to?: string | null;
         };
+        /**
+         * InPlace
+         * @description A place's set, seen by its own camera.
+         */
+        InPlace: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "place";
+            /** Member */
+            member: string;
+            /** Version */
+            version?: string | null;
+        };
         /** Inner */
         Inner: {
             /** Asset Id */
@@ -15855,6 +16000,8 @@ export interface components {
         };
         /** Keyframe */
         Keyframe: {
+            /** Arrangement */
+            arrangement: string | null;
             /** Cast */
             cast: {
                 [key: string]: string;
@@ -16045,6 +16192,19 @@ export interface components {
         LayoutReply: {
             /** Revision */
             revision: number;
+        };
+        /**
+         * LeftOut
+         * @description In the picture, but nothing of them can stand there yet: no outline, no 3D model, no height.
+         */
+        LeftOut: {
+            /** Name */
+            name: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "outline" | "model" | "height";
         };
         /** LevelEdge */
         LevelEdge: {
@@ -16306,6 +16466,19 @@ export interface components {
             softness: number;
             /** Target */
             target: number[];
+        };
+        /**
+         * Like
+         * @description A copy of another keyframe's.
+         */
+        Like: {
+            /** Keyframe */
+            keyframe: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "keyframe";
         };
         /**
          * Line
@@ -17610,7 +17783,7 @@ export interface components {
              * Folder
              * @enum {string}
              */
-            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation" | "latent_upscale_models";
+            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation" | "latent_upscale_models" | "detection";
             /**
              * Health
              * @enum {string}
@@ -18932,6 +19105,24 @@ export interface components {
             name: string;
         };
         /**
+         * PeopleRead
+         * @description D300 (3b): the people of a picture read as bodies (people.py): metres, x to the right, y up, z towards the camera, which stands at 0.
+         */
+        PeopleRead: {
+            /** At */
+            at: string;
+            /** Lens Mm */
+            lens_mm: number;
+            /** Model Id */
+            model_id: string;
+            /** People */
+            people: components["schemas"]["PersonRead"][];
+            /** Rest */
+            rest: {
+                [key: string]: number[];
+            };
+        };
+        /**
          * PerformSettings
          * @description RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the
          *     guide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they
@@ -19047,11 +19238,24 @@ export interface components {
              */
             window_top: number;
         };
+        /**
+         * PersonRead
+         * @description One person of a picture as a body: where each bone is and how it is turned (x, y, z and a quaternion x, y, z, w), before the camera.
+         */
+        PersonRead: {
+            /** Box */
+            box: number[] | null;
+            /** Now */
+            now: {
+                [key: string]: number[];
+            };
+        };
         /** PictureCastView */
         PictureCastView: {
             counted: components["schemas"]["CountView"] | null;
             /** Picture */
             picture: string;
+            read: components["schemas"]["PeopleRead"] | null;
             /** Revision */
             revision: number;
             /** Who */
@@ -20827,6 +21031,11 @@ export interface components {
             panorama_lora?: string | null;
             /** Panorama Seconds */
             panorama_seconds?: number | null;
+            /**
+             * People
+             * @default false
+             */
+            people?: boolean;
             /** Reangle */
             reangle?: string | null;
             /**
@@ -24035,7 +24244,7 @@ export interface components {
              * @default stage
              * @enum {string}
              */
-            purpose: "stage" | "bench" | "lineup" | "animation";
+            purpose: "stage" | "bench" | "lineup" | "animation" | "keyframe";
             range: components["schemas"]["StageRange"];
             /**
              * Revision
@@ -26552,6 +26761,7 @@ export interface components {
             appearance: string;
             /** Basis */
             basis: components["schemas"]["BasisView"][];
+            body: components["schemas"]["Body-Output"] | null;
             /** Chosen */
             chosen: boolean;
             /** Clay */
@@ -26927,6 +27137,26 @@ export interface components {
             next_cursor: string | null;
             /** Total */
             total: number | null;
+        };
+        /**
+         * WhereTheyStand
+         * @description Everybody of the cast with an outline in the picture, where the outline is. Whatever is None is read from the picture.
+         */
+        WhereTheyStand: {
+            /** Height M */
+            height_m?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "people";
+            /**
+             * Lens Mm
+             * @default 35
+             */
+            lens_mm?: number;
+            /** Tilt Deg */
+            tilt_deg?: number | null;
         };
         /** WhoPatch */
         WhoPatch: {
@@ -28160,6 +28390,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keyframe_clay_board_keyframes__kid__clay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginClayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClayBegun"];
                 };
             };
             /** @description Validation Error */
@@ -34635,7 +34900,7 @@ export interface operations {
     stages_list_stages_get: {
         parameters: {
             query?: {
-                purpose?: "stage" | "bench" | "lineup" | "animation" | "all";
+                purpose?: "stage" | "bench" | "lineup" | "animation" | "keyframe" | "all";
             };
             header?: never;
             path?: never;

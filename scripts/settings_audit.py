@@ -53,6 +53,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "panorama": ["recipe:Panorama.model_id"],              # D279: a place all round — its models, each step's default and settings
     "mesh": ["recipe:ImageToMesh.model_id", "recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces"],   # P18 (D84): image → mesh props
     "keypoints": ["recipe:Keypoints.model_id"],          # D232: the body fit's model tiles
+    "read_people": ["recipe:ReadPeople.model_id"],       # D300 (3b): the sizes in Read from the picture
     "story": None,                                     # 17 (D85): the Expand route's model, presets and vocabulary (plan_expand builds T2I recipes from them)
     "tiers": ["recipe:T2I.tier"],
     "tools": ["recipe:Upscale.model_id", "recipe:Segment.model_id"],          # D65: the Edit tools from the registry

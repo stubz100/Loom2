@@ -12,7 +12,7 @@ type S = components['schemas']
 export type Keyframe = S['Keyframe']
 export type BoardView = S['BoardView']
 export type Chapter = BoardView['board']['chapters'][number]
-export type Changes = Partial<Pick<Keyframe, 'happens' | 'lines' | 'seconds' | 'notes' | 'picture' | 'framing' | 'sketches' | 'cast' | 'look' | 'graded' | 'passed'>>
+export type Changes = Partial<Pick<Keyframe, 'happens' | 'lines' | 'seconds' | 'notes' | 'picture' | 'framing' | 'sketches' | 'cast' | 'look' | 'graded' | 'passed' | 'arrangement'>>
 
 interface BoardState {
   view: BoardView | null
@@ -29,6 +29,8 @@ interface BoardState {
   arrange: (p: { order?: string[]; chapters?: Chapter[]; sizes?: Record<string, BoardSize> }) => Promise<void>
   /** Words and times: seen at once, sent after a moment (`now`: at once). */
   change: (id: string, changes: Changes, now?: boolean) => Promise<void>
+  /** D300: the keyframe's own clay made in one of the ways to begin; what is said about it comes back. Not possible: it throws why. */
+  beginClay: (id: string, start: S['BeginClayBody']['start']) => Promise<S['Begun']>
   flush: () => Promise<void>
 }
 
@@ -113,6 +115,12 @@ export const useBoard = create<BoardState>()((set, get) => {
       if (timer) clearTimeout(timer)
       if (now) { await get().flush(); return }
       timer = setTimeout(() => void get().flush(), 600)
+    },
+    beginClay: async (id, start) => {
+      await get().flush()
+      const r = await inLine(() => unwrap(http.POST('/board/keyframes/{kid}/clay', { params: { path: { kid: id } }, body: { start } })))
+      take(r.view)
+      return r.begun
     },
     flush: async () => {
       if (timer) { clearTimeout(timer); timer = null }

@@ -54,7 +54,10 @@ def _dynamic_sub_spec(req: dict, opt: dict, inputs: dict, key: str) -> Any:
     for o in pspec[1].get("options", []) or []:
         if isinstance(o, dict) and o.get("key") == chosen:
             ins = o.get("inputs", {}) or {}
-            return (ins.get("required", {}) or {}).get(sub) or (ins.get("optional", {}) or {}).get(sub)
+            r, op = ins.get("required", {}) or {}, ins.get("optional", {}) or {}
+            if "." in sub:                                                     # D300: a dynamic combo inside another (`format.mesh_style.bone_vis`)
+                return _dynamic_sub_spec(r, op, {k.split(".", 1)[1]: v for k, v in inputs.items() if k.startswith(prefix + ".")}, sub)
+            return r.get(sub) or op.get(sub)
     return None
 
 

@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Folder = Literal["diffusion_models", "text_encoders", "vae", "loras", "clip_vision", "upscale_models", "audio_encoders",
-                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation", "latent_upscale_models"]   # D206: LTX-2.5's latent ×2
+                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation", "latent_upscale_models", "detection"]   # D206: LTX-2.5's latent ×2
 Health = Literal["present", "verified", "missing", "retired"]
 
 
@@ -65,6 +65,14 @@ ROSTER: list[RosterEntry] = [
     RosterEntry(id="sam3", name="sam3.pt", folder="sam3", family="tools", role="tool",
                 repo="facebook/sam3", file="sam3.pt", license="sam-license (gated)", variants=["full"], approx_gb=3.45,
                 note="SAM 3 detector + its text encoder in one checkpoint; loads through CheckpointLoaderSimple (the sam3 folder is mounted as a checkpoints path)"),
+    # T1 → D300 (2026-12-30): SAM 3D Body, a body from one picture (core nodes); both sizes read alike (9 of 12). SAM License of 2025-11-19, read that day: worldwide,
+    #      free of charge, no earnings limit, the EEA contracts with Meta Ireland, no military use; its body model MHR is Apache 2.0.
+    RosterEntry(id="sam3d-body-int8", name="sam_3d_body_dinov3_int8_convrot.safetensors", folder="detection", family="tools", role="tool",
+                repo="Comfy-Org/sam-3d-body", file="detection/sam_3d_body_dinov3_int8_convrot.safetensors", license="sam-license (Meta)", variants=["full"], approx_gb=1.99,
+                note="SAM 3D Body, 8 bit (core SAM3DBody_Loader): everybody in a picture as a whole skeleton; T1: about 1 s a picture, 10 s with loading"),
+    RosterEntry(id="sam3d-body-bf16", name="sam_3d_body_dinov3_bf16.safetensors", folder="detection", family="tools", role="tool",
+                repo="Comfy-Org/sam-3d-body", file="detection/sam_3d_body_dinov3_bf16.safetensors", license="sam-license (Meta)", variants=["full"], approx_gb=2.83,
+                note="SAM 3D Body, 16 bit: as the 8-bit one in T1, larger and slower to load"),
     # E40 → D153 (2026-10-28): SeedVR2 3B, the "add real detail" upscaler (04 §4) on ComfyUI's core nodes; Comfy-Org's repack of ByteDance-Seed's, Apache-2.0.
     #      int8 convrot (the template's) kept over fp8 e4m3fn (equal on the sheet and the numbers; deleted, D30). The VAE is shared by every SeedVR2 size.
     RosterEntry(id="seedvr2-3b", name="seedvr2_3b_int8_convrot.safetensors", folder="diffusion_models", family="tools", role="upscaler",

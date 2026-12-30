@@ -14,6 +14,8 @@ import { CameraSection, LookSection, ModelSection, PreviewSection, PromptSection
 import { DEFAULT_PANEL, panelModelOf, submitBlock, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { secs as said } from '../suites/story/runStale'
 import { addBasis, ownPanel } from './actions'
+import { ClayTile } from './ClayForm'
+import { CountSection } from './CountForm'
 import { AlongRow, Words } from './WordsBar'
 import { useStudio } from './studioStore'
 
@@ -29,6 +31,7 @@ function Basis() {
   const { ref, over } = useDropTarget(onlyAssets, (p) => { addBasis(assetIds(p)) }, () => ({ ok: true, label: 'Use as a basis' }))
   return (
     <div ref={ref} className={`st-basis${over ? ' over' : ''}`} aria-label="basis pictures">
+      <ClayTile />
       {refs.map((r, i) => <span key={r.asset_id} className="st-ref" title={r.note || `basis picture ${i + 1}`}><img src={api.thumbUrl(r.asset_id, 256)} alt={`basis picture ${i + 1}`} />
         <button aria-label={`remove basis picture ${i + 1}`} title="Remove" onClick={() => g.set({ refs: refs.filter((x) => x.asset_id !== r.asset_id) })}><X size={11} /></button></span>)}
       <span className="st-ref-hint">{refs.length ? '' : 'basis'}</span>
@@ -52,7 +55,7 @@ function New() {
         : <button className="st-tree" onClick={() => set({ settings: true })}>The words are in the settings, field by field.</button>}
       <AlongRow />
       <div className="st-new-row">
-        <CommandButton id="studio.name" />
+        <CommandButton id="studio.name" /><CommandButton id="studio.clay" />
         <select value={mid} onChange={(e) => g.setModel(e.target.value)} aria-label="model" title={models.find((m) => m.id === mid)?.hint ?? undefined}>{models.map((m) => <option key={m.id} value={m.id} disabled={!!m.off}>{m.label.replace(/ · JSON$/, '')}{m.health === 'missing' ? ' (not on this computer)' : ''}</option>)}</select>
         <select value={shape?.[0] ?? ''} aria-label="shape" title={`${p.width} × ${p.height}`} onChange={(e) => { const s = SHAPES.find(([x]) => x === e.target.value); if (s) { const a = p.width * p.height, w = Math.sqrt((a * s[1]) / s[2]); g.set({ width: snap(w), height: snap((w * s[2]) / s[1]), tier: 'custom' }) } }}>
           {!shape && <option value="">{p.width} × {p.height}</option>}{SHAPES.map(([x]) => <option key={x}>{x}</option>)}</select>
@@ -70,8 +73,8 @@ function New() {
 export function Settings() {
   return (
     <div className="st-settings" data-testid="making-settings">
-      {([['Words', PromptSection], ['Basis pictures', RefsSection], ['Look', LookSection], ['Camera', CameraSection], ['Model and sampling', ModelSection], ['Size and how many', SizeSection]] as const).map(([t, S], i) => (
-        <details key={t} open={i >= 4}><summary>{t}</summary><S /></details>))}
+      {([['Words', PromptSection], ['Basis pictures', RefsSection], ['Look', LookSection], ['Camera', CameraSection], ['Model and sampling', ModelSection], ['Size and how many', SizeSection], ['Counting the people', CountSection]] as const).map(([t, S], i) => (
+        <details key={t} open={i === 4 || i === 5}><summary>{t}</summary><S /></details>))}
       <PreviewSection />
       <button className="quiet" onClick={() => { const p = useGenerate.getState().panel; useGenerate.getState().set({ ...structuredClone(DEFAULT_PANEL), prompt_mode: 'text', text: p.text, model_id: p.model_id, refs: p.refs, width: p.width, height: p.height, tier: p.tier, count: p.count }) }}>All as they were at first</button>
     </div>

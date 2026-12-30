@@ -22,7 +22,7 @@ export const shownFingers = (s: HandShape): FingerName[] => FINGERS.filter((f) =
 export const shapeOf = (h: HandShapes, side: 'r' | 'l'): HandShape => (side === 'l' && h.left ? h.left : h.right)
 
 const TAPER = [1, 0.9, 0.8]                                                    // a finger's segments narrow toward the tip
-const PALM_DEPTH = 0.3                                                         // the palm's thickness, in palm lengths (a human's ≈ 3 cm for 10)
+export const PALM_DEPTH = 0.3                                                         // the palm's thickness, in palm lengths (a human's ≈ 3 cm for 10)
 
 /** The palm's frame in the figure's frame: the wrist, the way to the middle knuckle (`ey`), across toward the thumb (`ex`), the normal. */
 export interface PalmFrame { wrist: THREE.Vector3; ex: THREE.Vector3; ey: THREE.Vector3; n: THREE.Vector3; L: number }

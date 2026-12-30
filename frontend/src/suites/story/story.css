@@ -525,7 +525,7 @@
 .skel-loupe svg { position: static; display: block; }
 .skel-loupe .cross { stroke: #fff; stroke-width: 1px; opacity: 0.7; vector-effect: non-scaling-stroke; }
 .skel-loupe .ring { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.skel-ref image.fold { pointer-events: none; image-rendering: pixelated; }   /* FD3 (D228): the shell's hands folded into the wrists */
+.skel-ref image.fold { pointer-events: none; image-rendering: pixelated; }   /* FD3 (D228): where the shell's own hands come off */
 /* D231: the Shell bench */
 .skel-panes[data-part="shell"] { grid-template-columns: 1fr; }
 .shell-bench .shell-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 26px 8px 4px; font-size: 11px; }

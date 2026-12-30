@@ -314,6 +314,11 @@ class FakeComfy:
             people = getattr(self, "people", None) or [fake_person()]                       # CA1b: the keypoints graph answers with text only
             outputs = {preview: {"text": [json.dumps([{"people": people, "canvas_width": 832, "canvas_height": 480}])]},
                        **({"99": {"images": images}} if any(n.get("class_type") == "RemoveBackground" for n in graph.values()) else {})}   # RG1: the matte beside
+        elif preview and any(n.get("class_type") == "SAM3_Detect" for n in graph.values()):      # D295 (2f): the people counted — `figures` whole ones in each picture
+            found = getattr(self, "figures", None) or [2]
+            asked = sorted((k for k, n in graph.items() if n.get("class_type") == "PreviewAny"), key=lambda k: int(k[1:]))
+            whole = lambda n: [{"x": 10 + 40 * j, "y": 20, "width": 30, "height": 100} for j in range(n)]
+            outputs = {k: {"text": [json.dumps([[*whole(found[i % len(found)]), {"x": 0, "y": 0, "width": 4, "height": 9}]])]} for i, k in enumerate(asked)}   # and a tiny one far away
         self.histories[pid] = {"outputs": outputs, "status": {"completed": True, "status_str": "success"}}
         await self._send({"type": "executing", "data": {"prompt_id": pid, "node": None}})
         await self._send({"type": "execution_success", "data": {"prompt_id": pid}})

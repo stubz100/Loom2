@@ -8,7 +8,7 @@ import { GROUND_START, onGround, SKY_START, type GroundPath, type GroundSpec } f
 import { settledPaints } from './paint'
 import { create } from 'zustand'
 import { api, ApiError, http, sha256Hex, unwrap } from '../../api/client'
-import { isDocumentPreview, type Asset, type DocumentPreview, type Job, type StageCamera, type StageDoc, type StageObject, type StageTemplate } from '../../api/types'
+import { isDocumentPreview, type Asset, type DocumentPreview, type Job, type Profile, type StageCamera, type StageDoc, type StageObject, type StageTemplate } from '../../api/types'
 import { useSetImage } from './SetImageSheet'
 import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
@@ -673,8 +673,19 @@ export function takeRendered(next: StageDoc, rendered: StageDoc, get: () => Stag
 
 /** CA0 / D110 / CW6: a bound thing as Cast has it now — a figure's body and shell, a mesh's model and height, a set's built set (V86: never
  *  an undo step). */
-function synced(o: StageObject): StageObject {
+export function synced(o: StageObject): StageObject {
   return o.kind === 'mannequin' && o.profile_id ? withBody(o, castBody(o.profile_id, o.version)) : o.kind === 'set' ? withPlaceSet(o) : withModel(o)
+}
+/** 2f (D295): somebody or something of the cast alone, in a scene that is never saved — the figure standing, the prop's model, the place's set.
+ *  Null: no clay of them yet. */
+export function alone(p: Profile, version: string | null): StageDoc | null {
+  const v = p.versions.find((x) => x.id === (version ?? p.current))
+  if (!v) return null
+  const doc = { schema_version: 1, id: 'alone', name: p.name, size: { w: 1024, h: 1024, fps: 24 }, objects: [], cameras: [], active_camera: null, keyframes: { camera: {}, objects: {} }, range: { start: 0, end: 0 }, passes: [], group_id: null, revision: 0, created_at: '', updated_at: '' } as unknown as StageDoc
+  const cls = p.cls ?? 'character', there = cls === 'character' ? !!v.body || !!castShell(p.id, v.id) : cls === 'prop' ? !!v.model_asset_id : !!v.place_set
+  if (!there) return null
+  const o = cls === 'character' ? newObject(doc, 'mannequin') : cls === 'prop' ? newObject(doc, 'mesh', null, undefined, v.model_asset_id) : newObject(doc, 'set', 'built')
+  return { ...doc, objects: [synced({ ...o, id: 'alone', name: p.name, profile_id: p.id, version: v.id })] }
 }
 /** K5b: the scene's sketch layers (none before K5). */
 export const sketchOf = (d: StageDoc): SketchLayer[] => ((d as { sketch?: SketchLayer[] }).sketch ?? [])

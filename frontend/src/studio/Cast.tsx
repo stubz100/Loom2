@@ -21,6 +21,7 @@ import { basisMenu, castTileMenu, memberMenu } from './menus'
 import { useSession } from '../store/session'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
+import { MemberClay } from './ClayForm'
 
 const how = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => (e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one') as 'toggle' | 'range' | 'one'
 const KIND: Record<Member['cls'], string> = { character: 'character', prop: 'prop', place: 'place' }
@@ -174,14 +175,14 @@ export function CastHead() {
 }
 
 export function Cast() {
-  const { view, error, member, version } = useCast()
+  const { view, error, member, version } = useCast(), cell = useStudio((s) => s.cell)
   if (!view) return <div className="st-cast"><div className="st-empty">{error ?? ''}</div></div>
   const ms = inOrder(view.members), m = view.members.find((x) => x.id === member), v = versionOf(m, version)
   return (
     <div className="st-cast">
       <List ms={ms} member={member} />
       <div className="st-cast-one">
-        {m && v ? <><SideBySide m={m} v={v} /><BasisRow key={`${m.id}/${v.id}`} m={m} v={v} /></>
+        {m && v ? <><SideBySide m={m} v={v} /><BasisRow key={`${m.id}/${v.id}`} m={m} v={v} /><MemberClay m={m} v={v} cell={cell} /></>
           : <div className="st-empty">Nobody is in the cast yet. Start with a <button className="quiet" onClick={() => runCommand('studio.cast.new.character')}>new character</button>, or right-click a picture in the <button className="quiet" onClick={() => runCommand('studio.sketches')}>Sketches</button> and add it to the cast.</div>}
       </div>
     </div>

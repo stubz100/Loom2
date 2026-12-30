@@ -53,7 +53,7 @@ id = "sam3"
 family = "tools"
 label = "SAM 3"
 graph = "sam"
-recipes = { segment = ["text", "points", "box"] }
+recipes = { default_for = ["count_people"], segment = ["text", "points", "box"] }
 estimates = { vram_gb = 5.0, doc_seconds = 3.5 }
 
 # SC3 (D120, E30 2026-10-22): a set from an image — MoGe-2's metric point map of a picture of a place, triangulated by the engine into a

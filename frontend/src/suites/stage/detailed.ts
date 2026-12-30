@@ -8,7 +8,8 @@
 // hand and foot points it carries start at the figure's wrist and ankle points; (S2) its fingers rest as the character's hands do.
 import * as THREE from 'three'
 import type { Joint, Limbs } from './builders'
-import { buildClayHand, fingerPoints, shapeOf, shownFingers, type HandShapes, type PalmFrame } from './clayHand'
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
+import { buildClayHand, fingerPoints, PALM_DEPTH, shapeOf, shownFingers, type HandShapes, type PalmFrame } from './clayHand'
 import { LINKS, RIGS, norm, type Part, type RigName } from './motion/retarget'
 
 export interface Detailed {
@@ -35,8 +36,10 @@ export interface Detailed {
   /** CS3 (proto01_UIcast 06 §2.5): drawn as its hands only — the character's shell is its body, and Pixal3D's hands are mittens, so the
    *  hand rig keeps its fingers. Each skinned mesh keeps the triangles whose three corners are weighted mostly (≥ 0.5) to a hand's bones;
    *  false gives the whole mannequin back. A cut of the geometry, so every pass (an override material) draws the hands alone too. RG2
-   *  (D187 R3): a character with its own hands (`handShape`) is drawn with its clay hands instead — the mannequin then shows nothing. */
-  handsOnly: (on: boolean) => void
+   *  (D187 R3): a character with its own hands (`handShape`) is drawn with its clay hands instead — the mannequin then shows nothing. `up`:
+   *  so many metres of the forearm stay with the hand, to go up into the shell's sleeve (D295 2f: the hand began in a jagged edge below it). `none`:
+   *  no hands either, the shell keeps its own. */
+  handsOnly: (on: boolean, up?: number, none?: boolean) => void
   /** D230: the mannequin's skinned meshes and, for any of its bones, the figure's joint whose segment carries it — its nearest ancestor among
    *  the mapped parts: the pelvis the root, the spine chain (and the clavicles) the spine, the hands the forearms', the feet the shins'
    *  (as the shell's segments are). For the weights a shell borrows from it (shellWeights.transferWeights). */
@@ -424,7 +427,27 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
   for (const h of [part('r_hand'), part('l_hand')]) h.traverse((b) => { handBones.add(b) })
   const whole = new Map<THREE.BufferGeometry, THREE.BufferAttribute | null>()
   const owned = new WeakSet<THREE.Mesh>()
-  const handsOnly = (on: boolean) => {
+  const stubs: THREE.Mesh[] = []                                             // the clay hands' own piece of forearm, made for the length asked
+  const clayStubs = (up: number) => {
+    for (const m of stubs.splice(0)) { m.removeFromParent(); m.geometry.dispose() }
+    for (const side of ['r', 'l'] as const) {
+      const pf = shaped[side]?.pf, lower = part(side === 'r' ? 'r_lower' : 'l_lower')
+      if (!(up > 0) || !size.handShape || !pf) continue
+      const shape = shapeOf(size.handShape, side), back = inFig(lower).sub(pf.wrist).normalize().multiplyScalar(up / figScale), pts: THREE.Vector3[] = []
+      for (const a of [1, -1]) for (const b of [1, -1]) { const p = pf.wrist.clone().addScaledVector(pf.ex, a * 0.4 * shape.palm_width * pf.L).addScaledVector(pf.n, (b * PALM_DEPTH * pf.L) / 2); pts.push(toLocal(lower, p), toLocal(lower, p.clone().add(back))) }
+      const m = new THREE.Mesh(new ConvexGeometry(pts), clayHands[0]?.material ?? clayMat); m.userData.clayHand = true; m.castShadow = true; m.receiveShadow = true
+      lower.add(m); stubs.push(m)
+    }
+  }
+  /** How far up the forearm a point of the mannequin's mesh is, in metres (its bind pose, at the figure's length): none on the hand's side. */
+  const upArm = (m: THREE.SkinnedMesh, side: 'r' | 'l') => {
+    const at = (p: Part) => { const k = m.skeleton.bones.indexOf(part(p) as THREE.Bone); return k < 0 ? null : new THREE.Vector3().setFromMatrixPosition(m.skeleton.boneInverses[k].clone().invert()) }
+    const w = at(side === 'r' ? 'r_hand' : 'l_hand'), e = at(side === 'r' ? 'r_lower' : 'l_lower')
+    if (!w || !e) return null
+    const d = e.clone().sub(w), L = d.length(), real = part(side === 'r' ? 'r_lower' : 'l_lower').getWorldPosition(new THREE.Vector3()).distanceTo(part(side === 'r' ? 'r_hand' : 'l_hand').getWorldPosition(new THREE.Vector3())), v = new THREE.Vector3()
+    return (i: number) => (v.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.bindMatrix).sub(w).dot(d) / (L * L)) * real
+  }
+  const handsOnly = (on: boolean, up = 0, none = false) => {
     object.traverse((o) => {
       const m = o as THREE.SkinnedMesh
       if (!m.isSkinnedMesh) return
@@ -439,17 +462,25 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       if (!whole.has(g)) whole.set(g, g.index)
       const full = whole.get(g) ?? null
       if (!on) { g.setIndex(full); return }
-      if (clayHands.length) { g.setIndex([]); return }                     // RG2: its own clay hands stand in for the mannequin's
+      if (none || clayHands.length) { g.setIndex([]); return }                     // RG2: its own clay hands stand in for the mannequin's
       const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = g.attributes.position.count
       const hand = m.skeleton.bones.map((b) => handBones.has(b))
       const weight = new Float32Array(n)
       for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) if (hand[si.getComponent(v, k)]) weight[v] += sw.getComponent(v, k)
+      for (const side of ['r', 'l'] as const) {                              // … and so much of the forearm, for the sleeve
+        const arm = up > 0 ? upArm(m, side) : null, below = new Set<THREE.Object3D>()
+        if (!arm) continue
+        part(side === 'r' ? 'r_lower' : 'l_lower').traverse((b) => { below.add(b) })
+        const mine = m.skeleton.bones.map((b) => below.has(b))
+        for (let v = 0; v < n; v++) { let w = 0; for (let k = 0; k < 4; k++) if (mine[si.getComponent(v, k)]) w += sw.getComponent(v, k); if (w >= 0.5 && arm(v) <= up) weight[v] = 1 }
+      }
       const tri = full ? Array.from(full.array as ArrayLike<number>) : Array.from({ length: n }, (_, i) => i)
       const kept: number[] = []
       for (let t = 0; t + 2 < tri.length; t += 3) if (weight[tri[t]] >= 0.5 && weight[tri[t + 1]] >= 0.5 && weight[tri[t + 2]] >= 0.5) kept.push(tri[t], tri[t + 1], tri[t + 2])
       g.setIndex(kept)
     })
-    for (const m of clayHands) m.visible = on
+    for (const m of clayHands) m.visible = on && !none
+    if (clayHands.length) clayStubs(on && !none ? up : 0)
   }
   follow(J)
   const PART_JOINT: Record<Part, Joint> = { hips: 'root', spineBase: 'spine', chest: 'spine', neck: 'neck', head: 'head', r_upper: 'r_shoulder', r_lower: 'r_elbow', r_hand: 'r_elbow',

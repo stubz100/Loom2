@@ -12,7 +12,8 @@ let engine: StageEngine | null = null
 let running = 0
 let idle: ReturnType<typeof setTimeout> | undefined
 
-async function on<T>(render: (e: StageEngine) => Promise<T>): Promise<T> {
+/** A render on the hidden engine, of whatever document it is given. */
+export async function withHidden<T>(render: (e: StageEngine) => Promise<T>): Promise<T> {
   clearTimeout(idle)
   running++
   engine ??= new StageEngine(document.createElement('canvas'), { onPick: () => undefined, onTransformed: () => undefined, onPosed: () => undefined })
@@ -31,11 +32,11 @@ export function ensureHeadless(): boolean {
       const s = useStage.getState()
       if (!s.current) return Promise.reject(new Error('no scene is open'))
       const doc = sampleDoc(s.current, s.frame), frame = s.frame                      // K5d: the sketch at the playhead; V80: the document at it
-      return on((e) => e.renderPasses(cam, w, h, doc, frame))
+      return withHidden((e) => e.renderPasses(cam, w, h, doc, frame))
     },
-    sequenceRenderer: (fr, w, h, kind, restore, progress, depth) => on((e) => e.renderSequence(fr, w, h, kind, restore, progress, depth)),
-    depthRanger: (fr, restore) => on((e) => e.depthRangeOf(fr, restore)),
-    plateProjector: (fr, w, h, plate, proj, aspect, restore, progress, coverage) => on((e) => e.renderProjected(fr, w, h, plate, proj, aspect, restore, progress, coverage)),
+    sequenceRenderer: (fr, w, h, kind, restore, progress, depth) => withHidden((e) => e.renderSequence(fr, w, h, kind, restore, progress, depth)),
+    depthRanger: (fr, restore) => withHidden((e) => e.depthRangeOf(fr, restore)),
+    plateProjector: (fr, w, h, plate, proj, aspect, restore, progress, coverage) => withHidden((e) => e.renderProjected(fr, w, h, plate, proj, aspect, restore, progress, coverage)),
   })
   return true
 }

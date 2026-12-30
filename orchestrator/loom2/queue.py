@@ -27,12 +27,13 @@ from .engine.supervisor import EngineSupervisor
 from .events import EventHub
 from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
 from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Render, Segment, StageShot, TTS, TrainLora, inpaint_model_id, parse_recipe, stage_spec, warm_group
+from .clay_picture import with_clay, without_clay
 from .documents import DocumentStore
 from .groups import GroupStore
 from .loras import LoraRegistry, check_recipe_loras, publish
 from .mentions import resolve_figures, resolve_mentions
 from .story import StoryStore, resolve_style
-from . import native
+from . import count, native
 from .origin import JobOrigin
 from .roster import ROSTER_BY_ID, Roster
 from .workspace import Workspace
@@ -372,9 +373,12 @@ class JobQueue:
             return resolve_mentions(recipe, self.groups, self.catalogue, room, StoryStore(self.ws), self.roster)
         if not isinstance(recipe, T2I):
             return recipe
+        recipe = without_clay(recipe)
         if recipe.mentions:
             spec = registry.get(recipe.model_id)
-            recipe = resolve_mentions(recipe, self.groups, self.catalogue, spec.inputs.refs_max if spec else 0, StoryStore(self.ws), self.roster)   # LT3: the version's LoRA rides along
+            room = (spec.inputs.refs_max if spec else 0) - (1 if recipe.clay is not None and recipe.clay.way == "guide" else 0)   # D295 (2f): the clay takes a place
+            recipe = resolve_mentions(recipe, self.groups, self.catalogue, max(0, room), StoryStore(self.ws), self.roster)   # LT3: the version's LoRA rides along
+        recipe = with_clay(recipe)
         if recipe.style_id:
             recipe = resolve_style(recipe, StoryStore(self.ws))
         return recipe
@@ -386,8 +390,16 @@ class JobQueue:
         recipe = parse_recipe(recipe_data)
         self._validate_models(recipe)
         recipe = self.resolve_mentions(recipe)                # V3: a bad mention and the disk guard refuse here too — the batch's promise
+        self._clay_there(recipe)
         plan(recipe, self.app.settings.variant)
         self._disk_guard()
+
+    def _clay_there(self, recipe: Any) -> None:
+        """D295 (2f): a picture made over the clay needs that clay picture; a preview does not."""
+        if isinstance(recipe, T2I) and recipe.clay is not None:
+            a = self.catalogue.get(recipe.clay.asset_id) if recipe.clay.asset_id else None
+            if a is None or a.kind != "image":
+                raise ValueError("the clay picture is not in the project — draw it again" if recipe.clay.asset_id else "the clay picture has not been drawn yet")
 
     def live_take_ids(self) -> set[str]:
         """K: the take folders of the face / lip-sync passes queued, staged or running (finals.sweep_unfinished leaves them)."""
@@ -418,6 +430,7 @@ class JobQueue:
         recipe = parse_recipe(recipe_data)
         self._validate_models(recipe)
         recipe = self.resolve_mentions(recipe)                # D73: @mentions → references, stamped before the job record is written
+        self._clay_there(recipe)
         plan(recipe, self.app.settings.variant)          # D65: a size off the grid (size_policy error), a bad sampler … → 422 here
         self._disk_guard()
         seeds = getattr(recipe, "seeds", None) or [0]
@@ -778,6 +791,12 @@ class JobQueue:
             p = clean_failed(self, job)
             if p is not None:
                 self.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
+        if job.kind == "t2i" and (job.recipe or {}).get("count_after") and job.batch_id:   # D295 (2f): the last of a batch stopped — the ones before it are counted
+            try:
+                if (nxt := count.follow(self, job, T2I.model_validate(job.recipe))) is not None:
+                    self.submit(nxt["recipe"], origin=nxt["origin"])
+            except ValueError as e:
+                log.warning("the people are not counted: %s", e)
 
     def _finish_cancelled(self, job: JobRecord) -> None:
         self._cancel_requested.discard(job.id)
@@ -986,7 +1005,7 @@ class JobQueue:
                 self._fail(job, job.error or "engine reported an error")
                 return
             await self.irreversible(job)                     # C8: the engine's work is done; what follows must never run twice
-            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) == "keypoints" or (getattr(recipe, "kind", None) == "layer_pass"
+            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) in ("keypoints", "count_people") or (getattr(recipe, "kind", None) == "layer_pass"
                                                      and recipe.step is not None and recipe.step.stage == "read"))   # D208: the face read's keypoints
             if not files:
                 adopted = self.engine.proc is None                 # V44: an engine started outside loom2 writes where it was told, not where the finishers read

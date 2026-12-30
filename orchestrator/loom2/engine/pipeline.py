@@ -20,12 +20,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .. import native, panorama
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
@@ -87,8 +87,10 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
         needs.append("source")
-    if isinstance(recipe, FrameSides):
+    if isinstance(recipe, (FrameSides, CountPeople)):
         needs.append("source")
+    if isinstance(recipe, T2I) and recipe.clay is not None:
+        needs.append("clay")
     if isinstance(recipe, Panorama) and recipe.step != "words":
         needs.append("source")
     if isinstance(recipe, FilmClip):
@@ -217,6 +219,11 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
             raise CompileError(f"{recipe.model_id!r} does not read body keypoints")
         params = {"model_id": spec.id, "label": spec.label, "asset_id": recipe.asset_id}
         est = {"seconds": spec.estimates.doc_seconds, "source": "baseline (E10 2026-10-12, warm)"}
+    elif isinstance(recipe, CountPeople):                             # D295 (2f): 48 pictures took 13 s once the model was loaded
+        spec = registry.get(recipe.model_id)
+        params = {"model_id": recipe.model_id, "label": spec.label if spec else recipe.model_id, "pictures": len(recipe.pictures), "words": recipe.words, "most": recipe.most,
+                  "least": recipe.least, "threshold": recipe.threshold}
+        est = {"seconds": round((spec.estimates.doc_seconds or 3.5 if spec else 3.5) + 0.3 * len(recipe.pictures), 1), "source": "baseline (2e 2026-12-29: 48 pictures in 13 s)"}
     elif isinstance(recipe, StageShot):                               # P13 ST3 (D78): the method's model in this build and E10's measured time
         try:
             mid = stage_model_id(recipe, variant)
@@ -300,6 +307,10 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
                 **({"guide": _placeholder_video(object_info)} if recipe.guide else {}),
                 **({"lead": _placeholder_video(object_info)} if recipe.extend_from and recipe.extend_from.lead > 1 else {}),
                 **({"audio": _placeholder_audio(object_info)} if recipe.audio else {})}
+    if isinstance(recipe, T2I):
+        return {"clay": img} if recipe.clay is not None and recipe.clay.way == "over" else {}
+    if isinstance(recipe, CountPeople):
+        return {"images": [img for _ in recipe.pictures]}
     if isinstance(recipe, DOCUMENT_KINDS):
         return {"image": img, "mask": img, "w": 1024, "h": 576, "points": [], "box": None}
     if isinstance(recipe, ImageToMesh):
@@ -403,6 +414,24 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
         object_info = await q.object_info_refresh()
     q.check_cancel(job)
     inputs: dict[str, Any] = {}
+    clay = recipe.clay if isinstance(recipe, T2I) else None
+    if clay is not None and clay.way == "over":                        # D295 (2f): the clay picture at the new one's size
+        ep, aid = effective_params(recipe), clay.asset_id or ""
+        start = await asyncio.to_thread(cover, q, picture_file(q, aid, "the clay picture"), ep["width"], ep["height"], aid)
+        inputs = {"clay": await q.engine.client.upload_image(start)}
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
+    if isinstance(recipe, CountPeople):
+        q.progress(job, "uploading the pictures")
+        names, sizes = [], []
+        for aid in recipe.pictures:
+            fitted = await asyncio.to_thread(fit_reference, q, picture_file(q, aid, "the picture"), 1536, f"count-{aid}")   # SAM 3 reads at 1008 px whatever it is given
+            names.append(await q.engine.client.upload_image(fitted))
+            with Image.open(fitted) as im:
+                sizes.append([im.width, im.height])
+        inputs = {"images": names, "sizes": sizes}
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
     if isinstance(recipe, DOCUMENT_KINDS):                             # M5: crops of the document go in through /upload/image
         q.progress(job, "preparing region")
         inputs = await prepare_document(job, recipe, q)
@@ -479,6 +508,23 @@ def fit_reference(q: JobQueue, src: Path, max_px: int, key: str) -> Path:
         if max_px and (im.width > max_px or im.height > max_px):
             im.thumbnail((max_px, max_px), Image.LANCZOS)
         im.save(out, "PNG")
+    return out
+
+
+def picture_file(q: JobQueue, aid: str, what: str) -> Path:
+    a = q.catalogue.get(aid)
+    src = Path(q.catalogue.abs_path(a)) if a is not None and a.kind == "image" else None
+    if src is None or not src.is_file():
+        raise ValueError(f"{what} ({aid}) is not in the project any more")
+    return src
+
+
+def cover(q: JobQueue, src: Path, w: int, h: int, key: str) -> Path:
+    """D295 (2f): a picture at exactly w × h, the middle of it where its shape is another one."""
+    out = q.ws.temp_dir / "refs" / f"loom2clay-{key[:24]}-{w}x{h}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(src) as im:
+        ImageOps.fit(im.convert("RGB"), (w, h), Image.Resampling.LANCZOS).save(out, "PNG")
     return out
 
 

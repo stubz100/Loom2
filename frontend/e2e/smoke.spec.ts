@@ -167,7 +167,10 @@ async function drawerHome(page: import('@playwright/test').Page, path: string): 
     if (await chev.count()) await chev.click()
   }
   await homes.locator(`.b-node[data-path="${path}"] .b-open`).click()
+  await drawerListed(page)
 }
+/** The drawer's list is the one asked for: until it comes the one before it stays, and its tiles are replaced under the mouse. */
+const drawerListed = (page: import('@playwright/test').Page) => expect(page.locator('.dock .bin-bar > .meta').first()).not.toHaveText('loading…')
 
 /** D119 (SC2): the Library's presets sit behind each group's + — open the group's panel and click the tile by its name; the panel closes
  *  with the next click elsewhere. `group`: figures | sets | blocks | templates (the Scene section), poses (the Motion section). */
@@ -2470,7 +2473,7 @@ test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Cla
   await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
   const grid = page.locator('.dock .bin-grid')
   await drawerHome(page, 'world/sketches')
-  await page.locator('.dock .bin-bar .segmented button', { hasText: 'pictures' }).click()
+  await page.locator('.dock .bin-bar .segmented button', { hasText: 'pictures' }).click(); await drawerListed(page)
   const tile = grid.locator(`.w-tile[data-id="${id}"]`)
   await expect(tile).toBeVisible()
   await page.locator('[data-testid="world-sketches"] #gen-sec-refs').scrollIntoViewIfNeeded()
@@ -2548,7 +2551,7 @@ test('AN1 step 5 (D95): the Clay level adds an image plane from the Bin, renames
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
   await drawerHome(page, 'world/sketches')
-  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click()
+  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click(); await drawerListed(page)
   await bin.locator('.bin-grid .w-tile').first().dblclick()                                                    // the Clay level's verb: an image plane
   const row = page.locator('.outl-row', { has: page.locator('.kind', { hasText: 'plane' }) })
   await expect(row).toHaveCount(1)
@@ -3479,7 +3482,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
   await drawerHome(page, 'world/sketches')
-  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click()
+  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click(); await drawerListed(page)
   const picking = bin.locator('.bin-bar .picking')
   await expect(picking).toContainText('picking for: Add to the stage (a set from this image)')                               // the pick started from the panel
   const tile = bin.locator('.bin-grid .w-tile').first()
@@ -5823,7 +5826,7 @@ test("reach (proto04_UI WD4: WF10, WF15, WF26): the command search lists what ot
   await page.locator('nav.tabs button.tab', { hasText: 'Frames' }).click()
   await page.locator('[data-testid="frames-sessions"] button[aria-label="Open a clip…"]').first().click()   // the header's (the empty state's when no session yet)
   await drawerHome(page, 'world/sketches')
-  await page.locator('.dock .bin-bar .segmented button', { hasText: 'clips' }).click()
+  await page.locator('.dock .bin-bar .segmented button', { hasText: 'clips' }).click(); await drawerListed(page)
   await page.locator(`.dock .bin-grid .w-tile[data-id="${clipAsset}"]`).dblclick()
   await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('[data-testid="frames-session"]')).toContainText(/a take of the shot|a clip of the Bin/)
@@ -8002,7 +8005,7 @@ test("Surfaces (PW2a, D273): a block's faces in Properties — a colour on all o
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
   await drawerHome(page, 'world/sketches')
-  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click()
+  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click(); await drawerListed(page)
   await expect(bin.locator('.bin-bar .picking')).toContainText(`picking for: ${b.name} · top`)
   await bin.locator('.bin-grid .w-tile').first().locator(`.b-corner[aria-label="${b.name} · top"]`).click()
   await expect.poll(async () => (await block())!.surfaces.top?.kind).toBe('picture')
@@ -8429,6 +8432,7 @@ test("a place all round (D279): made from words with the settings shown, painted
   await expect(page.locator('[data-testid="round-pictures"] .round-tile')).toHaveCount(2)
   // dragged: a quarter of the strip to the left brings 90° to the middle; the band taken there
   const strip = page.locator('[data-testid="round-strip"]')
+  await expect(strip).toHaveAttribute('style', new RegExp((await ver()).pano!.picture_asset_id!))                  // the list has the new picture first; the strip is built anew with it, and a drag begun before that is lost
   const b = (await strip.boundingBox())!
   await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2)
   await page.mouse.down()
@@ -9417,6 +9421,163 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
   expect(job.recipe.refs!.map((r) => r.asset_id)).toEqual([c])
   expect(job.recipe.mentions).toMatchObject([{ profile_id: id }])
   expect(d).not.toBe(c)
+})
+
+/** The recipe of a picture made in the bar, as the clay and the count are read from it. */
+type ClayRecipe = { clay: { way: string; asset_id: string | null; strength: number; sentence: string | null; taken: { stage_id?: string | null; member?: string | null; view?: { turn: number } | null }; who: { profile_id: string; turned: string }[] } | null; count_after: { words: string } | null; refs: { asset_id: string }[]; prompt_text: string }
+const barJobs = async (word: string) => (await api<{ items: { id: string; kind: string; status: string; recipe: ClayRecipe }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(word))
+const oneAtATime = async (page: import('@playwright/test').Page) => page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+
+test('proto05: an arrangement in the clay stands behind the next picture: who is in it and how they are turned is said, one click names them, and the very clay comes back with More like this', async ({ page }) => {
+  const [a, b, c] = await studio(page, 3), tag = Date.now().toString(36), mara = `Mara ${tag}`, tom = `Tom ${tag}`
+  const member = async (name: string, ids: string[]) => {
+    const m = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+    await api('PUT', `/cast/${m.id}/versions/${m.current}/basis`, { basis: ids.map((asset_id, i) => ({ asset_id, shows: ['front', 'back'][i], cut_from: null })) })
+    return m.id
+  }
+  const [mid, tid] = [await member(mara, [a, b]), await member(tom, [c])]
+  const figure = (id: string, name: string, x: number, yaw: number, profile_id: string) => ({ id, kind: 'mannequin', name, preset: 'adult', profile_id, version: null, body: null, transform: { pos: [x, 0, 0], rot: [0, yaw, 0], scale: [1, 1, 1] }, pose: { preset: 'stand', joints: {} }, colour_id: 1 })
+  const st = await api<{ id: string } & Record<string, unknown>>('POST', '/stages', { name: `Shop ${tag}` })
+  await api('PUT', `/stages/${st.id}`, { ...st, objects: [figure('fig_m', mara, 0.8, 180, mid), figure('fig_t', tom, -0.8, 0, tid)],
+    cameras: [{ id: 'cam_1', name: 'Wide', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }, { id: 'cam_2', name: 'High', pos: [0, 4, 4], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1' })
+  await expect.poll(async () => (await castNow()).members.filter((m) => m.name.endsWith(tag)).length).toBe(2)
+  const words = page.locator('#st-words'), form = page.getByTestId('clay-form'), who = page.getByTestId('clay-who'), tile = page.locator('.st-ref.clay'), sent = form.locator('.st-as-sent .st-words')
+  await words.fill('A quiet shop.')
+  await page.locator('.st-new-row button[aria-label*="Clay behind it"]').click()
+  await expect(form).toBeVisible()
+  await expect(tile).toHaveCount(0)                                                                                // nothing is put behind it unasked
+  await form.locator('#st-clay-which').selectOption({ label: `Shop ${tag}` })
+  await expect(who).toHaveText(`${tom} · ${mara}, from behind`, { timeout: 30_000 })
+  await expect(tile.locator('img')).toBeVisible()
+  await expect(form.locator('img.st-clay-pic')).toBeVisible()
+  // the words do not name them yet; and her face is not in this picture
+  await form.locator('button', { hasText: `Name ${tom}` }).click()
+  await form.locator('button', { hasText: `Name ${mara}` }).click()
+  await expect(words).toHaveValue(`A quiet shop. @${tom} @${mara} `)
+  await expect(form.locator('button', { hasText: 'Name ' })).toHaveCount(0)
+  await form.locator('button', { hasText: `Leave ${mara}’s face pictures out` }).click()
+  await expect(page.locator(`.st-with[data-member="${mara}"] .st-with-one.out`)).toHaveAttribute('data-id', a)
+  await expect(sent).toContainText('image 1')
+  await expect(sent).not.toContainText(tag)                                                                       // the words name them already; named twice is drawn twice
+  await page.screenshot({ path: 'node_modules/.e2e/w2f-clay-form.png' })
+  const sentence = form.locator('#st-clay-sentence')
+  await sentence.fill('Image 1 is the layout, with {who}.'); await sentence.blur()
+  await expect(sent).toContainText(new RegExp(`with ${tom}.*${mara}`))                                            // from left to right, for whoever wants it
+  await form.locator('button', { hasText: 'back to the default' }).click()
+  await expect(sent).not.toContainText(tag)
+  await oneAtATime(page)
+  expect(await barJobs(tag)).toEqual([])                                                                          // nothing has run for all this
+  await page.locator('.st-make button.primary').click()
+  await expect(page.locator('.toast', { hasText: 'being made' })).toHaveText('The picture is being made')
+  await expect.poll(async () => (await barJobs(tag)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
+  const first = (await barJobs(tag))[0].recipe
+  expect(first.clay).toMatchObject({ way: 'guide', taken: { stage_id: st.id }, who: [{ profile_id: tid }, { profile_id: mid, turned: 'behind' }] })
+  expect(first.clay!.asset_id).toMatch(/^ast_clay/)
+  expect(first.refs.map((r) => r.asset_id)).toEqual([first.clay!.asset_id, c, b])                                  // image 1 is the clay
+  // the clay is not one more sketch
+  const pics = (await boardNow()).sketches ?? []
+  expect(JSON.stringify(pics)).not.toContain(first.clay!.asset_id)
+  await expect(page.locator(`.st-sketch[data-id="${first.clay!.asset_id}"]`)).toHaveCount(0)
+  // painted over instead, from the other camera, with a sentence of one's own
+  await form.locator('#st-clay-camera').selectOption({ label: 'High' })
+  const say = form.locator('label.chk', { hasText: 'what each basis picture shows' }).locator('input')
+  await expect(say).toBeChecked()
+  await form.locator('.segmented button', { hasText: 'aint' }).click()
+  await expect(say).not.toBeChecked()                                                                              // as this way needs it, until it is set
+  await expect(form.locator('#st-clay-strength')).toHaveValue('0.85')
+  await form.locator('#st-clay-strength').fill('0.7')
+  await form.locator('#st-clay-sentence').fill('Paint over it.'); await form.locator('#st-clay-sentence').blur()
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs(tag)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(2)
+  const second = (await barJobs(tag))[0].recipe
+  expect(second.clay).toMatchObject({ way: 'over', strength: 0.7, sentence: 'Paint over it.' })
+  expect(second.clay!.asset_id).not.toBe(first.clay!.asset_id)
+  // without it; then an earlier picture's clay, the very same, until it is drawn again
+  await tile.locator('button[aria-label="take the clay away"]').click()
+  await expect(tile).toHaveCount(0)
+  const made = (await api<{ items: { id: string; job_id?: string | null }[] }>('GET', '/assets?limit=20')).items
+  const of = (await api<{ result: { asset_ids: string[] } }>('GET', `/jobs/${(await barJobs(tag))[1].id}`)).result.asset_ids[0]
+  expect(made.map((x) => x.id)).toContain(of)
+  await contextChoose(page, page.locator(`.st-sketch[data-id="${of}"]`), 'More like this')
+  await expect(form).toContainText('The very picture the earlier one was made with')
+  await expect(who).toHaveText(`${tom} · ${mara}, from behind`)
+  await form.locator('button', { hasText: 'Draw it again' }).click()
+  await expect(form.locator('#st-clay-camera')).toHaveValue('cam_1')
+  await form.locator('button', { hasText: 'Make it without the clay' }).click()
+  await expect(tile).toHaveCount(0)
+})
+
+test('proto05: somebody’s own clay is turned with the mouse and the buttons, goes into their basis as a side of them, and stands behind a new picture', async ({ page }) => {
+  await studio(page, 1)
+  const tag = Date.now().toString(36), name = `Lamp ${tag}`
+  const lamp = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'prop' })
+  const glb = `${process.cwd().replace(/\\/g, '/')}/../orchestrator/tests/fixtures/motion/test_rig.glb`
+  await api('POST', `/story/profiles/${lamp.id}/versions/${lamp.current}/model/import`, { path: glb })
+  const basisOf = async () => (await castNow()).members.find((m) => m.id === lamp.id)?.versions[0].basis ?? []
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await page.locator('.st-member', { hasText: name }).click()
+  const part = page.locator('.st-cast-part[aria-label="clay"]'), clay = part.locator('.st-around')
+  await part.locator('button', { hasText: 'Show' }).click()
+  await expect(clay).toHaveAttribute('data-state', 'there', { timeout: 30_000 })
+  // from behind by its button, into the basis, which says what it shows
+  await part.locator('button[aria-label*="Clay from behind"]').click()
+  await part.locator('button', { hasText: 'This side into the basis' }).click()
+  await expect.poll(async () => (await basisOf()).map((b) => b.shows), { timeout: 30_000 }).toEqual(['back'])
+  await part.locator('button', { hasText: 'This side into the basis' }).click()
+  await expect(page.locator('.toast', { hasText: 'in the basis already' })).toBeVisible()
+  // dragged to a side
+  const box = (await clay.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 70, box.y + box.height / 2, { steps: 8 }); await page.mouse.up()
+  await page.screenshot({ path: 'node_modules/.e2e/w2f-clay-own.png' })
+  // behind a new picture, as it is turned
+  await part.locator('button', { hasText: 'Behind a new picture' }).click()
+  const form = page.getByTestId('clay-form')
+  await expect(form.locator('.st-around')).toHaveAttribute('data-state', 'there', { timeout: 30_000 })
+  await expect(form.locator('#st-clay-which')).toHaveValue(`m:${lamp.id}`)
+  await form.locator('button', { hasText: `Name ${name}` }).click()
+  await oneAtATime(page)
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs(tag)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
+  const made = (await barJobs(tag))[0].recipe
+  expect(made.clay).toMatchObject({ way: 'guide', taken: { member: lamp.id }, who: [{ profile_id: lamp.id }] })
+  const turn = made.clay!.taken.view!.turn
+  expect(Math.abs(turn)).toBeGreaterThan(5)                                                                       // the drag, not the button's 180
+  expect(Math.abs(Math.abs(turn) - 180)).toBeGreaterThan(5)
+  // both are in view: the buttons beside one turn that one
+  await part.locator('button[aria-label*="Clay from the front"]').click()
+  await part.locator('button', { hasText: 'This side into the basis' }).click()
+  await expect.poll(async () => (await basisOf()).map((b) => b.shows), { timeout: 30_000 }).toEqual(['back', 'front'])
+})
+
+test('proto05: more people in a picture than its words name is a note on the picture; That is right takes it away, and new pictures are counted when asked', async ({ page }) => {
+  const [a, b] = await studio(page, 2), name = `Mara ${Date.now().toString(36)}`
+  const mara = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  for (const id of [a, b]) await api('POST', `/cast/pictures/${id}/who`, { member: mara.id, version: mara.current, document_id: null })
+  const sketch = (id: string) => page.locator(`.st-sketch[data-id="${id}"]`), note = (id: string) => sketch(id).locator('.st-count')
+  await sketch(a).click(); await sketch(b).click({ modifiers: ['Control'] })
+  await barMenu(page, 'Image', 'Count the people')
+  const form = page.getByTestId('count-form')
+  await expect(form).toContainText('In 2 picked pictures')
+  await expect(note(a)).toHaveCount(0)
+  await form.locator('button.primary', { hasText: 'Count in 2 pictures' }).click()
+  await expect(note(a)).toHaveText('2 people, 1 named', { timeout: 30_000 })
+  await expect(note(b)).toBeVisible()
+  await expect(page.getByTestId('counted')).toContainText('2 with more people than named')
+  await page.screenshot({ path: 'node_modules/.e2e/w2f-count.png' })
+  await note(a).click()
+  await page.locator('.ctx-menu button.item', { hasText: 'That is right' }).click()
+  await expect(note(a)).toHaveCount(0)
+  await expect(note(b)).toBeVisible()
+  await page.locator('.toast', { hasText: 'that many belong in it' }).locator('button', { hasText: 'Undo' }).click()
+  await expect(note(a)).toBeVisible()
+  // counted after each new picture, once it is switched on
+  await form.locator('label.chk', { hasText: 'in every new picture' }).click()
+  await page.locator('#st-words').fill(`@${name} waits`)
+  await oneAtATime(page)
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs(name)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
+  expect((await barJobs(name))[0].recipe.count_after).toMatchObject({ words: 'person' })
+  await expect(page.locator('.st-count')).toHaveCount(3, { timeout: 30_000 })
 })
 
 test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {

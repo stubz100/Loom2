@@ -20,6 +20,7 @@ export interface StudioState {
   drawer: boolean                                          // the Bin over the room
   settings: boolean                                        // the making bar's settings are open
   making: 'new' | 'this'                                   // an open picture's bar: a new picture, or this one changed
+  beside: 'clay' | 'count' | null                          // 2f: a form of the making bar's at the right, in every view of the room, until it is closed
   column: 'about' | 'layers' | 'cast'                      // what stands at an open picture's right, unless it is being changed
   framing: boolean                                         // the framing shown over an open picture
   reframing: boolean                                       // … and in hand
@@ -34,7 +35,7 @@ export interface StudioState {
 const asked = new URLSearchParams(location.search).get('next')
 
 export const useStudio = create<StudioState>()(persist((set) => ({
-  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, settings: false, making: 'new', column: 'about', framing: true, reframing: false, printing: false,
+  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, settings: false, making: 'new', beside: null, column: 'about', framing: true, reframing: false, printing: false,
   sketchesOnly: false, row: 220, unit: 150, cell: 240,
   set: (p) => set(p),
 }), {

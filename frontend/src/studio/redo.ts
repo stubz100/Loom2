@@ -75,7 +75,7 @@ export async function plan(): Promise<void> {
 }
 
 /** The form at the Cast's right; the same one again closes it. */
-export function openForm(form: 'redo' | 'find' | null): void { useRedo.setState({ form: useRedo.getState().form === form ? null : form, plan: null, error: null }) }
+export function openForm(form: 'redo' | 'find' | null): void { if (form) useStudio.getState().set({ beside: null }); useRedo.setState({ form: useRedo.getState().form === form ? null : form, plan: null, error: null }) }
 
 // ---- the runs --------------------------------------------------------------------------------------------------------------------------------
 const keyframes = (n: number) => (n === 1 ? 'one keyframe' : `${n} keyframes`)

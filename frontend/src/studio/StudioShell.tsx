@@ -32,6 +32,8 @@ import { followBoard, useBoard } from './boardStore'
 import { Cast, CastHead } from './Cast'
 import { followCast, useCast } from './castStore'
 import { followRedo, useRedo } from './redo'
+import { followCounts, loadCounts, useCounts } from './counts'
+import { Beside } from './Beside'
 import { Side } from './KeyframePanel'
 import { MakeBar } from './MakeBar'
 import { MenuBar } from './MenuBar'
@@ -41,6 +43,7 @@ import { Wall } from './Wall'
 import { followWall, useWall } from './wallStore'
 import './studioCommands'
 import './castCommands'
+import './clayCommands'
 import '../frame/frame.css'
 import '../ui2/shell.css'
 import '../ui2/world/world.css'
@@ -51,7 +54,7 @@ const ROOMS: [Room, string][] = [['storyboard', 'Storyboard'], ['shot', 'Shot'],
 const today = (layer: 'clay' | 'episode') => { useStudio.setState({ on: false }); useLayer.getState().setLayer(layer) }
 
 function Storyboard() {
-  const view = useStudio((s) => s.view), form = useRedo((s) => s.form)
+  const view = useStudio((s) => s.view), form = useRedo((s) => s.form), beside = useStudio((s) => s.beside)
   return (
     <div className="st-room">
       {view === 'picture' ? <Suspense fallback={<div className="st-empty">Opening…</div>}><PictureView /></Suspense> : <div className="st-two">
@@ -60,7 +63,7 @@ function Storyboard() {
             {view === 'cast' ? <CastHead /> : <><span className="spacer" /><CommandButton id="studio.bringIn" /><CommandButton id="studio.blank" /><CommandButton id="studio.print" /></>}<CommandButton id="studio.smaller" /><CommandButton id="studio.larger" /></div>
           {view === 'sketches' ? <Wall /> : view === 'board' ? <Board /> : <Cast />}
         </section>
-        <aside className={`st-side${view === 'cast' && form ? ' wide' : ''}`}><Side /></aside>
+        <aside className={`st-side${beside || (view === 'cast' && form) ? ' wide' : ''}`}>{beside ? <Beside /> : <Side />}</aside>
       </div>}
       <MakeBar />
     </div>
@@ -104,13 +107,13 @@ export function StudioShell() {
     if (shown !== path) {
       if (shown) useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', opened: null })
       shown = path
-      useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
+      useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null }); useCounts.setState({ counts: {} }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
     }
     if (!path) return
     landing = performance.now() + 1500
-    void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void useWall.getState().reload(); void useWall.getState().loadPiles()
-    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo()
-    return () => { a(); b(); c(); d() }
+    void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void loadCounts(); void useWall.getState().reload(); void useWall.getState().loadPiles()
+    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo(), e = followCounts()
+    return () => { a(); b(); c(); d(); e() }
   }, [path])
   // whose keys are live: the Bin's while it shows, the picture's tools while one is open, else only the new version's own
   useEffect(() => {

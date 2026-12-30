@@ -615,6 +615,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cast/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cast Counts
+         * @description Every picture whose people were counted.
+         */
+        get: operations["cast_counts_cast_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cast/cut": {
         parameters: {
             query?: never;
@@ -673,6 +693,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/cast/pictures/{aid}/counted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Picture Counted Patch
+         * @description *That is right*: the count stays with the picture and is no longer said on it.
+         */
+        patch: operations["picture_counted_patch_cast_pictures__aid__counted_patch"];
         trace?: never;
     };
     "/cast/pictures/{aid}/who": {
@@ -827,6 +867,26 @@ export interface paths {
         put?: never;
         /** Catalogue Rebuild */
         post: operations["catalogue_rebuild_catalogue_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clay/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clay Picture Keep
+         * @description A picture of the clay in its own colours becomes an asset (lineage `clay-view`), on its arrangement's page when it has one.
+         */
+        post: operations["clay_picture_keep_clay_pictures_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8572,6 +8632,10 @@ export interface components {
         /** Capabilities */
         Capabilities: {
             advanced: components["schemas"]["AdvancedCaps"];
+            /** Clay Sentences */
+            clay_sentences: {
+                [key: string]: string;
+            };
             content_aware: components["schemas"]["ContentAwareCaps"];
             cut?: components["schemas"]["CutCaps"] | null;
             /** Defaults */
@@ -8869,10 +8933,88 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Clay
+         * @description D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the
+         *     trial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references.
+         */
+        Clay: {
+            /**
+             * Asset Id
+             * @default null
+             */
+            asset_id?: string | null;
+            /**
+             * Behind
+             * @description The picture behind an arrangement, or a place's all-round picture, is drawn with it. Off: the plain ground.
+             * @default false
+             */
+            behind?: boolean;
+            /**
+             * Ground
+             * @description The colour behind the clay. The sentence speaks of a plain grey ground: change both together.
+             * @default #b8b8b8
+             */
+            ground?: string;
+            /**
+             * Say Pictures
+             * @description After the words: “Image 2 shows Mara, seen from the front.” On for a guide. Off for painted over: said there, it split the picture into panels, one for each picture.
+             * @default null
+             */
+            say_pictures?: boolean | null;
+            /**
+             * Sentence
+             * @description What the model is told about the clay, before the words. {who}: the names from left to right, and which way each is turned; leave it out where your words name them, because somebody named twice can be drawn twice. A sentence whose {who} has nobody is left out.
+             * @default null
+             */
+            sentence?: string | null;
+            /**
+             * Strength
+             * @description Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.
+             * @default 0.85
+             */
+            strength?: number;
+            /** @default null */
+            taken?: components["schemas"]["ClayFrom"] | null;
+            /**
+             * Way
+             * @description How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.
+             * @default guide
+             * @enum {string}
+             */
+            way?: "guide" | "over";
+            /** Who */
+            who?: components["schemas"]["ClayWho"][];
+        };
         /** ClayBody */
         ClayBody: {
             /** Model Id */
             model_id?: string | null;
+        };
+        /**
+         * ClayFrom
+         * @description Where a clay picture was taken, so it can be taken again: a camera of an arrangement at a frame, or one member's clay from one side.
+         */
+        ClayFrom: {
+            /** Camera Id */
+            camera_id?: string | null;
+            /**
+             * Frame
+             * @default 0
+             */
+            frame?: number;
+            /** Member */
+            member?: string | null;
+            /** Revision */
+            revision?: number | null;
+            /** Stage Id */
+            stage_id?: string | null;
+            /** Version */
+            version?: string | null;
+            /** View */
+            view?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * ClayIn
@@ -8892,11 +9034,60 @@ export interface components {
             /** Shell Asset Id */
             shell_asset_id?: string | null;
         };
+        /** ClayOut */
+        ClayOut: {
+            /** Strength */
+            strength?: number | null;
+            /** Told */
+            told: string;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "guide" | "over";
+        } & {
+            [key: string]: unknown;
+        };
+        /** ClayPictureBody */
+        ClayPictureBody: {
+            /**
+             * Behind
+             * @default false
+             */
+            behind?: boolean;
+            /** Blob */
+            blob: string;
+            /**
+             * Ground
+             * @default #b8b8b8
+             */
+            ground?: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            taken: components["schemas"]["ClayFrom"];
+            /** Who */
+            who?: components["schemas"]["ClayWho"][];
+        };
         /** ClayQueued */
         ClayQueued: {
             idea: components["schemas"]["Idea"];
             /** Job Id */
             job_id: string;
+        };
+        /**
+         * ClayWho
+         * @description Somebody or something in the clay picture, as its camera sees them.
+         */
+        ClayWho: {
+            /** Name */
+            name: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Turned */
+            turned?: ("front" | "side" | "behind") | null;
         };
         /** ClipExtract */
         ClipExtract: {
@@ -9442,6 +9633,63 @@ export interface components {
             modes: string[];
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * CountHow
+         * @description D295 (2f): how the people in a picture are counted. SAM 3 looks for the words and gives one box to each whole figure.
+         */
+        CountHow: {
+            /**
+             * Least
+             * @description Who is smaller than this part of the tallest one is not counted: people on a poster, or far away.
+             * @default 0.2
+             */
+            least?: number;
+            /**
+             * Most
+             * @description How many are looked for in one picture.
+             * @default 8
+             */
+            most?: number;
+            /**
+             * Threshold
+             * @default 0.5
+             */
+            threshold?: number;
+            /**
+             * Words
+             * @description What is counted, in a plain word (person, horse).
+             * @default person
+             */
+            words?: string;
+        };
+        /**
+         * CountView
+         * @description The people counted in a picture beside how many characters it is known to show.
+         */
+        CountView: {
+            /** More */
+            more: boolean;
+            /** N */
+            n: number;
+            /** Named */
+            named: number;
+            /** Right */
+            right: boolean;
+            /** Words */
+            words: string;
+        };
+        /** CountedPatch */
+        CountedPatch: {
+            /** Right */
+            right: boolean;
+        };
+        /** CountsView */
+        CountsView: {
+            /** Counts */
+            counts: {
+                [key: string]: components["schemas"]["CountView"];
+            };
         };
         /**
          * CoverageCaps
@@ -16480,6 +16728,11 @@ export interface components {
              */
             held_by?: number | null;
             /**
+             * In Words
+             * @default false
+             */
+            in_words?: boolean;
+            /**
              * Lora
              * @default null
              */
@@ -18249,6 +18502,7 @@ export interface components {
         };
         /** PictureCastView */
         PictureCastView: {
+            counted: components["schemas"]["CountView"] | null;
             /** Picture */
             picture: string;
             /** Revision */
@@ -22106,28 +22360,34 @@ export interface components {
         /** ShellRig */
         ShellRig: {
             /**
+             * Arm Depth
+             * @description The skeleton is read from a flat picture; the arms are bound where the shell holds them, in front of that plane or behind it. Off: in the picture's plane.
+             * @default true
+             */
+            arm_depth?: boolean;
+            /**
              * Clean
              * @default 0
              */
             clean?: number;
+            /**
+             * Cuff Cm
+             * @description The end of the sleeve goes with the forearm alone, from this far up the arm to the cut (5 cm), so it stays round the hand.
+             * @default 5
+             */
+            cuff_cm?: number;
+            /**
+             * Cut Cm
+             * @description The shell's own hand (Pixal3D's mitten) is cut off this far past the wrist, for the hand rig's (1 cm). Less than 0: before the wrist.
+             * @default 1
+             */
+            cut_cm?: number;
             /**
              * Facing Deg
              * @description A shell point copies the mannequin's weights only when their surfaces face within this angle (35°): an arm's inside does not take the chest's.
              * @default 35
              */
             facing_deg?: number;
-            /**
-             * Fold Depth Cm
-             * @description A shell point lying further than this in front of or behind its bone is not the hand's, and is not folded (30 cm).
-             * @default 30
-             */
-            fold_depth_cm?: number;
-            /**
-             * Fold Hand Depth Cm
-             * @description … within the picture's hand region (a hand reaching forward: 40 cm).
-             * @default 40
-             */
-            fold_hand_depth_cm?: number;
             /**
              * Foot Per Leg
              * @description A foot's length per leg length when the foot's own shape does not say (0.3).
@@ -22136,10 +22396,16 @@ export interface components {
             foot_per_leg?: number;
             /**
              * Hand Cm
-             * @description The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's mitten) is folded into it when the hand rig draws the hands (18 cm).
+             * @description The hand's length past the wrist on the forearm: which points are nearer the hand than the body (18 cm).
              * @default 18
              */
             hand_cm?: number;
+            /**
+             * Hand Reach Cm
+             * @description A shell point further than this from the wrist is not the hand's, and is not cut off (30 cm).
+             * @default 30
+             */
+            hand_reach_cm?: number;
             /**
              * Heat Core Cm
              * @description The heat a bone gives a point falls as 1 / (distance² + core²): a larger core spreads each bone's heat further and softer (1 cm: what every shell so far was bound with).
@@ -22152,6 +22418,12 @@ export interface components {
              * @default 24
              */
             hybrid_smooth?: number;
+            /**
+             * Inset Cm
+             * @description A wide sleeve hangs to one side of the arm in it: the hand goes into it until this much sleeve is around its wrist (2.5 cm). 0: where the picture has the wrist; a wrist placed by hand stays where it is.
+             * @default 2.5
+             */
+            inset_cm?: number;
             /**
              * Iterations
              * @description The surface solve's iterations for each bone's heat (and the transfer's fill). More: settled further on a large shell, slower.
@@ -22170,6 +22442,18 @@ export interface components {
              * @enum {string}
              */
             method?: "sleeves" | "heat" | "visible" | "transfer";
+            /**
+             * Own Feet
+             * @description The model keeps its own feet as they were made, on the shin (D296). Off: the shoe bends at the ankle and the ball, where the character's feet were read or placed.
+             * @default true
+             */
+            own_feet?: boolean;
+            /**
+             * Own Hands
+             * @description The model keeps its own hands as they were made, on the forearm: no seam at the wrist, but the fingers do not bend (D296). Off: cut off at the wrist, with the hand rig's hands, whose fingers can be posed.
+             * @default true
+             */
+            own_hands?: boolean;
             /**
              * Point Conf
              * @description How sure the picture's nose and hand points must be for the shell to be placed by its picture and its hands found (0.3).
@@ -22214,6 +22498,12 @@ export interface components {
              * @default false
              */
             stale?: boolean;
+            /**
+             * Stub Cm
+             * @description The hand rig's hand goes this far up into the sleeve (4 cm), so no gap shows at the cuff.
+             * @default 4
+             */
+            stub_cm?: number;
             /**
              * Transfer Smooth
              * @description Passes of smoothing over the transferred weights (8).
@@ -24392,6 +24682,16 @@ export interface components {
              */
             cfg?: number | null;
             /**
+             * @description A picture of an arrangement, or of somebody's clay, that says who stands where.
+             * @default null
+             */
+            clay?: components["schemas"]["Clay"] | null;
+            /**
+             * @description When the pictures are done SAM 3 counts the people in each. More than the words name is noted on the picture; nothing else happens to it.
+             * @default null
+             */
+            count_after?: components["schemas"]["CountHow"] | null;
+            /**
              * Guidance
              * @description FLUX guidance — how closely the picture follows the prompt. Blank: the model's preset; only where the graph has FluxGuidance.
              * @default null
@@ -24566,6 +24866,7 @@ export interface components {
             bindings?: components["schemas"]["BindingOut"][];
             /** Cfg */
             cfg: number;
+            clay?: components["schemas"]["ClayOut"] | null;
             /** Count */
             count: number;
             /** Distilled */
@@ -27495,6 +27796,26 @@ export interface operations {
             };
         };
     };
+    cast_counts_cast_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountsView"];
+                };
+            };
+        };
+    };
     cast_cut_cast_cut_post: {
         parameters: {
             query?: never;
@@ -27571,6 +27892,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCastView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_counted_patch_cast_pictures__aid__counted_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountedPatch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -27883,6 +28239,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RebuildReply"];
+                };
+            };
+        };
+    };
+    clay_picture_keep_clay_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClayPictureBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

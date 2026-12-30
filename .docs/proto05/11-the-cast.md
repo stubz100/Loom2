@@ -53,7 +53,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 
 ## 3. In which order
 
-Each step can be used by itself, and is tested before the next. **2a to 2e are built** (2026-12-29).
+Each step can be used by itself, and is tested before the next. **2a to 2f are built** (2026-12-30). 2f missed two of its marks on the card; that was put to the author, who said to go on, so it is taken as it is.
 
 | Step | What | Checked by |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Each step can be used by itself, and is tested before the next. **2a to 2e are b
 | **2c** | picking a thing in a picture, and what to do with it | browser tests; SAM 3 on the card |
 | **2d** | `@Mara` in the making bar, with the basis pictures that go along | browser tests |
 | **2e** | *Redo in the picked keyframes*, *Make this one …* | on the card: one coat changed in six keyframes. Klein 5 of 6, FLUX.2 dev 2 of 6 |
-| **2f** | the coloured clay in the making bar, C and D; the member's clay shown beside the basis, and a basis picture taken from it | on the card, the same keyframes as the trial's |
+| **2f** | the coloured clay in the making bar, C and D; the member's clay shown beside the basis, and a basis picture taken from it | on the card, the same keyframes as the trial's. A guide 7 of 8, painted over 6 of 8 (the mark is 7) |
 | **2g** | the look | browser tests, pictures |
 
 ### What 2b has
@@ -166,8 +166,109 @@ Her black raincoat was changed for a red one, with three basis pictures of her i
   It has to know how many people there should be; in loom2 that is who is named in the words. The note itself is not built yet.
 - **The time** was announced as 28 s, because basis pictures were not counted for a change. They are now, and after two runs of the same kind loom2 goes by what those took.
 
+### How 2f is built (planned 2026-12-29, before the code)
+
+- **The clay is one more thing the making bar can be given.** A picture of an arrangement in its own colours goes with the words. The bar shows it as the first tile of its row. A small button and *Make ▸ Clay behind it…* open its form at the right; only *Make* starts a run.
+- **Two ways, the author picks** (D293). *As a guide*: the model is shown the clay picture first, then the basis pictures, and paints a new picture (the trial's C, the one the form starts with). *Painted over*: the model starts from the clay picture itself and changes it
+  by an amount the author sets (the trial's D). The form offers only what the picked model can do, and says why where it cannot.
+- **The sentence is the author's**, as in 2e: it starts with a proposal, *{who}* stands for the names from left to right as the camera sees them, and the form shows it as it will be sent.
+- **Which clay.** Any arrangement of today's *Clay*, with its camera and its frame, or one member's clay alone (below). The picture is drawn when it is needed, in the shape the bar is set to; the ground's colour and whether the arrangement's own background shows are
+  settings. *More like this* brings the clay picture back as it was, and offers to draw it again.
+- **Who is in the clay but not in the words** is said, with a click that puts the name in. Nothing is added unasked. Somebody turned away from the camera is said too, with a click that leaves their face pictures out (what 2e found).
+- **A member's clay beside their basis**, in the *Cast*: it turns by dragging and by buttons. *Into the basis* takes the view as a basis picture. *Behind a picture…* takes it into the bar as the clay.
+- **The note about somebody standing there twice.** SAM 3 counts whole figures in a picture, and the number is held against how many characters its words name. More than that is said as a small note on the picture, with *That is right* to take the note away. *Count the people…* does it
+  for picked pictures, a switch in the settings of the making does it after each new one. The words, the least height and the threshold are settings. It stays a note: nothing is mended or thrown away.
+
+**The test on the card, set before the first run.** On a copy of the trial's project, through the bar's own path, one job at a time, FLUX.2 dev with the trial's seed and basis pictures:
+
+1. *The same as the trial:* the request the bar makes for way C equals the trial's, node by node, for each of its 8 keyframes, and the same for D (offline, no card). The coloured clay the bar draws matches the trial's pictures of the same arrangements (mean difference below 2 of 255).
+2. *C and D, the same 8 keyframes:* the right people in the right places in **at least 7 of 8** for each way (the trial had 8 of 8 for both), nobody lost, and at least 6 of 8 the same person in the same clothes, by eye.
+3. *Seen from behind:* keyframe 3 once more with the face pictures left out by the form's click: she is seen from behind.
+4. *A member's clay alone:* her clay from behind and from the side as the guide, 2 pictures: turned as the clay is, 2 of 2.
+5. *The count* on all pictures of this test and the trial's 48: every double by eye is found, at most 1 in 20 of the others is noted wrongly.
+
+The count by eye is a first reading by the agent; the author's eye decides.
+
+### What 2f has
+
+- **Clay behind it…**: a small button beside `@` in the making bar, and the same in the *Make* menu. Its form stands at the right in every view. *Which clay* lists the arrangements of today's *Clay* and, under them, everybody in the cast who has clay of their own.
+  The clay is the first tile of the bar's row; its cross takes it away again.
+- **The form** shows the clay as the model will be shown it, with the camera and, for an arrangement in which something moves, the frame. Under it stands who is in it from left to right and who is seen from the side or from behind.
+  *Name Walter* puts a name into the words that is not there yet. *Leave Mara's face pictures out* is offered when she is seen from behind.
+- **A guide or painted over**, with the sentence, how much is painted over, the ground's colour and the arrangement's own background as settings. They stay for the next clay. What the picked model cannot do is grey and says why.
+- **The clay picture** is drawn when *Make* is pressed, at the size of the new picture, from the arrangement as it is saved. It is kept with the project but is not one more sketch. *More like this* brings back the very same one, and *Draw it again* takes the arrangement as it is now.
+- **Clay in the *Cast***, under the basis: *Show* opens it. It turns by dragging, the wheel goes closer, and buttons turn it to the front, the side, from behind and from above. *This side into the basis* and *Behind a new picture…* take it as it is turned.
+- **Count the people…** in the *Image* menu and in a picture's right-click menu, for one picture or many. *count them in every new picture* stands in the same form and among the settings of the making. A picture with more people than its words name says so in its corner
+  (*3 people, 2 named*); a click offers *That is right*, *Count them again* and *How they are counted…*. A picture whose words name nobody gets no note: there is nothing to hold the number against.
+- **How somebody looks is said once**, in the words, right after their name: *On the left Mara, a wiry courier in a grey coat, reads*. The basis pictures only say whose they are and what they show. Since 2d the whole look was repeated with every basis picture, and that drew people twice (below).
+  Somebody whose name is not in the words, and a change to a picture, keep the look beside the pictures as before.
+- **Say what each basis picture shows** is a setting in the form. It starts switched on for a guide and off for painted over, because the test below came out that way.
+
+### What the card said about the wording (2026-12-29, before the real test)
+
+The first four pictures of the test did not hold up: in keyframe 1 she stood there twice as a guide, and painted over, the bookshop was gone. The run was stopped there; its pictures are kept beside the new ones. The requests held the same as the trial's, except that
+loom2 said the whole look with every basis picture. So the ways of saying it were tried on keyframe 1, at 960 × 544, with the rule set before each round.
+
+| Where the look is said | As a guide: somebody there twice | Painted over |
+| --- | --- | --- |
+| with every basis picture (since 2d) | 1 of 3 | 1 of 1 fell into panels |
+| with the first one only | 1 of 3 | 1 of 1 fell into panels |
+| **once, in the words** | **0 of 3** | 1 of 3 fell into panels |
+| once in the words, and nothing about the pictures | not tried | **3 of 3 whole**, both in their places |
+
+These are small numbers: as a guide only one seed of three told the ways apart. But both winners are also how the trial's own requests were made. In one of the three whole pictures she stands much closer to the camera than in the clay.
+
+**Named twice is drawn twice.** That was not all. In the next round Walter stood there twice in keyframe 5, she did in keyframe 6 painted over, and in 7 she had three hands. The proposed sentence about the clay ended with the names from left to right (*From left to right in image 1: Walter*),
+which the trial never said, and the author's words name everybody already. Without it, and with nothing else changed, 5 and 6 painted over were whole again; 5 as a guide was not. The names are out of the proposal. *{who}* can still be written there, and the ? beside the sentence says when not to.
+What the bar really sends is now held against the trial's request for each of the 16 pictures.
+
+**The words about somebody can weigh as much as the clay.** Two more pictures failed: in keyframe 3, seen from behind, she turned her face to us, and keyframe 7 painted over fell into panels, with a third arm on her. Two things were left that the trial had otherwise, and each was tried alone on the same seed:
+
+| Changed | 3 as a guide | 5 as a guide | 7 painted over |
+| --- | --- | --- | --- |
+| nothing | her face turned to us | Walter twice | panels, a third arm |
+| the pictures in the trial's order (the people, the place, their faces) | the same | the same | worse: she is there twice |
+| **her and the pump described in the trial's words** | **seen from behind** | not tried, he has the trial's words | **whole, two arms** |
+
+In this project her page says *a sneaky look … piercing eyes*, and the pump's lists every part of it. In these two pictures the words made the difference; keyframe 7 had come out the same wrong way three times before. It is not a cure for everything: the same change brought her twice into keyframe 6 painted over, which had been right (below).
+The test copy now describes them as the trial did, because the test is about the clay; the order of the pictures stayed as it is. For work on real keyframes this is worth knowing: a basis picture can be left out of one picture with a click, the words about somebody cannot (`05-open`).
+
+### What the card said about 2f (2026-12-30)
+
+19 pictures through the bar's own path, FLUX.2 dev, the trial's seed and basis pictures, the clay with the models' own hands, her and the pump described as in the trial. One job at a time, no fault.
+
+| Mark, set before the first run | Wanted | Came out | |
+| --- | --- | --- | --- |
+| 1 · the bar's request against the trial's | the same | 14 of 16, beside the names and the order of the pictures; in 2 one comma more | nearly |
+| 1 · the clay picture against the trial's | below 2 of 255 | up to 5.4 (0.0 with the old hands) | missed, on purpose (D296) |
+| 2 · a guide: the right people in the right places | 7 of 8 | **7 of 8**; in 5 Walter stands there twice | met |
+| 2 · painted over: the same | 7 of 8 | **6 of 8**; in 2 and 6 she stands there twice | **missed** |
+| 2 · the same person in the same clothes | 6 of 8 each | 8 of 8 each | met |
+| 3 · keyframe 3 without her face pictures | seen from behind | seen from behind; this time with all her pictures too | met |
+| 4 · her clay alone, turned as the clay is | 2 of 2 | **1 of 2**; from behind yes, from the side she faces the camera | **missed** |
+| 5 · the count: doubles found | all | **14 of 14** | met |
+| 5 · the count: others noted wrongly | at most 1 in 20 | 0 of 53 | met |
+
+The reading by eye is the agent's; the author's decides.
+
+- **Nobody was lost, and nobody looks like somebody else.** What goes wrong is one kind of thing: somebody stands there twice.
+- **Which picture it happens to changes with every small change of the request.** Keyframe 6 painted over was wrong, then right with the names said once, then wrong again with the trial's words; keyframe 2 painted over had been right twice before. So one seed per keyframe is too few to tell 8 of 8 (the trial) from 6 of 8 (now),
+  and wording is not the thing to turn any further. How often it really happens painted over needs several seeds of each keyframe: 24 pictures, about an hour and a quarter.
+- **loom2 finds it.** The count found every double in these 19 pictures and the trial's 48, and noted nobody wrongly. 67 pictures took 28 s, about 0.4 s each. So a double can be seen at a glance and made again; counting after each new picture is a switch, off for now.
+- **From the side** the form says so but offers nothing. *Leave Mara's face pictures out* is only offered for somebody seen from behind. The same click for somebody seen from the side is the first thing to try; not built, not tried.
+- 95 to 548 s a picture, most of them 2 to 4 minutes.
+
+### The clay's hands and feet (D296, 2026-12-29)
+
+While the pictures were being made the author saw it: the clay's hands were torn at the wrist, and some of the new pictures showed it too. The cause was not the models. Their own hands are whole, with separate fingers. loom2 folded each of them into the skeleton's wrist
+and put the mannequin's hand on instead; and because the skeleton is read from a flat picture, that wrist lay up to 22 cm behind the model's real one, which pulled the sleeve into fans.
+
+- **The model keeps its own hands and feet as they were made.** The hands go with the forearm, the feet with the shin, and the arms are bound where the model really has them.
+- **The price:** fingers, the ankle and the ball of the foot do not bend. For a picture from the clay that hardly matters; for an animation it can.
+- **The fitted ones are still there as two settings**, switched off: *the model's own hands* and *the model's own feet* in the racks of today's *Skeleton* bench. Switched to the fitted ones, the model's hand is now cut off flat inside the sleeve and no longer folded.
+- The whole test was made again with these hands. What had been made before is kept beside it (`old_hands`).
+
 ## 4. What wave 2 leaves for later
 
 - Making the clay bodies, models and sets in this room, and arranging them: wave 3. Until then those offers lead to today's World and Clay, and say so.
 - Telling by itself who somebody in a picture is. loom2 has a face score, which works from the front only; the author says it with one click.
-- The note about somebody standing there twice ([10 §3](10-the-trial.md#3-what-this-means-for-the-plan)): counting works (see above), and pictures made from words are where it happens, so it fits 2f best. It stays a note.

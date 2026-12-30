@@ -71,7 +71,8 @@ def test_a_schema_1_stub_reads_as_the_appearance_and_the_file_waits_for_the_next
     hero = cat.ingest_file(_png(tmp_path / "h.png")).id
     groups.move([("asset", hero)], g.id)
     out = resolve_mentions(T2I(model_id=KLEIN, prompt_mode="text", prompt_text="@char01 at the pier", mentions=[Mention(profile_id=p.id, name="char01")]), groups, cat, 4, st)
-    assert out.refs[0].note == "char01, a diver, wearing a yellow wetsuit"
+    assert out.refs[0].note == "char01" and out.mentions[0].in_words                                         # 2f: the sheet is said in the words, once
+    assert serialize_prompt(out)[0].startswith("char01, a diver, wearing a yellow wetsuit, at the pier")
 
 
 def test_the_sheet_round_trips_through_the_routes_with_revisions(tmp_path: Path):

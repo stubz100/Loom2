@@ -3724,6 +3724,13 @@
           "advanced": {
             "$ref": "#/components/schemas/AdvancedCaps"
           },
+          "clay_sentences": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Clay Sentences",
+            "type": "object"
+          },
           "content_aware": {
             "$ref": "#/components/schemas/ContentAwareCaps"
           },
@@ -3951,6 +3958,7 @@
           "advanced",
           "tiers",
           "refine_edge",
+          "clay_sentences",
           "content_aware",
           "reangle",
           "instruct",
@@ -4464,6 +4472,134 @@
         "title": "Chapter",
         "type": "object"
       },
+      "Clay": {
+        "description": "D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the\ntrial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Asset Id"
+          },
+          "behind": {
+            "default": false,
+            "description": "The picture behind an arrangement, or a place's all-round picture, is drawn with it. Off: the plain ground.",
+            "loom": {
+              "label": "its own background",
+              "more": true
+            },
+            "title": "Behind",
+            "type": "boolean"
+          },
+          "ground": {
+            "default": "#b8b8b8",
+            "description": "The colour behind the clay. The sentence speaks of a plain grey ground: change both together.",
+            "loom": {
+              "label": "ground",
+              "more": true
+            },
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Ground",
+            "type": "string"
+          },
+          "say_pictures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "After the words: “Image 2 shows Mara, seen from the front.” On for a guide. Off for painted over: said there, it split the picture into panels, one for each picture.",
+            "loom": {
+              "label": "say what each basis picture shows"
+            },
+            "title": "Say Pictures"
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the model is told about the clay, before the words. {who}: the names from left to right, and which way each is turned; leave it out where your words name them, because somebody named twice can be drawn twice. A sentence whose {who} has nobody is left out.",
+            "loom": {
+              "label": "sentence"
+            },
+            "title": "Sentence"
+          },
+          "strength": {
+            "default": 0.85,
+            "description": "Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.",
+            "loom": {
+              "label": "strength",
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Strength",
+            "type": "number"
+          },
+          "taken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClayFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "way": {
+            "default": "guide",
+            "description": "How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.",
+            "enum": [
+              "guide",
+              "over"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the model is shown it beside the basis pictures and paints a new picture",
+                  "label": "a guide",
+                  "value": "guide"
+                },
+                {
+                  "hint": "the model starts from it and changes it, by the strength below",
+                  "label": "painted over",
+                  "value": "over"
+                }
+              ],
+              "label": "the clay is"
+            },
+            "title": "Way",
+            "type": "string"
+          },
+          "who": {
+            "items": {
+              "$ref": "#/components/schemas/ClayWho"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "title": "Clay",
+        "type": "object"
+      },
       "ClayBody": {
         "properties": {
           "model_id": {
@@ -4479,6 +4615,87 @@
           }
         },
         "title": "ClayBody",
+        "type": "object"
+      },
+      "ClayFrom": {
+        "description": "Where a clay picture was taken, so it can be taken again: a camera of an arrangement at a frame, or one member's clay from one side.",
+        "properties": {
+          "camera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
+          "frame": {
+            "default": 0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          }
+        },
+        "title": "ClayFrom",
         "type": "object"
       },
       "ClayIn": {
@@ -4544,6 +4761,82 @@
         "title": "ClayIn",
         "type": "object"
       },
+      "ClayOut": {
+        "additionalProperties": true,
+        "properties": {
+          "strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "told": {
+            "title": "Told",
+            "type": "string"
+          },
+          "way": {
+            "enum": [
+              "guide",
+              "over"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "told"
+        ],
+        "title": "ClayOut",
+        "type": "object"
+      },
+      "ClayPictureBody": {
+        "properties": {
+          "behind": {
+            "default": false,
+            "title": "Behind",
+            "type": "boolean"
+          },
+          "blob": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Blob",
+            "type": "string"
+          },
+          "ground": {
+            "default": "#b8b8b8",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Ground",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "taken": {
+            "$ref": "#/components/schemas/ClayFrom"
+          },
+          "who": {
+            "items": {
+              "$ref": "#/components/schemas/ClayWho"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blob",
+          "taken"
+        ],
+        "title": "ClayPictureBody",
+        "type": "object"
+      },
       "ClayQueued": {
         "properties": {
           "idea": {
@@ -4559,6 +4852,48 @@
           "idea"
         ],
         "title": "ClayQueued",
+        "type": "object"
+      },
+      "ClayWho": {
+        "description": "Somebody or something in the clay picture, as its camera sees them.",
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "turned": {
+            "anyOf": [
+              {
+                "enum": [
+                  "front",
+                  "side",
+                  "behind"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turned"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ClayWho",
         "type": "object"
       },
       "ClipExtract": {
@@ -5931,6 +6266,121 @@
           "modes"
         ],
         "title": "ContentAwareCaps",
+        "type": "object"
+      },
+      "CountHow": {
+        "description": "D295 (2f): how the people in a picture are counted. SAM 3 looks for the words and gives one box to each whole figure.",
+        "properties": {
+          "least": {
+            "default": 0.2,
+            "description": "Who is smaller than this part of the tallest one is not counted: people on a poster, or far away.",
+            "loom": {
+              "label": "smallest",
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Least",
+            "type": "number"
+          },
+          "most": {
+            "default": 8,
+            "description": "How many are looked for in one picture.",
+            "loom": {
+              "label": "at most",
+              "step": 1
+            },
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Most",
+            "type": "integer"
+          },
+          "threshold": {
+            "default": 0.5,
+            "loom": {
+              "same_as": "segment.threshold"
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "type": "number"
+          },
+          "words": {
+            "default": "person",
+            "description": "What is counted, in a plain word (person, horse).",
+            "loom": {
+              "label": "count"
+            },
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "title": "CountHow",
+        "type": "object"
+      },
+      "CountView": {
+        "description": "The people counted in a picture beside how many characters it is known to show.",
+        "properties": {
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "named": {
+            "title": "Named",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "boolean"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "words",
+          "named",
+          "right",
+          "more"
+        ],
+        "title": "CountView",
+        "type": "object"
+      },
+      "CountedPatch": {
+        "properties": {
+          "right": {
+            "title": "Right",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "right"
+        ],
+        "title": "CountedPatch",
+        "type": "object"
+      },
+      "CountsView": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CountView"
+            },
+            "title": "Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "title": "CountsView",
         "type": "object"
       },
       "CoverageCaps": {
@@ -23048,6 +23498,11 @@
             "default": null,
             "title": "Held By"
           },
+          "in_words": {
+            "default": false,
+            "title": "In Words",
+            "type": "boolean"
+          },
           "lora": {
             "anyOf": [
               {
@@ -27490,6 +27945,16 @@
       },
       "PictureCastView": {
         "properties": {
+          "counted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "picture": {
             "title": "Picture",
             "type": "string"
@@ -27509,7 +27974,8 @@
         "required": [
           "picture",
           "revision",
-          "who"
+          "who",
+          "counted"
         ],
         "title": "PictureCastView",
         "type": "object"
@@ -37194,11 +37660,46 @@
       },
       "ShellRig": {
         "properties": {
+          "arm_depth": {
+            "default": true,
+            "description": "The skeleton is read from a flat picture; the arms are bound where the shell holds them, in front of that plane or behind it. Off: in the picture's plane.",
+            "loom": {
+              "label": "arms where the shell has them"
+            },
+            "title": "Arm Depth",
+            "type": "boolean"
+          },
           "clean": {
             "default": 0.0,
             "maximum": 0.5,
             "minimum": 0.0,
             "title": "Clean",
+            "type": "number"
+          },
+          "cuff_cm": {
+            "default": 5.0,
+            "description": "The end of the sleeve goes with the forearm alone, from this far up the arm to the cut (5 cm), so it stays round the hand.",
+            "loom": {
+              "label": "sleeve's end",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Cuff Cm",
+            "type": "number"
+          },
+          "cut_cm": {
+            "default": 1.0,
+            "description": "The shell's own hand (Pixal3D's mitten) is cut off this far past the wrist, for the hand rig's (1 cm). Less than 0: before the wrist.",
+            "loom": {
+              "label": "hand cut off past the wrist",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Cut Cm",
             "type": "number"
           },
           "facing_deg": {
@@ -37212,32 +37713,6 @@
             "maximum": 90.0,
             "minimum": 5.0,
             "title": "Facing Deg",
-            "type": "number"
-          },
-          "fold_depth_cm": {
-            "default": 30.0,
-            "description": "A shell point lying further than this in front of or behind its bone is not the hand's, and is not folded (30 cm).",
-            "loom": {
-              "label": "fold depth",
-              "step": 1,
-              "unit": "cm"
-            },
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Fold Depth Cm",
-            "type": "number"
-          },
-          "fold_hand_depth_cm": {
-            "default": 40.0,
-            "description": "… within the picture's hand region (a hand reaching forward: 40 cm).",
-            "loom": {
-              "label": "fold depth at the hand",
-              "step": 1,
-              "unit": "cm"
-            },
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Fold Hand Depth Cm",
             "type": "number"
           },
           "foot_per_leg": {
@@ -37254,7 +37729,7 @@
           },
           "hand_cm": {
             "default": 18.0,
-            "description": "The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's mitten) is folded into it when the hand rig draws the hands (18 cm).",
+            "description": "The hand's length past the wrist on the forearm: which points are nearer the hand than the body (18 cm).",
             "loom": {
               "label": "hand past the wrist",
               "step": 0.5,
@@ -37263,6 +37738,19 @@
             "maximum": 40.0,
             "minimum": 5.0,
             "title": "Hand Cm",
+            "type": "number"
+          },
+          "hand_reach_cm": {
+            "default": 30.0,
+            "description": "A shell point further than this from the wrist is not the hand's, and is not cut off (30 cm).",
+            "loom": {
+              "label": "hand reaches",
+              "step": 1,
+              "unit": "cm"
+            },
+            "maximum": 100.0,
+            "minimum": 5.0,
+            "title": "Hand Reach Cm",
             "type": "number"
           },
           "heat_core_cm": {
@@ -37289,6 +37777,19 @@
             "minimum": 0.0,
             "title": "Hybrid Smooth",
             "type": "integer"
+          },
+          "inset_cm": {
+            "default": 2.5,
+            "description": "A wide sleeve hangs to one side of the arm in it: the hand goes into it until this much sleeve is around its wrist (2.5 cm). 0: where the picture has the wrist; a wrist placed by hand stays where it is.",
+            "loom": {
+              "label": "sleeve around the wrist",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Inset Cm",
+            "type": "number"
           },
           "iterations": {
             "default": 600,
@@ -37325,6 +37826,24 @@
             ],
             "title": "Method",
             "type": "string"
+          },
+          "own_feet": {
+            "default": true,
+            "description": "The model keeps its own feet as they were made, on the shin (D296). Off: the shoe bends at the ankle and the ball, where the character's feet were read or placed.",
+            "loom": {
+              "label": "the model's own feet"
+            },
+            "title": "Own Feet",
+            "type": "boolean"
+          },
+          "own_hands": {
+            "default": true,
+            "description": "The model keeps its own hands as they were made, on the forearm: no seam at the wrist, but the fingers do not bend (D296). Off: cut off at the wrist, with the hand rig's hands, whose fingers can be posed.",
+            "loom": {
+              "label": "the model's own hands"
+            },
+            "title": "Own Hands",
+            "type": "boolean"
           },
           "point_conf": {
             "default": 0.3,
@@ -37405,6 +37924,19 @@
             "default": false,
             "title": "Stale",
             "type": "boolean"
+          },
+          "stub_cm": {
+            "default": 4.0,
+            "description": "The hand rig's hand goes this far up into the sleeve (4 cm), so no gap shows at the cuff.",
+            "loom": {
+              "label": "hand goes into the sleeve",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Stub Cm",
+            "type": "number"
           },
           "transfer_smooth": {
             "default": 8,
@@ -43041,6 +43573,36 @@
             },
             "title": "Cfg"
           },
+          "clay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A picture of an arrangement, or of somebody's clay, that says who stands where.",
+            "loom": {
+              "label": "clay behind it"
+            }
+          },
+          "count_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountHow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the pictures are done SAM 3 counts the people in each. More than the words name is noted on the picture; nothing else happens to it.",
+            "loom": {
+              "label": "count the people after"
+            }
+          },
           "guidance": {
             "anyOf": [
               {
@@ -43458,6 +44020,16 @@
           "cfg": {
             "title": "Cfg",
             "type": "number"
+          },
+          "clay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "count": {
             "title": "Count",
@@ -50247,6 +50819,28 @@
         ]
       }
     },
+    "/cast/counts": {
+      "get": {
+        "description": "Every picture whose people were counted.",
+        "operationId": "cast_counts_cast_counts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cast Counts",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
     "/cast/cut": {
       "post": {
         "description": "Somebody or something cut out of a picture: a new member of the cast, a new version of one, or one more basis picture.",
@@ -50369,6 +50963,59 @@
           }
         },
         "summary": "Picture Cast",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}/counted": {
+      "patch": {
+        "description": "*That is right*: the count stays with the picture and is no longer said on it.",
+        "operationId": "picture_counted_patch_cast_pictures__aid__counted_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountedPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureCastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Counted Patch",
         "tags": [
           "cast"
         ]
@@ -50854,6 +51501,48 @@
         "summary": "Catalogue Rebuild",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/clay/pictures": {
+      "post": {
+        "description": "A picture of the clay in its own colours becomes an asset (lineage `clay-view`), on its arrangement's page when it has one.",
+        "operationId": "clay_picture_keep_clay_pictures_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClayPictureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clay Picture Keep",
+        "tags": [
+          "clay"
         ]
       }
     },

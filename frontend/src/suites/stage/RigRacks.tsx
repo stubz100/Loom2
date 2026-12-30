@@ -36,8 +36,8 @@ const SHELL_RACK: RackGroups = [
   ['the heat', ['heat_core_cm', 'iterations']],
   ['the transfer', ['reach', 'facing_deg', 'leg_cm', 'transfer_smooth']],
   ['the hybrid', ['hybrid_smooth']],
-  ['placing the shell', ['point_conf', 'hand_cm', 'fold_depth_cm', 'fold_hand_depth_cm']],   // D236
-  ['the shoe', ['shoe_miss_cm', 'foot_per_leg']],
+  ['placing the shell', ['point_conf', 'arm_depth', 'own_hands', 'cut_cm', 'cuff_cm', 'inset_cm', 'stub_cm', 'hand_cm', 'hand_reach_cm']],   // D236
+  ['the shoe', ['own_feet', 'shoe_miss_cm', 'foot_per_leg']],
 ]
 
 /** The shell rig's weighting values, read and kept here; the Shell bench reloads the rig (and binds again) on `shellRigTick`. */

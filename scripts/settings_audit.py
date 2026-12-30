@@ -25,7 +25,7 @@ from pydantic import BaseModel  # noqa: E402
 from loom2 import config, recipes  # noqa: E402
 
 # the code path that runs jobs (recipe fields must be read here)
-JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "film_clip.py", "mentions.py", "edit_ai.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py"]
+JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "film_clip.py", "mentions.py", "edit_ai.py", "clay_picture.py", "count.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py"]
 
 # /capabilities keys → what they parameterise ("recipe:Model.field", "settings:field") or None for informational keys
 CAPABILITIES: dict[str, list[str] | None] = {
@@ -59,6 +59,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "defaults": ["recipe:T2I.model_id", "recipe:I2I.model_id", "recipe:Inpaint.model_id", "recipe:Upscale.model_id", "recipe:Segment.model_id", "recipe:I2V.model_id"],
     "sample_models": ["settings:samples", "recipe:T2I.model_id", "recipe:T2I.width", "recipe:T2I.height"],   # D91: Settings › Samples › Sample model, its sample sizes
     "refine_edge": ["recipe:RefineEdge.radius"],
+    "clay_sentences": ["recipe:Clay.sentence"],            # D295 (2f)
     "content_aware": ["recipe:Inpaint.mode", "recipe:Inpaint.prefill"],     # D62: Quick Remove, the Remove pre-fill
     "cut": ["recipe:Render.conform", "settings:audio"],   # U7c: FilmCraft, the VST3 host and RIFE there; the strip's ranges (Settings › Audio's strips) and the grade's
     "params": ["recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces", "recipe:ImageToMesh.seeds"],   # K1 (D210, proto03 11): every recipe field's declaration; the run forms drawn from it (K1b: the mesh form)
@@ -71,6 +72,12 @@ ALLOW: dict[str, str] = {
     "Mention.asset_ids": "provenance (D73): the images a mention gave, stamped at submit by mentions.py and kept with the recipe in the manifest — read by people, not by the job",
     "Mention.lora": "provenance (LT3): the version's LoRA the mention added to the slots, stamped by mentions.py (the slot itself is what runs) — the client restores the slots from it",
     "Mention.lora_available": "provenance (LT3): the version's LoRA whether or not it was added, stamped by mentions.py — the mention chip's on / off reads it, the job does not",
+    **{f"ClayFrom.{f}": "provenance (D295 2f): where the clay picture was taken — the client draws it again from it; the job uses the picture"
+       for f in ("stage_id", "camera_id", "frame", "revision", "member", "version", "view")},
+    "Clay.taken": "provenance (D295 2f): see ClayFrom",
+    "Clay.ground": "drawn by the client (D295 2f): the colour behind the clay in the picture the job is given",
+    "Clay.behind": "drawn by the client (D295 2f): the arrangement's own background in that picture, or not",
+    "ClayWho.profile_id": "provenance (D295 2f): who it is — the client says who is in the clay and not in the words",
     "Mention.sheet": "provenance (D295): the version's words when the mention was resolved, stamped by mentions.py — cast.py tells by it whether a picture was made with an older one",
     "Inpaint.image_blob": "10 §13 blob-fed request shape kept for compatibility; unused when document_id is given",
     "Inpaint.mask_blob": "10 §13 blob-fed request shape kept for compatibility; unused when document_id is given",
@@ -108,6 +115,8 @@ RECEIVERS: dict[str, tuple[tuple[str, ...], list[str] | None]] = {
     "LoraRef": (("l", "ref"), None),                                # `for l in recipe.loras`, graphs._lora_chain `for ref in loras`
     "RefImage": (("ref", "r"), None),                               # queue: `for ref in recipe.refs`, the parents list `r.asset_id`
     "Beat": (("b",), None),                                         # `for b in recipe.beats`
+    "Clay": (("clay",), None),                                      # D295 (2f): clay_picture.told(clay); graphs and pipeline read `recipe.clay`
+    "ClayWho": (("w",), ["clay_picture.py"]),
     "Mention": (("m",), None),                                      # D73: mentions.py `for m in todo`
     "SubjectShot": (("shot",), ["story.py"]),                       # D93 (B4): story.compose_sheet reads the linked card's per-shot words
     # D45: matting.params_from copies the fields by name (getattr) into matting.RefineParams; the kernels read them there

@@ -11,6 +11,8 @@ import { BoardStrip } from './Board'
 import { keyframeOf, numberOf, useBoard } from './boardStore'
 import { memberOf, useCast } from './castStore'
 import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
+import { Beside } from './Beside'
+import { CountNote } from './CountForm'
 import { Side } from './KeyframePanel'
 import { pictureMenu, TOOL_NAMES } from './menus'
 import { followPicks, usePick } from './pick'
@@ -54,6 +56,7 @@ export default function PictureView() {
   const doc = useEditor((s) => s.doc), dirty = useEditor((s) => s.docDirty)
   const tool = useEditor((s) => s.tool)
   const kept = useStudio((s) => s.column)
+  const beside = useStudio((s) => (s.making === 'this' ? null : s.beside))
   const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's last tab
   const setTab = (t: 'about' | 'layers' | 'cast') => useStudio.setState({ column: t, making: 'new' })
   useBoard((s) => s.view)
@@ -70,7 +73,7 @@ export default function PictureView() {
         <div className="st-over">
           <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : 'Sketches'} />
           <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : of ? `Basis of ${of}` : 'Sketch'}</b><CommandButton id="studio.next" />
-          {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}
+          {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}{shown && <CountNote picture={shown} />}
           <span className="spacer" />
           <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
         </div>
@@ -79,9 +82,9 @@ export default function PictureView() {
         <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}<PickBar /></div>
         <BoardStrip />
       </section>
-      <aside className={`st-side${tab === 'change' || (tab === 'cast' && again) ? ' wide' : ''}`}>
+      <aside className={`st-side${beside || tab === 'change' || (tab === 'cast' && again) ? ' wide' : ''}`}>{beside ? <Beside /> : <>
         <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'cast' ? 'active' : ''} onClick={() => setTab('cast')}>cast</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
-        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
+        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}</>}
       </aside>
     </div>
   )

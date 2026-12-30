@@ -53,7 +53,7 @@ describe('RG3: the feet\'s edits', () => {
     const root = new THREE.Group(); root.add(fig.root); root.updateMatrixWorld(true)
     const statue = new THREE.Group(); statue.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.25, 6, 30, 4).translate(0, 0.95, 0)))   // no shoes at all
     const place = { heel: [0, -0.03, -0.05], ball: [0.01, -0.035, 0.12], toe: [0.01, -0.03, 0.2] }
-    const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: { ...plainFoot(), place } } } })
+    const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: { ...plainFoot(), place } } }, place: { own_feet: false } })
     const r = px.footPoints.r!, l = px.footPoints.l!
     expect([r.rigged, l.rigged]).toEqual([true, true])
     expect(r.toe.clone().sub(r.ankle).toArray().map((x) => +x.toFixed(3))).toEqual([0.01, -0.03, 0.2])

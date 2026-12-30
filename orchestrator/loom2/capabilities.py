@@ -10,7 +10,7 @@ from .engine.image_families import family
 from .models import registry
 from .models.spec import ModelSpec
 from .params import all_params
-from .recipes import FLUX2_SCHEDULE, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, WEIGHT_DTYPES, Reangle, reangle_method
+from .recipes import CLAY_SENTENCES, FLUX2_SCHEDULE, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, WEIGHT_DTYPES, Reangle, reangle_method
 from .roster import ROSTER_BY_ID
 from .services import Services
 from . import matting, native
@@ -73,6 +73,7 @@ def capabilities(svc: Services) -> dict:
             "samplers": live("KSampler", "sampler_name") or SAMPLERS, "schedulers": (live("KSampler", "scheduler") or SCHEDULERS) + [FLUX2_SCHEDULE],
             "weight_dtypes": live("UNETLoader", "weight_dtype") or WEIGHT_DTYPES, "te_devices": TE_DEVICES, "te_alternates": te_alternates(),
             "advanced": advanced(), "tiers": image_tiers(), "refine_edge": matting.capabilities(),
+            "clay_sentences": CLAY_SENTENCES,                                  # D295 (2f): what the model is told about the clay, by its way
             "content_aware": native.capabilities(),                            # D62: Quick Remove, the Remove pre-fill, Spot Healing
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction

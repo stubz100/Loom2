@@ -8,7 +8,6 @@ of a keyframe goes when its result has landed; one whose job failed goes with th
 """
 from __future__ import annotations
 
-import re
 import secrets
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -23,6 +22,7 @@ from .mentions import shown
 from .origin import JobOrigin
 from .params import p
 from .recipes import LoraRef, Mention, RefImage
+from .sentences import filled
 
 REDO_SURFACE = "cast-redo"                       # origin.surface of a keyframe's redo; ref = the keyframe, payload: whom, from what, in which picture
 FIND_SURFACE = "cast-find"                       # … of a look for somebody's outline; ref = the picture
@@ -79,11 +79,7 @@ def told(sentence: str, name: str, looks: str, pictures: int, before: int = 1) -
     """The sentence as it is sent. `before`: how many images come before the basis (the picture itself). What has nothing to say is left out,
     the sentence it stands in with it."""
     say = {"{who}": name.strip(), "{looks}": looks.strip().rstrip("."), "{pictures}": images(before + 1, pictures)}
-    empty = [k for k in ("{looks}", "{pictures}") if not say[k]]
-    out = " ".join(s for s in re.split(r"(?<=[.!?])\s+", sentence.strip()) if not any(k in s for k in empty))
-    for k, v in say.items():
-        out = out.replace(k, v)
-    return out
+    return filled(sentence, say, ("{looks}", "{pictures}"))
 
 
 def looked_for(words: str, member: Any) -> str:

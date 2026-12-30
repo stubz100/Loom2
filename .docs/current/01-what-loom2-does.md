@@ -104,6 +104,9 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
   with its surroundings), opens the settings for changing it or taking it out, makes it into somebody of the cast, or puts it on a layer of its own. The lasso, the brush and the quick mask lead to the same bar.
 - **Redo in the picked keyframes**: a member in another version, or after a change to their basis, made again in as many keyframes as are picked, inside their outline and nowhere else. The new picture stands beside the old one until it is used.
   *Find them* looks for the outlines by words. The model, the sentence, the basis pictures and every setting of the painting are in one form.
+- **The clay behind a picture**: an arrangement of today's *Clay*, through one of its cameras and in its own colours, goes along with the words as a guide or is painted over. The form says who is in it and who the words do not name yet.
+  In the *Cast* somebody's own clay is turned to any side, for their basis or behind a new picture. The clay shows a model with its own hands and feet as they were made (D296): whole, but they do not bend; the fitted ones that do are two settings.
+- **Count the people**: a picture that shows more people than its words name gets a small note, for picked pictures or for every new one. Nothing is changed by it.
 - **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. `@` in the words names somebody of the cast: a row under them shows the version and which of their
   basis pictures go along, each can be left out. When the pictures are too many for the card, the bar says so and offers to read them smaller. Over an open picture its other side changes that picture.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.

@@ -3,7 +3,7 @@
 import { api, http, unwrap, type ApiError } from '../api/client'
 import type { Asset, Job, JobOrigin } from '../api/types'
 import { settleSuite, navigate } from '../frame/router'
-import { DEFAULT_PANEL, makeContext, maxRefsOf, useGenerate, type RefSlot } from '../suites/generate/generateStore'
+import { DEFAULT_PANEL, makeContext, maxRefsOf, useGenerate, type Panel, type RefSlot } from '../suites/generate/generateStore'
 import { askConfirm, askText, useSession } from '../store/session'
 import { isTauri, pickFiles } from '../shell/tauri'
 import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
@@ -90,9 +90,13 @@ export function originFor(): JobOrigin {
   const w = useWall.getState(), page = w.pile ?? w.home, kf = st().view === 'picture' ? st().opened?.keyframe : null
   return { suite: 'generate', surface: 'sketch', ref: null, payload: { ...(page ? { group_id: page } : {}), ...(kf ? { keyframe_id: kf } : {}) } } as JobOrigin
 }
+let drawing = false                                                                         // the clay is drawn first: a second press meanwhile is the same wish
 export async function make(): Promise<Job[] | null> {
-  const n = useGenerate.getState().panel.count ?? 1
-  return useGenerate.getState().generate(false, originFor(), { text: n === 1 ? 'The picture is being made' : `${n} pictures are being made` })
+  const g = useGenerate.getState(), p = g.panel, n = p.count ?? 1, origin = originFor()
+  if (drawing) return null
+  let clay: Partial<Panel> | null | false = null
+  if (p.clay) { drawing = true; try { clay = await (await import('./clay')).clayForRun({ width: g.preview?.width ?? p.width, height: g.preview?.height ?? p.height }) } finally { drawing = false } }
+  return clay === false ? null : g.generate(false, origin, { whole: true, text: n === 1 ? 'The picture is being made' : `${n} pictures are being made` }, { ...p, ...clay })
 }
 
 // ---- the open picture -------------------------------------------------------------------------------------------------------------------

@@ -14,6 +14,7 @@
 // render twice — once with the proxies for the shadow map, once without them and that map kept (engine.shotWith).
 import * as THREE from 'three'
 import { applyPose, JOINTS, POSES, type Joint, type Limbs } from './builders'
+import { armFits, cutHands, holdCuffs, holdHands, type ArmFit } from './shellArms'
 import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visibleHeatWeights, type TransferOptions, type WeightSource } from './shellWeights'
 
 
@@ -122,8 +123,10 @@ export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBuffer
 export interface Proxy {
   meshes: THREE.SkinnedMesh[]; dispose: () => void; segments: Segment[]; ms: number
   /** T2 (proto05 09): the body's own look, for the coloured clay — each mesh's material as its file has it (null: it carries no colours),
-   *  and where on its picture the hands were before they were folded away (uv pairs), so the hand rig's hands can take their colour. */
+   *  and where on its picture the hands were before they were cut off (uv pairs), so the hand rig's hands can take their colour. */
   own: (THREE.Material | null)[]; handUvs: number[]
+  /** How far the hand rig's hands go up into the sleeves (metres; detailed.ts handsOnly); null: the shell keeps its own hands. */
+  stub: number | null
   /** D191: how far the shell was moved along the figure's facing to sit on its joints (metres, + ahead). */
   depth: number
   /** RG2b: the shoe's ankle and ball turned by a pose's extra (r_ankle, r_ball, l_ankle, l_ball; degrees, toes down + at the ankle, up + at
@@ -216,10 +219,13 @@ export interface BindOptions {
   /** D234: the automatic weights' own values (the shell rig's rack): the heat's core and iterations, the transfer's reach, facing, leg
    *  distance and smoothing, the hybrid's smoothing. Absent: what every bind before used. */
   calc?: TransferOptions | null
-  /** D236: placing the shell (the shell rig's rack): the hand past the wrist, the fold's depths, a shoe's miss, a foot per leg, the points'
+  /** D236: placing the shell (the shell rig's rack): the arms where the shell has them (`by_hand`: the joints the author placed, taken as they
+   *  are), where its hands are cut off past the wrist and how far one reaches
+   *  (`own_hands`: they stay, on the forearm), a shoe's miss, a foot per leg, the points'
    *  sureness. Absent: the constants. */
-  place?: { hand_m?: number; fold_depth_m?: number; fold_hand_depth_m?: number; shoe_miss_m?: number; foot_per_leg?: number; point_conf?: number } | null
-  /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
+  place?: { own_hands?: boolean; own_feet?: boolean; arm_depth?: boolean; by_hand?: string[]; cut_m?: number; cuff_m?: number; inset_m?: number; stub_m?: number; hand_m?: number; hand_reach_m?: number; shoe_miss_m?: number; foot_per_leg?: number; point_conf?: number } | null
+  /** CS3 (06 §2.5), D296: a character's shell with its hands — its own, on the forearms; with `place.own_hands` false they are cut off at the
+   *  wrists and the hand rig draws them. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
    *  Pixal3D was given, `extras.loom2.figure_box`) the shell is placed by its picture. */
@@ -250,14 +256,14 @@ function pictureFrame(model: THREE.Object3D, figureRoot: THREE.Object3D, root: T
 }
 /** D140: the picture's pixels in the figure's own frame — the nose on the figure's nose, the soles on its floor, `k` metres a pixel. */
 interface PictureFrame { box: number[]; k: number; toFigure: (px: number, py: number) => THREE.Vector3 }
-/** FD3 (D228): the options a scene binds a character's shell with (engine.ts attachProxy) — its hands folded into the wrists for the hand
- *  rig's hands, its own feet rigged — for the skeleton bench's views, which show the shell as the shots get it. */
+/** FD3 (D228): the options a scene binds a character's shell with (engine.ts attachProxy) — its own hands and
+ *  feet kept (D296; the fitted ones by the shell rig's values) — for the skeleton bench's views, which show the shell as the shots get it. */
 export function sceneBind(body: { foot_shape?: unknown; feet?: number }, stance: Record<string, number[]>, points: BindOptions['points'], markers: THREE.Object3D[]): BindOptions {
   const feet = (body.foot_shape as FootShapes | null | undefined) ?? null
   return { stance, visible: true, hands: true, points, markers, feet: feet ? { shape: feet, size: body.feet } : null }
 }
 /** FD3 (D228): the shell's picture frame for the skeleton bench — the picture's pixels in the figure's own frame and the metres a pixel —
- *  so the bench draws the fold bindProxy makes (`handRegion` through `toFigure`) over the picture. `figureRoot` and the markers in the
+ *  so the bench tints what bindProxy cuts off (`handRegion` through `toFigure`) over the picture. `figureRoot` and the markers in the
  *  reference's stance, their world matrices current. Null as pictureFrame (no figure box, no nose, no markers). */
 export function shellPictureFrame(model: THREE.Object3D, figureRoot: THREE.Object3D, root: THREE.Object3D, opts: BindOptions): { k: number; toFigure: (px: number, py: number) => THREE.Vector3 } | null {
   const pf = pictureFrame(model, figureRoot, root, opts)
@@ -321,45 +327,22 @@ function edge2d(h: [number, number][], x: number, y: number): number {
   return best
 }
 
-/** The shell's hands into the skeleton's wrists, where the hand rig's hands are drawn (CS3). A vertex whose nearest part is a forearm
- *  moves to that forearm's wrist when it is in `inHand` — the hands of the shell's own picture (handRegion: its keypoints' outline, so
- *  exactly the hand wherever the fitted skeleton's wrist sits) — or, without the picture's hands, when it is beyond the wrist, within
- *  25 cm of it and along the forearm's line (not a coat's side beside a hanging hand). The first fold folded nothing (the author,
- *  2026-11-04: "the clay shells have 2 hands"): the forearm's segment ends at the fingertips (the hand rides on it, HAND_M) while it
- *  measured "beyond" from that end; the skeleton is fitted flat in the picture's plane while the shell's hands have depth (Nora's reach
- *  19 cm in front of it, the man's 29) — so the line is measured in that plane, `depth` being the figure's facing axis (its local +z in
- *  the world), and the depth itself only bounded; and the shell's own wrist is not the skeleton's (Nora's hand starts 5 cm before it,
- *  the man's at it), which only the picture's hands tell. */
-const DEPTH_M = 0.3
-const HAND_DEPTH_M = 0.4                                                       // the picture's hands: a hand reaching forward (the man's, 29 cm)
-export function collapseHands(pos: THREE.BufferAttribute, segs: Segment[], depth?: THREE.Vector3, inHand?: ((world: THREE.Vector3) => boolean) | null,
-                              c: { hand_m?: number; fold_depth_m?: number; fold_hand_depth_m?: number } = {}): number {
-  const handM = c.hand_m ?? HAND_M, deep = c.fold_depth_m ?? DEPTH_M, deepHand = c.fold_hand_depth_m ?? HAND_DEPTH_M   // D236
-  const fore = segs.filter((g) => g.j === 'r_elbow' || g.j === 'l_elbow')
-  const v = new THREE.Vector3(), d = new THREE.Vector3(), wrist = new THREE.Vector3(), axis = new THREE.Vector3()
-  const flat = (x: THREE.Vector3) => (depth ? x.addScaledVector(depth, -x.dot(depth)) : x)       // into the picture's plane
-  let n = 0
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i)
-    let best = Infinity, near: Segment | null = null
-    for (const g of segs) { const dist = pointSegment(v, g.a, g.b); if (dist < best) { best = dist; near = g } }
-    if (!near || !fore.includes(near)) continue
-    const ab = near.b.clone().sub(near.a), L = ab.length()
-    if (L < 1e-6) continue
-    wrist.copy(near.b).addScaledVector(ab, -Math.min(handM, L * 0.5) / L)            // the wrist: the hand's length back from the segment's end
-    d.copy(v).sub(wrist)
-    if (depth && Math.abs(d.dot(depth)) > (inHand ? deepHand : deep)) continue
-    if (inHand) {                                                              // the picture's hands known: exactly what they cover, wherever the skeleton's wrist sits
-      if (!inHand(v)) continue
-      pos.setXYZ(i, wrist.x, wrist.y, wrist.z); n++
-      continue
-    }
-    flat(d); flat(axis.copy(ab))
-    if (d.dot(axis) <= 0 || d.length() > 0.25 || d.angleTo(axis) > THREE.MathUtils.degToRad(50)) continue
-    pos.setXYZ(i, wrist.x, wrist.y, wrist.z); n++
+/** Where the shell's own hand is cut off, past the wrist, and how far from the wrist a point can still be the hand's. */
+export const CUT_M = 0.01, CUFF_M = 0.05, INSET_M = 0.025, STUB_M = 0.04
+export const HAND_REACH_M = 0.3
+/** The mannequin the weights come from (WeightSource), its arms carried to where the shell's are. */
+function carrySource(src: WeightSource, segs: Segment[], arms: ArmFit[]): void {
+  const by = arms.flatMap((a) => [[segs.findIndex((s) => s.j === `${a.side}_shoulder`), a.upper], [segs.findIndex((s) => s.j === `${a.side}_elbow`), a.fore]] as [number, THREE.Matrix4][]).filter(([k]) => k >= 0 && k < src.segments)
+  if (!by.length) return
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), sum = new THREE.Vector3(), N = by.map(([, m]) => new THREE.Matrix3().getNormalMatrix(m))
+  for (let i = 0; i * 3 < src.points.length; i++) {
+    let rest = 1, best = 0, at = -1
+    p.fromArray(src.points, i * 3); sum.set(0, 0, 0)
+    by.forEach(([k, m], x) => { const w = src.weights[i * src.segments + k]; if (!(w > 0)) return; sum.addScaledVector(q.copy(p).applyMatrix4(m), w); rest -= w; if (w > best) { best = w; at = x } })
+    if (at < 0) continue
+    sum.addScaledVector(p, rest).toArray(src.points, i * 3)
+    if (best > 0.5) q.fromArray(src.normals, i * 3).applyMatrix3(N[at]).normalize().toArray(src.normals, i * 3)
   }
-  pos.needsUpdate = true
-  return n
 }
 
 /** D231: a soup without the triangles `removed` (its own indices), and for every vertex kept the index it had. */
@@ -403,10 +386,10 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const pf = pictureFrame(model, figureRoot, J.root, opts)
   const place = placeByPicture(pf, box, figureRoot) ?? new THREE.Matrix4().compose(new THREE.Vector3(centre.x, floorY, centre.z), turn, new THREE.Vector3(s, s, s))
     .multiply(new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z))
-  const region = opts.hands && pf ? handRegion([opts.points?.hand_left, opts.points?.hand_right], pf.toFigure, 0.03, 0.07, opts.place?.point_conf ?? 0.3) : null   // the shell's own hands, from its picture
+  const region = opts.hands && pf ? handRegion([opts.points?.hand_left, opts.points?.hand_right], pf.toFigure, 0.07, 0.07, opts.place?.point_conf ?? 0.3) : null   // the shell's own hands, from its picture; what lies before the wrist the cut leaves
   const toFig = figureRoot.matrixWorld.clone().invert(), tmp = new THREE.Vector3()
   const inHand = region ? (w: THREE.Vector3) => region(tmp.copy(w).applyMatrix4(toFig)) : null
-  const placed: THREE.BufferGeometry[] = []                                // the shell's geometry, placed (and its mittens folded), before weighting
+  const placed: THREE.BufferGeometry[] = []                                // the shell's geometry, placed, before weighting
   const own: (THREE.Material | null)[] = []
   model.traverse((o) => {
     const m = o as THREE.Mesh
@@ -426,12 +409,25 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     .map((o) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFigure))
   const depth = depthFit(placed, inner, toFigure)
   if (depth) { const t = facing.clone().multiplyScalar(depth); for (const g of placed) g.translate(t.x, t.y, t.z) }
-  const handUvs: number[] = []
-  if (opts.hands) for (const g of placed) {
-    const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv, before = uv ? pos.array.slice() : null
-    collapseHands(pos, segs, facing, inHand, opts.place ?? {})
-    if (uv && before) for (let i = 0; i < pos.count; i++) if (before[i * 3] !== pos.array[i * 3] || before[i * 3 + 1] !== pos.array[i * 3 + 1]) handUvs.push(uv.getX(i), uv.getY(i))
+  const handUvs: number[] = [], ownHands = opts.place?.own_hands !== false                 // D296: the model's own hands stay
+  // The skeleton's arms lie in the picture's plane, the shell's reach forward as the figure held them: each arm is found in the shell and its
+  // two bones are bound where it is (shellArms.ts); its own hands go with them, or come off past the wrist for the hand rig's
+  const jointOf = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3())
+  const armOf = (s: 'r' | 'l') => ({ shoulder: jointOf(J[`${s}_shoulder`]), elbow: jointOf(J[`${s}_elbow`]),
+    wrist: opts.markers?.length ? jointOf(opts.markers[s === 'r' ? 4 : 7]) : new THREE.Vector3(0, -limbs.forearm, 0).applyMatrix4(J[`${s}_elbow`].matrixWorld) })
+  const armJoints = { r: armOf('r'), l: armOf('l') }
+  const pictured = (k: number, name: string) => { const q = opts.points?.pose?.[k]; return pf && q && (q[2] ?? 0) >= (opts.place?.point_conf ?? 0.3) && !opts.place?.by_hand?.includes(name) ? pf.toFigure(q[0], q[1]).applyMatrix4(figureRoot.matrixWorld) : null }
+  const fits = opts.hands ? armFits(placed, armJoints, facing, { r: { elbow: pictured(3, 'r_elbow'), wrist: pictured(4, 'r_wrist'), placed: !!opts.place?.by_hand?.includes('r_wrist') }, l: { elbow: pictured(6, 'l_elbow'), wrist: pictured(7, 'l_wrist'), placed: !!opts.place?.by_hand?.includes('l_wrist') } }, ownHands ? 0 : opts.place?.inset_m ?? INSET_M) : []
+  const shellSegs = [...segs]                                              // the segments with the arms where the shell has them
+  for (const a of fits) {
+    const at = (j: Joint) => segs.findIndex((s) => s.j === j)
+    const u = at(`${a.side}_shoulder`), f = at(`${a.side}_elbow`)
+    shellSegs[u] = { ...segs[u], b: a.elbow.clone() }
+    shellSegs[f] = { ...segs[f], a: a.elbow.clone(), b: a.wrist.clone().addScaledVector(a.way, opts.place?.hand_m ?? HAND_M) }
   }
+  const arms = opts.place?.arm_depth === false ? [] : fits                 // off: bound in the picture's plane; the hand comes off where it is all the same
+  if (arms.length) segs.splice(0, segs.length, ...shellSegs)
+  const handsAt = (['r', 'l'] as const).map((s) => fits.find((a) => a.side === s) ?? { side: s, wrist: armJoints[s].wrist, way: armJoints[s].wrist.clone().sub(armJoints[s].elbow).normalize() })
   const reach = (p: THREE.Vector3): number => {                            // how far the shell's surface is from a point
     let best = Infinity
     const v = new THREE.Vector3()
@@ -447,7 +443,7 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const footRig: { side: 'r' | 'l'; ankle: THREE.Bone; ball: THREE.Bone | null; axis: THREE.Vector3 }[] = []
   const footPoints: Proxy['footPoints'] = {}
   const extraSegs: Segment[] = []
-  if (opts.feet?.shape) {
+  if (opts.feet?.shape && opts.place?.own_feet === false) {                  // D296: the model's own feet otherwise, on the shin
     const fwd = new THREE.Vector3(0, 0, 1).transformDirection(figureRoot.matrixWorld).setY(0)
     if (fwd.lengthSq() < 1e-10) fwd.set(0, 0, 1)
     fwd.normalize()
@@ -506,16 +502,22 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const bones = [...JOINTS.map((j) => J[j]), ...footBones]
   const skeleton = new THREE.Skeleton(bones as unknown as THREE.Bone[])
   skeleton.calculateInverses()                                             // the bind pose: the stance, now
+  for (const a of arms) for (const [j, m] of [[`${a.side}_shoulder`, a.upper], [`${a.side}_elbow`, a.fore]] as [Joint, THREE.Matrix4][]) skeleton.boneInverses[JOINTS.indexOf(j)].multiply(m.clone().invert())   // … with the arms where the shell has them
   const material = opts.visible ? new THREE.MeshLambertMaterial({ color: 0xb4b4b8 }) : new THREE.MeshBasicMaterial({ color: 0x888888, colorWrite: false, depthWrite: false })
   const meshes: THREE.SkinnedMesh[] = []
   for (const [mi, g0] of placed.entries()) {
     const all = [...segs, ...extraSegs]                                      // RG2b: the feet's segments after the twelve, as their bones are
-    const { geo: g, orig } = withoutFaces(g0, opts.edits?.removed?.[String(mi)])   // D231: the faces removed first
+    const whole = withoutFaces(g0, opts.edits?.removed?.[String(mi)])        // D231: the faces removed first
+    const { geo: g, orig, uvs, hold } = opts.hands && !ownHands ? cutHands(whole.geo, whole.orig, handsAt, shellSegs, { past: opts.place?.cut_m ?? CUT_M, reach: opts.place?.hand_reach_m ?? HAND_REACH_M, cuff: opts.place?.cuff_m ?? CUFF_M, inHand })
+      : { ...whole, uvs: [], hold: opts.hands ? holdHands(whole.geo.attributes.position, handsAt, shellSegs, { reach: opts.place?.hand_reach_m ?? HAND_REACH_M, cuff: opts.place?.cuff_m ?? CUFF_M }) : null }
+    handUvs.push(...uvs)
     const how = opts.weights ?? 'heat', src = how === 'transfer' || how === 'sleeves' ? opts.source?.(all) ?? null : null
+    if (src) carrySource(src, all, arms)
     const c = opts.calc ?? {}
     const computed = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all, c.maxIter, c.core)
       : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src, c) : src ? transferWeights(g.attributes.position, all, src, c) : heatWeights(g.attributes.position, all, c.maxIter, c.core)
     const { idx, wts } = tidyWeights(g.attributes.position, computed, all.length, opts.edits?.clean ?? 0, opts.edits?.smooth ?? 0)   // SB4: tidied, before the painted
+    if (hold) holdCuffs({ idx, wts }, hold)
     const painted = opts.edits?.weights?.[String(mi)]                       // D231: the weights painted, on the vertices as the shell came
     if (painted) for (let i = 0; i < orig.length; i++) {
       const w = painted[String(orig[i])]
@@ -566,6 +568,6 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
       f.ball?.quaternion.setFromAxisAngle(f.axis.clone().negate(), rad(extra?.[`${f.side}_ball`]?.[0] ?? 0))   // toes up +
     }
   }
-  return { meshes, segments: segs, ms, landmark, feet, footPoints, depth, own, handUvs,
+  return { meshes, segments: segs, ms, stub: ownHands ? null : opts.place?.stub_m ?? STUB_M, landmark, feet, footPoints, depth, own, handUvs,
     dispose: () => { for (const m of meshes) { m.geometry.dispose(); m.removeFromParent() } for (const f of footRig) f.ankle.removeFromParent(); material.dispose(); for (const o of own) { (o as THREE.MeshStandardMaterial | null)?.map?.dispose(); o?.dispose() } } }
 }

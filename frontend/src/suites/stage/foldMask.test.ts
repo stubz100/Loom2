@@ -1,4 +1,4 @@
-// FD3 (D228): the fold the skeleton bench draws — the same region bindProxy folds the shell's hands by.
+// FD3 (D228): the tint over the picture's hands — the region bindProxy cuts the shell's hands off by, past the cut across the forearm.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { foldCells } from './foldMask'
@@ -12,13 +12,15 @@ const at = (f: NonNullable<ReturnType<typeof foldCells>>, x: number, y: number) 
   return i < 0 || j < 0 || i >= f.w || j >= f.h ? 0 : f.cells[j * f.w + i]
 }
 
-describe('the fold over a hand', () => {
-  it('covers the hand, reaches 7 cm on the fingers\' side of the wrist and 3 cm behind it', () => {
-    const f = foldCells(frame, hand)!
+describe('the tint over a hand', () => {
+  it('covers the hand past the cut and 7 cm around it; the sleeve before the cut is kept', () => {
+    const f = foldCells(frame, hand, 1, 0.07, [[100, -150, 0.9], [100, 100, 0.9]])!
     expect(at(f, 100, 150)).toBe(1)                                         // the palm
     expect(at(f, 100, 180 + 60)).toBe(1)                                    // 6 cm past the fingertips: toward the fingers
-    expect(at(f, 100, 100 - 20)).toBe(1)                                    // 2 cm behind the wrist
-    expect(at(f, 100, 100 - 40)).toBe(0)                                    // 4 cm up the forearm: kept (the sleeve's cuff)
+    expect(at(f, 100, 100 + 15)).toBe(1)                                    // 1.5 cm past the wrist: past the cut
+    expect(at(f, 100, 100 + 5)).toBe(0)                                     // half a centimetre: the cut is at one
+    expect(at(foldCells({ ...frame, cut: -0.02 }, hand, 1, 0.07, [[100, -150, 0.9], [100, 100, 0.9]])!, 100, 100 - 15)).toBe(1)   // the rig's own cut
+    expect(at(foldCells(frame, hand)!, 100, 100 - 20)).toBe(1)              // no arm seen: the outline as it is
     expect(at(f, 120 + 60, 140)).toBe(1)                                    // 6 cm beside it, on the fingers' side of the wrist: folded (the 7 cm reach)
     expect(at(f, 120 + 80, 140)).toBe(0)                                    // 8 cm beside it: kept
   })

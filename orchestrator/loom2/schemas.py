@@ -515,6 +515,7 @@ class Capabilities(Open):
     advanced: AdvancedCaps
     tiers: dict[str, dict[str, tuple[int, int]]]
     refine_edge: RefineEdgeCaps
+    clay_sentences: dict[str, str]                # D295 (2f): what the model is told about the clay behind a picture, by its way
     content_aware: ContentAwareCaps
     reangle: ReangleCaps                           # P14 (D82)
     instruct: InstructCaps                         # D151: the edit-by-instruction models and the default
@@ -592,6 +593,12 @@ class BindingOut(Out):
     skipped: int = 0                              # the set's images that did not fit
 
 
+class ClayOut(Open):
+    way: Literal["guide", "over"]
+    told: str
+    strength: float | None = None
+
+
 class T2IPreview(Open):
     """`POST /recipes/preview` for a t2i recipe: the effective parameters, the exact serialised prompt, missing weights, ETA."""
     serialized_prompt: str
@@ -615,6 +622,7 @@ class T2IPreview(Open):
     mentions: list[MentionOut] = []               # D73: the mentions, resolved and stamped
     bind_refs: bool = False                       # D93 (A3): the prompt binds each linked subject to its references (the model's spec, or the recipe)
     bindings: list[BindingOut] = []               # D93 (A3): what each linked subject got — the card shows its slots, the Preview what was left out
+    clay: ClayOut | None = None                   # D295 (2f): the clay behind it, and what the model is told about it
     style_id: str | None = None                   # D85: the Story style carried, and the fragment appended after the prompt
     style_text: str | None = None
     model_id: str

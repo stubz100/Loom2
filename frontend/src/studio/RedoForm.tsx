@@ -4,11 +4,10 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { api } from '../api/client'
-import type { ParamCaps } from '../api/types'
 import { CommandButton } from '../frame/CommandButton'
 import { Help } from '../frame/Help'
 import { defaultFirstItems, imageModelItems } from '../frame/modelCardItems'
-import { declaredDefaults, paramFields, paramOf, type Over } from '../frame/params'
+import { declaredDefaults, paramOf } from '../frame/params'
 import { RunForm } from '../frame/RunForm'
 import { defaultModel } from '../store/modelCaps'
 import { useSession } from '../store/session'
@@ -18,25 +17,15 @@ import { secs } from '../suites/story/runStale'
 import { numberOf, useBoard } from './boardStore'
 import { showsWords, useCast, versionOf } from './castStore'
 import { noCast, usePick } from './pick'
+import { rows } from './rows'
 import { asked, find, findSettings, lookIn, openForm, plan, redo, redoSettings, setFind, setRedo, target, useRedo, type FindSettings, type RedoPlan, type RedoSettings } from './redo'
 
-type Value = number | string | boolean
-/** A settings record in a run form: its rows as the server declares them, its values as the rows show them (a share in %, pixels in MP). */
-function rows<T extends object>(params: ParamCaps[] | undefined, keys: string[], now: T, put: (p: Partial<T>) => void, over: Record<string, Over> = {}) {
-  const scale = (k: string) => paramOf(params, k)?.scale ?? 1, at = now as Record<string, Value | null>
-  const whole = (k: string) => Number.isInteger(paramOf(params, k)?.default)
-  return {
-    fields: paramFields(params, keys, over),
-    values: Object.fromEntries(keys.map((k) => { const v = at[k]; return [k, typeof v === 'number' ? +(v * scale(k)).toFixed(4) : v ?? 'default'] })) as Record<string, Value>,
-    onChange: (k: string, v: Value) => put({ [k]: typeof v === 'number' ? (whole(k) ? Math.round(v / scale(k)) : +(v / scale(k)).toFixed(5)) : v === 'default' ? null : v } as Partial<T>),
-  }
-}
 const PAINT = ['count', 'seed', 'expand', 'ref_max_px', 'prompt_mode', 'max_pixels', 'min_size', 'margin_pct', 'feather', 'blend', 'te_device']
 const LOOK = ['grow', 'threshold', 'refine_iterations', 'max_size', 'expand', 'feather']
 const list = (ns: number[]) => (ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns.at(-1)}`)
 const inKeyframes = (ids: string[]) => { const ns = [...new Set(ids)].map(numberOf).filter(Boolean); return `${ns.length === 1 ? 'keyframe' : 'keyframes'} ${list(ns)}` }
 
-function Head({ title, close }: { title: string; close: () => void }) {
+export function Head({ title, close }: { title: string; close: () => void }) {
   return <div className="st-form-head"><h3>{title}</h3><button type="button" className="quiet" title="Close" aria-label="close the form" onClick={close}><X size={14} /></button></div>
 }
 

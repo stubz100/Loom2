@@ -98,7 +98,75 @@ class Mention(BaseModel):
     held_by: int | None = Field(None, ge=0)       # D93 (C6): a Cast prop held by that subject card ("holding <the prop's clause>"), bound to it
     without: list[str] = Field(default_factory=list)   # D295: pictures of its basis left out of this one (the making bar's ×)
     sheet: str | None = None                      # D295: the version's words as they were when it was resolved (stamped) — *made with an older one* reads them
+    in_words: bool = False                        # D295 (2f): `sheet` is said once, in the author's words after the name, and its pictures are only named (stamped)
     figure: str | None = None                     # D93 (C8): a Stage figure (its object id) bound to this character — StageShot's figures, left to right
+
+
+CLAY = "clay"                                      # RefImage.mention of the clay picture shown as image 1
+CLAY_PENDING = "pending"                          # … and its id in a preview, before the picture is drawn
+CLAY_SENTENCES = {                                 # what the model is told about it, unless the author writes something else: the trial's own words (D293), nothing added.
+    # They name nobody: with *From left to right in image 1: {who}* the names stood there twice, beside the author's words, and people were drawn twice (2f, 2026-12-29)
+    "guide": "Image 1 is a rough 3D arrangement of this exact shot, its figures and things already in their own colours, on a plain grey ground. Render it as a finished cinematic "
+             "photograph: keep image 1's camera, framing, composition, and every figure's pose, position and size exactly; the faces, hair and clothes come from the other images; the "
+             "plain grey ground becomes the real place described below, nothing stays grey.",
+    "over": "",
+}
+
+
+class ClayWho(BaseModel):
+    """Somebody or something in the clay picture, as its camera sees them."""
+    name: str = Field(max_length=120)
+    profile_id: str | None = None
+    turned: Literal["front", "side", "behind"] | None = None      # which side of them the camera sees; None: a thing
+
+
+class ClayFrom(BaseModel):
+    """Where a clay picture was taken, so it can be taken again: a camera of an arrangement at a frame, or one member's clay from one side."""
+    stage_id: str | None = None
+    camera_id: str | None = None
+    frame: int = 0
+    revision: int | None = None                   # the arrangement's, as it was then
+    member: str | None = None
+    version: str | None = None
+    view: dict[str, float] | None = None          # turn, tilt, reach: how the member was turned
+
+
+class Clay(BaseModel):
+    """D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the
+    trial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references."""
+    asset_id: str | None = None                   # None: not drawn yet (a preview)
+    way: Literal["guide", "over"] = Field("guide", json_schema_extra=p("the clay is", choices={
+        "guide": ("a guide", "the model is shown it beside the basis pictures and paints a new picture"),
+        "over": ("painted over", "the model starts from it and changes it, by the strength below")}),
+        description="How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.")
+    sentence: str | None = Field(None, max_length=2000, json_schema_extra=p("sentence"),
+        description="What the model is told about the clay, before the words. {who}: the names from left to right, and which way each is turned; leave it out where your words name them, because somebody named twice can be drawn twice. A sentence whose {who} has nobody is left out.")
+    say_pictures: bool | None = Field(None, json_schema_extra=p("say what each basis picture shows"),    # None: as the way needs it (`clay_picture.says_pictures`)
+        description="After the words: “Image 2 shows Mara, seen from the front.” On for a guide. Off for painted over: said there, it split the picture into panels, one for each picture.")
+    strength: float = Field(0.85, ge=0.05, le=1.0, json_schema_extra=p("strength", step=0.01),
+        description="Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.")
+    ground: str = Field("#b8b8b8", pattern=r"^#[0-9a-fA-F]{6}$", json_schema_extra=p("ground", more=True),
+        description="The colour behind the clay. The sentence speaks of a plain grey ground: change both together.")
+    behind: bool = Field(False, json_schema_extra=p("its own background", more=True),
+        description="The picture behind an arrangement, or a place's all-round picture, is drawn with it. Off: the plain ground.")
+    who: list[ClayWho] = Field(default_factory=list)
+    taken: ClayFrom | None = None
+
+
+class CountHow(BaseModel):
+    """D295 (2f): how the people in a picture are counted. SAM 3 looks for the words and gives one box to each whole figure."""
+    words: str = Field("person", min_length=1, max_length=200, json_schema_extra=p("count"), description="What is counted, in a plain word (person, horse).")
+    most: int = Field(8, ge=1, le=50, json_schema_extra=p("at most", step=1), description="How many are looked for in one picture.")
+    least: float = Field(0.2, ge=0.0, le=1.0, json_schema_extra=p("smallest", step=0.05),
+        description="Who is smaller than this part of the tallest one is not counted: people on a poster, or far away.")
+    threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p(same_as="segment.threshold"))
+
+
+class CountPeople(CountHow):
+    """The people in some pictures counted, all in one go; each count is kept with its picture (count.py)."""
+    kind: Literal["count_people"] = "count_people"
+    model_id: str = _default("count_people")
+    pictures: list[str] = Field(min_length=1, max_length=64)
 
 
 class T2I(BaseModel):
@@ -136,6 +204,9 @@ class T2I(BaseModel):
     auto_lora: bool = True                        # LT3 (18 §3f): a profile mention adds its version's LoRA + trigger when the model takes it; off = this prompt without
     bind_refs: bool | None = None                 # D93 (A3): each linked subject names its own reference images in the prompt; None = the model's spec (inputs.bind_refs)
     style_id: str | None = Field(None, description="The World's style the picture carries (D85) — its words are added after the prompt; none: no style.", json_schema_extra=p("style"))   # D85
+    clay: Clay | None = Field(None, json_schema_extra=p("clay behind it"), description="A picture of an arrangement, or of somebody's clay, that says who stands where.")   # D295 (2f)
+    count_after: CountHow | None = Field(None, json_schema_extra=p("count the people after"),
+        description="When the pictures are done SAM 3 counts the people in each. More than the words name is noted on the picture; nothing else happens to it.")   # D295 (2f)
     style_text: str | None = None                 # D85: its fragment, stamped at submit by story.resolve_style and appended after the prompt; None = unresolved
     tier: str | None = Field(None, description="The size tier the panel picked (Draft, Full …), kept with the recipe; width and height carry the size that runs.", json_schema_extra=p("tier"))
 
@@ -1013,9 +1084,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople
 
 
 class RecipeEnvelope(BaseModel):

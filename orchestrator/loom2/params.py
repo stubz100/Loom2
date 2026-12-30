@@ -23,7 +23,7 @@ STRUCTURAL = {
     "kind", "document_id", "layer_id", "asset_id", "stage_id", "camera_id", "final_id", "clip_id", "timeline_id", "group_id", "profile_id", "version",
     "replace_set_id", "start_asset", "end_asset", "references", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
     "prompt_json", "chain", "frame", "empty", "extend_from", "audio", "bind_refs", "auto_lora", "outpaint", "settings", "voice_id", "step", "scope", "conform",
-    "session_id", "sides",
+    "session_id", "sides", "pictures", "who", "taken",
 }
 
 # not the author's to set, each with its reason
@@ -46,6 +46,7 @@ ALLOW: dict[str, str] = {
     "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
     "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
+    "CountPeople.model_id": "D295 — one model finds things by words (SAM 3); nothing to pick",
     "FrameSides.model_id": "D282 — one cut-out model of a whole object (BiRefNet); nothing to pick",
     "FrameSides.seeds": "D282 — a cut-out draws nothing: the queue's batch seam",
     "ImageToSet.pano": "D279 — a panorama's depth settings: its own form on the place (/capabilities.params.pano_depth), kept on its version",
@@ -149,13 +150,14 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .surface_paint import SurfacePaint
     from .redo import CastFind, CastRedo
     from .panorama import PanoStand
-    from .recipes import PanoDepth, PanoRun
+    from .recipes import Clay, CountHow, PanoDepth, PanoRun
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
             "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None),
             "body_fit": (FitSettings, None),                           # D232: the body fit's run form
             "guide": (GuideSettings, None), "shell_rig": (ShellRig, SHELL_WEIGHTS),   # D234: the guide's and the shell weights' racks
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
             "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
+            "clay": (Clay, ("way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes
             "edit_calc": (EditCalc, None)}                            # D237: Edit's retouch calculation

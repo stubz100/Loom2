@@ -69,8 +69,8 @@ function figureJoints(body: Body, stance: Record<string, number[]>): { joints: R
 /** D140: the shell (or the Detailed figure) in x-ray over the picture — rendered offscreen through an orthographic camera fitted to the
  *  picture by the nose and the ankles (the shell is made front-on from it), as an image under the points — and the joints the shell's
  *  volume does not hold. Nothing while the look is none or there is no map. FD3 (D228): the shell bound as a scene binds it (shellBind) —
- *  its hands folded into the wrists and the Detailed mannequin's hands drawn there, its own feet rigged — and its picture frame returned,
- *  for the fold drawn over the picture's hands. */
+ *  its own hands and feet, or the fitted ones (D296) — and, where its hands are cut off for the hand rig's, its picture frame, for the
+ *  tint over the picture's hands. */
 function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, shell: string | null, map: ReturnType<typeof pictureMap>, w: number, h: number, points: Points | null, guide: GuideSettings | null = null): { url: string | null; outside: Joint[]; frame: PictureFrameLite | null } {
   const [state, setState] = useState<{ url: string | null; outside: Joint[]; key: string; frame: PictureFrameLite | null }>({ url: null, outside: [], key: '', frame: null })
   const active = !!map && (look === 'figure' || (look === 'shell' && !!shell))
@@ -93,14 +93,15 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
         if (look === 'shell' && shell) {
           const gltf = await new GLTFLoader().loadAsync(api.assetUrl(shell))
           const opts = { ...sceneBind(body, stance, points, fig.markers), ...(await shellRigBind(shell, body, points, g)) }   // D231: its version's rig
-          frame = shellPictureFrame(gltf.scene, g, fig.joints.root, opts)
+          const pf = shellPictureFrame(gltf.scene, g, fig.joints.root, opts)
+          frame = pf && opts.place?.own_hands === false ? { ...pf, cut: opts.place.cut_m } : null
           const px = bindProxy(gltf.scene, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, opts)
           for (const m of px.meshes) { m.material = clay; scene.add(m) }
           const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
           plain.forEach((m) => m.updateMatrixWorld(true))
           outside = JOINTS.filter((j) => !insideShell(plain, fig.joints[j].getWorldPosition(new THREE.Vector3())))
           const own = (await stanceHands(body, points, guide))?.extra ?? null         // D229: in the reference's stance, the reference's own hands (D234: the guide's fit)
-          await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }), own)   // the hand rig's hands, where scenes draw them
+          await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }), own, px.stub)   // the hand rig's hands, where scenes draw them
         } else {
           const { mannequinClone } = await import('./motion/mannequins')
           const { root, rig } = await mannequinClone(body.figure ?? 'female', clay)
@@ -218,13 +219,13 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
   // the picture re-cropped under the pointer after every drop
   const crop = (pts && side === 'front' ? cropOf(readOf((v.body_points ?? null) as Points | null) ?? pts, w, h) ?? [0, 0, w, h] : null) as Box | null
   const { ref: zoomRef, ...zoom } = usePictureZoom(crop ?? [0, 0, w, h], `${v.id}/${side}/${id}`)   // D227: the wheel zooms, a drag on the picture pans
-  // FD3 (D228): the fold over each hand — what the shell folds into the wrist for the hand rig's hand — following a hand point as it is dragged
+  // FD3 (D228): the tint over each hand — what comes off the shell for the hand rig's hand — following a hand point as it is dragged
   const dragHand = drag?.kind === 'white' && (drag.key === 'hand_left' || drag.key === 'hand_right') ? drag : null
   const folds = useMemo(() => {
     if (!over.frame || !pts) return []
     return (['hand_left', 'hand_right'] as const).map((key) => {
       const hand = ((pts[key] ?? []) as number[][]).map((q, k) => (dragHand?.key === key && dragHand.k === k ? [dragHand.at[0], dragHand.at[1], q[2] ?? 1] : q))
-      const f = foldCells(over.frame, hand)
+      const f = foldCells(over.frame, hand, 1, 0.07, handSide(pts, key) === 'right' ? [pts.pose[3], pts.pose[4]] : [pts.pose[6], pts.pose[7]])
       const url = f ? foldImage(f) : null
       return f && url ? { key, url, x: f.x, y: f.y, w: f.w * f.step, h: f.h * f.step } : null
     }).filter((f): f is NonNullable<typeof f> => !!f)
@@ -303,7 +304,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
           <image href={api.assetUrl(id)} x={0} y={0} width={w} height={h}><title>the animation reference</title></image>
           {over.url && <image href={over.url} x={0} y={0} width={w} height={h} className="xray" />}
           {look === 'shell' && show.hands && folds.map((f) => <image key={f.key} href={f.url} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" className="fold" data-fold={f.key}>
-            <title>the shell's hand folded into the wrist here — the hand rig's hand is drawn instead</title></image>)}
+            <title>the model's own hand is cut off here — the hand rig's hand is drawn instead</title></image>)}
           {map && look !== 'none' && BONES.map(([a, b]) => { const p = end(a), q = end(b)
             return <line key={`${a}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} className="bone" /> })}
           {map && look !== 'none' && JOINTS.map((j) => { const p = toPic(skel.joints[j]), out = over.outside.includes(j), sel = (ROW_JOINTS[u.row as RowKey] ?? []).includes(j)
@@ -521,7 +522,7 @@ function FigurePane({ body, stance, shell, look, points, open, guide }: { body: 
           const { feet } = tryOn(tryPose, fig.joints, stance); g.updateMatrixWorld(true)   // FD3: the try on the bound shell (its bones are the joints)
           if (feet) px.feet(feet)
           const handMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a })                 // the hand rig's hands, where scenes draw them
-          const d = await handsAt(body, fig, handMat)
+          const d = await handsAt(body, fig, handMat, null, px.stub)
           const own = tryPose === 'stance' ? (await stanceHands(body, points, guide))?.extra ?? null : null   // D229: the A-pose with the reference's own hands
           if (!live) return
           d.follow(fig.joints, own ?? tryHands(tryPose, d))

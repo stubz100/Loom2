@@ -50,6 +50,16 @@ class InPicture(BaseModel):
     at: str = Field(default_factory=utc_now)
 
 
+class Counted(BaseModel):
+    """The people SAM 3 found in a picture (count.py): how many whole figures, and where, as parts of the picture."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    n: int
+    words: str = "person"
+    boxes: list[list[float]] = Field(default_factory=list)
+    right: bool = False                            # *That is right*: the author looked, and it stays as it is
+    at: str = Field(default_factory=utc_now)
+
+
 class PictureCast(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = CAST_SCHEMA_VERSION
@@ -57,6 +67,7 @@ class PictureCast(BaseModel):
     w: int
     h: int
     people: list[InPicture] = Field(default_factory=list)
+    counted: Counted | None = None
     revision: int = 0
     updated_at: str = Field(default_factory=utc_now)
 
@@ -197,6 +208,17 @@ class CastStore:
             e = c.who(eid)
             new = InPicture.model_validate({**e.model_dump(), **changes})
             return self._write(c.model_copy(update={"people": [new if x.id == eid else x for x in c.people]}))
+
+    def count(self, rec: "AssetRecord", counted: Counted) -> PictureCast:
+        with _LOCK:
+            return self._write(self.of(rec).model_copy(update={"counted": counted}))
+
+    def count_is_right(self, rec: "AssetRecord", right: bool) -> PictureCast:
+        with _LOCK:
+            c = self.of(rec)
+            if c.counted is None:
+                raise ValueError("nobody has counted the people in this picture yet")
+            return self._write(c.model_copy(update={"counted": c.counted.model_copy(update={"right": right})}))
 
     def set_outline(self, rec: "AssetRecord", eid: str, mask: np.ndarray | None) -> PictureCast:
         """Where somebody in the picture is, in another outline; None: *That is not them*, they are in it and nobody knows where."""

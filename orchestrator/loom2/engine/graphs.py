@@ -12,10 +12,11 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
-from .. import panorama
+from .. import clay_picture, panorama
+from ..sentences import with_looks
 from ..models import registry
 from ..models.spec import ModelSpec
 from ..roster import Roster, ROSTER_BY_ID
@@ -618,7 +619,9 @@ def _then(text: str, more: str) -> str:
 
 def ref_notes(recipe: T2I, spec: ModelSpec, bound: set[int] | None = None) -> list[tuple[int, str]]:
     """(index, note) of the kept references that have a note — 1-based, the numbering the prompt uses ('image 1'). D93 (A3): the ones a
-    subject binds (`bound`) are said by the subject instead."""
+    subject binds (`bound`) are said by the subject instead. D295 (2f): none is said where the clay is painted over."""
+    if not clay_picture.says_pictures(recipe.clay):
+        return []
     return [(i + 1, r.note.strip()) for i, r in enumerate(kept_refs(recipe, spec)) if r.note and r.note.strip() and (i + 1) not in (bound or set())]
 
 
@@ -723,8 +726,10 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
     binds = [b for b in subject_bindings(recipe, spec) if b["refs"]] if binds_refs(recipe, spec) else []   # D93 (A3, C6)
     notes = ref_notes(recipe, spec, {i for b in binds for i in b["refs"]})
     sentences = " ".join(f"Image {i} shows {n.rstrip('.')}." for i, n in notes)
+    clay = clay_picture.told(recipe.clay) if recipe.clay else ""               # D295 (2f): what the model is told about the clay leads
     style = (recipe.style_text or "").strip()                                   # D85: the Story style's fragment, appended after the prompt (loom R104)
-    prompt_text = _unmention(recipe.prompt_text.strip(), names)
+    looks = {m.name: m.sheet for m in recipe.mentions if m.in_words and m.name and m.sheet}      # D295 (2f): how they look, once, behind their name
+    prompt_text = _unmention(with_looks(recipe.prompt_text.strip(), looks, names), names)
     if recipe.prompt_mode in ("tree", "json") and recipe.prompt_json:
         tree = {k: v for k, v in _unmention(recipe.prompt_json, names).items() if v not in (None, "", [], {})}
         prose = not spec.sampling.json_prompt
@@ -745,11 +750,13 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
         if spec.sampling.json_prompt:
             if notes:
                 tree["references"] = [{"index": i, "note": n} for i, n in notes]
+            if clay:
+                tree = {"arrangement": clay, **tree}
             return json.dumps(tree, ensure_ascii=False, separators=(",", ":")), "json"
         prose = flatten_json_prompt(tree)
         text = f"{prompt_text}. {prose}" if prompt_text else prose
-        return _then(text, sentences), "prose"
-    return _then(_then(prompt_text, style), sentences), "text"
+        return _then(clay, _then(text, sentences)), "prose"
+    return _then(clay, _then(_then(prompt_text, style), sentences)), "text"
 
 
 def word_count(text: str) -> int:
@@ -835,6 +842,9 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
         raise FieldError("refs", len(recipe.refs), [refs_max], f"{spec.short or spec.label} takes at most {refs_max} reference image{'s' if refs_max != 1 else ''}; {len(recipe.refs)} given")
     if w * h > 4_200_000 or w < 64 or h < 64:
         raise CompileError(f"size {w}×{h} outside the 64 px – 4 MP range")
+    clay = recipe.clay
+    if clay is not None and (why := clay_picture.cannot(clay, spec)):
+        raise FieldError("clay", clay.way, [], why)
     text, mode = serialize_prompt(recipe, spec)
     bind = binds_refs(recipe, spec)
     bindings = subject_bindings(recipe, spec)                                   # D93 (A3): what each linked subject got (the card shows its slots)
@@ -847,10 +857,12 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
             "refs": min(len(recipe.refs), refs_max), "max_refs": refs_max, "refs_dropped": max(0, len(recipe.refs) - refs_max),
             "ref_notes": len(ref_notes(recipe, spec, {i for b in bindings for i in b["refs"]} if bind else None)), "loras": loras_summary(recipe.loras, roster),
             "bind_refs": bind, "bindings": bindings,
+            **({"clay": {"way": clay.way, "told": clay_picture.told(clay), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
             "style_id": recipe.style_id, "style_text": recipe.style_text}                                   # D85: what the Story style added (the manifest keeps both)
 
 
-def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files: dict[str, str] | None = None) -> Compiled:
+def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files: dict[str, str] | None = None, clay_name: str | None = None) -> Compiled:
+    """`clay_name`: the clay picture at the new picture's own size, when it is painted over (D295 2f)."""
     spec = image_spec(recipe.model_id)
     ep = effective_params(recipe, roster)
     fam = family(spec)
@@ -863,7 +875,16 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
     model_link, clip, vae = _image_loaders(g, roster, spec, ep["te_id"], ep["te_device"], ep["weight_dtype"])
     prefix = spec.sampling.prompt_prefix or ""                                  # D91: Lumina 2's system prompt leads the positive (its example's)
     g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prefix + text, "clip": clip}}
-    g["8"] = {"class_type": fam.latent, "inputs": {"width": w, "height": h, "batch_size": 1}}
+    denoise = 1.0
+    clay = recipe.clay
+    if clay is not None and clay.way == "over":                                  # the way of Refine: the picture's own latent, and the schedule's last part
+        if not clay_name:
+            raise CompileError("the clay picture was not uploaded to the engine")
+        denoise = float(clay.strength)
+        g["100"] = {"class_type": "LoadImage", "inputs": {"image": clay_name}}
+        g["8"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["100", 0], "vae": vae}}
+    else:
+        g["8"] = {"class_type": fam.latent, "inputs": {"width": w, "height": h, "batch_size": 1}}
     g["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": out_prefix}}
     # decode: plain, or tiled for headroom on the Full tier (D13)
     if ep["tiled_vae"]:
@@ -893,16 +914,21 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
         # BFL's resolution-shifted sigmas (Flux2Scheduler) need the custom sampler path; CFG > 1 keeps the negative through CFGGuider
         g["13"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": int(seed)}}
         g["14"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": ep["sampler"]}}
-        g["15"] = {"class_type": "Flux2Scheduler", "inputs": {"steps": int(ep["steps"]), "width": w, "height": h}}
+        sigmas: list = ["15", 0]
+        whole = int(int(ep["steps"]) / denoise)                                 # as KSampler does it: a longer schedule, of which the last steps run
+        g["15"] = {"class_type": "Flux2Scheduler", "inputs": {"steps": whole, "width": w, "height": h}}
+        if whole > int(ep["steps"]):
+            g["17"] = {"class_type": "SplitSigmas", "inputs": {"sigmas": ["15", 0], "step": whole - int(ep["steps"])}}
+            sigmas = ["17", 1]
         if float(ep["cfg"]) > 1.0:
             g["16"] = {"class_type": "CFGGuider", "inputs": {"model": model_link, "positive": positive, "negative": ["7", 0], "cfg": float(ep["cfg"])}}
         else:
             g["16"] = {"class_type": "BasicGuider", "inputs": {"model": model_link, "conditioning": positive}}
-        g["9"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["13", 0], "guider": ["16", 0], "sampler": ["14", 0], "sigmas": ["15", 0], "latent_image": ["8", 0]}}
+        g["9"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["13", 0], "guider": ["16", 0], "sampler": ["14", 0], "sigmas": sigmas, "latent_image": ["8", 0]}}
     else:
         g["9"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": int(ep["steps"]), "cfg": float(ep["cfg"]),
                                                      "sampler_name": ep["sampler"], "scheduler": ep["scheduler"], "positive": positive, "negative": ["7", 0],
-                                                     "latent_image": ["8", 0], "denoise": 1.0}}
+                                                     "latent_image": ["8", 0], "denoise": denoise}}
     summary = {k: v for k, v in ep.items() if k != "serialized_prompt"}
     if prefix:
         summary["prompt_prefix"] = prefix                                           # the manifest keeps what the encoder saw before the prompt
@@ -1700,6 +1726,20 @@ def build_segment(recipe: Segment, roster: Roster, out_prefix: str, image_name: 
     return Compiled(graph=g, output_node="99", summary=summary | {"op": recipe.op, "expand": recipe.expand, "feather": recipe.feather}, serialized_prompt=recipe.text)
 
 
+def build_count(recipe: CountPeople, roster: Roster, images: list[str]) -> Compiled:
+    """D295 (2f): SAM 3 looks for the words in each picture and gives a box to every one it finds; PreviewAny returns the boxes as text, one
+    answer a picture (`d<n>` of the picture's place in the recipe)."""
+    _, ckpt = roster.require(recipe.model_id)
+    g: dict[str, Any] = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+                         "2": {"class_type": "CLIPTextEncode", "inputs": {"text": f"{recipe.words.strip()}:{recipe.most}", "clip": ["1", 1]}}}
+    for i, name in enumerate(images):
+        g[f"i{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
+        g[f"s{i}"] = {"class_type": "SAM3_Detect", "inputs": {"model": ["1", 0], "image": [f"i{i}", 0], "conditioning": ["2", 0], "threshold": float(recipe.threshold),
+                                                              "refine_iterations": 0, "individual_masks": True}}
+        g[f"d{i}"] = {"class_type": "PreviewAny", "inputs": {"source": [f"s{i}", 1]}}
+    return Compiled(graph=g, output_node="d0", summary={"model_id": recipe.model_id, "pictures": len(images), "words": recipe.words, "threshold": recipe.threshold})
+
+
 def build_keypoints(recipe: Keypoints, roster: Roster, image_name: str, read_name: str | None = None, out_prefix: str = "loom2/keypoints") -> Compiled:
     """CA1b (D104): E10's scorer as a job — RT-DETR boxes the people, SDPose wholebody reads each one; PreviewAny returns the keypoints as
     text (the finisher parses them; nothing is saved to the Catalogue). RG1 (E62 a): without the boxes SDPose reads the whole picture — the
@@ -2177,7 +2217,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
                    ref_files: dict[str, str] | None = None, inputs: dict[str, Any] | None = None, variant: str = "full") -> Compiled:
     """`inputs` carries the uploaded engine input names and sizes for the document recipes (queue._prepare_document_inputs)."""
     if isinstance(recipe, T2I):
-        c = build_t2i(recipe, roster, seed, out_prefix, ref_files)
+        c = build_t2i(recipe, roster, seed, out_prefix, ref_files, (inputs or {}).get("clay"))
     elif isinstance(recipe, Inpaint):
         i = inputs or {}
         c = build_inpaint(recipe, roster, seed, out_prefix, i["image"], i["mask"], int(i["w"]), int(i["h"]), variant, ref_files=ref_files)
@@ -2232,6 +2272,11 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         if "image" not in i:
             raise CompileError("keypoints needs the uploaded image (pipeline.prepare_keypoints)")
         c = build_keypoints(recipe, roster, i["image"], i.get("read"), out_prefix)
+    elif isinstance(recipe, CountPeople):
+        i = inputs or {}
+        if not i.get("images"):
+            raise CompileError("count_people needs the uploaded pictures (pipeline.finalize)")
+        c = build_count(recipe, roster, i["images"])
     elif isinstance(recipe, MatteSequence):
         i = inputs or {}
         if "video" not in i:
@@ -2290,7 +2335,7 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         return [recipe.model_id]                                      # LT2: the base's transformer (its encoder comes from HF_HOME, its VAE from the hub)
     if isinstance(recipe, TTS):
         return []                                                     # CN2: the TTS models live in HF_HOME, not the roster
-    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence)):
+    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence, CountPeople)):
         spec = registry.get(recipe.model_id)
         ids = spec.weights() if spec else [recipe.model_id]            # P18: the transformer, both VAEs, DINOv3, MoGe, BiRefNet; CA1b: SDPose + RT-DETR
         if isinstance(recipe, Keypoints) and recipe.matte:             # RG1: the subject matte beside the read

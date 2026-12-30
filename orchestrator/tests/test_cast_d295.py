@@ -15,8 +15,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from loom2 import cast  # noqa: E402
 from loom2.api import create_app  # noqa: E402
 from loom2.config import AppState  # noqa: E402
+from loom2.engine.graphs import serialize_prompt  # noqa: E402
 from loom2.mentions import resolve_mentions  # noqa: E402
-from loom2.recipes import T2I, Mention  # noqa: E402
+from loom2.recipes import Inpaint, T2I, Mention  # noqa: E402
+from loom2.sentences import names_in, with_looks  # noqa: E402
 from loom2.story import StoryStore  # noqa: E402
 
 W, H = 320, 180
@@ -136,11 +138,45 @@ def test_the_basis_is_what_a_name_brings_in_its_order_with_what_each_shows(rig):
     assert rig.svc.groups.parent.get(("asset", other)) is None
     _, r = made_with(rig, p)
     assert [x.asset_id for x in r.refs] == [other, pics[2]]
-    assert r.refs[0].note == "Mara, a young woman in a yellow raincoat, seen from behind" and r.refs[1].note.endswith(", her torn sleeve")
+    assert [x.note for x in r.refs] == ["Mara, seen from behind", "Mara, her torn sleeve"]                 # 2f: how she looks is said once, in the words
+    assert r.mentions[0].in_words and serialize_prompt(r)[0].startswith("Mara, a young woman in a yellow raincoat, walks")
     _, r = made_with(rig, p, without=[other])
     assert [x.asset_id for x in r.refs] == [pics[2]] and r.mentions[0].without == [other]
     ok(rig.put(f"/cast/{p['id']}/versions/v1/basis", json={"basis": None}))
     assert [x.asset_id for x in made_with(rig, p)[1].refs] == pics
+
+
+@pytest.mark.parametrize("words, told", [
+    ("On the left @Mara reads", "On the left @Mara, a wiry courier, reads"),
+    ("@Mara, soaked, waits for @Mara", "@Mara, a wiry courier, soaked, waits for @Mara"),                 # once, however often she is named
+    ("the lamp falls on @Mara.", "the lamp falls on @Mara, a wiry courier."),
+    ("a street, @Mara", "a street, @Mara, a wiry courier"),
+    ("@Mara's coat on @Mara", "@Mara's coat on @Mara, a wiry courier"),                                  # behind the name, never inside "Mara's"
+    ("@Mara's coat on a chair", "@Mara's coat on a chair. Mara is a wiry courier."),
+    ("@Mara Vey and @Mara", "@Mara Vey, an old man, and @Mara, a wiry courier"),                         # one name begins the other
+    ("nobody is here", "nobody is here"),
+])
+def test_how_they_look_is_said_once_behind_their_name(words, told):
+    looks = {"Mara": "Mara, a wiry courier.", "Mara Vey": "an old man"}
+    assert with_looks(words, looks, list(looks)) == told
+    assert with_looks(words, {}, list(looks)) == words and with_looks(words, {"Mara": " ."}, ["Mara"]) == words
+
+
+def test_a_name_in_the_words_is_only_that_name():
+    assert names_in("@Mara Vey and @Marabou", ["Mara", "Mara Vey"]) == {"Mara Vey"} and names_in("@Mara", []) == set()
+
+
+def test_where_the_words_do_not_name_them_the_pictures_say_how_they_look(rig):
+    """2f moved the look into the words of a new picture; a change, and somebody the words leave out, keep it beside their pictures."""
+    p = member(rig, appearance="a young woman in a yellow raincoat")
+    ok(rig.post(f"/story/profiles/{p['id']}/versions/v1/add", json={"asset_ids": [rig.picture()], "role": "reference"}))
+    m = {"mentions": [Mention(profile_id=p["id"], name="Mara")]}
+    told = lambda r: resolve_mentions(r, rig.svc.groups, rig.svc.catalogue, 8, StoryStore(rig.svc.ws))
+    for r in (T2I(prompt_mode="text", prompt_text="an empty street", **m), Inpaint(prompt_text="@Mara walks", **m)):
+        r = told(r)
+        assert r.refs[0].note == "Mara, a young woman in a yellow raincoat" and not r.mentions[0].in_words
+    r = told(T2I(prompt_mode="text", prompt_text="@Mara walks", **m))
+    assert Mention.model_validate({k: v for k, v in r.mentions[0].model_dump().items() if k != "in_words"}).in_words is False   # an older picture's recipe reads as it was
 
 
 def test_a_basis_refuses_what_is_no_picture_twice_the_same_a_final_version_and_a_stale_page(rig):

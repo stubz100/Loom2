@@ -73,16 +73,17 @@ describe('RG2b: the feet turn on the figure', () => {
 
   it('a shell\'s shoe bends at its ankle and ball from the foot\'s shape; a stiff sole at the ankle only', () => {
     const shape: FootShape = { pitch: 6, ankle_up: 0.44, ankle_at: 0.2, heel_up: 0.05, toe_up: 0.05, ball_at: 0.72, length_leg: null }
-    const bound = (stiff: boolean) => {
+    const bound = (stiff: boolean, own_feet = false) => {
       const fig = mannequin(new THREE.MeshBasicMaterial(), POSES.stand, A_POSE, DEFAULT_BODY)
       const root = new THREE.Group(); root.add(fig.root); root.updateMatrixWorld(true)
       const statue = new THREE.Group()
       statue.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.25, 6, 30, 4).translate(0, 0.95, 0)))   // the body
       for (const x of [-0.09, 0.09]) statue.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.3, 3, 3, 10).translate(x, 0.05, 0.07)))   // the shoes, toes forward
-      const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: { ...shape, stiff } } } })
+      const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: { ...shape, stiff } } }, place: { own_feet } })
       for (const m of px.meshes) root.add(m)
       return { px, root }
     }
+    expect(bound(false, true).px.footPoints).toEqual({})                         // D296: its own foot, as modelled, unless switched off
     const { px, root } = bound(false)
     const toe = px.footPoints.r!.toe
     const nearest = () => {                                                      // the shell's vertex nearest the right toe, skinned now
@@ -121,7 +122,7 @@ describe('RG2b: the feet turn on the figure', () => {
     statue.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.2, 5, 2, 4).translate(0, 0.025, -0.25)))   // cloth on the floor behind, no shoes
     for (const x of [-0.6, 0.6]) statue.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.1).translate(x, 0.6, 0.3)))   // the box kept centred where the body is
     const shape: FootShape = { pitch: 6, ankle_up: 0.44, ankle_at: 0.2, heel_up: 0.05, toe_up: 0.05, ball_at: 0.72, length_leg: null }
-    const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: shape } } })
+    const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: shape } }, place: { own_feet: false } })
     expect(px.footPoints.r!.rigged).toBe(false); expect(px.footPoints.r!.missed).toBeGreaterThan(0.06)
     expect(px.meshes[0].skeleton.bones.length).toBe(12)                         // the twelve alone
     px.feet({ r_ankle: [30, 0, 0] })                                             // a turn does nothing

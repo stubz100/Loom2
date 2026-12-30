@@ -129,10 +129,10 @@ function ClayHandView({ body, side, preset, shell, open }: { body: Body; side: S
       const starter = await mannequinClone(body.figure ?? 'female', clay).catch(() => null)   // no starter set (the e2e's fake): the shell and its wrist alone
       const rig = shell ? await shellRigBind(shell, body, points, g) : {}       // D231: its version's rig
       if (!live) return
-      // FD3: the shell's forearm as a scene binds it (its hand folded into the wrist), see-through — the clay hand drawn where the scenes draw it
-      const px = model ? bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { ...sceneBind(body, stance, points as never, fig.markers), ...rig }) : null
+      // FD3: the shell's forearm with its hand cut off (the fitted hand's view, whatever the scenes draw: D296), see-through — the clay hand drawn where the scenes draw it
+      const px = model ? bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { ...sceneBind(body, stance, points as never, fig.markers), ...rig, place: { ...rig.place, own_hands: false } }) : null
       const d = starter ? makeDetailed(starter.root, starter.rig, fig.joints.root.parent!, fig.joints, fig.limbs, { hands: body.hands, feet: body.feet, head: body.head, sole: body.sole, handRest: body.hand_rest, feetOut: body.feet_out, handShape: handsOf(body) }) : null
-      if (d) { d.handsOnly(true); d.follow(fig.joints, { ...d.handPreset('r', preset), ...d.handPreset('l', preset) }) }
+      if (d) { d.handsOnly(true, px?.stub ?? 0); d.follow(fig.joints, { ...d.handPreset('r', preset), ...d.handPreset('l', preset) }) }
       g.updateMatrixWorld(true)
       const marks = side === 'r' ? d?.wholebody?.right : d?.wholebody?.left
       w.px?.dispose(); w.px = px
@@ -239,7 +239,7 @@ const BENDS: Record<Bend, [number, number]> = { flat: [0, 0], down: [30, 0], up:
 function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
   const host = useRef<HTMLDivElement>(null)
   const [bend, setBend] = useState<Bend>('flat')
-  const [state, setState] = useState<{ rigged: boolean; missed: number; placed: boolean; ankle: boolean } | null>(null)
+  const [state, setState] = useState<{ rigged: boolean; missed: number; off: boolean; placed: boolean; ankle: boolean } | null>(null)
   const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; orbit: OrbitControls; content: THREE.Group; balls: Map<string, THREE.Mesh>;
     ankle: THREE.Vector3 | null; fig: Mannequin | null; feet: ((extra: Record<string, number[]> | null) => void) | null; px: Proxy | null } | null>(null)
   const glb = useRef<{ id: string; p: Promise<THREE.Object3D> } | null>(null)            // review K61: the shell parsed once, not on every rebuild
@@ -318,7 +318,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
       const g = new THREE.Group(); g.add(fig.root); g.updateMatrixWorld(true)
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
       const f = feetOf(body)
-      const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, hands: true, points: points as never, markers: fig.markers, feet: f ? { shape: f, size: body.feet } : null, ...rig })
+      const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, hands: true, points: points as never, markers: fig.markers, feet: f ? { shape: f, size: body.feet } : null, ...rig, place: { ...rig.place, own_feet: false } })   // the fitted foot's view (D296)
       w.px?.dispose(); clearContent(w.content); w.balls.clear(); w.content.add(g)   // review K61: the last mannequin, shell and balls freed
       w.px = px
       for (const m of px.meshes) { m.material = clay; w.content.add(m) }
@@ -344,7 +344,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
       const out = side === 'r' ? -1 : 1                                          // from the foot's own side, a little ahead: its sideways place shows
       w.cam.position.copy(target).add(new THREE.Vector3(out * 0.85, 0.22, 0.4)); w.cam.up.set(0, 1, 0); w.orbit.target.copy(target); w.orbit.update()
       const own = f ? footOf(f, side) : null
-      setState(fpt ? { rigged: fpt.rigged, missed: fpt.missed, placed: !!own?.place, ankle: !!body.joint_offsets?.[`${side}_ankle`] } : null)
+      setState(fpt ? { rigged: fpt.rigged, missed: fpt.missed, off: rig.place?.own_feet !== false, placed: !!own?.place, ankle: !!body.joint_offsets?.[`${side}_ankle`] } : null)
     })().catch(() => undefined), 150)
     return () => { live = false; window.clearTimeout(t) }
   }, [body, side, shell, points, bend])
@@ -362,7 +362,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
       <span className={`hint${state && (!state.rigged || (state.placed && state.missed > FOOT_REACH)) ? ' warn' : ''}`} data-testid="rig-shoe-state" data-rigged={state?.rigged ? '1' : '0'}>
         {!f ? <>no foot of its own — the shoe rides on the shin <CommandButton id="cast.rig.feetPlain" text size={12} /></> : !state ? 'binding…'
           : state.rigged ? (state.placed ? (state.missed > FOOT_REACH ? `placed by hand ${Math.round(state.missed * 100)} cm off the shoe — drag them onto it or Find the foot again` : 'rigged · placed by hand') : 'rigged')
-          : `the foot misses the shoe by ${Math.round(state.missed * 100)} cm — drag its heel, ball and toe onto it`}{state?.ankle ? ' · the ankle placed by hand' : ''}
+          : `the foot misses the shoe by ${Math.round(state.missed * 100)} cm — drag its heel, ball and toe onto it`}{state?.ankle ? ' · the ankle placed by hand' : ''}{state?.off ? ' · off: the clay keeps the model’s own feet' : ''}
       </span>
     </>
   )

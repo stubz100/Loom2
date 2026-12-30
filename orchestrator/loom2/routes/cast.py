@@ -103,11 +103,31 @@ class CastView(BaseModel):
     keyframes: list[KeyframeCast]
 
 
+class CountView(BaseModel):
+    """The people counted in a picture beside how many characters it is known to show."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    n: int
+    words: str
+    named: int
+    right: bool                                    # the author said that is right
+    more: bool                                     # more than are named, and nobody said it is right
+
+
 class PictureCastView(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     picture: str
     revision: int
     who: list[WhoView]
+    counted: CountView | None = None
+
+
+class CountsView(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    counts: dict[str, CountView]                   # a picture → its count
+
+
+class CountedPatch(BaseModel):
+    right: bool
 
 
 class BasisBody(BaseModel):
@@ -277,6 +297,13 @@ class _Reader:
                                box=[e.box[0] / c.w, e.box[1] / c.h, e.box[2] / c.w, e.box[3] / c.h] if e.box and c.w and c.h else None))
         return c.revision, out
 
+    def counted(self, rec: AssetRecord) -> CountView | None:
+        c = self.cast.of(rec)
+        if c.counted is None:
+            return None
+        named = len({e.member for e in c.people if (p := self.profiles.get(e.member)) is not None and p.cls == "character"})
+        return CountView(n=c.counted.n, words=c.counted.words, named=named, right=c.counted.right, more=0 < named < c.counted.n and not c.counted.right)
+
     def member(self, p: Profile) -> MemberView:
         versions = []
         for v in p.versions:
@@ -425,9 +452,28 @@ async def picture_cast(svc: Svc, aid: str):
     """Who is in one picture."""
     def read() -> PictureCastView:
         r = _Reader(svc)
-        rev, who = r.who(_picture(r.cat, aid), {})
-        return PictureCastView(picture=aid, revision=rev, who=who)
+        rec = _picture(r.cat, aid)
+        rev, who = r.who(rec, {})
+        return PictureCastView(picture=aid, revision=rev, who=who, counted=r.counted(rec))
     return await _do(read)
+
+
+@router.get("/cast/counts", response_model=CountsView)
+async def cast_counts(svc: Svc):
+    """Every picture whose people were counted."""
+    def read() -> CountsView:
+        r = _Reader(svc)
+        recs = r.cat.get_many(list(r.cast.kept()))
+        return CountsView(counts={rec.id: c for rec in recs if rec.trashed_at is None and (c := r.counted(rec)) is not None})
+    return await _do(read)
+
+
+@router.patch("/cast/pictures/{aid}/counted", response_model=PictureCastView)
+async def picture_counted_patch(svc: Svc, aid: str, body: CountedPatch):
+    """*That is right*: the count stays with the picture and is no longer said on it."""
+    _, cat, _, casts, _ = _store(svc)
+    _changed(svc, aid, (await _do(lambda: casts.count_is_right(_picture(cat, aid), body.right))).revision)
+    return await picture_cast(svc, aid)
 
 
 @router.post("/cast/pictures/{aid}/who", response_model=PictureCastView)

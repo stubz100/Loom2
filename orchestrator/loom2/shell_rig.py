@@ -50,12 +50,26 @@ class ShellRig(BaseModel):
     hybrid_smooth: int = Field(24, ge=0, le=80, description="The hybrid's: passes of smoothing over the arms' share before it holds the heat (24, E84: "
                                "wider than the transfer's own, so the hold has no seam).", json_schema_extra=p("hybrid smoothing", step=1))
     # D236 (.docs/racks 00 §3): placing the shell on the figure (proxy.ts' bindProxy) — the defaults what every bind ran with
-    hand_cm: float = Field(18.0, ge=5.0, le=40.0, description="The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's "
-                           "mitten) is folded into it when the hand rig draws the hands (18 cm).", json_schema_extra=p("hand past the wrist", step=0.5, unit="cm"))
-    fold_depth_cm: float = Field(30.0, ge=1.0, le=100.0, description="A shell point lying further than this in front of or behind its bone is not "
-                                 "the hand's, and is not folded (30 cm).", json_schema_extra=p("fold depth", step=1, unit="cm"))
-    fold_hand_depth_cm: float = Field(40.0, ge=1.0, le=100.0, description="… within the picture's hand region (a hand reaching forward: 40 cm).",
-                                      json_schema_extra=p("fold depth at the hand", step=1, unit="cm"))
+    arm_depth: bool = Field(True, description="The skeleton is read from a flat picture; the arms are bound where the shell holds them, in front of "
+                            "that plane or behind it. Off: in the picture's plane.", json_schema_extra=p("arms where the shell has them"))
+    own_hands: bool = Field(True, description="The model keeps its own hands as they were made, on the forearm: no seam at the wrist, but the fingers "
+                            "do not bend (D296). Off: cut off at the wrist, with the hand rig's hands, whose fingers can be posed.",
+                            json_schema_extra=p("the model's own hands"))
+    cut_cm: float = Field(1.0, ge=-10.0, le=10.0, description="The shell's own hand (Pixal3D's mitten) is cut off this far past the wrist, for the hand "
+                          "rig's (1 cm). Less than 0: before the wrist.", json_schema_extra=p("hand cut off past the wrist", step=0.5, unit="cm"))
+    cuff_cm: float = Field(5.0, ge=0.5, le=20.0, description="The end of the sleeve goes with the forearm alone, from this far up the arm to the cut "
+                           "(5 cm), so it stays round the hand.", json_schema_extra=p("sleeve's end", step=0.5, unit="cm"))
+    inset_cm: float = Field(2.5, ge=0.0, le=8.0, description="A wide sleeve hangs to one side of the arm in it: the hand goes into it until this much "
+                            "sleeve is around its wrist (2.5 cm). 0: where the picture has the wrist; a wrist placed by hand stays where it is.",
+                            json_schema_extra=p("sleeve around the wrist", step=0.5, unit="cm"))
+    stub_cm: float = Field(4.0, ge=0.0, le=15.0, description="The hand rig's hand goes this far up into the sleeve (4 cm), so no gap shows at the cuff.",
+                           json_schema_extra=p("hand goes into the sleeve", step=0.5, unit="cm"))
+    hand_cm: float = Field(18.0, ge=5.0, le=40.0, description="The hand's length past the wrist on the forearm: which points are nearer the hand than "
+                           "the body (18 cm).", json_schema_extra=p("hand past the wrist", step=0.5, unit="cm"))
+    hand_reach_cm: float = Field(30.0, ge=5.0, le=100.0, description="A shell point further than this from the wrist is not the hand's, and is not "
+                                 "cut off (30 cm).", json_schema_extra=p("hand reaches", step=1, unit="cm"))
+    own_feet: bool = Field(True, description="The model keeps its own feet as they were made, on the shin (D296). Off: the shoe bends at the ankle and "
+                           "the ball, where the character's feet were read or placed.", json_schema_extra=p("the model's own feet"))
     shoe_miss_cm: float = Field(6.0, ge=0.0, le=50.0, description="A shoe whose ball and toe miss the foot placed from the character's feet by more "
                                 "than this is not rigged: it rides on the shin (6 cm).", json_schema_extra=p("shoe may miss by", step=0.5, unit="cm"))
     foot_per_leg: float = Field(0.3, ge=0.1, le=0.6, description="A foot's length per leg length when the foot's own shape does not say (0.3).",
@@ -97,4 +111,4 @@ def write_rig(story_dir: Path, pid: str, vid: str, shell_asset_id: str | None, r
 
 
 SHELL_WEIGHTS = ("heat_core_cm", "iterations", "reach", "facing_deg", "leg_cm", "transfer_smooth", "hybrid_smooth",
-                 "hand_cm", "fold_depth_cm", "fold_hand_depth_cm", "shoe_miss_cm", "foot_per_leg", "point_conf")   # D234 + D236: the rack's
+                 "arm_depth", "own_hands", "cut_cm", "cuff_cm", "inset_cm", "stub_cm", "hand_cm", "hand_reach_cm", "own_feet", "shoe_miss_cm", "foot_per_leg", "point_conf")   # D234 + D236: the rack's

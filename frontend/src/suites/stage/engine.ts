@@ -28,7 +28,8 @@ import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
 import { shellRigBind } from './shellRig'
 import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, type FootShapes, type Landmark, type Proxy } from './proxy'
-import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
+import { turnedTo, type Box, type ClayLook, type Seen } from './around'
+import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, projectPoints, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageStore'
 import { sizedExtent } from './meshSize'
 import { plainTurn, yawOf } from './turn'
@@ -261,6 +262,7 @@ export class StageEngine {
     freeSharedGlbs(this)
     this.stop()
     this.gizmo.dispose(); this.orbit.dispose()
+    for (const p of this.painted.values()) p.mat.dispose()
     disposeObject(this.scene)                                                            // V82: textures too, the shared materials with them
     for (const l of this.lights.values()) { l.light.shadow.map?.dispose(); l.aim.geometry.dispose() }
     this.viewEnv.dispose()
@@ -1190,7 +1192,7 @@ export class StageEngine {
   }
   /** E23d (D105): the figure's shadow proxy — a mesh asset bound to its joints; the dummy then casts nothing. CS3 (proto01_UIcast 06 §2.5,
    *  D136 U6/U8): it is the character's shell, so it is the figure — drawn in clay in the viewport and in every pass (clay, depth, the
-   *  masks), bound in its reference's stance by bone heat, its mittens folded into the wrists for the hand rig's hands, and the pose pass's
+   *  masks), bound in its reference's stance by bone heat, its own hands on (D296), and the pose pass's
    *  face and feet points landmarks on it (dressShell). */
   private attachProxy(e: Entry, assetId: string): void {
     const id = e.doc.id
@@ -1220,7 +1222,7 @@ export class StageEngine {
     e.detailed?.wholebody?.feet.forEach((m, i) => list.push({ m, ray: FEET_LANDMARKS[i] }))
     const d = e.detailed
     e.unmark = e.proxy.landmark(list, e.doc.pose ?? null, d ? () => d.follow(fig.joints, e.doc.pose?.extra) : undefined)
-    if (d) { d.handsOnly(true); d.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.castShadow = true; if (m.material === this.ghostMat) m.material = this.clayMat } }) }   // D183: the shell is here — the hands in clay
+    if (d) { d.handsOnly(true, e.proxy.stub ?? 0, e.proxy.stub === null); d.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.castShadow = true; if (m.material === this.ghostMat) m.material = this.clayMat } }) }   // D183: the shell is here — the hands in clay
   }
   /** CA1: the Detailed level — the starter set's mannequin, loaded once and cloned, follows the figure's joints; the Simple shapes hide
    *  (the joints, pickers and markers stay: they drive the pose and carry the pose pass). Until it loads, or without it, the figure is Simple. */
@@ -1757,12 +1759,61 @@ export class StageEngine {
   /** ST4 (16 §8): one pass per frame of an animated range — the scene synced to each frame's sampled document and camera (anim.ts),
    *  the depth (the IC-LoRA guide, D76) or the pose sequence, with every frame's COCO-18 keypoints for the rig's scoring. The scene
    *  is left at `restoreDoc` (the frame the viewport shows). */
+  /** 2f (D295): a document in its own colours through a camera, for the image models — on a plain ground, or with what stands behind it — and
+   *  whom the camera sees, from left to right. `cam`: a camera, or one worked out once everything is there (somebody's clay alone). */
+  clayShot(doc: StageDoc, cam: StageCamera | ((e: StageEngine) => StageCamera), w: number, h: number, look: ClayLook): Promise<{ blob: Blob; seen: Seen[] }> {
+    return this.working(async () => {
+      this.sync(doc); await this.settled()
+      const c = typeof cam === 'function' ? cam(this) : cam
+      const { blobs } = await this.sequenceNow([{ cam: c, doc }], w, h, 'colour', doc, undefined, null, look)
+      return { blob: blobs[0], seen: this.seenBy(c, w, h) }
+    })
+  }
+  /** Who and what of the cast stands in a camera's picture, from left to right, and which side of a figure it sees. */
+  seenBy(cam: StageCamera, w: number, h: number): Seen[] {
+    const camera = this.shotCamera(cam, w / h), out: (Seen & { x: number })[] = [], inside = (p: Keypoint) => p[2] > 0
+    this.scene.updateMatrixWorld(true)
+    for (const e of this.entries.values()) {
+      if (!e.doc.visible || !e.holder.visible) continue
+      if (e.figure) {
+        const ps = e.figure.markers.map((m) => m.getWorldPosition(new THREE.Vector3())), on = projectPoints([ps], camera, w, h)[0].filter(inside)
+        if (on.length) out.push({ id: e.doc.id, x: on.reduce((a, p) => a + p[0], 0) / on.length, turned: turnedTo(ps[5].toArray(), ps[2].toArray(), cam.pos) })
+      } else if (e.doc.kind === 'mesh') {
+        const b = new THREE.Box3().setFromObject(e.body)
+        if (b.isEmpty()) continue
+        const c = b.getCenter(new THREE.Vector3()), ps = [c, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z))]
+        const on = projectPoints([ps], camera, w, h)[0]
+        if (on.some(inside)) out.push({ id: e.doc.id, x: on[0][0], turned: null })
+      }
+    }
+    return out.sort((a, b) => a.x - b.x).map(({ id, turned }) => ({ id, turned }))
+  }
+  /** The box round a thing as it is drawn, for a camera that goes round it. */
+  boxOf(id: string): Box | null {
+    this.scene.updateMatrixWorld(true)
+    const b = new THREE.Box3()
+    for (const e of this.partsOf(id)) b.union(this.sizeBox(e))
+    return b.isEmpty() ? null : { min: b.min.toArray(), max: b.max.toArray() }
+  }
+  /** A figure's own box is its mannequin's and its shell's; the pickers and markers are no part of it. */
+  private sizeBox(e: Entry): THREE.Box3 {
+    const b = new THREE.Box3()
+    e.holder.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || m.userData.backdrop || e.pickers?.includes(m)) return
+      const s = m as THREE.SkinnedMesh
+      if (s.isSkinnedMesh) { s.computeBoundingBox(); b.union(s.boundingBox!.clone().applyMatrix4(s.matrixWorld)) } else b.union(new THREE.Box3().setFromObject(m)) })
+    return b
+  }
+  /** The view is a member's clay alone: in its own colours on this ground, nothing of the workshop round it (null: Clay's view). */
+  private plain: string | null = null
+  showPlain(ground: string | null): void { this.plain = ground; this.dirty = true }
+  /** The free view on a camera of the document, with its lens. */
+  freeThrough(cam: StageCamera): void { this.free.fov = vfovFor(cam.focal_mm, cam.sensor_mm, this.free.aspect); this.free.updateProjectionMatrix(); this.freeToCamera(cam) }
   renderSequence(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'colour' | 'sketch', restoreDoc: StageDoc,
                  onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     return this.working(() => this.sequenceNow(frames, w, h, kind, restoreDoc, onProgress, depth))                                  // review K62
   }
   private async sequenceNow(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'colour' | 'sketch', restoreDoc: StageDoc,
-                            onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
+                            onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null, look?: ClayLook): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     if (frames.length) { this.sync(frames[0].doc); await this.settled() }          // SC3e: what the frames show, loaded
     this.depthShared = depth ?? null                                                 // D167: the final's one range, every layer's depth alike
     const r = this.passRenderer(w, h)
@@ -1786,7 +1837,7 @@ export class StageEngine {
         if (this.loading.size) await this.settled()                                 // CS3: a skeleton key rebuilt a figure (its mannequin and shell load again)
         const camera = this.shotCamera(cam, w / h)
         restore(); restore = this.hideHelpers(camera)
-        if (kind !== 'beauty') { const helpers = restore, back = this.hideBackdrops(); restore = () => { back(); helpers() } }   // SC3b
+        if (kind !== 'beauty' && !look?.behind) { const helpers = restore, back = this.hideBackdrops(); restore = () => { back(); helpers() } }   // SC3b
         this.scene.updateMatrixWorld(true)
         const kp = this.keypoints(camera, w, h)
         keypoints.push(kp)
@@ -1795,7 +1846,7 @@ export class StageEngine {
         if (kind === 'proxymask') { blobs.push(await this.proxyMask(r, camera)); onProgress?.(i + 1, frames.length); continue }   // E23e: the proxies' silhouette
         if (kind === 'colour') {                                                     // T2: the clay in its own colours — the bodies' pictures on them, on the clay's light ground
           const back = this.ownColours()
-          try { blobs.push(await this.shotWith(r, camera, null, 0xb8b8b8, false, env)) } finally { back() }
+          try { blobs.push(await this.shotWith(r, camera, null, look?.ground ?? 0xb8b8b8, false, env)) } finally { back() }
           onProgress?.(i + 1, frames.length); continue
         }
         if (kind === 'beauty') {                                                     // D109: every object in its own material (a mesh prop textured), lit, on black
@@ -1991,7 +2042,7 @@ export class StageEngine {
       return toBlob(r.domElement)
     } finally { for (const c of [...scene.children]) disposeObject(c) }
   }
-  private shotWith(r: THREE.WebGLRenderer, camera: THREE.Camera, material: THREE.Material | null, bg: number, showProxies = false, env: THREE.Texture | null = null): Promise<Blob> {
+  private shotWith(r: THREE.WebGLRenderer, camera: THREE.Camera, material: THREE.Material | null, bg: THREE.ColorRepresentation, showProxies = false, env: THREE.Texture | null = null): Promise<Blob> {
     this.scene.overrideMaterial = material; this.scene.background = new THREE.Color(bg)
     // D110: the viewport's environment lives in the viewport's GL context; a pass renderer gets its own (the beauty pass) or none
     const viewEnv = this.scene.environment
@@ -2013,23 +2064,29 @@ export class StageEngine {
   /** T2 (proto05 09): every body in the material its file has — its picture on it — where it carries one, the hand rig's hands in the colour
    *  its own hands had there; one without stays grey. The undo puts the grey back. */
   private ownColours(): () => void {
-    const back: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], made: THREE.Material[] = []
-    const put = (m: THREE.Mesh, mat: THREE.Material) => { back.push([m, m.material]); m.material = mat }
+    const back: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], seen = new Set<THREE.Mesh>()
+    // a mesh keeps its coloured material between two pictures: a view that draws them all the time would compile one for every frame
+    const put = (m: THREE.Mesh, of: unknown, make: () => THREE.Material) => {
+      let p = this.painted.get(m)
+      if (!p || p.of !== of) { p?.mat.dispose(); p = { of, mat: make() }; this.painted.set(m, p) }
+      seen.add(m); back.push([m, m.material]); m.material = p.mat
+    }
     for (const e of this.entries.values()) {
       const px = e.proxy
       if (!px) continue
       // its picture alone, lit as the clay is: the file's metal map leaves dark patches on cloth
       px.meshes.forEach((m, i) => { const o = px.own[m.userData.mesh as number ?? i] as THREE.MeshStandardMaterial | null; if (!o) return
-        const mat = new THREE.MeshLambertMaterial({ map: o.map, vertexColors: !o.map, side: THREE.DoubleSide }); made.push(mat); put(m, mat) })
+        put(m, o, () => new THREE.MeshLambertMaterial({ map: o.map, vertexColors: !o.map, side: THREE.DoubleSide })) })
       const map = (px.own.find((o) => o) as THREE.MeshStandardMaterial | undefined)?.map
-      const hand = map ? middleColour(map, px.handUvs) : null
-      if (hand && e.detailed) {
-        const mat = new THREE.MeshLambertMaterial({ color: hand }); made.push(mat)
-        e.detailed.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.material === this.clayMat) put(m, mat) })
-      }
+      if (map && !this.handColour.has(map)) this.handColour.set(map, middleColour(map, px.handUvs))
+      const hand = map ? this.handColour.get(map) : null
+      if (hand && e.detailed) e.detailed.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.material === this.clayMat) put(m, map, () => new THREE.MeshLambertMaterial({ color: hand })) })
     }
-    return () => { for (const [m, mat] of back) m.material = mat; for (const m of made) m.dispose() }
+    for (const [m, p] of this.painted) if (!seen.has(m)) { p.mat.dispose(); this.painted.delete(m) }
+    return () => { for (const [m, mat] of back) m.material = mat }
   }
+  private painted = new Map<THREE.Mesh, { of: unknown; mat: THREE.Material }>()
+  private handColour = new WeakMap<THREE.Texture, ReturnType<typeof middleColour>>()
   /** D167: the range a sequence was given (the final's, shared by all its layers), else the figures in this frame (Clay's passes). */
   private depthShared: { near: number; far: number } | null = null
   private depthFor(cam: StageCamera, camera: THREE.Camera): THREE.ShaderMaterial {
@@ -2086,6 +2143,12 @@ export class StageEngine {
   // ---- render ---------------------------------------------------------------------------------------------------------------------
   private renderNow(): void {
     const r = this.renderer
+    if (this.plain) {                                                                 // 2f: as the picture taken from it will be
+      const undo = this.hideHelpers(this.free), backs = this.hideBackdrops(), grey = this.ownColours()
+      this.scene.background = new THREE.Color(this.plain)
+      r.setViewport(0, 0, this.w, this.h); r.render(this.scene, this.free)
+      grey(); backs(); undo(); return
+    }
     if (this.handles.size) this.sizeHandles(this.view === 'camera' && this.activeCam ? this.shot : this.free)   // D285
     for (const e of this.entries.values()) if (e.doc.kind === 'plane' && e.doc.billboard) e.body.lookAt(this.camera().position)
     if (this.view === 'camera' && this.activeCam) {

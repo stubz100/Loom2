@@ -54,6 +54,8 @@ export interface Panel {
   loras: { model_id: string; strength: number }[]
   auto_lora: boolean                                        // LT3 (18 §3f): a profile mention adds its version's LoRA + trigger; off = this prompt without
   style_id?: string | null                                  // D85: a Story style id; null = none; absent = the world's default style
+  clay?: components['schemas']['Clay'] | null               // 2f (D295): the clay behind the picture; its asset_id only when an earlier one is used again (else it is drawn at Make)
+  count_after?: components['schemas']['CountHow'] | null    // 2f: the people in it counted once it is made, and how
   ref_framing?: string | null                               // D169: World's Make — the reference framing switched on (its words may be edited); null = none; absent = read from the words (D162)
 }
 
@@ -220,6 +222,7 @@ export function recipeFromPanel(p: Panel, seeds?: number[]): T2IRecipe {
     kind: 't2i', model_id, prompt_mode: p.prompt_mode, prompt_json, prompt_text: p.prompt_mode === 'text' ? p.text : (p.prompt_mode === 'tree' ? p.text : ''), negative: honoursNegative(cap) ? p.negative : '',
     width: p.width, height: p.height, steps: p.steps, guidance: p.guidance, cfg: p.cfg, sampler: p.sampler, scheduler: p.scheduler, turbo: p.turbo && (cap?.turbo ?? true),
     turbo_strength: p.turbo_strength, weight_dtype: p.weight_dtype, te_device: p.te_device, te_id: p.te_id, base_shift: shift ? p.base_shift : null, max_shift: shift ? p.max_shift : null, tiled_vae: p.tiled_vae, tile_size: p.tile_size,
+    ...(p.clay ? { clay: p.clay } : {}), ...(p.count_after ? { count_after: p.count_after } : {}),
     seeds: seedList, refs: p.refs.map((r) => ({ asset_id: r.asset_id, note: r.note })), ref_max_px: p.ref_max_px, loras: p.loras, auto_lora: p.auto_lora,
     mentions: mentionsInUse(p).map((m) => { const li = linkedSubject(p, m.profile_id), si = sentIndex(p.tree.subjects ?? [], li), s = p.tree.subjects?.[li]   // D85: a profile mention names its profile; D92: and the card it links (D93: its index among the subjects sent)
       const shot = s && (s.shot_outfit?.trim() || s.shot_note?.trim()) ? { outfit: s.shot_outfit?.trim() ?? '', note: s.shot_note?.trim() ?? '' } : null   // D93 (B4): this shot's words; (B5) the chip's version
@@ -256,6 +259,7 @@ export function panelFromRecipe(r: Record<string, unknown>, keepSeeds = false): 
     ref_max_px: Number(r.ref_max_px ?? 1024), auto_lora: r.auto_lora === undefined ? true : Boolean(r.auto_lora),
     // LT3: a slot a mention added comes back from the mention (the server adds it again at today's version), not from the stored slots
     loras: ((r.loras as Panel['loras']) ?? []).filter((l) => !(Array.isArray(r.mentions) && (r.mentions as { lora?: string | null }[]).some((m) => m.lora === l.model_id))),
+    clay: (r.clay as Panel['clay']) ?? null,                                                         // 2f: the very picture of the clay it was made with
     style_id: (r.style_id as string | null | undefined) ?? null,                                     // D85: a stored recipe's style (null = it ran without one)
   }
   if (r.prompt_json && typeof r.prompt_json === 'object') { out.tree = treeFromJson(r.prompt_json as Record<string, unknown>); out.json_text = JSON.stringify(r.prompt_json, null, 2) }
@@ -357,7 +361,8 @@ export interface GenerateState {
   refreshPreview: () => Promise<void>
   /** `origin` (D66) says where the request was made; the panel's own submissions default to Generate's results — or, while the For chip
    *  is set (D90, 02 §5), to the shot version it names. */
-  generate: (stage?: boolean, origin?: JobOrigin, said?: { text: string; action?: { label: string; run: () => void } }) => Promise<Job[] | null>
+  /** `said`: how the message goes on — or all of it (`whole`). `over`: what this run has besides the panel (2f: the clay picture drawn for it). */
+  generate: (stage?: boolean, origin?: JobOrigin, said?: { text: string; whole?: boolean; action?: { label: string; run: () => void } }, over?: Partial<Panel>) => Promise<Job[] | null>
   variations: (asset: Asset, n?: number, origin?: JobOrigin) => Promise<void>
   rerun: (asset: Asset, origin?: JobOrigin) => Promise<void>
   loadFromAsset: (asset: Asset, keepSeeds?: boolean) => void
@@ -691,7 +696,7 @@ export const useGenerate = create<GenerateState>()(
         } finally { if (seq === previewSeq) set({ previewing: false }) }
       },
 
-      generate: async (stage = false, asked, said) => {
+      generate: async (stage = false, asked, said, over) => {
         const s = useSession.getState()
         const base = asked ?? originFor('generate', GENERATE_ORIGIN)              // D90 (02 §5): the For chip's shot gets the results as takes
         const lp = asked ? null : get().appliedPreset                             // D92: made from an applied saved panel — its picture follows the result
@@ -699,10 +704,10 @@ export const useGenerate = create<GenerateState>()(
         const f = origin.surface === FOR_SHOT ? useMakeFor.getState().generate : null
         try {
           await (await import('../story/storyStore')).useStory.getState().settleProfiles()      // M3: the server composes a linked card from the sheet at submit
-          const jobs = await unwrap(http.POST('/jobs', { body: { recipe: recipeFromPanel(get().panel), stage, origin } }))
+          const jobs = await unwrap(http.POST('/jobs', { body: { recipe: recipeFromPanel({ ...get().panel, ...over }), stage, origin } }))
           const batch = jobs.jobs[0] ? batchOf(jobs.jobs[0]) : null
           set({ lastBatch: batch, show: 'batch' })
-          s.toast((stage ? `Queued ${jobs.jobs.length} job${jobs.jobs.length > 1 ? 's' : ''} for later` : `Queued ${jobs.jobs.length} image${jobs.jobs.length > 1 ? 's' : ''}`) + (f ? ` for ${forLabel(f)} — they land as its takes` : said?.text ?? ''), 'success', said?.action)
+          s.toast(said?.whole ? said.text : (stage ? `Queued ${jobs.jobs.length} job${jobs.jobs.length > 1 ? 's' : ''} for later` : `Queued ${jobs.jobs.length} image${jobs.jobs.length > 1 ? 's' : ''}`) + (f ? ` for ${forLabel(f)} — they land as its takes` : said?.text ?? ''), 'success', said?.action)
           await s.refreshAll()
           if (get().panel.seed_mode === 'increment') get().set({ seed: get().panel.seed + get().panel.count })
           return jobs.jobs

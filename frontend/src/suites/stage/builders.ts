@@ -167,7 +167,4 @@ export const MANNEQUIN_PRESETS: Record<string, { scale: number; label: string }>
 export const clay = () => new THREE.MeshLambertMaterial({ color: 0x9a9a9a })
 export const setMaterial = () => new THREE.MeshLambertMaterial({ color: 0x8a8a90 })
 
-/** Vertical field of view (degrees) for a focal length on a sensor whose width is `sensorMm`, at the frame aspect `w / h`. */
-export function vfovFor(focalMm: number, sensorMm: number, aspect: number): number {
-  return THREE.MathUtils.radToDeg(2 * Math.atan((sensorMm / aspect) / (2 * focalMm)))
-}
+export { vfovFor } from './vfov'

@@ -21396,3 +21396,41 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - My own mistakes in the scenarios: a wrong count of layer rows, and a click on the *Inpaint* tab instead of the button at the foot.
 - Full run: server 1348 (13 new), unit 1199 (10 new; 4 skipped, as before), browser 181 of 181 (two new); after it only the words behind one ? changed, and the two new scenarios, the unit tests of the room, build, lint and the CSP check ran again. The audits, the versions and the API contract clean.
 - Next: 2f, the clay in its own colours in the making bar, and the member's clay beside the basis.
+
+## 2026-12-30 01:39 — The new version, wave 2 (D295), step 2f: the clay behind a picture, the clay's own hands (D296), and the note about somebody there twice
+
+**The author:** "Continue as per your recommendations" (2e pushed as `478689f1`), "commit and push 2f once the full run is clean", and while the pictures were being made: "The hands of the clay character are still mangled badly at the wrist, it also shows on some of the images"; "We had bones fitted on the model for animation - those were pretty accurate when mapping fingers. Can we use that?"; "These look ok to me - we won't be this accurate"; "We should drop the fitted hands and feet and use the model's original limbs".
+
+- **Built** (what it does: `proto05/11-the-cast.md`, "What 2f has"): *Clay behind it…* in the making bar and the *Make* menu, as a guide or painted over, from an arrangement of today's *Clay* or from one member's own clay, with every setting in its form; who is in the clay and who the words do not name yet; a member's clay in the *Cast*, turned by dragging and buttons, into the basis or behind a new picture; *Count the people…* and the note on a picture that shows more people than its words name.
+  `T2I.clay` and `count_after` in the recipe; server `clay_picture.py`, `count.py`, `sentences.py`, `routes/clay.py`; in the app `clay.ts`, `ClayForm.tsx`, `ClayAround.tsx`, `counts.ts`, `CountForm.tsx`, `Beside.tsx`, and in the 3D view `clayPicture.ts`, `around.ts`.
+- **How somebody looks is said once**, in the words, after their name. Since 2d it was repeated with every basis picture. The first pictures of this test showed what that does: in keyframe 1 she stood there twice, and painted over the bookshop was gone. Twelve small pictures and then six more told the ways apart (the table in `11`).
+- **The bar said the names once too often.** With new hands the 19 pictures were made again, and 16 of them looked at: in keyframe 5 Walter stood there twice in both ways, in 6 painted over she did, in 7 painted over she had three hands. The same with the old hands, so the hands were not it.
+  The proposed sentence about the clay ended with *From left to right in image 1: Walter*, which the trial never said; beside the author's own words everybody was named twice. It is out of the proposal; *{who}* stays for whoever wants it.
+- **Words about somebody can weigh as much as the clay.** After that, 5 and 6 painted over were right, but in 3 as a guide she still turned her face to us, and 7 painted over fell into panels with a third arm. One thing changed at a time, on the same seed, with the rule set before (`order.py`): the pictures in the trial's order mended nothing and made 7 worse; her and the pump described in the trial's words mended both, but brought her twice into 6 painted over (see the card).
+  In this project her page says *a sneaky look … piercing eyes*, and the pump's lists every part. So nothing changed in loom2; the test copy describes them as the trial did, and the series was made once more. What loom2 lacks: the words about somebody cannot be left out of one picture (`05-open.md`).
+- **The clay's hands (D296).** Not the models' fault: their hands are whole. loom2 folded them into the wrist of a skeleton that was read from a flat picture and lay up to 22 cm behind the model's real wrist. Now the model keeps its own hands, each on its forearm, and its own feet; the arms are bound where the model has them (`shellArms.ts`).
+  The fitted ones are two settings in the shell's rack, switched off; switched on, the model's hand is cut off flat inside the sleeve. Fingers, ankle and ball do not bend in the clay by default.
+- **The card against the marks** (the whole table: `proto05/11`, "What the card said about 2f"). 19 pictures, FLUX.2 dev, one job at a time, no fault, 95 to 548 s each.
+  A guide **7 of 8** (5: Walter twice), met. Painted over **6 of 8** (2 and 6: she stands there twice), **missed**, the mark is 7. Keyframe 3 from behind, met. Her clay alone **1 of 2**, **missed**: from the side she faces the camera. The same people in the same clothes 8 of 8 in both ways.
+  The count: **14 of 14** doubles found, 0 of 53 others noted wrongly, 67 pictures in 28 s. The clay picture differs up to 5.4 of 255 from the trial's (mark: below 2): missed on purpose, the hands are new.
+- **What that says.** Which picture goes wrong changes with every small change of the request, so one seed per keyframe tells too little, and turning the wording further is not the way. loom2 finds the doubles by itself. I told the author that the words were the cause; that holds for keyframes 3 and 7 only.
+- **Not pushed.** The marks were set before the run and are not moved after it. The author decides whether 2f is taken as it is.
+- **Found on the way, each mended with a test:**
+  - The making bar's message was glued together from two (*Queued 1 imageThe picture is being made*), on main since wave 1.
+  - With two clays on the screen, the buttons under one turned the other.
+  - The frame slider stood there for an arrangement in which nothing moves.
+  - The tint that shows where a hand is cut off took the picture's left and right by name; the points can be mirrored.
+- **My own mistakes:** I had written that loom2's requests equal the trial's in 16 of 16. That compared the part that builds a request, fed with the trial's own words, and not what the bar really sends; the rig's `check` now compares that. I started the 19 pictures before looking closely at the clay's hands; 15 finished ones had to be made again. I planned an exact fit of every finger, which the author had not asked for and stopped.
+- Kept beside the results: the pictures with the look repeated (`first`), the ones with the old hands (`old_hands`), and the ones with everybody named twice (`named_twice`), and the ones with the project's own words (`own_words`).
+- **Tests:** server 1380 of 1380, unit 1229 (4 skipped), lint, types, settings and exposure audits, model ids, versions, API contract unchanged, production build and CSP clean. **The browser part ran three times and was never clean as a whole**: 183 of 184 each time, another one each time. All three have a cause and are mended, and pass now; one complete run is owed before 2f is pushed.
+  - *An arrangement in the clay stands behind the next picture* still wanted the names in the proposed sentence, which were taken out on purpose. It now holds that the proposal names nobody and that *{who}* does.
+  - *A place all round* (D279) began its drag in the very moment the new picture reached the strip. The strip is built anew for a new picture and forgets the drag, so 15° of 90° counted. That is a small flaw of today's version (`05-open`), not mended; the scenario waits for the picture now.
+  - *The drawer* (D95) reached for a tile while the list it had asked for was still on its way; the list came 11 ms later and replaced the tile. The scenarios wait now until the drawer no longer says *loading…*, in all eleven that use it.
+- Next: the author's word on 2f, then 2g, the look.
+
+## 2026-12-30 09:20 — Step 2f taken as it is
+
+- The two missed marks (painted over 6 of 8, her clay from the side 1 of 2) and the proposal to take 2f as it is were put to the author, who answered "continue". So nothing more is tried on the wording; what to try later is in `proto05/11`: several seeds of each keyframe painted over, and *Leave … face pictures out* for somebody seen from the side too.
+- The complete run after a restart of the computer, alone on the machine, with a fresh test build: **server 1380, unit 1229 (4 skipped), browser 184 of 184**, all in one run.
+- The author asks for screenshots of the look once 2g is built.
+- Next: 2g, the look.

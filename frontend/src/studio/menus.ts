@@ -6,9 +6,11 @@ import { useSession } from '../store/session'
 import * as act from './actions'
 import { addItems, versionItems, whoItems } from './castActions'
 import { shown } from './castStore'
+import { useClay } from './clay'
 import { makeThisItems, notPicked, thisIsItems, usePick } from './pick'
 import './studioCommands'
 import './castCommands'
+import './clayCommands'
 import './pickCommands'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
@@ -33,7 +35,7 @@ export const MENUS: Menu[] = [
     { cmd: 'studio.bringIn' }, { cmd: 'studio.blank' }, sep, { cmd: 'edit.save' }, { cmd: 'studio.saveSketch' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'studio.print' }, sep,
     { cmd: 'global.settings' }, { cmd: 'global.refresh' }, { cmd: 'studio.today' }] },
   { id: 'edit', label: 'Edit', items: () => list(['edit.undo', 'edit.redo', '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
-  { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, sep,
+  { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }, sep,
     { label: 'Framing', items: [{ cmd: 'studio.framing.show', checked: S().framing }, { cmd: 'studio.framing.move', checked: S().reframing }, { cmd: 'studio.framing.inside' }, { cmd: 'studio.framing.around' }, { cmd: 'studio.framing.extend' }] },
     { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
     { label: 'Crop', items: list(['edit.sel.crop', 'edit.crop.apply', 'edit.crop.cancel']) },
@@ -49,7 +51,7 @@ export const MENUS: Menu[] = [
     { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add' }, { label: 'Make this one', items: makeThisItems() }, ...list(['studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
-  { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', 'studio.name', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
+  { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', 'studio.name', 'studio.clay', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
     { label: 'Change this picture', items: list(['edit.ai.inpaint', 'edit.ai.refine', 'edit.ai.instruct', 'edit.ai.outpaint', 'edit.ai.upscale', '', 'edit.ai.stage', '', 'edit.ai.rerun', 'edit.ai.copyRecipe', 'edit.ai.angle']) },
     { cmd: 'edit.ai.clearRefs', label: 'Clear its basis pictures' },
     { label: 'Its settings', items: list(['edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.instruct', 'edit.ai.show.outpaint', 'edit.ai.show.upscale']) }, sep,
@@ -59,7 +61,8 @@ export const MENUS: Menu[] = [
   { id: 'cast', label: 'Cast', items: () => [...list(['studio.cast', '', 'studio.cast.new.character', 'studio.cast.new.prop', 'studio.cast.new.place']), { label: 'Add what is picked', items: addItems() }, sep,
     { cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, ...((shown()?.m.versions.length ?? 0) > 1 ? [{ label: 'Version', items: versionItems() }] : []), { cmd: 'studio.cast.version.mean' }, sep,
     { label: 'Basis', items: list(['studio.cast.basis.sketches', 'studio.cast.basis.board', 'studio.cast.basis.bin', 'studio.cast.basis.disk', '', 'studio.earlier', 'studio.later', 'studio.cast.basis.first', 'studio.cast.basis.remove', '', 'studio.cast.basis.all']) },
-    { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.redo', 'studio.cast.useNew', 'studio.cast.useNew.all', '', 'studio.cast.leave', 'studio.cast.mark', '', 'studio.cast.find', 'studio.cast.notThem', 'studio.cast.notThere']) }, sep,
+    { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.redo', 'studio.cast.useNew', 'studio.cast.useNew.all', '', 'studio.cast.leave', 'studio.cast.mark', '', 'studio.cast.find', 'studio.cast.notThem', 'studio.cast.notThere']) },
+    { label: 'Clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
     ...list(['studio.cast.clay', 'studio.cast.today', '', 'studio.cast.remove'])] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
@@ -81,7 +84,7 @@ const usable = (items: MenuItem[]): MenuItem[] => {
   return out.filter((i, n) => !('sep' in i) || (n > 0 && n < out.length - 1 && !('sep' in out[n - 1])))
 }
 export const sketchMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.keep' }, sep, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, { cmd: 'studio.angle' }, { cmd: 'studio.basis' }, sep,
-  { label: 'Add to the cast', items: addItems() }, { label: 'Into a pile', items: piles() }, { cmd: 'studio.tag' }, sep, { cmd: 'studio.trash' }])
+  { label: 'Add to the cast', items: addItems() }, { label: 'Into a pile', items: piles() }, { label: 'About it', items: usable([{ cmd: 'studio.tag' }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }]) }, sep, { cmd: 'studio.trash' }])
 export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' },
   { label: 'Size', items: usable([{ cmd: 'studio.size.small' }, { cmd: 'studio.size.normal' }, { cmd: 'studio.size.large' }]) }, { label: 'Chapter', items: usable([{ cmd: 'studio.chapter.start' }, { cmd: 'studio.chapter.rename' }, { cmd: 'studio.chapter.remove' }]) }, sep,
   { label: 'Who is in it', items: whoItems(act.keyframe()?.picture ?? null, act.keyframe()?.id ?? null) }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.takeOff' }])

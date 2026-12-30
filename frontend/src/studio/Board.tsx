@@ -9,6 +9,7 @@ import { keep, openPicture } from './actions'
 import { useBoard, type BoardView, type Keyframe } from './boardStore'
 import { framedStyle } from './framing'
 import { boardCells, type BoardSize } from './layout'
+import { CountNote } from './CountForm'
 import { keyframeMenu } from './menus'
 import { useStudio } from './studioStore'
 
@@ -38,7 +39,7 @@ function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: numbe
       onPointerDown={(e) => beginDrag(e, () => { const v = useBoard.getState(), ids = v.picked.includes(k.id) ? v.picked : [k.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, media: 'image' as const, id: v.view!.keyframes.find((x) => x.id === id)!.picture, keyframe: id })), from: 'board', thumb: api.thumbUrl(k.picture, 256) } })}>
       <Framed k={k} view={view} size={size} />
-      <span className="st-number">{n}</span>
+      <span className="st-number">{n}</span><CountNote picture={k.picture} />
     </div>
   )
 }

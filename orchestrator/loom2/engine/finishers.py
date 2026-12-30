@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, T2I, TTS, CountPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import ideas, panorama, redo, sides, place_sets, place_things, surface_paint
+from .. import count, ideas, panorama, redo, sides, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -60,7 +60,8 @@ def _parents(recipe: Any) -> list[str]:
     spec = registry.get(getattr(recipe, "model_id", "") or "")
     if spec is not None:
         refs = refs[: spec.inputs.refs_max]
-    return [r.asset_id for r in refs if getattr(r, "asset_id", None)]
+    over = [recipe.clay.asset_id] if isinstance(recipe, T2I) and recipe.clay is not None and recipe.clay.way == "over" and recipe.clay.asset_id else []   # D295 (2f)
+    return over + [r.asset_id for r in refs if getattr(r, "asset_id", None)]
 
 if TYPE_CHECKING:
     from ..queue import JobQueue, JobRecord
@@ -136,6 +137,11 @@ class AssetFinisher:
             await asyncio.to_thread(ideas.made_for_landed, q, job, [a.id for a in assets])
         if assets and job.origin and isinstance(kid := (job.origin.payload or {}).get("keyframe_id"), str):   # D288: made for a keyframe → its sketches
             await asyncio.to_thread(_keyframe_sketches, q, job, kid, [a.id for a in assets])
+        if assets and isinstance(recipe, T2I) and (nxt := count.follow(q, job, recipe)) is not None:   # D295 (2f): the people in them counted
+            try:
+                q.submit(nxt["recipe"], origin=nxt["origin"])
+            except ValueError as e:
+                job.log_tail.append(f"the people are not counted: {e}")
         # D161: an A-pose make's pictures land as the version's candidates only — the author picks the front and the back from them
         place = (job.origin.payload or {}).get("group_id") if job.origin else None          # 17 §3b: an Expand's candidates land on the version's page
         if assets and isinstance(place, str) and q.groups is not None and place in q.groups.groups:
@@ -144,6 +150,15 @@ class AssetFinisher:
                 q.hub.broadcast("group.changed", {"ids": [place]})
             except Exception as e:                                                          # a locked or deleted page: the results stay in Unprocessed
                 job.log_tail.append(f"results not placed on {place}: {e}")
+
+
+class CountFinisher:
+    """D295 (2f): the number of people in each picture, kept with it (count.py)."""
+    frees_cache = False
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: CountPeople, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        await asyncio.to_thread(count.landed, q, job, recipe, files, sub.inputs["sizes"])
 
 
 class SelectionFinisher:
@@ -1893,6 +1908,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return MatteFinisher()
     if isinstance(recipe, Keypoints):
         return KeypointsFinisher()
+    if isinstance(recipe, CountPeople):
+        return CountFinisher()
     if isinstance(recipe, ImageToSet):
         return SetFinisher()
     if isinstance(recipe, FrameSides):

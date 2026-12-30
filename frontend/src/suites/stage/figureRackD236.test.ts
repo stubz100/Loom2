@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_BODY } from './body'
 import { mannequin, POSES } from './builders'
 import { aimHead, clearArms, GAZE_LIMITS } from './motion/contact'
-import { FOOT_PER_LEG, FOOT_REACH, HAND_M, LEG_STANCE_MAX, stanceOf, withFit } from './proxy'
+import { CUFF_M, CUT_M, FOOT_PER_LEG, FOOT_REACH, HAND_M, HAND_REACH_M, INSET_M, LEG_STANCE_MAX, STUB_M, stanceOf, withFit } from './proxy'
 import { placeCalc } from './shellRig'
 
 describe('D236: the stage figure racks', () => {
@@ -41,6 +41,6 @@ describe('D236: the stage figure racks', () => {
     expect(Math.abs(stanceOf(carried).r_hip[2])).toBeCloseTo(10, 0)              // the points carry the version's values
   })
   it("the shell's placing values default to the constants", () => {
-    expect(placeCalc({})).toEqual({ hand_m: HAND_M, fold_depth_m: 0.3, fold_hand_depth_m: 0.4, shoe_miss_m: FOOT_REACH, foot_per_leg: FOOT_PER_LEG, point_conf: 0.3 })
+    expect(placeCalc({})).toEqual({ own_hands: true, own_feet: true, arm_depth: true, cut_m: CUT_M, cuff_m: CUFF_M, inset_m: INSET_M, stub_m: STUB_M, hand_m: HAND_M, hand_reach_m: HAND_REACH_M, shoe_miss_m: FOOT_REACH, foot_per_leg: FOOT_PER_LEG, point_conf: 0.3 })
   })
 })

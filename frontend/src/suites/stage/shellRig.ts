@@ -102,7 +102,7 @@ export function weighCalc(rig: Partial<ShellRig>): TransferOptions {
 
 /** D236: the shell rig's placing values as bindProxy takes them (cm → m). */
 export function placeCalc(rig: Partial<ShellRig>): NonNullable<BindOptions['place']> {
-  return { hand_m: (rig.hand_cm ?? 18) / 100, fold_depth_m: (rig.fold_depth_cm ?? 30) / 100, fold_hand_depth_m: (rig.fold_hand_depth_cm ?? 40) / 100,
+  return { own_hands: rig.own_hands ?? true, own_feet: rig.own_feet ?? true, arm_depth: rig.arm_depth ?? true, cut_m: (rig.cut_cm ?? 1) / 100, cuff_m: (rig.cuff_cm ?? 5) / 100, inset_m: (rig.inset_cm ?? 2.5) / 100, stub_m: (rig.stub_cm ?? 4) / 100, hand_m: (rig.hand_cm ?? 18) / 100, hand_reach_m: (rig.hand_reach_cm ?? 30) / 100,
     shoe_miss_m: (rig.shoe_miss_cm ?? 6) / 100, foot_per_leg: rig.foot_per_leg ?? 0.3, point_conf: rig.point_conf ?? 0.3 }
 }
 
@@ -110,7 +110,7 @@ export async function rigBind(rig: ShellRig | null, body: Body, points: unknown,
   const method = rig?.method ?? 'sleeves'
   const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null
   const calc = rig ? weighCalc(rig) : null                                    // D234: the rack's values (kept on a stale rig too: they are the way's)
-  const place = rig ? placeCalc(rig) : null                                   // D236: placing the shell
+  const place = { ...placeCalc(rig ?? {}), by_hand: Object.keys(body.joint_offsets ?? {}) }   // D236: placing the shell; D183: the joints the author placed
   if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits, calc, place }
   const m = await stanceMannequin(body, points)
   if (!m) return { weights: 'heat', edits, calc, place }                                   // no starter set (the e2e's fake): the heat

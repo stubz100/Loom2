@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .recipes import Inpaint, Mention, RefImage, StageShot, T2I, LoraRef
+from .sentences import names_in
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
@@ -52,7 +53,8 @@ def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue
     """The recipe with its unresolved mentions turned into references and stamped. Without mentions it is returned unchanged. D85: a
     profile mention is first pointed at its version's reference group (the current one unless pinned), and its note carries the
     version's prompt stub ('Image 2 shows Mara, a wiry courier in a grey coat'). D295: a masked change (Inpaint) takes names the same way,
-    without a LoRA of theirs: there is no switch for it there."""
+    without a LoRA of theirs: there is no switch for it there. 2f: a new picture whose words say @Mara carries her sheet there, once
+    (`in_words`, `sentences.with_looks`), and the notes only name her: said with every picture of her, it drew her twice."""
     todo = [m for m in recipe.mentions if m.revision is None]
     if not todo:
         return recipe
@@ -69,6 +71,7 @@ def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue
     own: dict[str, tuple[list[str], dict[str, str]]] = {}                       # D295: group id → what its version brings
     loras = list(recipe.loras)
     trained = getattr(roster, "trained", {}) or {}
+    said = names_in(recipe.prompt_text, [m.name for m in recipe.mentions if m.name]) if isinstance(recipe, T2I) and recipe.prompt_mode == "text" else set()
     base = None
     if roster is not None:
         from .loras import MAX_SLOTS, model_base
@@ -105,7 +108,10 @@ def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue
         own[v.group_id] = shown(v, groups, catalogue, m.without)
         sheet = compose_sheet(v, None, "", p.cls)                               # D85: the clause the references' note carries (the sheet, no shot)
         if sheet and sheet.lower() != (m.name or p.name).strip().lower():
-            stubs[v.group_id] = sheet
+            if (m.name or p.name) in said:
+                pinned[i] = pinned[i].model_copy(update={"in_words": True})
+            else:
+                stubs[v.group_id] = sheet
     if composed or holding:                                                     # a linked card's own words (an old panel's copy) give way to the sheet
         tree = {**recipe.prompt_json, "subjects": [{**({"description": composed[k]} if k in composed else {}),
                                                     **{x: y for x, y in sub.items() if (x != "description" or k not in composed) and x != "holding"},

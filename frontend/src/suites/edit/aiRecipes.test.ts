@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Capabilities } from '../../api/types'
 import { command, isEnabled, type MenuItem } from '../../frame/commands'
 import { useSession } from '../../store/session'
-import { AI_DEFAULT, useAiPanel, type AiOp, type AiPanelState } from './aiPanelStore'
+import { AI_DEFAULT, CHANGE_DEFAULT, PAINT_DEFAULT, REFINE_DEFAULT, useAiPanel, type AiOp, type AiPanelState } from './aiPanelStore'
 import { aiModels, aiReason, aiRecipe, aiSeeds, opCandidates, rerunRecipe, selectPlan, subjectPlan, type AiCtx } from './aiRecipes'
 import { aiCtx, canvasMenu, layerMenu, MORE_TOOLS, TOOLS } from './editCommands'
 import { useEditor, type DocumentStack, type Node } from './editorStore'
@@ -126,7 +126,7 @@ describe('edit.ai.* commands mirror the AI tab (D32, D90)', () => {
     useEditor.setState({ doc: stack([raster('a')]), activeId: 'a' })
     const menu = canvasMenu()
     const ai = menu.find((x) => 'items' in x && x.label === 'AI') as { items: MenuItem[] } | undefined
-    expect(ai && cmds(ai.items)).toEqual(['edit.ai.subject', 'edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.upscale', 'edit.ai.show.outpaint', 'edit.ai.show.instruct'])   // D151
+    expect(ai && cmds(ai.items)).toEqual(['edit.ai.subject', 'edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.upscale', 'edit.ai.show.outpaint', 'edit.ai.show.instruct', 'edit.ai.show.apart'])   // D151, D306
     expect(isEnabled(command('edit.ai.show.inpaint')!)).toBe(false)                           // "Inpaint the selection…" needs one
     useEditor.setState({ selection: {} as never })
     expect(isEnabled(command('edit.ai.show.inpaint')!)).toBe(true)
@@ -187,6 +187,39 @@ describe('Instruct (D151): an edit by instruction', () => {
     expect(aiRecipe(c, 'instruct')).toEqual({ kind: 'instruct', model_id: 'qwen-edit-x', source: 'active', layer_id: 'lyr_1', seeds: [5, 6], prompt_text: 'snow on the street' })
     expect(opCandidates(c, 'instruct')).toBe(2)
   })
+  it('D305: sends what was set and what the model takes, nothing else', () => {
+    const big = { ...model, max_refs: 9, turbo: true, turbo_steps: 8, steps: 25 }
+    const two = { ...CAPS, instruct: { models: { 'qwen-edit-x': { ...model, max_refs: 0, turbo: false }, 'qwen-21-x': big }, default: 'qwen-edit-x' } } as unknown as Capabilities
+    const change = { ...CHANGE_DEFAULT, turbo: true, turbo_strength: 0.8, steps: 12, feather: 4, negative: 'fog' }
+    const p = { prompt: 'dusk', refs: [{ asset_id: 'a', note: 'a lamp' }], refMaxPx: 768, change, seedMode: 'fixed' as const, seed: 5, candidates: 1 }
+    const base = { kind: 'instruct', layer_id: 'a', seeds: [5], prompt_text: 'dusk', steps: 12, negative: 'fog' }
+    expect(aiRecipe(ctx({ caps: two }, p), 'instruct')).toEqual({ ...base, model_id: 'qwen-edit-x', source: 'visible' })      // no basis pictures, no fast LoRA
+    const asked = { ...p, instructModel: 'qwen-21-x', instructSource: 'selection' as const }
+    expect(aiRecipe(ctx({ caps: two }, asked), 'instruct')).toEqual({ ...base, model_id: 'qwen-21-x', source: 'selection', turbo: true, turbo_strength: 0.8, feather: 4, refs: [{ asset_id: 'a', note: 'a lamp' }], ref_max_px: 768 })
+    expect(aiReason(ctx({ caps: two, hasSel: false }, asked), 'instruct')).toBe('select the part to change')
+    expect(aiReason(ctx({ caps: two, hasSel: true }, asked), 'instruct')).toBeNull()
+  })
+
+  it('D305: a marked part is painted at what was set; what only a control model knows goes to a model that has one', () => {
+    const own = { steps: 4, guidance: 1 }, caps = { ...CAPS, models: { ...CAPS.models, 'qwen-21-x': { ...CAPS.models.klein, family: 'qwen21', order: 9, recipes: { inpaint: ['fill', 'outpaint'] } } },
+      inpaint: { models: { klein: { held: false, max_refs: 4, modes: { fill: own } }, 'qwen-21-x': { held: true, turbo_steps: 8, max_refs: 9, modes: { fill: { ...own, steps: 25 } } } } } } as unknown as Capabilities
+    const p = { prompt: 'a clock', paint: { ...PAINT_DEFAULT, steps: 12, guidance: 2, hold: 0.7, turbo: true, negative: 'fog' }, refs: [{ asset_id: 'a' }], seedMode: 'fixed' as const, seed: 5, candidates: 1 }
+    const plain = aiRecipe(ctx({ caps, hasSel: true }, { ...p, inpaintModel: 'klein' }), 'inpaint')
+    expect(plain).toMatchObject({ model_id: 'klein', steps: 12, guidance: 2 }); expect(plain).not.toHaveProperty('hold'); expect(plain).not.toHaveProperty('turbo')
+    expect(aiModels({ caps, p: ctx().p }).inpaintIds).toContain('qwen-21-x')
+    expect(aiRecipe(ctx({ caps, hasSel: true }, { ...p, inpaintModel: 'qwen-21-x' }), 'inpaint')).toMatchObject({ model_id: 'qwen-21-x', steps: 12, hold: 0.7, turbo: true, negative: 'fog', refs: [{ asset_id: 'a', note: null }] })
+    expect(aiRecipe(ctx({ caps }, { prompt: 'x' }), 'inpaint')).not.toHaveProperty('steps')                              // nothing set, nothing sent
+  })
+
+  it('D305: a refine runs at what was set; the fast LoRA goes only to a model that has one to switch', () => {
+    const at = { steps: 20, guidance: 4, sampler: 'euler', scheduler: 'simple' }
+    const caps = { ...CAPS, refine: { models: { klein: { ...at, negative: 'blurry' }, zimage: { ...at, turbo_steps: 8 } } } } as unknown as Capabilities
+    const p = { refining: { ...REFINE_DEFAULT, guidance: 2.5, negative: 'fog', sampler: 'dpmpp_2m', turbo: true, turbo_strength: 0.7 }, seedMode: 'fixed' as const, seed: 5, candidates: 1 }
+    const plain = aiRecipe(ctx({ caps }, { ...p, refineModel: 'klein' }), 'refine')
+    expect(plain).toMatchObject({ kind: 'i2i', model_id: 'klein', guidance: 2.5, negative: 'fog', sampler: 'dpmpp_2m' }); expect(plain).not.toHaveProperty('turbo'); expect(plain).not.toHaveProperty('scheduler')
+    expect(aiRecipe(ctx({ caps }, { ...p, refineModel: 'zimage' }), 'refine')).toMatchObject({ turbo: true, turbo_strength: 0.7 })
+    for (const k of ['guidance', 'negative', 'turbo', 'sampler']) expect(aiRecipe(ctx({ caps }), 'refine')).not.toHaveProperty(k)
+  })
 })
 
 describe('the reference deck (D152)', () => {
@@ -214,6 +247,26 @@ describe('the reference deck (D152)', () => {
     useAiPanel.getState().clearRefs()
     expect(useAiPanel.getState().refs).toEqual([])
     expect(isEnabled(command('edit.ai.clearRefs')!)).toBe(false)
+  })
+})
+
+describe('Take apart (D306): a picture into layers', () => {
+  const model = { label: 'Layered', short: 'Layered', health: 'verified', missing: [], approx_gb: 50, seconds: 150 }
+  const caps = { ...CAPS, take_apart: { models: { layered: model, other: model }, default: 'layered' } } as unknown as Capabilities
+  const gone = { ...CAPS, take_apart: { models: { layered: { ...model, health: 'missing' } }, default: 'layered' } } as unknown as Capabilities
+  it('needs a picture and a model with its files, no words; the active layer must hold a picture', () => {
+    expect(aiReason(ctx({ caps, doc: null }), 'apart')).toBe('no document')
+    expect(aiReason(ctx(), 'apart')).toBe('no model that takes a picture apart in this build')
+    expect(aiReason(ctx({ caps: gone }), 'apart')).toBe('weights missing: fetch layered in Models')
+    expect(aiReason(ctx({ caps }), 'apart')).toBeNull()
+    expect(aiReason(ctx({ caps, activeKind: 'group' }, { apart: { ...AI_DEFAULT.apart, source: 'active' } }), 'apart')).toMatch(/no picture of its own/)
+  })
+  it('sends what was set and nothing else; words typed for another change stay out', () => {
+    expect(aiRecipe(ctx({ caps }, { prompt: 'a red coat' }), 'apart', [7])).toEqual({ kind: 'take_apart', model_id: 'layered', source: 'visible', layer_id: 'a', seeds: [7] })
+    const apart = { ...AI_DEFAULT.apart, model_id: 'other', source: 'active' as const, parts: 3, size: 1280, keep_place: false, edge: 0, prompt_text: 'a man at a counter', steps: 30, cfg: 4, sampler: 'euler' }
+    expect(aiRecipe(ctx({ caps }, { apart }), 'apart', [1, 2])).toEqual({ kind: 'take_apart', model_id: 'other', source: 'active', layer_id: 'a', seeds: [1, 2], parts: 3, size: 1280, keep_place: false, edge: 0, prompt_text: 'a man at a counter',
+      steps: 30, cfg: 4, sampler: 'euler' })
+    expect(opCandidates(ctx({ caps }), 'apart')).toBe(1)
   })
 })
 

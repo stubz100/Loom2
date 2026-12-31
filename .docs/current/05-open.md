@@ -1,6 +1,6 @@
 # 05 · What is open
 
-As of 2026-12-31, after wave 3 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-31, after wave 4 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
@@ -19,11 +19,12 @@ place as it is, and the count of people is in the menus only (D302, [13](../prot
 **Info** (2026-12-31, D303), from the author's first look at the Cast: a tab at the right says how the picked picture or 3D model was made, everywhere in the Storyboard room and in the large look, and the words of somebody no longer go away when their clay is opened.
 Clips have the same tab since wave 4.
 
-**Wave 4, the Shot room, moving**, is being built (the author's word, 2026-12-31; D304, [14](../proto05/14-the-shot.md)) in seven steps. All seven are built and tried on the card: the shot out of keyframes with its timeline; the ways to a clip without clay; the clay that moves, and clips that follow it; pictures from lines drawn by hand; *Open as a graph*.
+**Wave 4, the Shot room, moving**, is built (2026-12-31; D304, [14](../proto05/14-the-shot.md)) and tried on the card: the shot out of keyframes with its timeline; the ways to a clip without clay; the clay that moves, and clips that follow it; pictures from lines drawn by hand; *Open as a graph*.
 T5 gave one answer to know when working: with the clay **and** both keyframes held fully, somebody was doubled or two rooms lay over each other for about half a second; with the second keyframe held by half, or only the first held, never. The author's look at the clips is wanted. Next wave 5, finishing, at their word.
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
-**The Qwen picture models** (the author, 2026-12-31; D305, [15](../proto05/15-the-qwen-family.md)): Qwen-Image-2.1 joins the picture models and Qwen-Image-Layered takes a picture apart, each after its trial on the card (T6, T7). Being tried now, before wave 5.
+**The Qwen picture models** (the author, 2026-12-31; D305, [15](../proto05/15-the-qwen-family.md)): Qwen-Image-2.1 is among the picture models, holds a picture to the clay and turns somebody to any side; Qwen-Image-Layered takes a picture apart. Built, and mostly tried on the card (T6, T7). Still owed, in this order: each new way once through loom2 itself on the card; the last trial pictures (a softer hold, *Refine* with another seed), with
+pictures for the author beside FLUX.2 dev's; a word where a new picture would go on from one made with the same seed, which burns with 2.1; whether Qwen-Image-Edit 2509 can go. Then the small things below, then wave 5 (the author, 2026-12-31).
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). With the
 place as a clay set as well, a shop stayed the same from behind and from above in 6 of 6 (3f, [12 §5](../proto05/12-the-clay.md)). The author has not judged that sheet yet.
@@ -68,6 +69,7 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **A film brought in has to be an .mp4 or a .webm.** A .mov, as a camera or a phone makes, is not taken.
 - **From outside, a place in a keyframe's clay is a grey box** until *Walls seen from behind are left out* is switched on. A shot's clay begins with it on. Whether a keyframe's should too is the author's to say.
 - **A layered shot of today's version does not say it is older after a change of posing keys or keyed settings alone** (somebody hidden from a frame on, say): what it compares holds neither. The clay's film in the new version sees every change. Read in the code on 2026-12-31; it belongs to *Layered* in wave 5.
+- **A set taken out quickly complains.** When a place's set is taken out while its faces are still being laid on it, loom2 says "the set is gone, build it first", although nothing is wrong. In both versions; found on 2026-12-31 by a browser scenario while the graphics card was busy. It should simply stop. Not mended.
 - **The bar of the drawing tool lies over the top left corner of the picture** one draws on, in both versions. Lines can be drawn under it, but not seen there.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 

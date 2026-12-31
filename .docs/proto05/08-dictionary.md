@@ -13,6 +13,7 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Picture** | any still image, of any shape and size, with its layers | |
 | **Sketch** | a picture that is not on the board. Made fast, many of them, most never used. It owes nothing: no name, no home | a rough drawing only: a finished picture is a sketch too, until it is kept |
 | **Keyframe** | a picture **kept for the story**. It has a place on the board, a framing, what happens, its lines, and how long it holds | a mark on an animation track: that is a *key* |
+| **Take apart** | a picture, or one layer of it, becomes a group of layers: the place at the bottom with what stood behind everybody painted in, and each person or thing above it (D306) | *Pick a thing*, which finds one outline by a click |
 | **Keep** / **Take off** | a sketch becomes a keyframe / goes back to being a sketch. Nothing is lost either way | |
 | **Run** | one press of *Make*, or several with the same fields: words, basis pictures, model and settings. Kept as a small picture beside the selector; a click brings the fields back | the pictures it made |
 | **Framing** | the part of a keyframe's picture that the film shows, always in the project's format (16:9). Moved and sized by hand | the picture itself, which keeps its own shape |
@@ -29,7 +30,8 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Version** | one state of a member of the cast: *Mara, raincoat* | |
 | **Look** | the style of the whole board: words, a picture, LoRA files, a colour grade | the appearance of one character |
 | **Basis** | the few **accurate pictures** a member of the cast is drawn from. Chosen by hand | every picture the member is in |
-| **Guide** | a picture made from the clay that tells the model where things stand | |
+| **Guide** | a picture made from the clay that tells the model where things stand | a *hold* |
+| **Hold** | the clay's depth, its poses or the lines drawn over it keep a picture to them while the model paints; the clay itself, its colours and its grey, is not shown to the model (D307) | a *guide*, which the model looks at and paints from freely |
 | **Side by side** | one member cut out of every keyframe they are in, in a row | |
 | **Redo** | make one member again inside its outline; the rest of the keyframe stays | |
 | **Who is in it** | the members of the cast in one picture. Said by the author, or known because the picture was made with their name | what a program guesses |

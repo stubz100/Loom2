@@ -18,8 +18,8 @@ from loom2.recipes import I2I, Inpaint, LoraRef, T2I, Upscale
 from test_graph_parity_d64 import _pin_review
 
 IMG = {"image": "alley-rain_s20261004.png", "mask": "alley-rain_s20261004.png", "w": 960, "h": 544}
-CREATIVE_T2I = [s.id for s in registry.image_specs() if s.graph not in registry.FLUX_GRAPHS and s.recipes.t2i]
-CREATIVE_I2I = [s.id for s in registry.image_specs() if s.graph not in registry.FLUX_GRAPHS and s.recipes.i2i]
+CREATIVE_T2I = [s.id for s in registry.image_specs() if s.graph not in registry.BASIS_GRAPHS and s.recipes.t2i]
+CREATIVE_I2I = [s.id for s in registry.image_specs() if s.graph not in registry.BASIS_GRAPHS and s.recipes.i2i]
 
 
 @pytest.fixture(scope="module")
@@ -117,7 +117,7 @@ def test_controls_that_do_not_apply_are_refused():
 def test_registry_keeps_them_out_of_the_edit_graphs():
     base = {"id": "zimage-bf16", "family": "zimage", "label": "x", "graph": "zimage", "roles": {"te": {"default": "qwen3-4b"}, "vae": "flux1-ae"}}
     for extra in ({"recipes": {"t2i": True, "inpaint": ["fill"]}}, {"inputs": {"refs_max": 2}}, {"recipes": {"stage": "clay"}}):
-        with pytest.raises(registry.RegistryError, match="t2i and i2i only"):
+        with pytest.raises(registry.RegistryError, match="t2i and i2i only|takes no references"):
             registry._check(ModelSpec.model_validate({**base, **extra}))
     with pytest.raises(registry.RegistryError, match="needs roles.te and roles.vae"):
         registry._check(ModelSpec.model_validate({**base, "roles": {}}))

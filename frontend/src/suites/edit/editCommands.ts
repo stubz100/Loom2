@@ -1,6 +1,6 @@
 // Edit commands (10 §4/§6/§10, 07 §3c): one definition each for the strip icons, the Layers toolbar, the
 // canvas and layer right-click menus, the keys and the help overlay.
-import { Type, ArrowDown, ArrowUp, Bandage, Check, Circle, CircleDashed, Clapperboard, ClipboardCopy, Contrast, Orbit, ClipboardPaste, Copy, Crop, Dices, Expand, Eraser, Eye, EyeOff, FileDown, FileImage, FlipHorizontal, FlipVertical, FolderPlus, Group, Hand, Hourglass, ImageUpscale, Lasso, Layers, Layers2, Link, Lock, LockOpen, Maximize, Merge, Minus, MousePointer2, Paintbrush, PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scan, ScanFace, Scissors, Shuffle, SlidersHorizontal, Sparkles, Square, SquareCheck, SquareDashed, SquareX, Trash, Undo2, Wand2, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Type, ArrowDown, ArrowUp, Bandage, Check, Circle, CircleDashed, Clapperboard, ClipboardCopy, Contrast, Orbit, ClipboardPaste, Copy, Crop, Dices, Expand, Eraser, Eye, EyeOff, FileDown, FileImage, FlipHorizontal, FlipVertical, FolderPlus, Group, Hand, Hourglass, ImageUpscale, Lasso, Layers, Layers2, Link, Lock, LockOpen, Maximize, Merge, Minus, MousePointer2, Paintbrush, PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scan, ScanFace, Scissors, Shuffle, SlidersHorizontal, Sparkles, SquareStack, Square, SquareCheck, SquareDashed, SquareX, Trash, Undo2, Wand2, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { QuickMaskIcon } from './QuickMaskIcon'
 import { registerCommands, sep, type MenuItem } from '../../frame/commands'
 import { http, unwrap } from '../../api/client'
@@ -53,9 +53,10 @@ const AI_RUNS: [AiOp, string, typeof Hand, string][] = [
   ['upscale', 'Upscale ▶', ImageUpscale, 'with the AI tab\'s upscaler (Upscale (detailed) when it is ticked)'],
   ['outpaint', 'Outpaint ▶', Expand, 'grows the canvas by the AI tab\'s sides; results arrive as candidate layers'],
   ['instruct', 'Instruct ▶', WandSparkles, 'the AI tab\'s instruction on the picture or the active layer (Qwen-Image-Edit); results arrive as candidate layers'],   // D151
+  ['apart', 'Take apart ▶', SquareStack, 'the picture or the active layer into layers: the place, and each person or thing with what is behind them painted in'],   // D306
 ]
 const AI_SHOW: [Exclude<AiOp, 'select'>, string, typeof Hand][] = [['inpaint', 'Inpaint the selection…', Sparkles], ['refine', 'Refine…', Wand2], ['upscale', 'Upscale…', ImageUpscale], ['outpaint', 'Outpaint…', Expand],
-  ['instruct', 'Instruct…', WandSparkles]]   // D151
+  ['instruct', 'Instruct…', WandSparkles], ['apart', 'Take apart…', SquareStack]]   // D151, D306
 /** D90 (02 §9, §10): the toolbox shows the storyboard essentials; these sit behind its More tools button (keys and Tool ▸ unchanged). */
 export const MORE_TOOLS: Tool[] = ['wand', 'heal', 'eyedropper']
 /** The tools: id, label, accelerator, icon — the toolbox (EditSuite) and the canvas menu's Tool submenu both read this. */

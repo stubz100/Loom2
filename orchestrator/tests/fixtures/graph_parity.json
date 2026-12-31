@@ -35,6 +35,48 @@
    "width": 960
   }
  },
+ "i2i qwen 2.1": {
+  "graph_hash": "0accf665d9125e4b",
+  "problems": [],
+  "summary": {
+   "cfg": 1.0,
+   "guidance": null,
+   "height": 544,
+   "loras": [],
+   "model_id": "qwen-image-21-bf16",
+   "refs": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "source": "visible",
+   "steps": 25,
+   "strength": 0.3,
+   "turbo": false,
+   "turbo_strength": null,
+   "width": 960
+  }
+ },
+ "i2i qwen 2.1 fast + ref": {
+  "graph_hash": "316047078653fb7d",
+  "problems": [],
+  "summary": {
+   "cfg": 1.0,
+   "guidance": null,
+   "height": 544,
+   "loras": [],
+   "model_id": "qwen-image-21-bf16",
+   "refs": 1,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "source": "visible",
+   "steps": 8,
+   "strength": 0.3,
+   "turbo": true,
+   "turbo_strength": 1.0,
+   "width": 960
+  }
+ },
  "i2i refine": {
   "graph_hash": "a84a122b93776fd6",
   "problems": [],
@@ -484,6 +526,56 @@
    "width": 960
   }
  },
+ "inpaint qwen 2.1": {
+  "graph_hash": "691ce5782ba421c8",
+  "problems": [],
+  "summary": {
+   "feather": 8,
+   "guidance": 1.0,
+   "height": 544,
+   "hold": 1.0,
+   "hold_until": 1.0,
+   "loras": [],
+   "margin_pct": 25,
+   "mode": "fill",
+   "model_id": "qwen-image-21-bf16",
+   "reads_picture": false,
+   "refs": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "shift": null,
+   "steps": 25,
+   "turbo": false,
+   "turbo_strength": null,
+   "width": 960
+  }
+ },
+ "inpaint qwen 2.1 fast + ref": {
+  "graph_hash": "99ef3c23c9985885",
+  "problems": [],
+  "summary": {
+   "feather": 8,
+   "guidance": 1.0,
+   "height": 544,
+   "hold": 1.0,
+   "hold_until": 1.0,
+   "loras": [],
+   "margin_pct": 25,
+   "mode": "fill",
+   "model_id": "qwen-image-21-bf16",
+   "reads_picture": true,
+   "refs": 1,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "shift": null,
+   "steps": 8,
+   "turbo": true,
+   "turbo_strength": 1.0,
+   "width": 960
+  }
+ },
  "inpaint remove": {
   "graph_hash": "9808f0820b4230ec",
   "problems": [],
@@ -510,11 +602,42 @@
   "summary": {
    "cfg": 1.0,
    "instruction": "make it dusk",
+   "loras": [],
    "max_pixels": 1048576,
+   "max_refs": 0,
    "model_id": "qwen-edit-2509-fp8",
+   "refs": 0,
+   "refs_dropped": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
    "seed": 1,
+   "shift": 3.0,
    "source": "visible",
-   "steps": 4
+   "steps": 4,
+   "turbo": false,
+   "turbo_strength": null
+  }
+ },
+ "instruct qwen 2.1 + ref": {
+  "graph_hash": "9f1dfe90dae2efd3",
+  "problems": [],
+  "summary": {
+   "cfg": 1.0,
+   "instruction": "a coat as in <image2>",
+   "loras": [],
+   "max_pixels": 1048576,
+   "max_refs": 9,
+   "model_id": "qwen-image-21-bf16",
+   "refs": 1,
+   "refs_dropped": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "shift": null,
+   "source": "visible",
+   "steps": 25,
+   "turbo": false,
+   "turbo_strength": null
   }
  },
  "keypoints (sdpose)": {
@@ -551,16 +674,20 @@
   "problems": [],
   "summary": {
    "cfg": 1.0,
+   "max_pixels": 1048576,
    "method": "angles_lora",
    "method_requested": "auto",
    "model_id": "qwen-edit-2509-fp8",
    "move": "left45",
+   "sampler": "euler",
+   "scheduler": "simple",
    "seed": 1,
    "source_size": [
     960,
     544
    ],
-   "steps": 4
+   "steps": 4,
+   "strength": 1.0
   }
  },
  "reangle klein (wide)": {
@@ -568,16 +695,46 @@
   "problems": [],
   "summary": {
    "cfg": 1.0,
+   "max_pixels": null,
    "method": "klein_prompt",
    "method_requested": "auto",
    "model_id": "klein-9b",
    "move": "wide",
+   "sampler": "euler",
+   "scheduler": "simple",
    "seed": 1,
    "source_size": [
     960,
     544
    ],
-   "steps": 4
+   "steps": 4,
+   "strength": null
+  }
+ },
+ "reangle qwen 2.1 (from behind, raised)": {
+  "graph_hash": "371efc2bf4bee834",
+  "problems": [],
+  "summary": {
+   "cfg": 1.0,
+   "close": false,
+   "height": "raised",
+   "max_pixels": 1048576,
+   "method": "views",
+   "method_requested": "views",
+   "model_id": "qwen-image-21-bf16",
+   "move": "left45",
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "source_size": [
+    960,
+    544
+   ],
+   "steps": 25,
+   "strength": 1.0,
+   "turbo": false,
+   "turbo_strength": null,
+   "turn": 180
   }
  },
  "segment birefnet": {
@@ -942,6 +1099,125 @@
    "word_count": 2
   }
  },
+ "t2i qwen 2.1": {
+  "graph_hash": "a383c47ff3319cc0",
+  "problems": [],
+  "summary": {
+   "base_shift": null,
+   "bind_refs": false,
+   "bindings": [],
+   "cfg": 1.0,
+   "distilled": false,
+   "guidance": null,
+   "height": 544,
+   "loras": [],
+   "max_refs": 10,
+   "max_shift": null,
+   "model_id": "qwen-image-21-bf16",
+   "negative_used": false,
+   "prompt_mode": "text",
+   "ref_notes": 0,
+   "refs": 0,
+   "refs_dropped": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "steps": 25,
+   "style_id": null,
+   "style_text": null,
+   "te_device": "default",
+   "te_id": "qwen3vl-8b-int8",
+   "tile_size": null,
+   "tiled_vae": false,
+   "token_estimate": 10,
+   "turbo": false,
+   "turbo_strength": null,
+   "weight_dtype": "default",
+   "width": 960,
+   "word_count": 2
+  }
+ },
+ "t2i qwen 2.1 fast + refs": {
+  "graph_hash": "944448fafbbfd6e3",
+  "problems": [],
+  "summary": {
+   "base_shift": null,
+   "bind_refs": false,
+   "bindings": [],
+   "cfg": 1.0,
+   "distilled": false,
+   "guidance": null,
+   "height": 544,
+   "loras": [],
+   "max_refs": 10,
+   "max_shift": null,
+   "model_id": "qwen-image-21-bf16",
+   "negative_used": false,
+   "prompt_mode": "text",
+   "ref_notes": 1,
+   "refs": 2,
+   "refs_dropped": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "steps": 8,
+   "style_id": null,
+   "style_text": null,
+   "te_device": "default",
+   "te_id": "qwen3vl-8b-int8",
+   "tile_size": null,
+   "tiled_vae": false,
+   "token_estimate": 16,
+   "turbo": true,
+   "turbo_strength": 1.0,
+   "weight_dtype": "default",
+   "width": 960,
+   "word_count": 6
+  }
+ },
+ "t2i qwen 2.1 held by its lines": {
+  "graph_hash": "9b198a44560f5c7a",
+  "problems": [],
+  "summary": {
+   "base_shift": null,
+   "bind_refs": false,
+   "bindings": [],
+   "cfg": 1.0,
+   "clay": {
+    "hold": 0.8,
+    "hold_until": 1.0,
+    "shows": "lines",
+    "strength": null,
+    "told": "",
+    "way": "held"
+   },
+   "distilled": false,
+   "guidance": null,
+   "height": 544,
+   "loras": [],
+   "max_refs": 10,
+   "max_shift": null,
+   "model_id": "qwen-image-21-bf16",
+   "negative_used": false,
+   "prompt_mode": "text",
+   "ref_notes": 0,
+   "refs": 0,
+   "refs_dropped": 0,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "steps": 25,
+   "style_id": null,
+   "style_text": null,
+   "te_device": "default",
+   "te_id": "qwen3vl-8b-int8",
+   "tile_size": null,
+   "tiled_vae": false,
+   "token_estimate": 10,
+   "turbo": false,
+   "turbo_strength": null,
+   "weight_dtype": "default",
+   "width": 960,
+   "word_count": 2
+  }
+ },
  "t2i sd3.5 medium": {
   "graph_hash": "046cfb192185c2e5",
   "problems": [],
@@ -1014,6 +1290,42 @@
    "weight_dtype": "fp8_e4m3fn",
    "width": 960,
    "word_count": 2
+  }
+ },
+ "take apart (qwen layered)": {
+  "graph_hash": "a638c45e55f90e56",
+  "problems": [],
+  "summary": {
+   "cfg": 1.0,
+   "height": 576,
+   "model_id": "qwen-image-layered-bf16",
+   "model_shift": 1.0,
+   "parts": 4,
+   "pixels": "picture",
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "source": "visible",
+   "steps": 20,
+   "width": 1024
+  }
+ },
+ "take apart with words": {
+  "graph_hash": "ffe722ac2fdbcf32",
+  "problems": [],
+  "summary": {
+   "cfg": 2.5,
+   "height": 576,
+   "model_id": "qwen-image-layered-bf16",
+   "model_shift": 1.0,
+   "parts": 3,
+   "pixels": "picture",
+   "sampler": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "source": "visible",
+   "steps": 20,
+   "width": 1024
   }
  },
  "upscale + tiled refine": {

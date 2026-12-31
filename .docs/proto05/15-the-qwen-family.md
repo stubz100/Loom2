@@ -51,4 +51,37 @@ Layered in its larger version first, because the author expects more of it. The 
 
 ## 4. What came out
 
-Not run yet.
+As of 2026-12-31, 22:05. Every picture was made with the trial's own scripts (`engine/spikes/t6_qwen21.py`, `t7_layers.py`), one job at a time, without a fault. **loom2 itself has not made one on the card yet**: that run is written (`scripts/w8_qwen_rig.py`) and comes next. The words, seeds and people are those of T2, in the later clay.
+
+### Qwen-Image-2.1
+
+| Part | Came out | Passed |
+| --- | --- | --- |
+| a · from words | nobody twice in 6 of 6, darker than FLUX.2 dev; 31 to 38 s at 1280 × 720, 12 s fast. FLUX.2 dev from the same words alone is still to be made: what stood beside it at first had basis pictures too | open |
+| b · with basis pictures | **the right people in 8 of 8, nobody twice in 16 of 16**, the same shop throughout; FLUX.2 dev doubled somebody in 4 of 8. Weak: raised arms are not raised, faces like to turn to the camera | yes |
+| c · the clay's depth as a hold | camera, places and sizes kept in 7 of 8, the shop is the one of its basis picture; fast in 6 of 8. The eighth (somebody crouching in front of two others) went its own way, and the raised arms of the seventh were not taken. By its poses: kept in 2 of 2 | yes |
+| d · Inpaint, Outpaint | with its control model no seam and nothing changed outside in 6 of 6: somebody taken out for another man, a coat for a jumper, the pump gone, a clock added, two wider pictures; 54 to 65 s, fast 20 s once the words are read. Three first masks were cut from the clay and wrong for the picture, and were made again. LanPaint took 300 to 400 s | yes for its control model |
+| e · changes by words | done in 6 of 6, the rest unchanged; 68 s | yes |
+| f · camera | people turned as far round as asked every time, the pump all but once, on a plain ground; **to which side is not followed**: right and left of the same person came out the same, for two people, and nearly for the pump. Places came out as other places. AnyAngle left grey and strangers in the picture | Multiple Angles for people and things; AnyAngle no |
+| g · next scene | with *Next Scene* the picture before hardly changed; 2.1 alone followed the words better. The woman, who had no basis picture there, was somebody else | no |
+| h · refine | keeps the picture, harsh when made with the seed of the picture it goes on from; with another seed still to be made | open |
+
+- **The time goes into reading.** About 17 s for each megapixel of basis pictures, once for the same words and pictures: 129 to 277 s for a picture with four to six of them, 25 to 40 s for the next one with another seed and the fast LoRA.
+- **Never the same seed twice in a row.** A picture that goes on from one made with the same seed burns, more with every step; with a seed of its own each, four in a row stayed clean.
+- **Lines drawn by hand** are followed to the letter at 0.8: table, window and lamp stood where they were drawn, and a woman drawn as a few strokes became those strokes. A softer hold is being tried.
+
+### Qwen-Image-Layered
+
+People and things apart from the place in 5 of 6 keyframes, clean edges with hair and fingers; what stood behind them believable in about 3 of 6, which is under its mark. At 640 pixels with words 143 to 157 s, without words 84 s and cleaner; at 1024 with words 213 to 250 s. Words that name somebody make the model keep them in the place. Its layers get the picture's own size and sharpness in loom2 ([D306](../proto01/13-decision-log-and-open-questions.md)). Six more at 1024 without words are being made.
+
+## 5. What is built
+
+| Where | What |
+| --- | --- |
+| the making band, today's making column | 2.1 among the models, with up to ten basis pictures, called `<image1>` for the model whatever the words say; its fast way |
+| *Instruct*, *Inpaint*, *Outpaint*, *Refine* | 2.1 among their models. *Refine* got the settings it never showed, for every model: guidance, what should not be in it, the fast way, sampler, scheduler |
+| the clay behind a picture | *a hold* (D307): depth, poses or lines, how strongly and for how long |
+| *Angle* | *any side*: twelve directions, four heights, a close-up |
+| the changes of an open picture | *Take apart* (D306) |
+
+Left out: LanPaint with 2.1 (five times as slow as its control model), AnyAngle, *Next Scene*. Not looked at: the 8-bit files, pictures with a clear ground made by 2.1, words from pictures with Qwen3-VL.

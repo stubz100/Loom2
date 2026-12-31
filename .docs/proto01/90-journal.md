@@ -21710,3 +21710,49 @@ The run before it (16:31) had three failures, each with its cause noted: eleven 
 - **Two copies were the last ones** and went back to `F:/loom2-projects`: the author's first *stubz001* (made 2026-12-11, with char01, the bookshop and the petrol pump; now *stubz001 (earlier)*, from the trial T2, so with that trial's pictures in it) and *Followed* (from E73, 2026-11-19).
 - Deleted: 46 surplus project copies of finished trials and 90 folders of single images the engine had left behind. Kept: every trial's clips, sheets and scores, the starting points of the acceptance scripts (`a1`, `e36`, `e38`, `e35d_crane`, `e35d_orbit`), and `w4`, `w5`, `ps5`, `pick`.
 - No model was deleted; a list is with the author.
+
+## 2026-12-31 17:34 — models the author let go deleted: 140 → 224 GB free
+
+The author on the list of 17:15: "I'd go with your suggestion". Deleted: Wan 2.2 S2V (16.4 GB), SD 3.5 Medium (11.6), Lumina 2 (10.6), Klein 4B base (7.8), and LoRA training's program (`trainers/.venv`) with the two text models only it read from the Hugging Face cache (Qwen3-4B and 8B, 24.4 GB). `trainers/ai-toolkit` and `scripts/trainer-setup.ps1` stay. The nine other entries of the cache were checked after: no file missing.
+Kept: InfiniteTalk with Wan 2.1 I2V, Fun Control and Wan Move (67 GB), to be decided after wave 5; Qwen-Image-Edit 2509 (30 GB with its encoder), to be decided after T6 and T7 (Layered reads the same encoder).
+Wave 4 is pushed as f0b38e26.
+
+## 2026-12-31 18:24 — T6 was begun on old clay; the eight arrangements drawn again
+
+The author, on a sheet of the trial: "The hands of the old guy's clay figure are still mangled - I thought we're back to use the full model and no separate hands and feet". They were right about the picture, not about loom2: T6 took its clay from T2 (`t2/clay`, 2026-12-28 19:22), drawn before D296 dropped the fitted hands (pushed 2026-12-30 09:21).
+- **Drawn again** by the present version with `engine/spikes/t6_clay.py` (T2's own arrangements in the app, on the processor, 46 s, no engine): colour, grey clay, depth, normals, pose and outlines of all eight; hands, feet and sleeves whole. Against the coloured clay of 2026-12-30 (`w2f/clay`) 0.04 % of the pixels differ.
+- **The trial's sources changed**: clay from `t6/clay_rig/clay`; the pictures that are edited, masked and taken into layers are FLUX.2 dev's over the later clay (`w2f/made`), for the fifth the one with one old man. The nine pictures made from the old material (c, d, e, g) are set aside in `t6/made_oldclay` and will be made again.
+- **It mattered**: with the depth as a guide and the clay as a basis picture the model copied the torn sleeve.
+- Also mine: over the clay the new picture was asked for at 1280 × 720 while the clay went in at 1376 × 768; the engine's node says any other size than the first basis picture's "shifts the edit". New jobs give both the same size.
+
+## 2026-12-31 22:04 — the Qwen picture models built into loom2: 2.1 for every picture task, Take apart, the clay as a hold (D305–D307)
+
+The author, tonight: "Journal commit and push, I think qwen has proven useful already. Then we can continue". So this goes in before the last trial pictures, and **before loom2 itself has made one of these pictures on the card**: what was measured was made with the trial's own scripts and the same graphs. The run through loom2 (`scripts/w8_qwen_rig.py`) comes next.
+
+**Built**
+- **Qwen-Image-2.1** among the picture models: from words, with up to ten basis pictures, *Instruct*, *Inpaint*, *Outpaint*, *Refine*, each with its fast way and all settings. The words' *image 2* becomes the model's `<image2>`; the engine gets sides of 32.
+- **A clay as a hold** (D307): its depth, poses or drawn lines through 2.1's control model, how strongly and for how much of the steps.
+- **Another angle, any side**: twelve directions, four heights, a close-up (Multiple Angles LoRA).
+- **Take apart** (D306): an open picture or one layer becomes a group of layers with Qwen-Image-Layered (bf16, 41 GB); where a layer shows, the picture's own pixels are kept.
+- ***Refine* never showed five of its settings**, for any model: guidance, the negative, the fast way, sampler, scheduler. Now it does (D269). Of the older graphs in the parity record none changed.
+
+**Measured** (T6, T7; RX 9070 XT, one job at a time, no fault; all marks in proto05/15 §4)
+- From words 31–38 s at 1280 × 720, fast 12 s, 2560 × 1440 127 s; peak 10.3 GB. Basis pictures cost about 17 s a megapixel to read, once: 129–277 s with four to six, 25–40 s for the next seed, fast.
+- With basis pictures the right people in 8 of 8 and nobody twice in 16 of 16; FLUX.2 dev doubled somebody in 4 of 8 from the same words and pictures.
+- Held to the clay's depth: camera, places and sizes in 7 of 8. By words 6 of 6 changes, 68 s. Marked parts and wider pictures 6 of 6 without a seam, 54–65 s; LanPaint 300–400 s for the same.
+- Layered: apart in 5 of 6, 84 s at 640 without words, 143–157 s with; what stood behind believable in about 3 of 6.
+
+**Found wrong, or left out**
+- **Left and right**: Multiple Angles turns somebody as far as asked, but asked for either side it drew the same one, for both people. The form says so.
+- **The same seed twice in a row burns the picture** with 2.1: four in a row burnt from the second on, with a seed of their own each they stayed clean. loom2 does not warn of it yet.
+- AnyAngle (grey and strangers left in the picture), *Next Scene* (the picture before hardly changes; 2.1 alone follows better) and LanPaint for this model are not built in.
+
+**My mistakes in it**
+- I told the author that 2.1 from words alone doubled nobody where FLUX.2 dev had doubled the old man in three pictures. Those pictures of dev's had basis pictures too. The fair comparison is still to be made.
+- Three of the first four masks were cut from the clay and did not fit the picture; made again.
+- *No declared parameter "hold"* took the whole Storyboard down until the clay's new fields were listed in `params.py`; a test holds the two lists together now.
+- The numbers on the basis pictures of a change by words began at 1 where the words must say image 2, since D301; mended in both versions. The layer list's eye had another part's looks since D299; mended.
+
+**Found beside it**: a place's set taken out while its faces are still laid on it brings a needless message (05-open).
+
+**Checks**: offline 1537, Vitest 1426 and 4 skipped, browser 214/214, build, lint, CSP, the API contract and the audits clean. One earlier full browser run had one failure, the needless message above; its cause is noted, and the scenario passed in this one.

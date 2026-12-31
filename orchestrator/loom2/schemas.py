@@ -250,7 +250,15 @@ class ReangleMethodCaps(Open):
     missing: list[str]
     seconds: float | None = None
     moves: list[str]
+    around: bool = False                           # D305: any direction round somebody or a thing, any of four heights
+    turbo_steps: int | None = None                 # it has a fast LoRA to switch
     approx_gb: float
+
+
+class ReangleView(Open):
+    turn: int
+    height: str
+    close: bool
 
 
 class InstructModelCaps(Open):
@@ -264,6 +272,14 @@ class InstructModelCaps(Open):
     seconds: float | None = None
     vram_gb: float | None = None
     approx_gb: float
+    steps: int                                     # D305: the preset its form shows where a setting is blank
+    cfg: float
+    sampler: str
+    scheduler: str
+    shift: float | None = None
+    max_refs: int                                  # basis pictures beside the picture itself
+    turbo: bool                                    # it has a fast LoRA to switch
+    turbo_steps: int | None = None
 
 
 class InstructCaps(Open):
@@ -271,10 +287,49 @@ class InstructCaps(Open):
     default: str | None = None
 
 
+class PaintPreset(Open):
+    """D305: what one mode of a masked change paints at with nothing set; the last ones only for a model with a control model."""
+    steps: int
+    guidance: float
+    sampler: str | None = None
+    scheduler: str | None = None
+    shift: float | None = None
+    hold: float | None = None
+    hold_until: float | None = None
+
+
+class PaintModelCaps(Open):
+    held: bool                                     # a control model holds what stands around the marked part
+    turbo_steps: int | None = None                 # it has a fast LoRA to switch (a held model's; FLUX.2 dev always runs its own)
+    max_refs: int
+    modes: dict[str, PaintPreset]
+
+
+class PaintCaps(Open):
+    models: dict[str, PaintModelCaps]
+
+
+class RefineModelCaps(Open):
+    """D305: what a model refines at with nothing set."""
+    steps: int
+    guidance: float
+    sampler: str
+    scheduler: str
+    negative: str | None = None                    # None: it runs without one
+    negative_on_guidance: bool = False             # … until its guidance is raised
+    turbo_steps: int | None = None                 # it has a fast LoRA to switch
+
+
+class RefineCaps(Open):
+    models: dict[str, RefineModelCaps]
+
+
 class ReangleCaps(Open):
     moves: list[str]
     methods: dict[str, ReangleMethodCaps]
     auto: dict[str, str]                           # move → the method `auto` picks
+    views: dict[str, ReangleView]                  # D305: move → where the camera stands, for the method that goes all the way round
+    turns: dict[int, str]                          # … its directions, in degrees from their front on towards their right side
 
 
 class StageModelCaps(Open):
@@ -526,6 +581,9 @@ class Capabilities(Open):
     content_aware: ContentAwareCaps
     reangle: ReangleCaps                           # P14 (D82)
     instruct: InstructCaps                         # D151: the edit-by-instruction models and the default
+    inpaint: PaintCaps                             # D305: what each model paints a marked part at, by the mode
+    refine: RefineCaps                             # … and what it refines at
+    take_apart: InstructCaps                       # D306: the models that take a picture apart into layers, and the default
     stage: StageCaps                               # P13 ST3 (D78)
     mesh: MeshCaps                                 # P18 (D84)
     set: dict[str, Any] = Field(default_factory=dict)   # RS2b (G2): the fit's model and the loop's models, for the set's run forms' tiles
@@ -601,9 +659,12 @@ class BindingOut(Out):
 
 
 class ClayOut(Open):
-    way: Literal["guide", "over"]
+    way: Literal["guide", "over", "held"]
     told: str
     strength: float | None = None
+    shows: str | None = None                      # D307: what of it holds the picture, how strongly, and for how much of the steps
+    hold: float | None = None
+    hold_until: float | None = None
 
 
 class LookLoraOut(Out):

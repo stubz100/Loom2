@@ -149,6 +149,11 @@ describe('reangleRecipe', () => {
     expect(r).toEqual({ kind: 'reangle', asset_id: 'ast_1', move: 'wide', method: 'auto', prompt_text: 'a harbour', seeds: [0, 0, 0] })
     expect(reangleRecipe({ ...DEFAULT_ANGLE, asset_id: 'ast_1', count: 9 }).seeds).toHaveLength(4)
     expect(() => reangleRecipe(DEFAULT_ANGLE)).toThrow()
+    // D305: only what is set is sent, and another move forgets the side set by hand
+    const { angleWith, useGenerate: g } = await import('./generateStore'), at = angleWith(angleWith(angleWith({}, 'turn', 180), 'steps', 12), 'negative', '')
+    expect(at).toEqual({ turn: 180, steps: 12 }); expect(angleWith(at, 'steps', null)).toEqual({ turn: 180 }); expect(angleWith({}, 'turn', 0)).toEqual({ turn: 0 })
+    expect(reangleRecipe({ ...DEFAULT_ANGLE, asset_id: 'a', method: 'views', at })).toMatchObject({ method: 'views', turn: 180, steps: 12 })
+    g.setState({ angle: { ...DEFAULT_ANGLE, at } }); g.getState().setAngle({ move: 'left90' }); expect(g.getState().angle.at).toEqual({ steps: 12 })
   })
 })
 

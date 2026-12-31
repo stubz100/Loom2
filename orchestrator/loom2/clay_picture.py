@@ -1,5 +1,5 @@
 """proto05 wave 2, step 2f (D295): the clay behind a new picture — what the model is told about it, and where it stands among the pictures the
-model is shown. The record is `recipes.Clay`; the trial that decided on its two ways is `.docs/proto05/10-the-trial.md` (D293)."""
+model is shown. The record is `recipes.Clay`; the trial that decided on its first two ways is `.docs/proto05/10-the-trial.md` (D293), the third is D307."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -10,6 +10,7 @@ from .sentences import filled
 if TYPE_CHECKING:
     from .models.spec import ModelSpec
 
+HOLDS = ("depth", "pose", "lines")                # D307: what of a clay a control model is shown
 TURNED = {"front": "", "side": ", seen from the side", "behind": ", seen from behind", None: ""}
 
 
@@ -27,7 +28,7 @@ def told(clay: Clay, said: dict[str, str] | None = None, spec: "ModelSpec | None
 
 def says_pictures(clay: Clay | None) -> bool:
     """Whether what each basis picture shows is said after the words."""
-    return clay is None or (clay.way == "guide" if clay.say_pictures is None else clay.say_pictures)
+    return clay is None or (clay.way != "over" if clay.say_pictures is None else clay.say_pictures)
 
 
 def cannot(clay: Clay, spec: "ModelSpec") -> str | None:
@@ -37,6 +38,12 @@ def cannot(clay: Clay, spec: "ModelSpec") -> str | None:
         return f"{name} takes no pictures beside the words: the clay can only be painted over, or pick another model"
     if clay.way == "over" and not spec.recipes.i2i:
         return f"{name} cannot start from a picture: use the clay as a guide, or pick another model"
+    if clay.way == "held" and not spec.recipes.control:
+        return f"{name} has no control model that holds a picture to its clay: use the clay as a guide, or pick another model"
+    if clay.way == "held" and clay.shows not in HOLDS:
+        return "a hold is the clay's depth, its poses or the lines drawn over it"
+    if clay.way != "held" and clay.shows in ("depth", "pose"):
+        return "the clay's depth and its poses can only hold a picture"
     return None
 
 

@@ -20,19 +20,19 @@ import { takes } from './names'
 
 const READ: [number, string][] = [[512, 'at 512 px'], [768, 'at 768 px'], [1024, 'at 1024 px'], [0, 'at their own size']]
 /** Whose basis pictures these are: how many the model takes, and what can be done with them. */
-export interface Holder { refs: { asset_id: string; note?: string | null }[]; model: string; max: number; px: number; add: (ids: string[]) => void; out: (id: string) => void; clear: () => void; move: (from: number, to: number) => void; read: (px: number) => void; says?: string }
+export interface Holder { refs: { asset_id: string; note?: string | null }[]; model: string; max: number; px: number; add: (ids: string[]) => void; out: (id: string) => void; clear: () => void; move: (from: number, to: number) => void; read: (px: number) => void; says?: string; /** The number the words call the first one by (D305). */ first?: number }
 const Held = createContext<Holder | null>(null)
 const useHeld = () => useContext(Held)!
 
 function Chosen() {
-  const { refs, max, move, out, clear } = useHeld(), ids = refs.map((r) => r.asset_id)
+  const { refs, max, move, out, clear, first = 1 } = useHeld(), ids = refs.map((r) => r.asset_id)
   const menu = (i: number): MenuItem[] => [{ label: 'Make it the first', disabled: i === 0, run: () => move(i, 0) }, { label: 'Earlier', disabled: i === 0, run: () => move(i, i - 1) }, { label: 'Later', disabled: i >= ids.length - 1, run: () => move(i, i + 1) },
     sep, { label: 'Take it out', run: () => out(ids[i]) }, { label: 'Take all of them out', run: clear }]
   if (!refs.length) return null
   return <div className="st-chosen" aria-label="basis pictures" role="list">
-    {refs.map((r, i) => <span key={r.asset_id} role="listitem" className={`st-ref${i >= max ? ' off' : ''}`} data-id={r.asset_id} title={i >= max ? (max ? `the model takes ${max}: this one does not go` : 'the model takes no basis pictures') : r.note || undefined} onContextMenu={(e) => showMenu(e, menu(i))}>
-      <img src={api.thumbUrl(r.asset_id, 256)} alt={`basis picture ${i + 1}`} /><b>{i + 1}</b><Eye id={r.asset_id} among={ids} />
-      <button type="button" aria-label={`remove basis picture ${i + 1}`} title="Take it out" onClick={() => out(r.asset_id)}><X size={11} /></button></span>)}
+    {refs.map((r, i) => <span key={r.asset_id} role="listitem" className={`st-ref${i >= max ? ' off' : ''}`} data-id={r.asset_id} title={i >= max ? (max ? `the model takes ${max}: this one does not go` : 'the model takes no basis pictures') : [r.note, first > 1 ? `image ${i + first} in your words: image 1 is the open picture` : ''].filter(Boolean).join(' · ') || undefined} onContextMenu={(e) => showMenu(e, menu(i))}>
+      <img src={api.thumbUrl(r.asset_id, 256)} alt={`basis picture ${i + first}`} /><b>{i + first}</b><Eye id={r.asset_id} among={ids} />
+      <button type="button" aria-label={`remove basis picture ${i + first}`} title="Take it out" onClick={() => out(r.asset_id)}><X size={11} /></button></span>)}
   </div>
 }
 

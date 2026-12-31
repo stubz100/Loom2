@@ -4,13 +4,15 @@ and every model gains `recipes` / `inputs` / `geometry` blocks the panels gate t
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .film_clip import MOST_FRAMES
-from .engine.graphs import STAGE_DRAFT_PX, STAGE_HINTS, instruct_weights, stage_pass_for, te_alternates, te_label, te_options
+from .engine.graphs import STAGE_DRAFT_PX, STAGE_HINTS, apart_weights, instruct_seconds, instruct_weights, paint_params, refine_params, reangle_seconds, reangle_weights, stage_pass_for, te_alternates, te_label, te_options
 from .engine.image_families import family
 from .models import registry
 from .models.spec import ModelSpec
 from .params import all_params
-from .recipes import CLAY_SENTENCES, FLUX2_SCHEDULE, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, WEIGHT_DTYPES, Reangle, reangle_method
+from .recipes import CLAY_SENTENCES, FLUX2_SCHEDULE, I2I, MOVE_VIEWS, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, TURNS, WEIGHT_DTYPES, Inpaint, Instruct, Reangle, reangle_method
 from .roster import ROSTER_BY_ID
 from .services import Services
 from . import matting, native
@@ -76,7 +78,10 @@ def capabilities(svc: Services) -> dict:
             "clay_sentences": CLAY_SENTENCES,                                  # D295 (2f): what the model is told about the clay, by its way and what is shown of it
             "content_aware": native.capabilities(),                            # D62: Quick Remove, the Remove pre-fill, Spot Healing
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
-            "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
+            "instruct": _change_models(svc, variant, "instruct", registry.instruct_specs(), instruct_weights, lambda s: instruct_seconds(Instruct(model_id=s.id), s)),   # D151: the AI tab's edit by instruction
+            "inpaint": _paint_models(variant),                                 # D305: what each model paints a marked part at
+            "refine": _refine_models(variant),                                 # … and what it refines at
+            "take_apart": _change_models(svc, variant, "take_apart", registry.apart_specs(), apart_weights, lambda s: s.estimates.base_seconds),     # D306: a picture into layers
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
             "mesh": _mesh(svc, variant), "keypoints": _keypoints(variant), "read_people": _read_people(variant), "set": _set(variant), "panorama": _panorama(variant), "film_clip": {"most_frames": MOST_FRAMES}, "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
             "params": all_params()}                                            # K1 (D210, proto03 11): every parameter, declared once   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
@@ -104,12 +109,13 @@ def _reangle(svc: Services, variant: str) -> dict:
     for spec in registry.reangle_specs():                             # by order: the first offered spec of a method is the one that runs
         if not spec.recipes.reangle or not _offered(spec, variant) or spec.recipes.reangle in methods:
             continue
-        needs = spec.weights()
+        needs = reangle_weights(spec)
         healths = {x: svc.roster.resolve(x).health for x in needs}
         missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
         methods[spec.recipes.reangle] = {"model_id": spec.id, "label": spec.label, "short": spec.short or spec.label, "hint": spec.hint,
                                          "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"),
-                                         "missing": missing, "seconds": spec.estimates.base_seconds, "moves": list(spec.recipes.reangle_moves),
+                                         "missing": missing, "seconds": reangle_seconds(Reangle(asset_id="x", move="left45"), spec), "moves": list(spec.recipes.reangle_moves),
+                                         "around": bool(spec.recipes.angles), "turbo_steps": spec.sampling.turbo.steps if spec.recipes.angles and spec.sampling.turbo else None,
                                          "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
     auto = {}
     for move in MOVES:
@@ -117,7 +123,7 @@ def _reangle(svc: Services, variant: str) -> dict:
             auto[move] = reangle_method(Reangle(asset_id="x", move=move), variant)  # type: ignore[arg-type]
         except ValueError:
             continue
-    return {"moves": list(MOVES), "methods": methods, "auto": auto}
+    return {"moves": list(MOVES), "methods": methods, "auto": auto, "views": {m: dict(zip(("turn", "height", "close"), v)) for m, v in MOVE_VIEWS.items()}, "turns": TURNS}
 
 
 def _stage(svc: Services, variant: str) -> dict:
@@ -396,26 +402,56 @@ def _blocks(spec: ModelSpec) -> dict:
             "short": spec.short or spec.label.split(" · ")[0], "hint": spec.hint, "order": spec.order}
 
 
-def _instruct(svc: Services, variant: str) -> dict:
-    """D151: the edit-by-instruction models this build offers — the default first — with the health of every weight each loads, E12's
-    measured seconds and the size; the AI tab's Instruct operation picks from them."""
+def _change_models(svc: Services, variant: str, verb: str, specs: list, weights: Callable, seconds: Callable) -> dict:
+    """D151 / D306: the models this build offers for one change of the open picture (Instruct, Take apart) — the default first — with the health
+    of every weight each loads, the measured seconds and the size; the AI tab's cards pick from them. D305: and each one's own preset, and what it takes
+    besides (basis pictures, a fast LoRA), so the form shows what runs and only what counts."""
     models = {}
-    for spec in registry.instruct_specs():
+    for spec in specs:
         if not _offered(spec, variant):
             continue
-        needs = instruct_weights(spec)                                   # review K28: what the graph loads — not the angles LoRA
+        needs = weights(spec)                                            # review K28: what the graph loads — not the angles LoRA
         healths = {x: svc.roster.resolve(x).health for x in needs}
         missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
         models[spec.id] = {"label": spec.label, "short": spec.short or spec.label, "hint": spec.hint, "license": ROSTER_BY_ID[spec.id].license,
                            "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"),
-                           "missing": missing, "seconds": spec.estimates.base_seconds, "vram_gb": spec.estimates.vram_gb,
-                           "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
+                           "missing": missing, "seconds": seconds(spec), "vram_gb": spec.estimates.vram_gb,
+                           "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1),
+                           "steps": spec.sampling.steps, "cfg": spec.sampling.cfg, "sampler": spec.sampling.sampler, "scheduler": spec.sampling.scheduler, "shift": spec.sampling.model_shift,
+                           "max_refs": max(0, spec.inputs.refs_max - 1), "turbo": spec.sampling.turbo is not None, "turbo_steps": spec.sampling.turbo.steps if spec.sampling.turbo else None}
     default = next((i for i in models), None)
     try:
-        default = registry.default_model("instruct", variant)
+        default = registry.default_model(verb, variant)
     except Exception:  # noqa: BLE001  (no spec offered under this variant)
         pass
     return {"models": models, "default": default if default in models else next(iter(models), None)}
+
+
+def _paint_models(variant: str) -> dict:
+    """D305: what each model paints a marked part at, by the mode — the values the AI tab's form shows where a setting is blank, from the very function the
+    run goes by (`paint_params`); `held`: it has a control model that holds what stands around, so its own settings are shown too."""
+    out = {}
+    for spec in registry.image_specs():
+        modes = [*spec.recipes.inpaint, *(["fill_hero"] if spec.recipes.inpaint_hero else [])]
+        if not modes or not _offered(spec, variant):
+            continue
+        held, turbo = bool(spec.recipes.control), spec.sampling.turbo
+        out[spec.id] = {"held": held, "turbo_steps": turbo.steps if held and turbo else None, "max_refs": max(0, spec.inputs.refs_max - 1) if held else spec.inputs.refs_max,
+                        "modes": {m: paint_params(Inpaint(model_id=spec.id, mode=m), spec) for m in modes}}   # type: ignore[arg-type]
+    return {"models": out}
+
+
+def _refine_models(variant: str) -> dict:
+    """D305: what each model refines at with nothing set (`refine_params`, the function the run goes by), for the form's blank fields; `turbo_steps`: it has a
+    fast LoRA to switch; `negative` None: it runs without one until its guidance is raised."""
+    out = {}
+    for spec in registry.image_specs():
+        if spec.recipes.i2i and _offered(spec, variant):
+            own, turbo = family(spec).own_words, spec.sampling.turbo
+            ep = refine_params(I2I(model_id=spec.id), spec)
+            out[spec.id] = {**ep, "guidance": ep["guidance"] if ep["guidance"] is not None else ep["cfg"], "turbo_steps": turbo.steps if own and turbo else None,
+                            "negative_on_guidance": refine_params(I2I(model_id=spec.id, guidance=2.0), spec)["negative"] is not None}
+    return {"models": out}
 
 
 def _image_models(svc: Services, variant: str) -> dict:

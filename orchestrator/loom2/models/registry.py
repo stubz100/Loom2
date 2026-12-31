@@ -16,7 +16,8 @@ from .spec import ModelSpec
 
 SPEC_DIR = Path(__file__).parent / "specs"
 FLUX_GRAPHS = ("flux2", "klein")                    # the FLUX.2 family: the only graphs with Edit (inpaint, tiled refine), Angle, Stage, references
-IMAGE_GRAPHS = FLUX_GRAPHS + ("krea2", "zimage", "chroma", "sd3", "lumina2")   # D89: Generate (T2I) and Refine (I2I) models; D91: Lumina 2
+BASIS_GRAPHS = FLUX_GRAPHS + ("qwen21",)            # D305: the graphs whose pictures from words take basis pictures and a fast LoRA
+IMAGE_GRAPHS = BASIS_GRAPHS + ("krea2", "zimage", "chroma", "sd3", "lumina2")   # D89: Generate (T2I) and Refine (I2I) models; D91: Lumina 2
 CHECKPOINT_GRAPHS = ("sd3", "lumina2")              # one checkpoint carries the encoders and the VAE (no roles.te / roles.vae)
 
 
@@ -53,11 +54,18 @@ def _check(spec: ModelSpec) -> None:
         known(rid, k)
     if spec.sampling.turbo:
         known(spec.sampling.turbo.lora, "Turbo LoRA")
+    if spec.recipes.control:
+        known(spec.recipes.control, "control model")
+    if spec.recipes.angles:
+        known(spec.recipes.angles, "angles LoRA")
     if spec.graph in IMAGE_GRAPHS and spec.graph not in FLUX_GRAPHS:
         r = spec.recipes
-        if r.inpaint or r.inpaint_hero or r.icm_default or r.stage or r.reangle or r.train or spec.inputs.refs_max or spec.sampling.turbo:
-            raise RegistryError(f"{spec.id}: graph {spec.graph!r} runs t2i and i2i only (D89) — inpaint, Stage, Angle, training, references and "
-                                "Turbo are FLUX.2-family graphs")
+        if r.inpaint_hero or r.icm_default or r.stage or (r.reangle and not r.angles) or r.train or (r.inpaint and not r.control):
+            raise RegistryError(f"{spec.id}: graph {spec.graph!r} runs t2i and i2i only (D89) — inpaint without a control model, Stage, Angle and training are FLUX.2-family graphs")
+        if r.control and (spec.graph not in BASIS_GRAPHS or set(r.inpaint) - {"fill", "outpaint"}):
+            raise RegistryError(f"{spec.id}: a control model paints Fill and Outpaint on a graph with its own basis pictures (D305)")
+        if spec.graph not in BASIS_GRAPHS and (spec.inputs.refs_max or spec.sampling.turbo):
+            raise RegistryError(f"{spec.id}: graph {spec.graph!r} takes no references and no Turbo LoRA (D89, D305)")
         if spec.graph in CHECKPOINT_GRAPHS and (spec.roles.te or spec.roles.vae):
             raise RegistryError(f"{spec.id}: a {spec.graph!r} checkpoint carries its encoders and VAE — no roles.te / roles.vae")
         if spec.graph not in CHECKPOINT_GRAPHS and not (spec.roles.te and spec.roles.vae):
@@ -107,7 +115,7 @@ def get(model_id: str | None) -> ModelSpec | None:
 RUNS = {"t2i": lambda s: s.recipes.t2i, "i2i": lambda s: s.recipes.i2i, "inpaint": lambda s: bool(s.recipes.inpaint),
         "upscale": lambda s: s.recipes.upscale_factor is not None, "segment": lambda s: bool(s.recipes.segment), "i2v": lambda s: s.recipes.i2v,
         "mesh": lambda s: s.recipes.mesh, "frame_sides": lambda s: "subject" in (s.recipes.segment or []), "panorama": lambda s: bool(s.recipes.panorama_lora), "panorama_around": lambda s: bool(s.recipes.panorama_lora), "swatch": lambda s: s.recipes.sample, "keypoints": lambda s: s.recipes.keypoints,
-        "set": lambda s: s.recipes.set, "instruct": lambda s: s.recipes.instruct, "enhance_words": lambda s: s.recipes.enhance, "count_people": lambda s: "text" in (s.recipes.segment or []), "read_people": lambda s: s.recipes.people}   # D90 (02 §6.3): the preset swatch pack is a t2i job; D91: on a sample model; D151: instruct
+        "set": lambda s: s.recipes.set, "instruct": lambda s: s.recipes.instruct, "take_apart": lambda s: s.recipes.apart, "enhance_words": lambda s: s.recipes.enhance, "count_people": lambda s: "text" in (s.recipes.segment or []), "read_people": lambda s: s.recipes.people}   # D90 (02 §6.3): the preset swatch pack is a t2i job; D91: on a sample model; D151: instruct
 
 
 def offered(spec: ModelSpec, variant: str | None) -> bool:
@@ -166,6 +174,11 @@ def reangle_specs() -> list[ModelSpec]:
 def instruct_specs() -> list[ModelSpec]:
     """D151: the specs that edit by instruction, by `order`."""
     return sorted((s for s in SPECS.values() if s.recipes.instruct), key=lambda s: s.order)
+
+
+def apart_specs() -> list[ModelSpec]:
+    """D306: the specs that take a picture apart into layers, by `order`."""
+    return sorted((s for s in SPECS.values() if s.recipes.apart), key=lambda s: s.order)
 
 
 def mesh_specs() -> list[ModelSpec]:

@@ -1,0 +1,19 @@
+# Qwen-Image-2.1 (Alibaba, 2026; D305, .docs/proto05/15-the-qwen-family.md): one 7B model that makes a picture from words, with up to ten basis
+# pictures, and changes one by words. Its text encoder (Qwen3-VL-8B) looks at every basis picture, which takes longer than the painting: about 17 s for
+# each megapixel, once for the same words and pictures. Its words call a picture <image1>. The fast LoRA paints in 8 steps. The VAE writes RGBA.
+# Licence: "for research or evaluation purposes only" - `full` only, and to be asked again before an alpha. Times: T6 (journal 2026-12-31).
+[[model]]
+id = "qwen-image-21-bf16"
+family = "qwen21"
+label = "Qwen-Image 2.1"
+short = "Qwen 2.1"
+hint = "keeps people and place to their basis pictures, nobody twice; dark; many pictures take minutes to read"
+order = 5
+graph = "qwen21"
+roles.te = { default = "qwen3vl-8b-int8" }
+roles.vae = "qwen-image-21-vae"
+sampling = { steps = 25, guidance = 0.0, cfg = 1.0, sampler = "euler", scheduler = "simple", json_prompt = false, turbo = { lora = "qwen-image-21-turbo", steps = 8 }, cfg_note = "1 as in Comfy's own workflow; above 1 the negative counts and each step takes twice as long" }
+recipes = { t2i = true, i2i = true, instruct = true, inpaint = ["fill", "outpaint"], control = "qwen-image-21-control", reangle = "views", angles = "qwen-image-21-angles" }
+inputs = { refs_max = 10, picture_name = "<image{n}>" }
+geometry = { size_mult = 16, tiers = { thumb = [896, 512], draft = [960, 544], full = [1920, 1088] } }
+estimates = { vram_gb = 10.3, base_seconds = 18.0, turbo_seconds = 7.5, ref_step_seconds = 0.075, ref_read_seconds = 4.5, control_step = [1.2, 0.95, 1.5], source = "T6, 2026-12-31" }

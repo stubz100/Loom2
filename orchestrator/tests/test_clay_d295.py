@@ -53,7 +53,8 @@ def test_the_sentence_names_who_stands_where_only_when_it_is_asked_to():
 def test_what_is_drawn_over_it_by_hand_has_a_sentence_of_its_own():
     """4e (D304): the lines with the clay, or alone; the author's own sentence stands whatever is shown, and painted over nothing is said."""
     assert clay_picture.told(Clay(shows="lines")) == CLAY_SENTENCES["lines"] and clay_picture.told(Clay(shows="both")) == CLAY_SENTENCES["both"]
-    assert len(set(CLAY_SENTENCES.values())) == len(CLAY_SENTENCES) and "draw no lines" in CLAY_SENTENCES["lines"] and "draw no lines" in CLAY_SENTENCES["both"]
+    said = [s for s in CLAY_SENTENCES.values() if s]                                    # painted over and as a hold nothing is said
+    assert len(set(said)) == len(said) == len(CLAY_SENTENCES) - 2 and "draw no lines" in CLAY_SENTENCES["lines"] and "draw no lines" in CLAY_SENTENCES["both"]
     # what is drawn is called what the model needs it called: by its record, and only where the clay is shown with it
     named = lambda mid, **kw: clay_picture.told(Clay(**kw), None, registry.get(mid))  # noqa: E731
     dev_, klein = "flux2-dev-fp8mixed", "klein-9b"

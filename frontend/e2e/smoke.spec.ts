@@ -579,6 +579,38 @@ test('a new angle (P14, D82; B2a): "New angle…" on a Bin picture opens the she
   expect(edges.parents.map((p) => [p.from_id, p.kind])).toEqual([[srcId, 'reangle']])                   // … and the edge kind
 })
 
+test('proto05: somebody from any side: the ring picks where the camera stands, its height and the settings go along, and another model has the moves again (D305)', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await contextChoose(page, inSketches(page, a), 'Another angle…')
+  const sheet = page.locator('.modal.angle-sheet'), ring = sheet.getByRole('group', { name: 'from which side' }), go = sheet.locator('.foot button.primary')
+  await expect(sheet.locator('.angle-tab .ref-slot.source img')).toBeVisible()
+  await expect(ring).toHaveCount(0)
+  await sheet.locator('.angle-pad button[aria-label="Rotate left 90°"]').click()
+  await sheet.getByTestId('angle-models').locator('.model-card', { hasText: '2.1' }).click()
+  await expect(ring.locator('button')).toHaveCount(12)
+  await expect(ring.locator('button[aria-pressed="true"]')).toHaveAttribute('aria-label', 'right side')                 // what the move said, as a side
+  await ring.locator('button[aria-label="back"]').click()
+  await sheet.getByRole('group', { name: 'how high' }).locator('button', { hasText: 'raised' }).click()
+  await sheet.locator('details.advanced summary').click()
+  await expect(sheet.locator('[data-decl="reangle.steps"]')).toHaveAttribute('placeholder', /25/)
+  await sheet.locator('[data-decl="reangle.turbo"] input').check()
+  await expect(sheet.locator('[data-decl="reangle.steps"]')).toHaveAttribute('placeholder', /8/)
+  await expect(sheet.locator('[data-decl="reangle.strength"]')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/d305-angle.png' })
+  await expect(go).toBeEnabled({ timeout: 15_000 })
+  await go.click()
+  type J = { status: string; recipe: { kind: string; asset_id?: string; turn?: number; height?: string; turbo?: boolean; method?: string }; result: { asset_ids?: string[] } | null }
+  const mine = async () => (await api<{ items: J[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'reangle' && j.recipe.asset_id === a)
+  await expect.poll(async () => (await mine()).map((j) => j.status), { timeout: 45_000 }).toEqual(['done'])
+  expect((await mine())[0].recipe).toMatchObject({ method: 'views', turn: 180, height: 'raised', turbo: true })
+  // the other models turn by the moves
+  await contextChoose(page, inSketches(page, a), 'Another angle…')
+  await sheet.getByTestId('angle-models').locator('.model-card', { hasText: 'Klein' }).last().click()
+  await expect(ring).toHaveCount(0)
+  await expect(sheet.locator('.angle-pad button[aria-label="Top-down"]')).toBeVisible()
+  await expect(sheet.locator('[data-decl="reangle.strength"]')).toHaveCount(0)                                          // no file turns its camera
+})
+
 test('a sequence (P17, D83 — in Story · Episode since 17 SY4): a fake-engine clip goes on a new lane from the bin, the document saves with its revision, the EDL is written (Episode, B2a)', async ({ page }) => {
   // a fake-engine clip (Performance's image to video, through the API: the scenarios of Performance cover its card)
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
@@ -6739,7 +6771,7 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   const adv = page.locator('#edit-sec-ai .ai-advanced')
   if (await adv.locator('.props-head').getAttribute('aria-expanded') !== 'true') await adv.locator('.props-head').click()
   const steps = adv.locator('[data-decl="i2i.steps"]')
-  await expect(steps).toHaveAttribute('placeholder', "the model's")
+  await expect(steps).toHaveAttribute('placeholder', /^\d+$/)                    // D305: the model's own, as a number
   const device = adv.locator('[data-decl="i2i.te_device"]')
   const gguf = (await device.getAttribute('data-fixed')) !== null                                           // T8: a GGUF encoder loads on the default device
   if (gguf) await expect(device).toContainText('GGUF'); else await expect(device.locator('button.active')).toHaveText('the GPU')
@@ -9219,6 +9251,159 @@ test('proto05: a picture is edited from its pencil or from the large look; the t
   await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('keyframe')
 })
 
+test('proto05: an open picture is taken apart into layers, the place and each one on it, all kept; a second one waits hidden, and one layer is taken apart where it stands (D306)', async ({ page }) => {
+  const [a] = await studio(page, 1), change = page.getByTestId('change-picture')
+  await inSketches(page, a).hover()
+  await inSketches(page, a).locator('.eye.pen').click()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Take apart' }).click()
+  await expect.poll(() => editorTool(page)).toMatchObject({ op: 'apart' })
+  await change.getByRole('textbox', { name: 'layers' }).or(change.getByRole('spinbutton', { name: 'layers' })).first().fill('3')
+  await page.keyboard.press('Enter')
+  await change.locator('.ai-advanced .section-head, .ai-advanced button').first().click()
+  await expect(change.locator('[data-decl="take_apart.sampler"]')).toHaveValue('')                                 // every setting there, the model's own until set
+  await change.locator('[data-decl="take_apart.steps"]').fill('12')
+  await page.screenshot({ path: 'node_modules/.e2e/d306-apart.png' })
+  const made = async () => (await api<{ items: { recipe: { kind: string; parts?: number; steps?: number; source?: string; prompt_text?: string }; status: string; result?: { group?: string } }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'take_apart')
+  const before = (await made()).length
+  await change.locator('button', { hasText: /▶ Take apart/ }).click()
+  await expect.poll(async () => (await made()).filter((j) => j.status === 'done').length, { timeout: 30_000 }).toBe(before + 1)
+  expect((await made())[0].recipe).toMatchObject({ parts: 3, steps: 12, source: 'visible', prompt_text: '' })
+  const names = () => page.evaluate(() => { const g = (window as unknown as { __loom2Editor: { getState: () => { doc: { layers: { name: string; visible: boolean; children?: { name: string }[] }[] } | null; candidates: unknown } } }).__loom2Editor.getState()
+    return { layers: g.doc!.layers.map((n) => [n.name, n.visible, (n.children ?? []).map((c) => c.name).join(' · ')]), strip: g.candidates } })
+  await expect.poll(async () => (await names()).layers.length).toBe(2)
+  const now = await names()
+  expect(now.layers[0]).toEqual(['Taken apart', true, 'Part 2 · Part 1 · Place'])
+  expect(now.strip).toBeNull()
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: name }).click()
+  await tab('layers')
+  await expect(page.locator('.layer-row', { hasText: 'Part 2' })).toHaveClass(/active/)                             // the nearest one is in hand
+  const row = page.locator('.layer-row', { hasText: 'Place' })                                                       // each layer's eye stands in its row, its name whole (the pictures' own eye took both once)
+  await expect(row.locator('.layer-eye')).toBeVisible(); await expect(row.locator('.layer-eye')).toHaveCSS('opacity', '1')
+  expect(await page.locator('.layer-row .name').evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent))).toEqual([])
+  await page.screenshot({ path: 'node_modules/.e2e/d306-layers.png' })
+  await tab('change')
+  // one of its parts again, where it stands
+  await change.locator('.segmented button', { hasText: 'active' }).click()
+  await change.locator('button', { hasText: /▶ Take apart/ }).click()
+  await expect.poll(async () => (await names()).layers[0][2], { timeout: 30_000 }).toBe('Taken apart · Part 2 · Part 1 · Place')
+})
+
+test('proto05: a picture is changed by words with the model that reads basis pictures: all its settings are there, its own values shown, and only what is selected is changed (D305)', async ({ page }) => {
+  const [a, b] = await studio(page, 2), change = page.getByTestId('change-picture'), cards = change.getByTestId('ai-instruct-models')
+  await inSketches(page, a).hover()
+  await inSketches(page, a).locator('.eye.pen').click()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Instruct' }).click()
+  await expect.poll(() => editorTool(page)).toMatchObject({ op: 'instruct' })
+  await cards.locator('button', { hasText: 'Edit 2509' }).click()                                                  // reads the picture alone
+  await expect(change.locator('.st-change-basis')).toHaveCount(0)
+  await cards.locator('button', { hasText: 'Image 2.1' }).click()
+  await expect(change.locator('.st-change-basis')).toHaveCount(1)
+  if ((await change.locator(`button[data-id="${b}"]`).count()) === 0) await change.locator('.st-home', { hasText: 'Imports' }).click()
+  await change.locator(`.st-bin-one button[data-id="${b}"]`).click()
+  await expect(change.locator('.st-chosen .st-ref b')).toHaveText(['2'])                                            // as the words call it: image 1 is the picture itself
+  await page.locator('#st-change-words').fill('the coat of image 2 on her')
+  await change.locator('.ai-advanced .section-head, .ai-advanced button').first().click()
+  const steps = change.locator('[data-decl="instruct.steps"]')
+  await expect(steps).toHaveValue(''); await expect(steps).toHaveAttribute('placeholder', /25/)
+  await change.locator('[data-decl="instruct.turbo"]').check()
+  await expect(steps).toHaveAttribute('placeholder', /8/)
+  await steps.fill('10')
+  await change.locator('[data-decl="instruct.negative"]').fill('blurred')
+  await change.getByRole('textbox', { name: 'count' }).fill('1'); await page.keyboard.press('Enter')
+  await page.screenshot({ path: 'node_modules/.e2e/d305-change.png' })
+  const made = async () => (await api<{ items: { recipe: { kind: string; prompt_text?: string; model_id?: string; source?: string; turbo?: boolean; steps?: number; negative?: string; refs?: { asset_id: string }[] }; status: string }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'instruct' && j.recipe.prompt_text === 'the coat of image 2 on her')
+  await change.locator('button', { hasText: /▶ Instruct/ }).click()
+  await expect.poll(async () => (await made()).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
+  expect((await made())[0].recipe).toMatchObject({ source: 'visible', turbo: true, steps: 10, negative: 'blurred', refs: [{ asset_id: b }] })
+  // a part of it: asked to select first, then only the selection
+  await change.locator('.segmented button', { hasText: 'selection' }).click()
+  await expect(change).toContainText('select the part to change')
+  await page.locator('.st-tools [data-tool="marquee"]').click()
+  const m = await maskHands(page), from = await m.at(0.3, 0.3), to = await m.at(0.6, 0.7)
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up()
+  await expect(change).not.toContainText('select the part to change')
+  await expect(change.locator('[data-decl="instruct.feather"]')).toBeVisible()
+  await change.locator('button', { hasText: /▶ Instruct/ }).click()
+  await expect.poll(async () => (await made()).map((j) => `${j.recipe.source} ${j.status}`).sort(), { timeout: 30_000 }).toEqual(['selection done', 'visible done'])
+  await page.screenshot({ path: 'node_modules/.e2e/d305-selection.png' })
+})
+
+test('proto05: a marked part is painted with the model whose control model holds the rest: its settings show their own values, and a picture is grown with it (D305)', async ({ page }) => {
+  const [a, b] = await studio(page, 2), change = page.getByTestId('change-picture')
+  await inSketches(page, a).hover()
+  await inSketches(page, a).locator('.eye.pen').click()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await barMenu(page, 'Select', 'All')
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Inpaint' }).first().click()
+  await change.locator('.ai-advanced .section-head, .ai-advanced button').first().click()
+  await change.getByTestId('ai-inpaint-models').locator('button', { hasText: 'Klein 9B' }).first().click()
+  await expect(change.locator('[data-decl="inpaint.steps"]')).toHaveAttribute('placeholder', /4/)                    // every model's steps and guidance
+  await expect(change.locator('[data-decl="inpaint.prompt_mode"]')).toHaveCount(1); await expect(change.locator('[data-decl="inpaint.hold"]')).toHaveCount(0)
+  await change.getByTestId('ai-inpaint-models').locator('button', { hasText: 'Image 2.1' }).click()
+  await expect(change.locator('[data-decl="inpaint.steps"]')).toHaveAttribute('placeholder', /25/)
+  await expect(change.locator('[data-decl="inpaint.prompt_mode"]')).toHaveCount(0)                                 // LanPaint's, which it does not run
+  await change.locator('[data-decl="inpaint.turbo"]').check()
+  await expect(change.locator('[data-decl="inpaint.steps"]')).toHaveAttribute('placeholder', /8/)
+  await change.getByRole('textbox', { name: 'hold around it' }).fill('0.8'); await page.keyboard.press('Enter')
+  if ((await change.locator(`button[data-id="${b}"]`).count()) === 0) await change.locator('.st-home', { hasText: 'Imports' }).click()
+  await change.locator(`.st-bin-one button[data-id="${b}"]`).click()
+  await expect(change.locator('.st-change-basis')).toContainText('1 of 9')
+  await page.locator('#st-change-words').fill('the coat of image 2')
+  await change.getByRole('textbox', { name: 'count' }).fill('1'); await page.keyboard.press('Enter')
+  await page.screenshot({ path: 'node_modules/.e2e/d305-inpaint.png' })
+  type Painted = { kind: string; mode?: string; prompt_text?: string; turbo?: boolean; hold?: number; steps?: number | null; model_id?: string }
+  const made = async (words: string) => (await api<{ items: { recipe: Painted; status: string }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'inpaint' && j.recipe.prompt_text === words)
+  await change.locator('button', { hasText: /▶ Inpaint/ }).click()
+  await expect.poll(async () => (await made('the coat of image 2')).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
+  expect((await made('the coat of image 2'))[0].recipe).toMatchObject({ mode: 'fill', turbo: true, hold: 0.8 })
+  // grown past its edge with the same model
+  await change.locator('.segmented button', { hasText: 'Outpaint' }).first().click()
+  await change.getByTestId('ai-outpaint-models').locator('button', { hasText: 'Image 2.1' }).click()
+  await expect(change.locator('[data-decl="inpaint.turbo"]')).toBeVisible()
+  await change.getByRole('textbox', { name: 'grow right' }).fill('160'); await page.keyboard.press('Enter')
+  const words = change.locator('textarea').first(); await words.fill('shelves go on'); await words.blur()
+  await change.locator('button', { hasText: /▶ Outpaint/ }).click()
+  await expect.poll(async () => [...new Set((await made('shelves go on')).map((j) => `${j.recipe.mode} ${j.status}`))], { timeout: 30_000 }).toEqual(['outpaint done'])
+  expect(new Set((await made('shelves go on')).map((j) => j.recipe.model_id)).size).toBe(1)
+})
+
+test('proto05: an open picture is refined with every setting in reach, on the model that reads basis pictures too (D305)', async ({ page }) => {
+  const [a, b] = await studio(page, 2), change = page.getByTestId('change-picture')
+  await inSketches(page, a).hover()
+  await inSketches(page, a).locator('.eye.pen').click()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Refine' }).first().click()
+  await change.locator('.ai-advanced .section-head, .ai-advanced button').first().click()
+  await change.getByTestId('ai-refine-models').locator('button', { hasText: 'Klein 9B base' }).first().click()
+  await expect(change.locator('[data-decl="i2i.negative"]')).toHaveAttribute('placeholder', /blurry/)                 // what it runs without a word of one's own
+  await expect(change.locator('[data-decl="i2i.turbo"]')).toHaveCount(0)
+  await change.getByTestId('ai-refine-models').locator('button', { hasText: 'Image 2.1' }).click()
+  await expect(change.locator('[data-decl="i2i.steps"]')).toHaveAttribute('placeholder', '25')
+  await expect(change.locator('[data-decl="i2i.negative"]')).toHaveCount(0)                                        // it runs without one, until its guidance is raised
+  await change.locator('[data-decl="i2i.guidance"]').fill('2')
+  await expect(change.locator('[data-decl="i2i.negative"]')).toHaveCount(1)
+  await change.locator('[data-decl="i2i.turbo"]').check()
+  await expect(change.locator('[data-decl="i2i.steps"]')).toHaveAttribute('placeholder', '8')
+  await change.locator('[data-decl="i2i.sampler"]').selectOption('dpmpp_2m')
+  if ((await change.locator(`button[data-id="${b}"]`).count()) === 0) await change.locator('.st-home', { hasText: 'Imports' }).click()
+  await change.locator(`.st-bin-one button[data-id="${b}"]`).click()
+  await expect(change.locator('.st-change-basis')).toContainText('1 of 9')
+  const words = change.locator('textarea').first(); await words.fill('the lamp of image 1, at dusk'); await words.blur()
+  await change.getByRole('textbox', { name: 'count' }).fill('1'); await page.keyboard.press('Enter')
+  await page.screenshot({ path: 'node_modules/.e2e/d305-refine.png' })
+  type Refined = { kind: string; prompt_text?: string; turbo?: boolean; guidance?: number; sampler?: string; refs?: unknown[] }
+  const made = async () => (await api<{ items: { recipe: Refined; status: string }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'i2i' && j.recipe.prompt_text === 'the lamp of image 1, at dusk')
+  await change.locator('button', { hasText: /▶ Refine/ }).click()
+  await expect.poll(async () => (await made()).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
+  expect((await made())[0].recipe).toMatchObject({ turbo: true, guidance: 2, sampler: 'dpmpp_2m', refs: [{ asset_id: b }] })
+})
+
 // ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
 type CastNow = { members: { id: string; name: string; cls: string; current: string; versions: { id: string; label: string; chosen: boolean; appearance: string; outfit: string; colours: { hex: string; object: string }[]; basis: { asset_id: string; shows: string; cut_from: string | null }[] }[] }[]
   keyframes: { keyframe: string; picture: string; who: { member: string; version: string; how: string; older: string[]; left: boolean; box: number[] | null }[] }[] }
@@ -9782,6 +9967,68 @@ test('proto05: an arrangement in the clay stands behind the next picture: who is
   await expect(form.locator('#st-clay-camera')).toHaveValue('cam_1')
   await form.locator('button', { hasText: 'Make it without the clay' }).click()
   await expect(tile).toHaveCount(0)
+})
+
+/** How bright a picture is, how coloured, and in how many shades of grey: what a clay's depth and its poses are known by. */
+const looks = (page: import('@playwright/test').Page, id: string) => page.evaluate(async ([port, token, aid]) => {
+  const bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${port}/assets/${aid}/file`, { headers: { 'X-Loom-Token': token } })).blob()), g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!; g.drawImage(bmp, 0, 0)
+  const px = g.getImageData(0, 0, bmp.width, bmp.height).data, shades = new Set<number>(); let dark = 0, coloured = 0, n = 0
+  for (let i = 0; i < px.length; i += 4) { n++; const hi = Math.max(px[i], px[i + 1], px[i + 2]), lo = Math.min(px[i], px[i + 1], px[i + 2]); if (hi < 12) dark++; if (hi - lo > 60) coloured++; if (hi - lo < 3) shades.add(hi) }
+  return { w: bmp.width, h: bmp.height, dark: dark / n, coloured: coloured / n, shades: shades.size }
+}, [env().port, env().token, id] as const)
+
+test('proto05: a clay holds the picture by its depth or its poses with the model that has a control model; the others say why they cannot (D307)', async ({ page }) => {
+  await studio(page, 1)
+  const tag = Date.now().toString(36), st = await api<{ id: string } & Record<string, unknown>>('POST', '/stages', { name: `Yard ${tag}` })
+  await api('PUT', `/stages/${st.id}`, { ...st, objects: [[0, 0], [1, 2.5], [-1.5, -3]].map(([x, z], i) => ({ id: `fig_${i}`, kind: 'mannequin', name: `Somebody ${i}`, preset: 'adult', transform: { pos: [x, 0, z], rot: [0, 0, 0], scale: [1, 1, 1] }, pose: { preset: 'stand', joints: {} }, colour_id: 1 })),
+    cameras: [{ id: 'cam_1', name: 'Wide', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }, { id: 'cam_2', name: 'Away', pos: [0, 1.5, 5], target: [0, 1, 10], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1' })
+  const form = page.getByTestId('clay-form'), way = form.getByRole('group', { name: 'how the clay is given' }), what = form.getByRole('group', { name: 'what of the clay goes behind it' }), make = page.locator('.st-make button.primary')
+  await page.locator('#st-words').fill(`A yard ${tag}`)
+  await (await unfold(page, 'clay')).locator('button', { hasText: 'Put clay behind it' }).click()
+  await form.locator('#st-clay-which').selectOption({ label: `Yard ${tag}` })
+  await page.getByTestId('gen-models').locator('.model-card', { hasText: 'Klein 9B' }).first().click()
+  await expect(way.locator('button', { hasText: 'a hold' })).toBeDisabled()
+  await expect(way.locator('button', { hasText: 'a hold' })).toHaveAttribute('title', /no control model/)
+  await expect(what).toHaveCount(0)                                                                                // nothing is drawn over it: there is nothing to choose
+  await page.getByTestId('gen-models').locator('.model-card', { hasText: 'Image 2.1' }).click()
+  await way.locator('button', { hasText: 'a hold' }).click()
+  await expect(what.locator('button')).toHaveText(['its depth', 'its poses', 'only the lines'])
+  await expect(what.locator('button', { hasText: 'only the lines' })).toBeDisabled()
+  await expect(what.locator('button[aria-pressed="true"]')).toHaveText('its depth')
+  await expect(form.locator('#st-clay-strength')).toHaveCount(0); await expect(form).not.toContainText('What stands behind it')      // neither does anything to a hold
+  await expect(form.locator('#st-clay-hold')).toHaveValue('0.8')
+  await form.locator('#st-clay-hold').fill('0.65'); await form.locator('#st-clay-hold_until').fill('0.7')
+  await expect(form.locator('.st-as-sent')).toContainText('nothing about the clay')
+  await expect(form.locator('img.st-clay-pic:not(.old)')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('#st-part-clay .st-part-head')).toContainText('held to its depth')
+  await page.screenshot({ path: 'node_modules/.e2e/d307-hold.png' })
+  await oneAtATime(page)
+  await make.click()
+  const jobs = async () => (await barJobs(tag)).map((j) => ({ status: j.status, clay: j.recipe.clay as ClayRecipe['clay'] & { hold: number; hold_until: number } })).reverse()
+  await expect.poll(async () => (await jobs()).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
+  expect((await jobs())[0].clay).toMatchObject({ way: 'held', shows: 'depth', hold: 0.65, hold_until: 0.7, taken: { stage_id: st.id } })
+  const depth = await looks(page, (await jobs())[0].clay!.asset_id!)
+  expect(depth.coloured).toBe(0); expect(depth.dark).toBeGreaterThan(0.2); expect(depth.shades).toBeGreaterThan(20)                 // black far away, many greys near by
+  // by the poses: another picture of the same clay, limbs in colours on black
+  await what.locator('button', { hasText: 'its poses' }).click()
+  await expect(form.locator('img.st-clay-pic:not(.old)')).toBeVisible({ timeout: 30_000 })
+  await make.click()
+  await expect.poll(async () => (await jobs()).map((j) => j.status), { timeout: 60_000 }).toEqual(['done', 'done'])
+  const poses = await looks(page, (await jobs())[1].clay!.asset_id!)
+  expect((await jobs())[1].clay!.shows).toBe('pose'); expect(poses.coloured).toBeGreaterThan(0.002); expect(poses.dark).toBeGreaterThan(0.7)
+  expect([poses.w / poses.h, depth.w / depth.h].map((x) => +x.toFixed(1))).toEqual([1.8, 1.8])
+  // a camera that sees nobody has no poses to hold to, and says so; the clay itself is there again for the other ways
+  await form.locator('#st-clay-camera').selectOption({ label: 'Away' })
+  await expect(form.getByRole('alert')).toContainText('sees nobody', { timeout: 30_000 })
+  await way.locator('button', { hasText: 'a guide' }).click()
+  await expect(what).toHaveCount(0); await expect(form).toContainText('What stands behind it')
+  await expect(page.locator('#st-part-clay .st-part-head')).toContainText('as a guide')
+  // Info says how it was held
+  const [made] = (await api<{ items: { id: string; job_id?: string | null; prompt_text?: string | null; params: { clay?: { shows?: string } } }[] }>('GET', '/assets?limit=40')).items.filter((x) => x.prompt_text?.includes(tag) && x.params.clay?.shows === 'depth')
+  await inSketches(page, made.id).click()
+  await page.locator('#st-part-clay button', { hasText: 'Which, and how' }).click()                                   // the form goes
+  await expect(form).toHaveCount(0)
+  await expect(page.getByTestId('picture-info')).toContainText('held to its depth at 0.65, for 70 % of the steps')
 })
 
 /** Kept on the board, and the first of them open. */

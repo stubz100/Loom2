@@ -364,7 +364,7 @@ export function RefsSection() {
       {cap && !max
         ? <div className="disabled-why">{cap.label} takes no reference images{p.refs.length ? ` — the ${p.refs.length} in the slots are not sent ` : ''}{p.refs.length > 0 && <CommandButton id="gen.clearRefs" text />}</div>
         : <RefSlots />}
-      {p.clay && <div className="clay-behind">{p.clay.asset_id && <img src={api.thumbUrl(p.clay.asset_id, 256)} alt="the clay behind the picture" />}<span>{p.clay.way === 'over' ? 'Painted over a picture of the clay' : 'With a picture of the clay as a guide'}</span>
+      {p.clay && <div className="clay-behind">{p.clay.asset_id && <img src={api.thumbUrl(p.clay.asset_id, 256)} alt="the clay behind the picture" />}<span>{p.clay.way === 'over' ? 'Painted over a picture of the clay' : p.clay.way === 'held' ? 'Held to a picture of the clay' : 'With a picture of the clay as a guide'}</span>
         <button type="button" className="quiet" title="Make it without the clay" onClick={() => useGenerate.getState().set({ clay: null })}>without it</button></div>}
     </Section>
   )

@@ -36,7 +36,7 @@ import { EditorCanvas } from './EditorCanvas'
 import { MaskBar } from './MaskBar'
 import { QuickMaskIcon } from './QuickMaskIcon'
 import { ADJUSTMENT_DEFAULTS, BLEND_MODES, countRasters, ensureEditorAutosave, FILTER_DEFAULTS, findNode, useEditor, walk, type BrushPreset, type DocSummary, type DocumentStack, type Node } from './editorStore'
-import { useAiPanel, type AiOp, type AiPanelState } from './aiPanelStore'
+import { useAiPanel, type AiOp, type AiPanelState, type ApartSet, type ChangeSet, type PaintSet, type RefineSet } from './aiPanelStore'
 import { planSize } from './planSize'
 import './edit.css'
 import './fonts.css'
@@ -374,22 +374,23 @@ function SelectionTab() {
 
 /** D152: the reference deck in the AI tab — Generate's slots (drop a Catalogue tile, ✕, ◀, a right-click), the model's limit; a model that
  *  takes none says so. The images go in after the region's own (a character's face, a material the fill should match). */
-function RefSlotsAi({ model }: { model: string }) {
+function RefSlotsAi({ model, most }: { model: string; most?: number }) {
   const p = useAiPanel()
   const caps = useSession((s) => s.capabilities)
-  const max = aiModels({ p, caps }).refsMax(model)
+  const max = most ?? aiModels({ p, caps }).refsMax(model)
   const current = p.refs.map((r) => r.asset_id)
   const { ref: dropRef, over } = useDropTarget((d) => onlyAssets(d) && refDrop(current, d, max).verdict.ok,
     (d) => { const { take, verdict } = refDrop(current, d, max); p.addRefs(take); if (verdict.ok && verdict.label?.includes(' · ')) useSession.getState().toast(verdict.label.replace(/^Add/, 'Added'), 'info') },
     (d) => refDrop(current, d, max).verdict)
   if (!max) return p.refs.length ? <><label /><p className="hint">{caps?.models[model]?.label ?? model} takes no reference images — the {p.refs.length} in the deck are not sent <CommandButton id="edit.ai.clearRefs" text /></p></> : null
   const slots = Array.from({ length: Math.min(10, Math.max(max, p.refs.length)) }, (_, i) => p.refs[i])
+  const first = p.op === 'refine' ? 1 : 2                                       // D305: as the words call them; the picture itself is image 1, save in Refine, which hands over the deck alone
   return (
     <>
       <label>references</label>
       <div ref={dropRef} className="ref-slots ai-refs" data-max={max}>
         {slots.map((r, i) => (
-          <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `reference image ${i + 1}` : `drop a picture from the Bin here · reference ${i + 1} of ${max}`}
+          <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `image ${i + first} in your words` : `drop a picture from the Bin here · reference ${i + 1} of ${max}`}
             onContextMenu={(e) => { if (!r) return; showMenu(e, [
               { label: 'Remove reference', icon: X, run: () => p.removeRef(r.asset_id) },
               { label: 'Move first', disabled: i === 0, run: () => p.moveRef(i, 0) },
@@ -399,10 +400,10 @@ function RefSlotsAi({ model }: { model: string }) {
             ]) }}>
             {r ? <>
               <img src={api.thumbUrl(r.asset_id, 256)} alt="" />
-              <span className="n">{i + 1}</span>
+              <span className="n">{i + first}</span>
               <button className="quiet x" title="Remove" onClick={() => p.removeRef(r.asset_id)}>✕</button>
               {i > 0 && <button className="quiet mv" title="Move left" onClick={() => p.moveRef(i, i - 1)}>◀</button>}
-            </> : <span className="empty">{i + 1}</span>}
+            </> : <span className="empty">{i + first}</span>}
           </div>
         ))}
       </div>
@@ -511,7 +512,7 @@ function useDocPreview(recipe: DocumentRecipe | null): DocumentPreview | null {
 
 /** `words`, `basis`: the new version's own (proto05): words with names from the cast in them, and the basis pictures with its small Bin, which
  *  stand after the words (D301). Without them, today's plain box and numbered boxes. */
-function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeholder: string }>; basis?: ComponentType<{ model: string; named?: boolean }> } = {}) {
+function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeholder: string }>; basis?: ComponentType<{ model: string; named?: boolean; max?: number }> } = {}) {
   const c = useAiCtx()
   const { p, doc, caps } = c
   const setP = p.set
@@ -520,14 +521,34 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
   const health = c.health
   // C3 (D26) / D65: every model comes from /capabilities — the defaults are the variant's (open: Klein 4B, no hero, no SAM 3); aiRecipes.ts
   const capModels = caps?.models
-  const { contentAware, mode, inpaintIds, outpaintIds, i2iIds, upIds, inpaintModel, outpaintModel, refineModel, tiledIds, tiledModel, upscaleModel, isHero, instructIds, instructModel, teGguf } = aiModels(c)
+  const { contentAware, mode, inpaintIds, outpaintIds, i2iIds, upIds, inpaintModel, outpaintModel, refineModel, tiledIds, tiledModel, upscaleModel, isHero, instructIds, instructModel, instructCap, changeMax, paintCap, refineCap, refsMax, teGguf, apartIds, apartModel } = aiModels(c)
+  const apartCap = apartModel ? caps?.take_apart?.models?.[apartModel] : undefined
+  const paintSet = (k: keyof PaintSet) => ({ kind: 'inpaint', k, value: p.paint[k], onChange: (v: number | string | boolean | null) => setP({ paint: { ...p.paint, [k]: v } }) })   // D305
+  /** D305: what a marked part is painted at on this model, in this mode; the last ones only where a control model holds what stands around. */
+  const painting = (id: string, m: string) => { const cap = paintCap(id), own = cap?.modes[m]; return cap && <>
+    <DeclField {...paintSet('steps')} own={cap.held && p.paint.turbo ? cap.turbo_steps : own?.steps} />
+    <DeclField {...paintSet('guidance')} own={own?.guidance} />
+    {cap.held && <>
+      <DeclField {...paintSet('negative')} />
+      <DeclField {...paintSet('hold')} />
+      <DeclField {...paintSet('hold_until')} />
+      <DeclField {...paintSet('shift')} own={own?.shift} />
+      <DeclField {...paintSet('sampler')} choices={caps?.samplers ?? []} own={own?.sampler} />
+      <DeclField {...paintSet('scheduler')} choices={caps?.schedulers ?? []} own={own?.scheduler} />
+      {cap.turbo_steps && p.paint.turbo && <DeclField {...paintSet('turbo_strength')} />}
+    </>}
+  </> }
+  const refining = (k: keyof RefineSet) => ({ kind: 'i2i', k, value: p.refining[k], onChange: (v: number | string | boolean | null) => setP({ refining: { ...p.refining, [k]: v } }) })   // D305
+  const rc = refineCap(refineModel)
+  const change = (k: keyof ChangeSet) => ({ kind: 'instruct', k, value: p.change[k], onChange: (v: number | string | boolean | null) => setP({ change: { ...p.change, [k]: v } }) })   // D305
+  const apart = (k: keyof ApartSet) => ({ kind: 'take_apart', k, value: p.apart[k], onChange: (v: number | string | boolean | null) => setP({ apart: { ...p.apart, [k]: v } }) })
   /** A refine model's name in the lists: the label's first part, + Turbo where the spec has one, the base models' CFG note. */
   const i2iName = (id: string, tiled = false) => { const m = capModels?.[id]; if (!m) return id
     const name = m.label.split(' · ')[0] + (m.turbo ? ' + Turbo' : '')
     return tiled ? name + (m.hint ? ` (${m.hint.split(',')[0]})` : '') : name + (!m.distilled && !m.cfg_fixed ? ' (CFG, negatives)' : '') }
   /** D186: the one card — an image model's (its label as the lists named it), a tool's (the upscalers), an instruct model's. */
   const cards = (ids: string[], name: (id: string) => string = (id) => capModels?.[id]?.label.split(' · ')[0] ?? id): ModelCardItem[] => ids.map((id) => {
-    const m = capModels?.[id]; const t = caps?.tools?.[id]; const i = caps?.instruct?.models?.[id]
+    const m = capModels?.[id]; const t = caps?.tools?.[id]; const i = caps?.instruct?.models?.[id] ?? caps?.take_apart?.models?.[id]
     return { id, label: name(id), hint: m?.hint ?? i?.hint ?? (t ? t.label.split(' · ').slice(1).join(' · ') : null), license: m?.license ?? t?.license ?? i?.license, health: health(id), distilled: !!m?.distilled, seconds: i?.seconds ?? null } })
   const candidatesFor = (id: string) => (isHero(id) ? 2 : 4)
   const revision = useEditor((s) => s.revision)
@@ -572,13 +593,15 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
           {!Basis && mode !== 'quick_remove' && mode !== 'remove' && <RefSlotsAi model={inpaintModel} />}
           {mode !== 'quick_remove' && <><label>prompt</label>{Words && mode !== 'remove' ? <Words placeholder="what to paint there; @ names somebody of the cast" /> : <textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : 'what to paint there'} onChange={(e) => setP({ prompt: e.target.value })} />}
 </>}
-          {Basis && mode !== 'quick_remove' && mode !== 'remove' && <Basis model={inpaintModel} named />}
+          {Basis && mode !== 'quick_remove' && mode !== 'remove' && <Basis model={inpaintModel} max={refsMax(inpaintModel)} named />}
+          {mode !== 'quick_remove' && paintCap(inpaintModel)?.turbo_steps && <DeclField {...paintSet('turbo')} />}{/* D305 */}
           {advanced('inpaint', <>
+          {mode !== 'quick_remove' && painting(inpaintModel, mode)}
           {mode !== 'quick_remove' && <EncoderPick model={inpaintModel} />}
           {mode !== 'quick_remove' && <DeclField kind="inpaint" k="te_device" value={p.teDevice} fixed={teGguf(inpaintModel) ? 'the GPU — this encoder is a GGUF, it loads on the default device' : undefined} onChange={(v) => setP({ teDevice: v as string | null })} />}
           {mode !== 'quick_remove' && <DeclField kind="inpaint" k="max_pixels" value={p.inpaintMaxPx} onChange={(v) => setP({ inpaintMaxPx: v as number | null })} />}
           {mode !== 'quick_remove' && <div className="full"><AiLoraSlots kind="inpaint" model={inpaintModel} loras={p.inpaintLoras} onChange={(l) => setP({ inpaintLoras: l })} /></div>}
-          {p.mode !== 'fill_match' && p.mode !== 'remove' && p.mode !== 'quick_remove' && <DeclField plain kind="inpaint" k="prompt_mode" value={p.promptMode} onChange={(v) => setP({ promptMode: v as AiPanelState['promptMode'] })} />}
+          {p.mode !== 'fill_match' && p.mode !== 'remove' && p.mode !== 'quick_remove' && !paintCap(inpaintModel)?.held && <DeclField plain kind="inpaint" k="prompt_mode" value={p.promptMode} onChange={(v) => setP({ promptMode: v as AiPanelState['promptMode'] })} />}
           <DeclField plain kind="inpaint" k="margin_pct" value={p.margin} min={0} max={100} onChange={(v) => setP({ margin: Number(v) })} />{/* K1f: Inpaint's declarations */}
           <DeclField plain kind="inpaint" k="min_size" value={p.minSize} min={512} max={2048} onChange={(v) => setP({ minSize: Number(v) })} />
           <DeclField plain kind="inpaint" k="feather" value={p.feather} max={64} onChange={(v) => setP({ feather: Number(v) })} />
@@ -591,9 +614,11 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
         {p.op === 'outpaint' && <>
           <label>grow</label><div className="grow-grid">{(['left', 'top', 'right', 'bottom'] as const).map((k) => <span key={k} className="grow-cell"><small>{k}</small><ValueField bare label={`grow ${k}`} value={p.pad[k]} min={0} max={2048} step={16} unit="px" onChange={(v) => setP({ pad: { ...p.pad, [k]: v } })} /></span>)}</div>
           <label>prompt</label><textarea value={p.prompt} rows={3} placeholder="what continues beyond the edge" onChange={(e) => setP({ prompt: e.target.value })} />
-          {Basis ? <Basis model={outpaintModel} /> : <RefSlotsAi model={outpaintModel} />}
+          {Basis ? <Basis model={outpaintModel} max={refsMax(outpaintModel)} /> : <RefSlotsAi model={outpaintModel} />}
           <label>model</label><ModelCards label="outpaint model" testId="ai-outpaint-models" items={cards(outpaintIds)} value={outpaintModel} onPick={(id) => setP({ outpaintModel: id, candidates: candidatesFor(id) })} />{/* D186: LanPaint on the card's model; the hero (dev) is slow, best detail */}
+          {paintCap(outpaintModel)?.turbo_steps && <DeclField {...paintSet('turbo')} />}{/* D305 */}
           {advanced('outpaint', <>
+          {painting(outpaintModel, 'outpaint')}
           <EncoderPick model={outpaintModel} />
           <DeclField kind="inpaint" k="te_device" value={p.teDevice} fixed={teGguf(outpaintModel) ? 'the GPU — this encoder is a GGUF, it loads on the default device' : undefined} onChange={(v) => setP({ teDevice: v as string | null })} />
           <DeclField kind="inpaint" k="max_pixels" value={p.inpaintMaxPx} onChange={(v) => setP({ inpaintMaxPx: v as number | null })} />
@@ -606,10 +631,16 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
           <label>on</label><div className="segmented">{(['visible', 'active', 'selection'] as const).map((s) => <button key={s} className={p.refineSource === s ? 'active' : ''} onClick={() => setP({ refineSource: s })}>{s}</button>)}</div>
           <DeclField plain kind="i2i" k="strength" value={p.strength} min={0.1} max={0.8} onChange={(v) => setP({ strength: Number(v) })} />
           <label>prompt</label><textarea value={p.prompt} rows={3} placeholder="defaults to the source asset's prompt when empty" onChange={(e) => setP({ prompt: e.target.value })} />
-          {Basis ? <Basis model={refineModel} /> : <RefSlotsAi model={refineModel} />}
+          {Basis ? <Basis model={refineModel} max={refsMax(refineModel)} /> : <RefSlotsAi model={refineModel} />}
+          {rc?.turbo_steps && <DeclField {...refining('turbo')} />}{/* D305 */}
           {advanced('refine', <>
           <EncoderPick model={refineModel} />
-          <DeclField kind="i2i" k="steps" value={p.refineSteps} onChange={(v) => setP({ refineSteps: v as number | null })} />
+          <DeclField kind="i2i" k="steps" value={p.refineSteps} own={rc?.turbo_steps && p.refining.turbo ? rc.turbo_steps : rc?.steps} onChange={(v) => setP({ refineSteps: v as number | null })} />
+          <DeclField {...refining('guidance')} own={rc?.guidance} />
+          {(rc?.negative != null || (p.refining.guidance ?? 0) > 1 && rc?.negative_on_guidance) && <DeclField {...refining('negative')} own={rc?.negative} />}
+          <DeclField {...refining('sampler')} choices={caps?.samplers ?? []} own={rc?.sampler} />
+          <DeclField {...refining('scheduler')} choices={caps?.schedulers ?? []} own={rc?.scheduler} />
+          {rc?.turbo_steps && p.refining.turbo && <DeclField {...refining('turbo_strength')} />}
           <DeclField kind="i2i" k="te_device" value={p.teDevice} fixed={teGguf(refineModel) ? 'the GPU — this encoder is a GGUF, it loads on the default device' : undefined} onChange={(v) => setP({ teDevice: v as string | null })} />
           <div className="full"><AiLoraSlots kind="i2i" model={refineModel} loras={p.refineLoras} onChange={(l) => setP({ refineLoras: l })} /></div>
           {p.refineSource === 'selection' && <DeclField plain kind="i2i" k="feather" value={p.feather} max={64} onChange={(v) => setP({ feather: Number(v) })} />}
@@ -618,10 +649,45 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
         </>}
         {p.op === 'instruct' && <>
           <label>model</label><ModelCards label="instruct model" testId="ai-instruct-models" time items={cards(instructIds, (id) => caps?.instruct?.models?.[id]?.label.split(' · ')[0] ?? id)} value={instructModel} onPick={(id) => setP({ instructModel: id })} />{/* D186 */}
-          <label>on</label><div className="segmented">{(['visible', 'active'] as const).map((s) => <button key={s} className={p.instructSource === s ? 'active' : ''} onClick={() => setP({ instructSource: s })}>{s}</button>)}</div>
-          <label>change</label><textarea value={p.prompt} rows={3} placeholder={'what to change: "make it dusk, the lamps lit", "snow on the street", "a lantern in her hand"'} onChange={(e) => setP({ prompt: e.target.value })} />
-          {advanced('instruct', <DeclField kind="instruct" k="max_pixels" value={p.instructMaxPx} onChange={(v) => setP({ instructMaxPx: v as number | null })} />)}
-          <Help className="full" text={`${caps?.instruct?.models?.[caps.instruct.default ?? '']?.label ?? 'The edit model'} redraws the whole picture (or the active layer) from your instruction at about 1 megapixel and lands it as a new layer, ${caps?.instruct?.models?.[caps.instruct.default ?? '']?.seconds ?? 32} s a candidate. It follows meaning a mask cannot say — the time of day, the weather, a thing in a hand, a costume — and keeps the composition; for a precise area, Inpaint with a selection does better, and it does not remove things (Remove does).`} />
+          <label>on</label><div className="segmented">{(['visible', 'active', 'selection'] as const).map((s) => <button key={s} className={p.instructSource === s ? 'active' : ''} onClick={() => setP({ instructSource: s })}>{s}</button>)}</div>
+          <label>change</label>{Words && changeMax > 0 ? <Words placeholder={'what to change: "make it dusk, the lamps lit", "take the pump out"; @ names somebody of the cast'} />
+            : <textarea value={p.prompt} rows={3} placeholder={'what to change: "make it dusk, the lamps lit", "snow on the street", "a lantern in her hand"'} onChange={(e) => setP({ prompt: e.target.value })} />}
+          {changeMax > 0 && (Basis ? <Basis model={instructModel ?? ''} max={changeMax} named /> : <RefSlotsAi model={instructModel ?? ''} most={changeMax} />)}{/* D305 */}
+          {instructCap?.turbo && <DeclField {...change('turbo')} />}
+          {advanced('instruct', <>
+          <DeclField kind="instruct" k="max_pixels" value={p.instructMaxPx} onChange={(v) => setP({ instructMaxPx: v as number | null })} />
+          <DeclField {...change('steps')} own={p.change.turbo ? instructCap?.turbo_steps : instructCap?.steps} />
+          <DeclField {...change('cfg')} own={instructCap?.cfg} />
+          <DeclField {...change('negative')} />
+          <DeclField {...change('shift')} own={instructCap?.shift} />
+          <DeclField {...change('sampler')} choices={caps?.samplers ?? []} own={instructCap?.sampler} />
+          <DeclField {...change('scheduler')} choices={caps?.schedulers ?? []} own={instructCap?.scheduler} />
+          {instructCap?.turbo && p.change.turbo && <DeclField {...change('turbo_strength')} />}
+          {p.instructSource === 'selection' && <><DeclField {...change('margin_pct')} max={100} /><DeclField {...change('feather')} max={64} /></>}
+          <DeclField kind="instruct" k="te_device" value={p.teDevice} onChange={(v) => setP({ teDevice: v as string | null })} />
+          {instructModel && <div className="full"><AiLoraSlots kind="instruct" model={instructModel} loras={p.changeLoras} onChange={(l) => setP({ changeLoras: l })} /></div>}
+          </>)}
+          <Help className="full" text={`${instructCap?.label ?? 'The edit model'} redraws the picture, the active layer or what is selected from your words and lands it as a new layer, about ${Math.round(instructCap?.seconds ?? 32)} s each. It follows meaning a mask cannot say (the time of day, the weather, a thing in a hand, a costume) and keeps the composition.${changeMax > 0 ? ` It takes things out as well, and up to ${changeMax} basis pictures: the picture itself is image 1, they follow from image 2.` : ' For a precise area Inpaint with a selection does better, and it does not take things out (Remove does).'} On a selection it sees what is around it and only the selection is changed.`} />
+        </>}
+        {p.op === 'apart' && <>{/* D306 */}
+          <label>model</label><ModelCards label="take apart model" testId="ai-apart-models" time items={cards(apartIds, (id) => caps?.take_apart?.models?.[id]?.label.split(' · ')[0] ?? id)} value={apartModel} onPick={(id) => setP({ apart: { ...p.apart, model_id: id } })} />
+          <label>on</label><div className="segmented">{(['visible', 'active'] as const).map((s) => <button key={s} className={p.apart.source === s ? 'active' : ''} onClick={() => setP({ apart: { ...p.apart, source: s } })}>{s}</button>)}</div>
+          <DeclField {...apart('parts')} />
+          <DeclField {...apart('size')} />
+          <DeclField {...apart('pixels')} />
+          {advanced('apart', <>
+          <DeclField {...apart('prompt_text')} />
+          <DeclField {...apart('negative')} />
+          <DeclField {...apart('keep_place')} />
+          {p.apart.pixels !== 'model' && <DeclField {...apart('edge')} />}
+          <DeclField {...apart('steps')} own={apartCap?.steps} />
+          <DeclField {...apart('cfg')} own={apartCap?.cfg} />
+          <DeclField {...apart('shift')} own={apartCap?.shift} />
+          <DeclField {...apart('sampler')} choices={caps?.samplers ?? []} own={apartCap?.sampler} />
+          <DeclField {...apart('scheduler')} choices={caps?.schedulers ?? []} own={apartCap?.scheduler} />
+          <DeclField {...apart('te_device')} />
+          </>)}
+          <Help className="full" text={"The picture becomes layers: at the bottom the place, with what stands behind everybody painted in, above it each person or thing with clear edges, ready to be moved, hidden or changed on its own. The picture itself stays below them. Several at once come as groups of their own; the first is shown."} />
         </>}
         {p.op === 'upscale' && <>
           <label>model</label><ModelCards label="upscale model" testId="ai-upscale-models" items={cards(upIds, (id) => caps?.tools[id]?.label.split(' · ')[0] ?? id)} value={upscaleModel} onPick={(id) => setP({ upscaleModel: id })} />{/* D186 */}
@@ -653,7 +719,7 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
       {p.op !== 'select' && typeof preview?.params?.refs === 'number' && ((preview.params.refs as number) > 0 || (preview.params.refs_dropped as number) > 0) && (
         <p className={`hint${(preview.params.refs_dropped as number) > 0 ? ' warn' : ''}`} style={{ marginTop: 6 }}>{messages.plain ? 'basis pictures' : 'references'} {preview.params.refs as number} of {preview.params.max_refs as number}{(preview.params.refs_dropped as number) > 0 ? ` — ${preview.params.refs_dropped as number} over the limit left out` : ''}</p>)}   {/* D152 */}
       {engineSize && <p className="hint" style={{ marginTop: 6 }}>engine image ≈ {engineSize.w}×{engineSize.h} ({engineSize.scale > 1.01 ? `upscaled ×${engineSize.scale.toFixed(2)}` : engineSize.scale < 0.99 ? `downscaled ×${engineSize.scale.toFixed(2)} to stay within 1 MP` : '1:1'})</p>}
-      {p.op !== 'select' && <p className="hint" style={{ marginTop: 8 }}><Help text={"Runs on the saved document; results come back as layers in an \"AI\" group with the recipe attached."} />{preview?.estimate?.seconds != null ? ` ≈ ${fmtSeconds(preview.estimate.seconds)} per ${p.op === 'upscale' ? 'run' : 'candidate'} — ${preview.estimate.source}.` : ''}</p>}
+      {p.op !== 'select' && <p className="hint" style={{ marginTop: 8 }}><Help text={"Runs on the saved document; results come back as layers in " + (p.op === 'apart' ? "a group of their own" : "an \"AI\" group") + " with the recipe attached."} />{preview?.estimate?.seconds != null ? ` ≈ ${fmtSeconds(preview.estimate.seconds)} per ${p.op === 'upscale' ? 'run' : 'candidate'} — ${preview.estimate.source}.` : ''}</p>}
       {p.op !== 'select' && preview && preview.missing.length > 0 && <p className="hint warn" style={{ marginTop: 6 }}>weights not fetched: {preview.missing.map((m) => m.model_id).join(', ')} — fetch them in Models</p>}
       {p.op !== 'select' && preview?.problems && preview.problems.length > 0 && <p className="hint warn" style={{ marginTop: 6 }} title={preview.problems.join('\n')}>the engine would refuse this recipe: {preview.problems[0]}{preview.problems.length > 1 ? ` (+${preview.problems.length - 1} more)` : ''}</p>}
     </div>
@@ -1016,7 +1082,7 @@ function LayersTab() {
         onPointerDown={(e) => startRowDrag(e, n.id)} onDragStart={(e) => e.preventDefault()}
         onClick={(e) => { if (suppressRowClick) return; ed().selectLayer(n.id, lm(e).ctrl ? 'toggle' : lm(e).shift ? 'range' : 'replace') }}
         onDoubleClick={() => runCommand('edit.layer.rename')} onContextMenu={(e) => { if (!(multi && selectedIds.includes(n.id))) ed().selectLayer(n.id); showMenu(e, layerMenu()) }}>
-        <button className={`eye${n.visible ? ' on' : ''}`} title="visibility · drag down the eyes to sweep · Alt-click: solo" onPointerDown={(e) => startEyeSweep(e, n)}
+        <button className={`layer-eye${n.visible ? ' on' : ''}`} title="visibility · drag down the eyes to sweep · Alt-click: solo" onPointerDown={(e) => startEyeSweep(e, n)}
           onClick={(e) => { e.stopPropagation(); if (e.detail === 0) ed().updateNode(n.id, { visible: !n.visible }, n.visible ? 'hide layer' : 'show layer') }}>{n.visible ? <Eye size={14} /> : <EyeOff size={14} />}</button>
         <button className={`lock${n.locked ? ' on' : ''}`} title={multi && selectedIds.includes(n.id) ? `${n.locked ? 'unlock' : 'lock'} the ${ed().targetIds().length} selected layers` : 'lock'}
           onClick={(e) => { e.stopPropagation(); const ids = multi && selectedIds.includes(n.id) ? ed().targetIds() : [n.id]; ed().setPropsFor(ids, { locked: !n.locked }, n.locked ? 'unlock layers' : 'lock layers') }}>{n.locked ? <Lock size={12} /> : <LockOpen size={12} />}</button>

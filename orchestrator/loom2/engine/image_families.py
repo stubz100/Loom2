@@ -17,12 +17,15 @@ class Family:
     flux_guidance: bool                # FluxGuidance on the positive (the FLUX.2 family); elsewhere guidance is not a control
     flux_shift: bool                   # ModelSamplingFlux (the recipe's base_shift / max_shift) applies
     shift_node: str | None = None      # the node that sets `sampling.model_shift` (None = the model's built-in shift)
+    own_words: bool = False            # D305: TextEncodeQwenImage21 — one node reads the words, the negative and the basis pictures
+    clear: bool = False                # D305: the VAE writes RGBA; its alpha is taken off before the picture is saved (T6: 230 to 255, never quite closed)
     t5_options: bool = False           # Chroma: T5TokenizerOptions(min_padding 0, min_length 0) on the encoder (the template's)
 
 
 FAMILIES: dict[str, Family] = {
     "flux2": Family("flux2", "EmptyFlux2LatentImage", flux_guidance=True, flux_shift=True),
     "klein": Family("flux2", "EmptyFlux2LatentImage", flux_guidance=True, flux_shift=True),
+    "qwen21": Family("qwen_image", "EmptyLatentImage", flux_guidance=False, flux_shift=False, own_words=True, clear=True),   # D305, T6
     "krea2": Family("krea2", "EmptyLatentImage", flux_guidance=False, flux_shift=True),       # built-in shift 1.15; the style-reference template sets ModelSamplingFlux
     "zimage": Family("lumina2", "EmptySD3LatentImage", flux_guidance=False, flux_shift=False, shift_node="ModelSamplingAuraFlow"),
     "chroma": Family("chroma", "EmptySD3LatentImage", flux_guidance=False, flux_shift=False, shift_node="ModelSamplingAuraFlow", t5_options=True),

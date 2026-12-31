@@ -14,8 +14,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Folder = Literal["diffusion_models", "text_encoders", "vae", "loras", "clip_vision", "upscale_models", "audio_encoders",
-                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation", "latent_upscale_models", "detection"]   # D206: LTX-2.5's latent ×2
+                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation", "latent_upscale_models", "detection", "model_patches"]   # D206: LTX-2.5's latent ×2; D305: 2.1's control model
 Health = Literal["present", "verified", "missing", "retired"]
+
+
+QWEN21 = "qwen-research (for research or evaluation only, D305)"
 
 
 class RosterEntry(BaseModel):
@@ -258,6 +261,12 @@ ROSTER: list[RosterEntry] = [
     RosterEntry(id="qwen-edit-2509-angles", name="Qwen-Edit-2509-Multiple-angles.safetensors", folder="loras", family="qwen_image", role="lora",
                 repo="dx8152/Qwen-Edit-2509-Multiple-angles", file="镜头转换.safetensors", license="apache-2.0",
                 variants=["full", "open"], approx_gb=0.24, note="camera instructions in Chinese (将镜头向左旋转45度 …); used with the Lightning LoRA", base="qwen_image", preset="angles"),
+    # ---- Qwen-Image-Layered (D305 / D306, T7): the larger bf16 version; its encoder is 2509's `qwen25vl-7b-fp8`, its VAE writes RGBA ----
+    RosterEntry(id="qwen-image-layered-bf16", name="qwen_image_layered_bf16.safetensors", folder="diffusion_models", family="qwen_image", role="transformer",
+                repo="Comfy-Org/Qwen-Image-Layered_ComfyUI", file="split_files/diffusion_models/qwen_image_layered_bf16.safetensors", license="apache-2.0",
+                approx_gb=40.9, note="T7: a picture into 2-4 layers in 84-250 s, streamed from RAM; `full` only by choice (D306)"),
+    RosterEntry(id="qwen-image-layered-vae", name="qwen_image_layered_vae.safetensors", folder="vae", family="qwen_image", role="vae",
+                repo="Comfy-Org/Qwen-Image-Layered_ComfyUI", file="split_files/vae/qwen_image_layered_vae.safetensors", license="apache-2.0", approx_gb=0.25),
     # ---- Image → mesh props (P18, D79 / D84): ComfyUI's Pixal3D template — Pixal3D int8, the two TRELLIS.2 VAEs, MoGe (MIT) and DINOv3 ----
     RosterEntry(id="pixal3d-int8", name="pixal3d_int8_convrot.safetensors", folder="diffusion_models", family="pixal3d", role="transformer",
                 repo="Comfy-Org/Pixal3D", file="diffusion_models/pixal3d_int8_convrot.safetensors", license="mit", variants=["full"], approx_gb=5.6,
@@ -287,6 +296,24 @@ ROSTER: list[RosterEntry] = [
     RosterEntry(id="klein-360-panorama", name="flux-2-klein-9b-360-panorama-lora.safetensors", folder="loras", family="klein", role="lora",
                 repo="crafiq/flux-2-klein-9b-360-panorama-lora", file="flux-2-klein-9b-360-panorama-lora.safetensors", license="apache-2.0",
                 variants=["full"], approx_gb=0.33, note="E-W1 (2026-12-26): a 2:1 picture that closes on itself, from words in 4 steps or round a kept photograph in 20", base="klein-9b", preset="panorama"),
+    # ---- Qwen-Image-2.1 (D305, T6): words to picture with up to ten basis pictures, edits by words. Its licence is "for research or evaluation
+    #      purposes only": `full` alone, and to be asked again before an alpha (proto05/15 §1) ----
+    RosterEntry(id="qwen-image-21-bf16", name="qwen_image_2.1_bf16.safetensors", folder="diffusion_models", family="qwen21", role="transformer",
+                repo="Comfy-Org/Qwen-Image-2.1", file="diffusion_models/qwen_image_2.1_bf16.safetensors", license=QWEN21, approx_gb=14.23),
+    RosterEntry(id="qwen3vl-8b-int8", name="qwen3vl_8b_int8_convrot.safetensors", folder="text_encoders", family="qwen21", role="text_encoder",
+                repo="Comfy-Org/Qwen-Image-2.1", file="text_encoders/qwen3vl_8b_int8_convrot.safetensors", license="apache-2.0 (Qwen3-VL-8B)", approx_gb=9.35),
+    RosterEntry(id="qwen-image-21-vae", name="qwen_image_2.1_vae_bf16.safetensors", folder="vae", family="qwen21", role="vae",
+                repo="Comfy-Org/Qwen-Image-2.1", file="vae/qwen_image_2.1_vae_bf16.safetensors", license=QWEN21, approx_gb=0.68, note="writes RGBA"),
+    RosterEntry(id="qwen-image-21-turbo", name="qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", folder="loras", family="qwen21", role="lora",
+                repo="Comfy-Org/Qwen-Image-2.1", file="loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", license=QWEN21, approx_gb=0.91,
+                note="8 steps at CFG 1", base="qwen21", preset="turbo"),
+    RosterEntry(id="qwen-image-21-control", name="qwen_image_2.1_fun_controlnet_union_bf16.safetensors", folder="model_patches", family="qwen21", role="control",
+                repo="Comfy-Org/Qwen-Image-2.1", file="model_patches/qwen_image_2.1_fun_controlnet_union_bf16.safetensors", license=QWEN21, approx_gb=7.55,
+                note="holds what stands around a marked part, or a clay's depth, pose or lines"),
+    RosterEntry(id="qwen-image-21-angles", name="qwen_image_2.1_multiple_angles_v2.safetensors", folder="loras", family="qwen21", role="lora",
+                repo="akhaliq/Qwen-Image-2.1-Multiple-Angles-LoRA", file="checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2_000001500.safetensors",
+                license="apache-2.0 (a LoRA for Qwen-Image-2.1, itself for research or evaluation only)", approx_gb=0.32,
+                note="<mva> right side view, eye-level shot — 12 directions round, 4 heights, close-up", base="qwen21", preset="angles"),
     # ---- wave CR (D89, .docs/creative_image/04 §3): creative t2i / i2i. Krea 2's VAE is `qwen-image-vae` and Z-Image's encoder `qwen3-4b`
     #      (the same files, sha256-checked 2026-10-15); the FLUX.1 ae serves Z-Image and Chroma. Krea 2's licence: commercial use under
     #      USD 1 M revenue, content filters are the deployer's duty — the author's, recorded here (no filter in loom2, D89) ----

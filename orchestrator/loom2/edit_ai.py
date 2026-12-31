@@ -9,7 +9,7 @@ The new layer holds the result inside the crop with alpha = feathered mask, so c
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from typing import Any
 
@@ -103,6 +103,18 @@ def whole_plan(doc_w: int, doc_h: int, max_size: int = 2048, max_pixels: int = 0
 def layer_plan(x: int, y: int, w: int, h: int, max_size: int = 2048, max_pixels: int = 0) -> RegionPlan:
     scale, ew, eh = _engine_size(w, h, 0, max_size, max_pixels)
     return RegionPlan(x, y, w, h, scale, ew, eh)
+
+
+def sized_plan(x: int, y: int, w: int, h: int, longer: int) -> RegionPlan:
+    """D306: a picture or a layer worked at exactly `longer` pixels, a small one enlarged too."""
+    scale, ew, eh = _engine_size(w, h, longer, longer)
+    return RegionPlan(x, y, w, h, scale, ew, eh)
+
+
+def in_steps(plan: RegionPlan, step: int) -> RegionPlan:
+    """D305: the engine's size at the nearest sides of `step` — Qwen-Image-2.1 reads a picture at sides of 32, and one of any other size comes back shifted."""
+    ew, eh = (max(step, round(v * plan.scale / step) * step) for v in (plan.w, plan.h))
+    return replace(plan, ew=ew, eh=eh)
 
 
 def _resize_rgb(rgb: np.ndarray, w: int, h: int) -> np.ndarray:

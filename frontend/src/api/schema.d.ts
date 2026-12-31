@@ -9143,6 +9143,7 @@ export interface components {
                 [key: string]: unknown;
             };
             i2v: components["schemas"]["I2vCaps"];
+            inpaint: components["schemas"]["PaintCaps"];
             instruct: components["schemas"]["InstructCaps"];
             /**
              * Licences
@@ -9165,6 +9166,7 @@ export interface components {
             reangle: components["schemas"]["ReangleCaps"];
             /** Recipes */
             recipes: string[];
+            refine: components["schemas"]["RefineCaps"];
             refine_edge: components["schemas"]["RefineEdgeCaps"];
             /**
              * Sample Models
@@ -9181,6 +9183,7 @@ export interface components {
             };
             stage: components["schemas"]["StageCaps"];
             story?: components["schemas"]["StoryCaps"] | null;
+            take_apart: components["schemas"]["InstructCaps"];
             /** Te Alternates */
             te_alternates: {
                 [key: string]: string[];
@@ -9439,7 +9442,8 @@ export interface components {
         /**
          * Clay
          * @description D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the
-         *     trial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references.
+         *     trial's way C); painted over, the model starts from the picture itself (way D). As a hold (D307) a control model beside the model is shown its
+         *     depth, its poses or its lines, and the model itself never sees it. `queue.resolve_mentions` puts a guide among the references.
          */
         Clay: {
             /**
@@ -9460,6 +9464,18 @@ export interface components {
              */
             ground?: string;
             /**
+             * Hold
+             * @description A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.
+             * @default 0.8
+             */
+            hold?: number;
+            /**
+             * Hold Until
+             * @description A hold: for how much of the steps. The last ones are the model's alone, where it finds hands, folds and faces.
+             * @default 1
+             */
+            hold_until?: number;
+            /**
              * Say Pictures
              * @description After the words: “Image 2 shows Mara, seen from the front.” On for a guide. Off for painted over: said there, it split the picture into panels, one for each picture.
              * @default null
@@ -9477,7 +9493,7 @@ export interface components {
              * @default clay
              * @enum {string}
              */
-            shows?: "clay" | "both" | "lines";
+            shows?: "clay" | "both" | "lines" | "depth" | "pose";
             /**
              * Strength
              * @description Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.
@@ -9488,11 +9504,11 @@ export interface components {
             taken?: components["schemas"]["ClayFrom"] | null;
             /**
              * Way
-             * @description How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.
+             * @description How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can. As a hold, camera, places and sizes stay, and all the rest comes from the words and the basis pictures; only a model with a control model can (Qwen-Image 2.1).
              * @default guide
              * @enum {string}
              */
-            way?: "guide" | "over";
+            way?: "guide" | "over" | "held";
             /** Who */
             who?: components["schemas"]["ClayWho"][];
         };
@@ -9553,6 +9569,12 @@ export interface components {
         };
         /** ClayOut */
         ClayOut: {
+            /** Hold */
+            hold?: number | null;
+            /** Hold Until */
+            hold_until?: number | null;
+            /** Shows */
+            shows?: string | null;
             /** Strength */
             strength?: number | null;
             /** Told */
@@ -9561,7 +9583,7 @@ export interface components {
              * Way
              * @enum {string}
              */
-            way: "guide" | "over";
+            way: "guide" | "over" | "held";
         } & {
             [key: string]: unknown;
         };
@@ -9589,7 +9611,7 @@ export interface components {
              * @default clay
              * @enum {string}
              */
-            shows?: "clay" | "both" | "lines";
+            shows?: "clay" | "both" | "lines" | "depth" | "pose";
             taken: components["schemas"]["ClayFrom"];
             /** Who */
             who?: components["schemas"]["ClayWho"][];
@@ -15109,6 +15131,12 @@ export interface components {
              */
             feather?: number;
             /**
+             * Guidance
+             * @description How closely the refine follows the words. Blank: the model's own. Above 1 a model without a guidance of its own runs each step twice, and the negative counts.
+             * @default null
+             */
+            guidance?: number | null;
+            /**
              * Kind
              * @default i2i
              * @constant
@@ -15142,6 +15170,12 @@ export interface components {
              */
             model_id?: string;
             /**
+             * Negative
+             * @description What the refined picture shall not show. Blank: a short text against blur, poor quality, lettering and watermarks. It counts only where the model runs above guidance 1.
+             * @default
+             */
+            negative?: string;
+            /**
              * Prompt Text
              * @description What the picture shows — it keeps the refine on its subject; blank: the source asset's prompt.
              * @default
@@ -15158,6 +15192,18 @@ export interface components {
              * @description Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.
              */
             refs?: components["schemas"]["RefImage"][];
+            /**
+             * Sampler
+             * @description The sampler. Blank: the preset's (euler); the list is the pinned engine's own.
+             * @default null
+             */
+            sampler?: string | null;
+            /**
+             * Scheduler
+             * @description The scheduler. Blank: the preset's (simple).
+             * @default null
+             */
+            scheduler?: string | null;
             /**
              * Seeds
              * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
@@ -15193,6 +15239,18 @@ export interface components {
              * @default null
              */
             te_id?: string | null;
+            /**
+             * Turbo
+             * @description The model's fast LoRA: 8 steps instead of 25, coarser. Only where the model has one to switch.
+             * @default false
+             */
+            turbo?: boolean;
+            /**
+             * Turbo Strength
+             * @description The fast LoRA's strength.
+             * @default 1
+             */
+            turbo_strength?: number;
         };
         /**
          * I2V
@@ -15921,6 +15979,24 @@ export interface components {
              */
             feather?: number;
             /**
+             * Guidance
+             * @description How closely the words are followed. Blank: the model's own for a change.
+             * @default null
+             */
+            guidance?: number | null;
+            /**
+             * Hold
+             * @description How strongly the control model holds on to what stands around the marked part, so the new goes on from it.
+             * @default 1
+             */
+            hold?: number;
+            /**
+             * Hold Until
+             * @description The share of the steps the control model holds for; the last ones are the model's alone.
+             * @default 1
+             */
+            hold_until?: number;
+            /**
              * Image Blob
              * @default null
              */
@@ -15974,6 +16050,12 @@ export interface components {
              */
             model_id?: string;
             /**
+             * Negative
+             * @description What the new part shall not show. It counts above a guidance of 1.
+             * @default
+             */
+            negative?: string;
+            /**
              * Outpaint
              * @default null
              */
@@ -16011,10 +16093,31 @@ export interface components {
              */
             refs?: components["schemas"]["RefImage"][];
             /**
+             * Sampler
+             * @default null
+             */
+            sampler?: string | null;
+            /**
+             * Scheduler
+             * @default null
+             */
+            scheduler?: string | null;
+            /**
              * Seeds
              * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
              */
             seeds?: number[];
+            /**
+             * Shift
+             * @default null
+             */
+            shift?: number | null;
+            /**
+             * Steps
+             * @description The sampling steps. Blank: the model's own for a change (its preset).
+             * @default null
+             */
+            steps?: number | null;
             /**
              * Te Device
              * @description Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.
@@ -16027,6 +16130,16 @@ export interface components {
              * @default null
              */
             te_id?: string | null;
+            /**
+             * Turbo
+             * @default false
+             */
+            turbo?: boolean;
+            /**
+             * Turbo Strength
+             * @default 1
+             */
+            turbo_strength?: number;
         };
         /** Inputs */
         Inputs: {
@@ -16041,6 +16154,8 @@ export interface components {
              * @enum {string}
              */
             clay_drawn?: "lines" | "outline";
+            /** Picture Name */
+            picture_name?: string | null;
             /**
              * Refs Max
              * @default 0
@@ -16053,14 +16168,27 @@ export interface components {
          * @description Post-MVP item 8 (D151): an edit by instruction on the document — Qwen-Image-Edit 2509 fp8 + Lightning 4-step (the angles verb's
          *     weights without its LoRA): the visible composite or the active layer at ≤ `max_pixels` through TextEncodeQwenImageEditPlus with the
          *     instruction, the result a new layer the source's size. E8 (04 §4) found 2509 softer than Klein and no remover, so the fills stay Klein's;
-         *     this is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume.
+         *     this is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume. D305: or Qwen-Image-2.1, which takes a thing out
+         *     cleanly too (T6), with basis pictures and names from the cast; and a selection, whose surroundings the model sees and which alone is changed.
          */
         Instruct: {
+            /**
+             * Cfg
+             * @description How closely the change follows the words. Blank: the model's preset (1). Above 1 the negative counts and each step takes twice as long.
+             * @default null
+             */
+            cfg?: number | null;
             /**
              * Document Id
              * @default
              */
             document_id?: string;
+            /**
+             * Feather
+             * @description On a selection: the change fades in over this many pixels at its edge.
+             * @default 8
+             */
+            feather?: number;
             /**
              * Kind
              * @default instruct
@@ -16072,17 +16200,33 @@ export interface components {
              * @default null
              */
             layer_id?: string | null;
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Margin Pct
+             * @description On a selection: the ring of picture around it the model sees, as a share of its longer side.
+             * @default 25
+             */
+            margin_pct?: number;
             /**
              * Max Pixels
-             * @description The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the picture's size.
+             * @description The size the edit model redraws at, in megapixels — 1 MP is Qwen-Image-Edit 2509's own (E12); 2.1 goes to 4 and takes as much longer. The result comes back at the picture's size.
              * @default 1048576
              */
             max_pixels?: number;
+            /** Mentions */
+            mentions?: components["schemas"]["Mention"][];
             /**
              * Model Id
              * @description The edit-by-instruction model; its tile says how long a candidate takes.
              */
             model_id?: string;
+            /**
+             * Negative
+             * @description What the changed picture shall not show. It counts above a guidance of 1.
+             * @default
+             */
+            negative?: string;
             /**
              * Prompt Text
              * @description What to change — the time of day, the weather, a thing in a hand, a costume; for a precise area, Inpaint with a selection does better.
@@ -16090,16 +16234,64 @@ export interface components {
              */
             prompt_text?: string;
             /**
+             * Ref Max Px
+             * @description References are downscaled to fit this square before they go to the model, at their own shape (D194).
+             * @default 1024
+             */
+            ref_max_px?: number;
+            /**
+             * Refs
+             * @description Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.
+             */
+            refs?: components["schemas"]["RefImage"][];
+            /**
+             * Sampler
+             * @default null
+             */
+            sampler?: string | null;
+            /**
+             * Scheduler
+             * @default null
+             */
+            scheduler?: string | null;
+            /**
              * Seeds
              * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
              */
             seeds?: number[];
             /**
+             * Shift
+             * @description The model's noise shift. Blank: its preset.
+             * @default null
+             */
+            shift?: number | null;
+            /**
              * Source
              * @default visible
              * @enum {string}
              */
-            source?: "visible" | "active";
+            source?: "visible" | "active" | "selection";
+            /**
+             * Steps
+             * @description The sampling steps. Blank: the model's preset.
+             * @default null
+             */
+            steps?: number | null;
+            /**
+             * Te Device
+             * @default null
+             */
+            te_device?: string | null;
+            /**
+             * Turbo
+             * @default false
+             */
+            turbo?: boolean;
+            /**
+             * Turbo Strength
+             * @default 1
+             */
+            turbo_strength?: number;
         };
         /** InstructCaps */
         InstructCaps: {
@@ -16119,6 +16311,8 @@ export interface components {
         InstructModelCaps: {
             /** Approx Gb */
             approx_gb: number;
+            /** Cfg */
+            cfg: number;
             /** Health */
             health: string;
             /** Hint */
@@ -16127,12 +16321,26 @@ export interface components {
             label: string;
             /** License */
             license?: string | null;
+            /** Max Refs */
+            max_refs: number;
             /** Missing */
             missing: string[];
+            /** Sampler */
+            sampler: string;
+            /** Scheduler */
+            scheduler: string;
             /** Seconds */
             seconds?: number | null;
+            /** Shift */
+            shift?: number | null;
             /** Short */
             short: string;
+            /** Steps */
+            steps: number;
+            /** Turbo */
+            turbo: boolean;
+            /** Turbo Steps */
+            turbo_steps?: number | null;
             /** Vram Gb */
             vram_gb?: number | null;
         } & {
@@ -18234,7 +18442,7 @@ export interface components {
              * Folder
              * @enum {string}
              */
-            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation" | "latent_upscale_models" | "detection";
+            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation" | "latent_upscale_models" | "detection" | "model_patches";
             /**
              * Health
              * @enum {string}
@@ -18858,6 +19066,52 @@ export interface components {
              * @constant
              */
             part?: "cast";
+        };
+        /** PaintCaps */
+        PaintCaps: {
+            /** Models */
+            models: {
+                [key: string]: components["schemas"]["PaintModelCaps"];
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** PaintModelCaps */
+        PaintModelCaps: {
+            /** Held */
+            held: boolean;
+            /** Max Refs */
+            max_refs: number;
+            /** Modes */
+            modes: {
+                [key: string]: components["schemas"]["PaintPreset"];
+            };
+            /** Turbo Steps */
+            turbo_steps?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * PaintPreset
+         * @description D305: what one mode of a masked change paints at with nothing set; the last ones only for a model with a control model.
+         */
+        PaintPreset: {
+            /** Guidance */
+            guidance: number;
+            /** Hold */
+            hold?: number | null;
+            /** Hold Until */
+            hold_until?: number | null;
+            /** Sampler */
+            sampler?: string | null;
+            /** Scheduler */
+            scheduler?: string | null;
+            /** Shift */
+            shift?: number | null;
+            /** Steps */
+            steps: number;
+        } & {
+            [key: string]: unknown;
         };
         /** PanoAsk */
         PanoAsk: {
@@ -21244,6 +21498,14 @@ export interface components {
             };
             /** Moves */
             moves: string[];
+            /** Turns */
+            turns: {
+                [key: string]: string;
+            };
+            /** Views */
+            views: {
+                [key: string]: components["schemas"]["ReangleView"];
+            };
         } & {
             [key: string]: unknown;
         };
@@ -21254,6 +21516,11 @@ export interface components {
         ReangleMethodCaps: {
             /** Approx Gb */
             approx_gb: number;
+            /**
+             * Around
+             * @default false
+             */
+            around?: boolean;
             /** Health */
             health: string;
             /** Hint */
@@ -21270,6 +21537,19 @@ export interface components {
             seconds?: number | null;
             /** Short */
             short: string;
+            /** Turbo Steps */
+            turbo_steps?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ReangleView */
+        ReangleView: {
+            /** Close */
+            close: boolean;
+            /** Height */
+            height: string;
+            /** Turn */
+            turn: number;
         } & {
             [key: string]: unknown;
         };
@@ -21292,7 +21572,7 @@ export interface components {
             recents: string[];
         };
         /** Recipe */
-        Recipe: components["schemas"]["T2I"] | components["schemas"]["I2I"] | components["schemas"]["Inpaint"] | components["schemas"]["Upscale"] | components["schemas"]["Segment"] | components["schemas"]["I2V"] | components["schemas"]["Instruct"];
+        Recipe: components["schemas"]["T2I"] | components["schemas"]["I2I"] | components["schemas"]["Inpaint"] | components["schemas"]["Upscale"] | components["schemas"]["Segment"] | components["schemas"]["I2V"] | components["schemas"]["Instruct"] | components["schemas"]["TakeApart"];
         /** RecipeBody */
         RecipeBody: {
             /** Recipe */
@@ -21384,11 +21664,18 @@ export interface components {
         };
         /** Recipes */
         Recipes: {
+            /** Angles */
+            angles?: string | null;
             /**
              * Animate
              * @default false
              */
             animate?: boolean;
+            /**
+             * Apart
+             * @default false
+             */
+            apart?: boolean;
             /**
              * Beat Strength
              * @default true
@@ -21404,6 +21691,8 @@ export interface components {
              * @default false
              */
             camera?: boolean;
+            /** Control */
+            control?: string | null;
             /**
              * Default For
              * @default []
@@ -21732,6 +22021,15 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** RefineCaps */
+        RefineCaps: {
+            /** Models */
+            models: {
+                [key: string]: components["schemas"]["RefineModelCaps"];
+            };
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * RefineEdge
          * @description D45 Refine Edge (Photoshop's Select and Mask units). Defaults = matting.DEFAULTS, published in /capabilities.refine_edge (T8).
@@ -21778,6 +22076,31 @@ export interface components {
             ranges: {
                 [key: string]: number[];
             };
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * RefineModelCaps
+         * @description D305: what a model refines at with nothing set.
+         */
+        RefineModelCaps: {
+            /** Guidance */
+            guidance: number;
+            /** Negative */
+            negative?: string | null;
+            /**
+             * Negative On Guidance
+             * @default false
+             */
+            negative_on_guidance?: boolean;
+            /** Sampler */
+            sampler: string;
+            /** Scheduler */
+            scheduler: string;
+            /** Steps */
+            steps: number;
+            /** Turbo Steps */
+            turbo_steps?: number | null;
         } & {
             [key: string]: unknown;
         };
@@ -26590,6 +26913,121 @@ export interface components {
             seed: number | null;
             /** Vram Peak Gb */
             vram_peak_gb: number | null;
+        };
+        /**
+         * TakeApart
+         * @description D306: the open picture (or its active layer) taken apart into layers — the lowest the place with what stands behind everybody painted in, above it
+         *     each person or thing. The model works at `size`; `loom2.take_apart` brings its layers to the picture's size with the picture's own pixels.
+         */
+        TakeApart: {
+            /**
+             * Cfg
+             * @description How closely the layers follow the words. Blank: the model's preset (2.5). High values kept somebody in the place. With neither words nor a negative it has nothing to work on and is left out, which halves the time.
+             * @default null
+             */
+            cfg?: number | null;
+            /**
+             * Document Id
+             * @default
+             */
+            document_id?: string;
+            /**
+             * Edge
+             * @description With the picture's own pixels: how far around somebody the layers below take the model's instead, so that nobody's edge stays behind.
+             * @default 3
+             */
+            edge?: number;
+            /**
+             * Keep Place
+             * @description Keep the lowest layer, the place with nobody in it.
+             * @default true
+             */
+            keep_place?: boolean;
+            /**
+             * Kind
+             * @default take_apart
+             * @constant
+             */
+            kind?: "take_apart";
+            /**
+             * Layer Id
+             * @default null
+             */
+            layer_id?: string | null;
+            /**
+             * Model Id
+             * @description The model that takes the picture apart.
+             */
+            model_id?: string;
+            /**
+             * Negative
+             * @description What to keep out of the layers.
+             * @default
+             */
+            negative?: string;
+            /**
+             * Parts
+             * @description How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out. Each one takes longer.
+             * @default 4
+             */
+            parts?: number;
+            /**
+             * Pixels
+             * @description Where a layer's pixels come from. The picture's own keep its sharpness.
+             * @default picture
+             * @enum {string}
+             */
+            pixels?: "picture" | "model";
+            /**
+             * Prompt Text
+             * @description What the whole picture shows. Best left empty: words that name somebody make the model keep them in the place, and reading them takes about a minute.
+             * @default
+             */
+            prompt_text?: string;
+            /**
+             * Sampler
+             * @default null
+             */
+            sampler?: string | null;
+            /**
+             * Scheduler
+             * @default null
+             */
+            scheduler?: string | null;
+            /**
+             * Seeds
+             * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
+             */
+            seeds?: number[];
+            /**
+             * Shift
+             * @description The model's noise shift. Blank: its preset (1.0).
+             * @default null
+             */
+            shift?: number | null;
+            /**
+             * Size
+             * @description The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes about half as long again.
+             * @default 1024
+             */
+            size?: number;
+            /**
+             * Source
+             * @default visible
+             * @enum {string}
+             */
+            source?: "visible" | "active";
+            /**
+             * Steps
+             * @description The sampling steps. Blank: the model's preset (20).
+             * @default null
+             */
+            steps?: number | null;
+            /**
+             * Te Device
+             * @default null
+             */
+            te_device?: string | null;
         };
         /** TakeBody */
         TakeBody: {

@@ -27,7 +27,7 @@ from .engine.supervisor import EngineSupervisor
 from .events import EventHub
 from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
 from .people import plainly
-from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Render, Segment, StageShot, TTS, TrainLora, ReadPeople, inpaint_model_id, parse_recipe, stage_spec, warm_group
+from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Instruct, Render, Segment, StageShot, TTS, TrainLora, ReadPeople, inpaint_model_id, parse_recipe, stage_spec, warm_group
 from . import look
 from .clay_picture import with_clay, without_clay
 from .documents import DocumentStore
@@ -371,8 +371,11 @@ class JobQueue:
             return resolve_figures(recipe, self.groups, self.catalogue, room, story)
         if isinstance(recipe, Inpaint) and any(m.revision is None for m in recipe.mentions):   # D295 (2e): @Mara in the words of a masked change
             spec = registry.get(inpaint_model_id(recipe, self.app.settings.variant))
-            room = spec.inputs.refs_max if spec and spec.graph in registry.FLUX_GRAPHS and recipe.mode != "quick_remove" else 0
+            room = 0 if spec is None or recipe.mode == "quick_remove" else spec.inputs.refs_max if spec.graph in registry.FLUX_GRAPHS else max(0, spec.inputs.refs_max - 1) if spec.recipes.control else 0   # D305: 2.1 has the picture itself as its first
             return resolve_mentions(recipe, self.groups, self.catalogue, room, StoryStore(self.ws), self.roster)
+        if isinstance(recipe, Instruct) and any(m.revision is None for m in recipe.mentions):   # D305: and in a change by words, behind the picture itself
+            spec = registry.get(recipe.model_id)
+            return resolve_mentions(recipe, self.groups, self.catalogue, max(0, (spec.inputs.refs_max if spec else 0) - 1), StoryStore(self.ws), self.roster)
         if not isinstance(recipe, T2I):
             return recipe
         recipe = look.without_look(without_clay(recipe))
@@ -510,6 +513,7 @@ class JobQueue:
             if j.status == "done" and j.wall_s and j.kind == "t2i":
                 comp = j.result.get("compiled") or {}
                 rows.append({"model_id": j.recipe.get("model_id"), "px": (comp.get("width") or 0) * (comp.get("height") or 0), "steps": comp.get("steps"), "wall_s": j.wall_s,
+                             "held": (comp.get("clay") or {}).get("way") == "held",
                              "ref_load": ref_load(int(comp.get("refs") or 0), int(j.recipe.get("ref_max_px", 1024)))})   # F27: references count
             elif j.status == "done" and j.wall_s and j.kind == "inpaint" and j.recipe.get("mode") not in ("remove", "quick_remove"):
                 rows.append({**painted_like(Inpaint.model_construct(**j.recipe), self.app.settings.variant), "wall_s": j.wall_s})

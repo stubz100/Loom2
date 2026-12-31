@@ -161,7 +161,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
             "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
             "look_redo": (LookRedo, None),                            # D295 (2g): keyframes made again in their look
-            "clay": (Clay, ("shows", "way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
+            "clay": (Clay, ("shows", "way", "sentence", "say_pictures", "strength", "hold", "hold_until", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
             "shot_clay": (FromKeyframes, ("line_up", "ease", "others", "walls")),   # D304 (4d): the clay of a shot out of its keyframes'
             "read": (ReadHow, None),                                  # D300 (3b): the people of a picture read as bodies
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round

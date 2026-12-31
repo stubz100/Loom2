@@ -25,7 +25,7 @@ type S = components['schemas']
 export type Clay = S['Clay']
 export type ClayFrom = S['ClayFrom']
 /** What the author sets about it; the rest of the record is which clay, and who is in it. */
-export type ClaySettings = Required<Pick<Clay, 'way' | 'sentence' | 'say_pictures' | 'strength' | 'ground' | 'behind'>>
+export type ClaySettings = Required<Pick<Clay, 'way' | 'sentence' | 'say_pictures' | 'strength' | 'hold' | 'hold_until' | 'ground' | 'behind'>>
 /** `keyframe`: its number on the board, of a keyframe's own (D300); 0: one of today's Clay. */
 export interface Arrangement { id: string; name: string; keyframe: number; shot?: boolean; cameras: { id: string; name: string }[]; camera: string | null; first: number; last: number; members: string[]; sketch?: SketchLayer[] }
 
@@ -63,19 +63,25 @@ export function openClay(): void {
 }
 /** This clay goes behind the next picture; what is said and set stays. */
 export function behind(taken: ClayFrom): void {
-  const was = clayNow()
-  put({ ...claySettings(), ...(was ? { way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, ground: was.ground, behind: was.behind } : {}), ...(was?.shows && sameClay(was.taken, taken) ? { shows: was.shows } : {}), asset_id: null, taken, who: was && sameClay(was.taken, taken) ? was.who : [] })
+  const was = clayNow(), same = !!was && sameClay(was.taken, taken), all = claySettings()
+  const set = was ? { ...all, way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, hold: was.hold ?? all.hold, hold_until: was.hold_until ?? all.hold_until, ground: was.ground, behind: was.behind } : all
+  put({ ...set, ...fitting(set.way, same || was?.shows !== 'lines' ? was?.shows : undefined), asset_id: null, taken, who: same ? was.who : [] })
 }
+/** D307: a hold is its depth, its poses or its lines, the other two ways are the clay itself, with lines or without: what is shown when the way changes. */
+const fitting = (way: Clay['way'], shows: Clay['shows']): Pick<Clay, 'shows'> => (way === 'held' ? { shows: shows === 'pose' || shows === 'lines' ? shows : 'depth' }
+  : shows === 'depth' || shows === 'pose' ? { shows: 'clay' } : shows ? { shows } : {})
 const sameClay = (a: ClayFrom | null | undefined, b: ClayFrom) => !!a && (a.stage_id ?? null) === (b.stage_id ?? null) && (a.member ?? null) === (b.member ?? null)
 export function noClay(): void { put(null); useClay.setState({ picture: null, error: null }) }
 /** Whether what each basis picture shows is said after the words: as set, else as the way needs it (`clay_picture.says_pictures`). */
-export const saysPictures = (c: Pick<Clay, 'way' | 'say_pictures'>): boolean => c.say_pictures ?? (c.way ?? 'guide') === 'guide'
+export const saysPictures = (c: Pick<Clay, 'way' | 'say_pictures'>): boolean => c.say_pictures ?? c.way !== 'over'
+/** How the model is given it, in a few words. */
+export const givenAs = (c: Pick<Clay, 'way' | 'shows'>): string => (c.way === 'over' ? 'painted over' : c.way !== 'held' ? 'as a guide' : `held to its ${c.shows === 'pose' ? 'poses' : c.shows === 'lines' ? 'lines' : 'depth'}`)
 /** A setting: of this picture, and of the next clay too; one that is as declared again is not kept. */
 export function setClay(s: Partial<ClaySettings>): void {
   const all = declaredDefaults<ClaySettings>(params()), mine = { ...useClay.getState().mine, ...s }
   useClay.setState({ mine: Object.fromEntries(Object.entries(mine).filter(([k, v]) => v !== all[k as keyof ClaySettings])) })
-  const c = clayNow()
-  if (c) put({ ...c, ...s, ...('ground' in s || 'behind' in s ? { asset_id: null } : {}) })                    // another ground is another picture
+  const c = clayNow(), fits = c && 'way' in s ? fitting(s.way, c.shows) : null
+  if (c) put({ ...c, ...s, ...fits, ...('ground' in s || 'behind' in s || (fits && (fits.shows ?? 'clay') !== (c.shows ?? 'clay')) ? { asset_id: null } : {}) })      // another ground, or its depth instead of it, is another picture
 }
 /** 4e: with the lines drawn over it by hand, without them, or they alone; another picture, and another sentence speaks of it. */
 export function showOf(shows: Clay['shows']): void { const c = clayNow(); if (c && (c.shows ?? 'clay') !== shows) put({ ...c, shows, sentence: null, asset_id: null }) }
@@ -153,6 +159,7 @@ export async function clayForRun(size: { width: number; height: number }): Promi
 export function cannot(way: Clay['way'], p: Panel = useGenerate.getState().panel): string | null {
   const caps = useSession.getState().capabilities, c = caps?.models[panelModelOf(p, caps)], name = c?.label.replace(/ · JSON$/, '') ?? 'this model'
   if (way === 'over') return c?.recipes.i2i ? null : `${name} cannot start from a picture`
+  if (way === 'held') return c?.recipes.control ? null : `${name} has no control model that holds a picture`
   return c?.max_refs ? null : `${name} takes no pictures beside the words`
 }
 /** Of the cast, in the clay and not named in the words. */

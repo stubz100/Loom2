@@ -2,7 +2,7 @@
 # loom2 · proto05 — storyboard first: a study for a new version
 
 Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; the trial on consistency is
-judged (2026-12-29); wave 1, the Storyboard room, wave 2, the cast ([11](11-the-cast.md)), and wave 3, the clay ([12](12-the-clay.md)), are built.** The decisions are D288–D304 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
+judged (2026-12-29); wave 1, the Storyboard room, wave 2, the cast ([11](11-the-cast.md)), wave 3, the clay ([12](12-the-clay.md)), and wave 4, the shot ([14](14-the-shot.md)), are built.** The decisions are D288–D307 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
 
 ## The request
 

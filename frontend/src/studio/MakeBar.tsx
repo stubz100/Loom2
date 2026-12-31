@@ -10,6 +10,7 @@ import { ModelSection, SizeSection } from '../suites/generate/GenerateColumn'
 import { submitBlock, useGenerate } from '../suites/generate/generateStore'
 import { secs as said } from '../suites/story/runStale'
 import { BasisPart } from './BasisPart'
+import { givenAs } from './clay'
 import { ClayTile, useClayDrawn } from './ClayForm'
 import { enterKind, KINDS, pickKind } from './kinds'
 import { LookParts, useLookAsked, useNext } from './LookForm'
@@ -34,7 +35,7 @@ function Rest() {
   return <section className="st-col-part" aria-label="everything else">
     <Fold part="basis" name="Basis pictures" says={n ? String(n) : undefined}><BasisPart /></Fold>
     <Fold part="look" name="Look" says={l ? l.name : looks ? 'none' : 'none yet'}><div className="st-redo"><LookParts /></div></Fold>
-    <Fold part="clay" name="Clay behind it" says={p.clay ? (p.clay.way === 'over' ? 'painted over' : 'as a guide') : 'none'}><div className="st-row"><ClayTile /><CommandButton id="studio.clay" text label={p.clay ? 'Which, and how…' : 'Put clay behind it…'} /></div></Fold>
+    <Fold part="clay" name="Clay behind it" says={p.clay ? givenAs(p.clay) : 'none'}><div className="st-row"><ClayTile /><CommandButton id="studio.clay" text label={p.clay ? 'Which, and how…' : 'Put clay behind it…'} /></div></Fold>
   </section>
 }
 

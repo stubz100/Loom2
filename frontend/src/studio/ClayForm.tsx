@@ -15,7 +15,7 @@ import { itsWords } from './actions'
 import { useBoard } from './boardStore'
 import { inOrder, showsWords, useCast, type Basis, type Member, type MemberVersion } from './castStore'
 import { startWith } from './castActions'
-import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, linesIn, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, sentenceOf, setClay, showOf, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
+import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, givenAs, hasClay, linesIn, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, sentenceOf, setClay, showOf, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
 import { Head } from './RedoForm'
 import { seenWords } from './sides'
 import { show } from './studioStore'
@@ -39,7 +39,7 @@ export function ClayTile() {
   const p = useGenerate((g) => g.panel), pic = useClay((s) => s.picture), error = useClay((s) => s.error), c = clayNow(p), of = drawingOf(p)
   if (!c) return null
   const url = c.asset_id ? api.thumbUrl(c.asset_id, 256) : pic?.of === of ? pic.url : null
-  return <span className={`st-ref clay${error ? ' off' : ''}`} title={error ?? (c.way === 'over' ? 'the clay, painted over' : 'the clay, as a guide')}>
+  return <span className={`st-ref clay${error ? ' off' : ''}`} title={error ?? `the clay, ${givenAs(c)}`}>
     <button type="button" className="st-clay-open" aria-label="the clay behind the picture" onClick={() => openClay()}>{url ? <img src={url} alt="" /> : <i>clay</i>}</button>
     <button aria-label="take the clay away" title="Make it without the clay" onClick={noClay}><X size={11} /></button></span>
 }
@@ -117,6 +117,10 @@ function InIt({ c }: { c: Clay }) {
 }
 
 const label = (params: ParamCaps[] | undefined, k: string) => { const q = paramOf(params, k); return <>{q?.label} <Help text={q?.help ?? ''} /></> }
+/** How far it goes: one setting on a slider, with its number. */
+function How({ k, value, min, max, step, params, percent }: { k: 'strength' | 'hold' | 'hold_until'; value: number; min: number; max: number; step: number; params: ParamCaps[]; percent?: boolean }) {
+  return <><label htmlFor={`st-clay-${k}`}>{label(params, k)}</label><div className="st-row"><input id={`st-clay-${k}`} type="range" min={min} max={max} step={step} value={value} onChange={(e) => setClay({ [k]: Number(e.target.value) })} /><b>{percent ? `${Math.round(value * 100)} %` : value.toFixed(2)}</b></div></>
+}
 export function ClayForm({ close }: { close: () => void }) {
   const p = useGenerate((g) => g.panel), told = useGenerate((g) => g.preview?.clay?.told), caps = useSession((s) => s.capabilities), params = caps?.params?.clay
   useClay((s) => s.mine); useCast((s) => s.view)
@@ -124,29 +128,31 @@ export function ClayForm({ close }: { close: () => void }) {
   useEffect(() => { void readArrangements() }, [])
   const c = clayNow(p), now = { ...claySettings(), ...c }, sentence = caps?.clay_sentences?.[sentenceOf(now, p)] ?? ''
   type Option = { value: string; label: string; hint?: string }
-  const ways = paramOf(params, 'way')?.options as Option[] | undefined, no = cannot(now.way, p), drawn = linesIn(c), shows = now.shows ?? 'clay'
+  const ways = paramOf(params, 'way')?.options as Option[] | undefined, no = cannot(now.way, p), drawn = linesIn(c), held = now.way === 'held', shows = now.shows ?? (held ? 'depth' : 'clay')
   if (!params) return null
   return (
     <div className="st-redo" data-testid="clay-form">
       <Head title="Clay behind the picture" close={close} />
       <Which c={c} />
       {c && <From c={c} />}
-      {(drawn || shows !== 'clay') && !c?.asset_id && <><label>{label(params, 'shows')}</label>
-        <div className="segmented" role="group" aria-label="what of the clay goes behind it">{(paramOf(params, 'shows')?.options as Option[] | undefined)?.map((q) => <button key={q.value} type="button" className={shows === q.value ? 'active' : ''} aria-pressed={shows === q.value} disabled={!drawn && q.value !== 'clay'} title={q.hint} onClick={() => showOf(q.value as Clay['shows'])}>{q.label}</button>)}</div></>}
-      {c && (shows === 'lines' ? <p className="st-facts" data-testid="clay-who">A sketch by hand: who is in it is what the words say.</p> : <InIt c={c} />)}
       <label>{label(params, 'way')}</label>
-      <div className="segmented" role="group" aria-label="how the clay is given">{(['guide', 'over'] as const).map((w) => { const why = cannot(w, p), q = ways?.find((x) => x.value === w)
+      <div className="segmented" role="group" aria-label="how the clay is given">{(['guide', 'over', 'held'] as const).map((w) => { const why = cannot(w, p), q = ways?.find((x) => x.value === w)
         return <button key={w} type="button" className={now.way === w ? 'active' : ''} aria-pressed={now.way === w} disabled={!!why && now.way !== w} title={why ?? q?.hint} onClick={() => setClay({ way: w, sentence: null, say_pictures: null })}>{q?.label ?? w}</button> })}</div>
       {no && <p className="st-facts" role="alert">{no}. Pick another model in the bar.</p>}
-      {now.way === 'over' && <><label htmlFor="st-clay-strength">{label(params, 'strength')}</label><div className="st-row"><input id="st-clay-strength" type="range" min={0.05} max={1} step={0.01} value={now.strength ?? 0.85} onChange={(e) => setClay({ strength: Number(e.target.value) })} /><b>{(now.strength ?? 0.85).toFixed(2)}</b></div></>}
+      {c && !c.asset_id && (held || drawn || shows !== 'clay') && <><label>{label(params, 'shows')}</label>
+        <div className="segmented" role="group" aria-label="what of the clay goes behind it">{(held ? ['depth', 'pose', 'lines'] : ['clay', 'both', 'lines']).flatMap((v) => (paramOf(params, 'shows')?.options as Option[] | undefined)?.find((q) => q.value === v) ?? []).map((q) => { const none = !drawn && (q.value === 'both' || q.value === 'lines')
+          return <button key={q.value} type="button" className={shows === q.value ? 'active' : ''} aria-pressed={shows === q.value} disabled={none} title={none ? 'nothing is drawn over it by hand at this moment' : q.hint} onClick={() => showOf(q.value as Clay['shows'])}>{q.label}</button> })}</div></>}
+      {now.way === 'over' && <How k="strength" min={0.05} max={1} step={0.01} value={now.strength ?? 0.85} params={params} />}
+      {held && <><How k="hold" min={0} max={2} step={0.05} value={now.hold ?? 0.8} params={params} /><How k="hold_until" min={0} max={1} step={0.01} value={now.hold_until ?? 1} params={params} percent /></>}
+      {c && (shows === 'lines' ? <p className="st-facts" data-testid="clay-who">A sketch by hand: who is in it is what the words say.</p> : <InIt c={c} />)}
       <label htmlFor="st-clay-sentence">{label(params, 'sentence')}</label>
       <textarea id="st-clay-sentence" rows={now.way === 'guide' ? 7 : 3} key={`${sentenceOf(now, p)}/${now.sentence}`} defaultValue={now.sentence ?? sentence} maxLength={2000} onBlur={(e) => { const v = e.target.value; if (v !== (now.sentence ?? sentence)) setClay({ sentence: v === sentence ? null : v }) }} />
       {now.sentence != null && <button type="button" className="quiet st-add" title={sentence} onClick={() => setClay({ sentence: null })}>back to the default</button>}
       {c && told !== undefined && <details className="st-as-sent" open><summary>As the model gets it</summary><p className="st-words">{told || '(nothing about the clay)'}</p></details>}
       <label className="chk"><input type="checkbox" checked={saysPictures(now)} onChange={(e) => setClay({ say_pictures: e.target.checked === saysPictures({ way: now.way }) ? null : e.target.checked })} /> {label(params, 'say_pictures')}</label>
-      <details><summary>What stands behind it</summary>
+      {!held && <details><summary>What stands behind it</summary>
         <div className="kv"><span>{label(params, 'ground')}</span><input type="color" aria-label="the ground's colour" value={now.ground ?? '#b8b8b8'} onChange={(e) => setClay({ ground: e.target.value })} /></div>
-        <label className="chk"><input type="checkbox" checked={!!now.behind} onChange={(e) => setClay({ behind: e.target.checked })} /> {label(params, 'behind')}</label></details>
+        <label className="chk"><input type="checkbox" checked={!!now.behind} onChange={(e) => setClay({ behind: e.target.checked })} /> {label(params, 'behind')}</label></details>}
       {c && <div className="st-row"><button type="button" onClick={noClay}>Make it without the clay</button></div>}
     </div>
   )

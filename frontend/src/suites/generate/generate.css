@@ -83,6 +83,17 @@
 .angle-pad { display: grid; gap: 4px; justify-items: center; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); }
 .angle-pad .row { display: flex; gap: 4px; }
 .angle-pad button { min-width: 120px; }
+/* D305: round somebody, seen from above; the front is at the bottom */
+.angle-pad.around { grid-template-columns: 148px minmax(0, 1fr); align-items: center; justify-items: stretch; gap: 4px 14px; padding: 10px; }
+.angle-pad.around b { grid-column: 1; grid-row: 2; text-align: center; font-weight: 500; }
+.angle-pad.around .gen-form { grid-column: 2; grid-row: 1 / 3; }
+.angle-pad.around button { min-width: 0; }
+.angle-round { position: relative; width: 148px; height: 148px; }
+.angle-round::before { content: ''; position: absolute; inset: 13px; border: 1px solid var(--line); border-radius: 50%; }
+.angle-round > svg { position: absolute; inset: 0; margin: auto; color: var(--fg2); }
+.angle-round button { position: absolute; width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--bg3); transform: translate(-50%, -50%); }
+.angle-round button:hover { border-color: var(--accent); }
+.angle-round button.active { background: var(--accent); border-color: var(--accent); }
 .angle-count { display: inline-flex; align-items: center; gap: 8px; }
 .angle-count span { min-width: 1.5em; text-align: center; font-weight: 600; }
 

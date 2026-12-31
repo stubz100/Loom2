@@ -1,7 +1,7 @@
 // 3f (D300): how much of a clay picture is plain grey, which a model can paint just as it is.
 import { describe, expect, it } from 'vitest'
-import type { StageObject } from '../../api/types'
-import { pictured, plainGrey } from './clayPicture'
+import type { StageDoc, StageObject } from '../../api/types'
+import { pictured, plainGrey, stood } from './clayPicture'
 
 const W = 40, H = 20
 /** A picture of `W` by `H`, its colour asked for each pixel. */
@@ -18,6 +18,14 @@ describe('plain grey in a clay picture', () => {
   it('leaves a black coat, white paper, a coloured wall and a grey that has a texture alone', () => {
     for (const c of [[4, 4, 4], [250, 250, 250], [150, 158, 146]]) expect(plainGrey(picture(() => c), W, H)).toBe(0)
     expect(plainGrey(picture((x, y) => { const g = 130 + ((x * 7 + y * 13) % 40); return [g, g, g] }), W, H)).toBe(0)
+  })
+})
+
+describe('a clay whose poses hold a picture (D307)', () => {
+  const doc = { objects: [{ id: 'a', kind: 'mannequin' }, { id: 'b', kind: 'mesh' }] } as unknown as StageDoc, sees = (...ids: string[]) => ids.map((id) => ({ id, turned: null }))
+  it('needs somebody the camera sees, and only for the poses', () => {
+    expect(() => stood({ shows: 'pose' }, doc, sees('b'))).toThrow('sees nobody')
+    expect(() => { stood({ shows: 'pose' }, doc, sees('b', 'a')); stood({ shows: 'depth' }, doc, sees('b')); stood({}, doc, []) }).not.toThrow()
   })
 })
 

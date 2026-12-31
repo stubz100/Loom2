@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .recipes import Inpaint, Mention, RefImage, StageShot, T2I, LoraRef
+from .recipes import Inpaint, Instruct, Mention, RefImage, StageShot, T2I, LoraRef
 from .colour_names import in_words as colours_in_words
 from .sentences import called_alone, names_in
 
@@ -50,7 +50,7 @@ def candidates(groups: GroupStore, catalogue: Catalogue, gid: str) -> list[str]:
     return out
 
 
-def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue: Catalogue | None, refs_max: int, story: StoryStore | None = None, roster: Any = None) -> T2I | Inpaint:
+def resolve_mentions(recipe: T2I | Inpaint | Instruct, groups: GroupStore | None, catalogue: Catalogue | None, refs_max: int, story: StoryStore | None = None, roster: Any = None) -> T2I | Inpaint | Instruct:
     """The recipe with its unresolved mentions turned into references and stamped. Without mentions it is returned unchanged. D85: a
     profile mention is first pointed at its version's reference group (the current one unless pinned), and its note carries the
     version's prompt stub ('Image 2 shows Mara, a wiry courier in a grey coat'). D295: a masked change (Inpaint) takes names the same way,
@@ -64,7 +64,7 @@ def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue
     from .story import compose_sheet
     stubs: dict[str, str] = {}
     pinned: dict[int, Mention] = {}
-    subs = recipe.prompt_json.get("subjects") if recipe.prompt_mode in ("tree", "json") and isinstance(recipe.prompt_json, dict) else None
+    subs = recipe.prompt_json.get("subjects") if isinstance(recipe, T2I) and recipe.prompt_mode in ("tree", "json") and isinstance(recipe.prompt_json, dict) else None
     composed: dict[int, str] = {}                                               # D93 (B4): subject index → the description it carries
     holding: dict[int, str] = {}                                                # D93 (C6): subject index → the clause of the prop it holds (one each)
     scene: str | None = None                                                    # D93 (C6): the linked place's composed scene

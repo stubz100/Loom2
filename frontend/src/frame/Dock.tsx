@@ -14,7 +14,7 @@ let shotsAskedFor: string | null = null                                   // WF2
 const BinDrawer = lazy(() => import('../ui2/bin/BinDrawer'))               // U8 (D157, 05 §2.3): the Bin's drawer, its homes' tree
 
 /** proto04_UI WF26 (WD4): what a job makes, in a word (its kind as the queue said it before, for the rest). */
-const KIND_WORD: Record<string, string> = { t2i: 'pictures', i2i: 'a picture', inpaint: 'a fill', instruct: 'an edit', upscale: 'an upscale', reangle: 'a new angle',
+const KIND_WORD: Record<string, string> = { t2i: 'pictures', i2i: 'a picture', inpaint: 'a fill', instruct: 'an edit', take_apart: 'layers', upscale: 'an upscale', reangle: 'a new angle',
   i2v: 'a clip', stage_shot: 'a still', render: 'a render', comp_render: 'the finished shot', assemble_final: 'the assembly', matte_sequence: 'a matte',
   layer_pass: 'a pass', tts: 'a voice', train_lora: 'a LoRA', image_to_mesh: 'a 3D model', frame_sides: 'framed pictures', image_to_set: 'a set', panorama: 'a picture all round', segment: 'a mask', keypoints: 'a pose',
   enhance_words: 'words', frames_words: 'words', frames_open: 'frames', film_clip: 'a clip of a film' }

@@ -27,6 +27,10 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "engine" / "spikes"), str(REPO / "orchestrator"), str(REPO / "scripts")]
 OUTS = REPO / "engine" / "spikes" / "out"
 OUT, T2, W5 = OUTS / "t6", OUTS / "t2", OUTS / "w5"
+# The clay with the models' own hands and feet (D296), drawn by t6_clay.py, and FLUX.2 dev's pictures over the same arrangements (2026-12-30). T2's own
+# clay is older: fitted hands and torn sleeves, which a model copies. The first pictures of this trial were made from it and are in made_oldclay/.
+CLAY = OUT / "clay_rig" / "clay"
+DEV = {n: OUTS / "w2f" / "made" / f"{n}_{'D' if n == 5 else 'C'}.png" for n in range(1, 9)}      # 5_C has the old man twice
 MADE, SRC, STATE = OUT / "made", OUT / "src", OUT / "state"
 RESULTS = OUT / "results.json"
 SEED = 20261228                                                                # T2's
@@ -42,9 +46,9 @@ def node(cls: str, **i) -> dict:
 
 
 def graph(words: str, up, pics: list[Path] = (), size: tuple[int, int] | None = SIZE, seed: int = SEED, steps: int = 25, cfg: float = 1.0, loras: list[tuple[str, float]] = (),
-          budget: int = 1024, control: dict | None = None, paint: Path | None = None, mask: Path | None = None, neg: str = "") -> dict:
+          budget: int = 1024, control: dict | None = None, paint: Path | None = None, mask: Path | None = None, neg: str = "", start: Path | None = None, denoise: float = 1.0) -> dict:
     """`size` None: the first picture's own size, which is how the model edits. `control`: image / inpaint / mask / strength / end of the control model.
-    `paint`: LanPaint inside `mask` of this picture."""
+    `paint`: LanPaint inside `mask` of this picture. `start` / `denoise`: on from a picture, the schedule's last part."""
     g = {"1": node("UNETLoader", unet_name=MODEL, weight_dtype="default"), "2": node("CLIPLoader", clip_name=TE, type="qwen_image", device="default"),
          "3": node("VAELoader", vae_name=VAE)}
     model = ["1", 0]
@@ -78,7 +82,10 @@ def graph(words: str, up, pics: list[Path] = (), size: tuple[int, int] | None = 
         if size:
             g["lat"] = node("EmptyLatentImage", width=size[0], height=size[1], batch_size=1)
             latent = ["lat", 0]
-        g["ks"] = node("KSampler", model=model, seed=seed, steps=steps, cfg=cfg, sampler_name="euler", scheduler="simple", positive=["enc", 0], negative=["enc", 1], latent_image=latent, denoise=1.0)
+        if start:
+            g["from"], g["lat"] = node("LoadImage", image=up(start)), node("VAEEncode", pixels=["from", 0], vae=["3", 0])
+            latent = ["lat", 0]
+        g["ks"] = node("KSampler", model=model, seed=seed, steps=steps, cfg=cfg, sampler_name="euler", scheduler="simple", positive=["enc", 0], negative=["enc", 1], latent_image=latent, denoise=denoise)
         g["dec"] = node("VAEDecode", samples=["ks", 0], vae=["3", 0])
     g["out"] = node("SaveImage", images=["dec", 0], filename_prefix="t6/x")
     return g
@@ -91,10 +98,10 @@ def sources() -> None:
     from PIL import ImageFilter
     SRC.mkdir(parents=True, exist_ok=True)
     cut = lambda im: im.crop((0, 8, 1280, 712))  # noqa: E731
-    pic = lambda n: cut(Image.open(T2 / "ways" / f"{n}_C.png").convert("RGB"))  # noqa: E731
+    pic = lambda n: cut(Image.open(DEV[n]).convert("RGB"))  # noqa: E731
 
     def outline(n: int, colour, grow: int) -> Image.Image:
-        a = np.asarray(cut(Image.open(T2 / "clay" / f"{n}_mask.png").convert("RGB"))).astype(int)
+        a = np.asarray(cut(Image.open(CLAY / f"{n}_mask.png").convert("RGB"))).astype(int)
         return Image.fromarray(((abs(a - np.array(colour)).sum(2) < 24) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * grow + 1))
     for n in (1, 5, 7):
         pic(n).save(SRC / f"pic_{n}.png")
@@ -108,14 +115,29 @@ def sources() -> None:
         m = Image.new("L", (1792, 704), 255); ImageDraw.Draw(m).rectangle((256, 0, 1535, 703), fill=0); m.save(SRC / "m_sides.png")
 
 
+def fit(p: Path, side: int, crop: bool = False) -> Path:
+    """A copy of about side × side pixels with sides of 32, which the text node then leaves alone (budget 0). `crop`: cut 1280 × 720 to 704 instead of scaling it."""
+    SRC.mkdir(parents=True, exist_ok=True)
+    out = SRC / f"{p.stem}_{'cut' if crop else side}.png"
+    if not out.exists():
+        im = Image.open(p).convert("RGB")
+        if crop:
+            im = im.crop((0, 8, 1280, 712))
+        else:
+            r = (side * side / (im.width * im.height)) ** 0.5
+            im = im.resize((max(32, round(im.width * r / 32) * 32), max(32, round(im.height * r / 32) * 32)), Image.LANCZOS)
+        im.save(out)
+    return out
+
+
 # ---- the jobs ---------------------------------------------------------------------------------------------------------------------------------
 def jobs() -> dict[str, dict]:
     import t2_consistency_rig as t2
     shots = {x["n"]: x for x in t2.SHOTS}
     said = {n: t2.words(x) for n, x in shots.items()}
-    B, C, F = T2 / "basis", T2 / "clay", (FAST, 1.0)
+    B, C, F = T2 / "basis", CLAY, (FAST, 1.0)
     file = {**{k: B / f"{k}.png" for k in ("a_front", "a_face", "a_back", "b_close", "b_back", "pump")}, "b_front": B / "b_front_1.png"}
-    key = lambda n: T2 / "ways" / f"{n}_C.png"  # noqa: E731
+    key = lambda n: DEV[n]  # noqa: E731
     j: dict[str, dict] = {}
 
     def basis(n: int, first: int, room: int = 9) -> tuple[list[Path], str]:
@@ -142,9 +164,30 @@ def jobs() -> dict[str, dict]:
         lead = ("Render <image1> as a finished cinematic photograph. <image1> is a rough 3D arrangement of this exact shot on a plain grey ground: keep its camera, framing and every "
                 "figure's pose, position and size exactly; nothing stays grey.")
         j[f"c_{n}_colour"] = dict(words=f"{lead} {said[n]} {note} Faces, hair and clothes come from these pictures.", pics=[C / f"{n}_colour.png", *pics])
+        # The new picture must have the clay's own size, or it shifts (the engine's note at TextEncodeQwenImage21): `colour` asked for another one.
+        after = f"{lead} {said[n]} {note} Faces, hair and clothes come from these pictures."
+        lean = [fit(C / f"{n}_colour.png", 0, crop=True), *(fit(x, 640) for x in pics)]
+        j[f"c_{n}_same"] = dict(words=after, pics=[C / f"{n}_colour.png", *pics], size=None)
+        j[f"c_{n}_lean"] = dict(words=after, pics=lean, budget=0, size=None)
+        j[f"c_{n}_lean_fast"] = dict(words=after, pics=lean, budget=0, size=None, loras=[F], steps=8)
+        # Given at its own size the clay is a picture to edit: people and poses stay, and so does the grey ground. Asked for as an edit, and the depth as the only guide:
+        spot = next(i for i, x in enumerate(pics, 2) if x.stem.startswith("place"))
+        j[f"c_{n}_edit"] = dict(words=f"Replace the plain grey ground of <image1> with the real bookshop of <image{spot}>, seen from <image1>'s camera, and turn the figures into real people. Everybody "
+                                f"keeps their place, size and pose from <image1> exactly. {said[n]} {note}", pics=lean, budget=0, size=None)
+        few, says = basis(n, 1)
+        guide = dict(words=f"{said[n]} {says} Keep their faces and clothes exactly.", pics=[fit(x, 640) for x in few], budget=0, size=(1280, 704), control={"image": fit(C / f"{n}_depth.png", 0, crop=True), "strength": 0.8})
+        j[f"c_{n}_guide"] = guide
+        j[f"c_{n}_guide_fast"] = {**guide, "loras": [F], "steps": 8}
         j[f"c_{n}_both"] = dict(words=f"{lead} {said[n]} {note} Faces, hair and clothes come from these pictures.", pics=[C / f"{n}_colour.png", *pics],
                                 control={"image": C / f"{n}_depth.png", "strength": 0.6, "end": 0.6})
     j["c_1_pose"] = dict(words=said[1], control={"image": C / "1_pose.png", "strength": 0.9})
+    for d in (30, 55):                                                             # Refine: on from a fast picture, a third and half of the way
+        j[f"h_ref_{d}"] = dict(words=said[3], start=MADE / "a_3_fast.png", denoise=d / 100)
+        # Harsh and too contrasty: made with the very seed of the picture it goes on from, so the same noise twice? With another seed, and with the fast LoRA:
+        j[f"hs_ref_{d}"] = {**j[f"h_ref_{d}"], "seed": SEED + 3}
+        j[f"hs_ref_{d}_fast"] = {**j[f"hs_ref_{d}"], "loras": [F], "steps": 8}
+    for d in (65, 80):                                                             # the clay painted over (loom2's second way with it)
+        j[f"h_over_{d}"] = dict(words=said[1], start=C / "1_colour.png", denoise=d / 100)
     masks = {"man": (1, "m_man", "The old man in <image1> becomes a tall bald man in a dark blue suit, in the same place.", "a tall bald man in a dark blue suit"),
              "jumper": (1, "m_jumper", "The old man's yellow jumper in <image1> becomes a dark green wool coat with brass buttons.", None),
              "pump": (7, "m_pump", "The petrol pump in <image1> is gone; the table, the window and the shop's floor are seen there.", None),
@@ -169,6 +212,11 @@ def jobs() -> dict[str, dict]:
     for k, p in {"her": file["a_front"], "him": file["b_front"], "pump": file["pump"], "shop": W5 / "empty.png", "key": key(1)}.items():
         for t in (("right", "back", "high") if k in ("her", "him") else ("back", "high") if k == "pump" else ("quarter", "high")):
             j[f"f_{k}_{t}"] = dict(words=f"<mva> {turn[t]}", pics=[p], size=None, loras=[(ANGLES, 1.0)])
+    # Whose right is the "right side view"? In f_ it was hers, but his left. The pump's hose hangs at one side, so it cannot be mistaken; and does the fast LoRA turn too?
+    for k, p in {"her": file["a_front"], "him": file["b_front"], "pump": file["pump"]}.items():
+        for deg, say in ((90, "right side view"), (270, "left side view"), (60, "front-right quarter view"), (300, "front-left quarter view")):
+            j[f"x_{k}_{deg}"] = dict(words=f"<mva> {say}, eye-level shot", pics=[p], size=None, loras=[(ANGLES, 1.0)], seed=SEED + 7)
+        j[f"x_{k}_90_fast"] = dict(words="<mva> right side view, eye-level shot", pics=[p], size=None, loras=[(ANGLES, 1.0), F], steps=8, seed=SEED + 7)
     for n, back in ((3, ["a_back", "b_front"]), (4, ["a_front", "b_front"])):
         room, people = W5 / "made" / f"room_{n}_0_clay.png", [file[x] for x in back]
         j[f"f_any_{n}"] = dict(words="Change the camera angle from <image2> to <image1>.", pics=[room, W5 / "empty.png"], size=None, loras=[(ANY, 1.0)], cfg=3.0)
@@ -181,12 +229,67 @@ def jobs() -> dict[str, dict]:
     for i, w in enumerate(steps, 1):
         j[f"g_{i}"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"g_{i - 1}.png"], size=None, loras=[(NEXT, 0.7)])
         j[f"g_{i}_plain"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"g_{i - 1}_plain.png"], size=None)
+        # The first four burnt from the second on: each took the picture before it, made from the same seed. Again with a seed of its own each:
+        j[f"n_{i}"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"n_{i - 1}.png"], size=None, loras=[(NEXT, 0.7)], seed=SEED + i)
+        j[f"n_{i}_plain"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"n_{i - 1}_plain.png"], size=None, seed=SEED + i)
+    # The first masks were cut from the clay, but dev's old man stands further left: his arm, hand and shoe stayed outside. Outlined on the picture itself, and a
+    # place for the clock as tall as a clock (masks drawn by hand on 2026-12-31):
+    for k, text in (("man", "man"), ("jumper", "jumper"), ("clock", "clock")):
+        w = masks[k][2]
+        j[f"r_{k}_ctl"] = dict(words=whole[text], size=(1280, 704), control={"inpaint_image": SRC / "pic_1.png", "mask": SRC / f"m2_{k}.png"})
+        j[f"r_{k}_ctl_fast"] = {**j[f"r_{k}_ctl"], "loras": [F], "steps": 8}
+        j[f"r_{k}_lan"] = dict(words=w, pics=[SRC / "pic_1.png"], budget=0, paint=SRC / "pic_1.png", mask=SRC / f"m2_{k}.png", steps=20, cfg=4.0)
+    # As loom2's Inpaint is asked: words for the marked part alone, and somebody of the cast made again there from their basis pictures, with the open picture
+    # handed over as image 1 or not.
+    at = lambda k: dict(size=(1280, 704), budget=0, control={"inpaint_image": SRC / "pic_1.png", "mask": SRC / f"m2_{k}.png"})  # noqa: E731
+    him = [fit(file["b_front"], 640), fit(file["b_close"], 640)]
+    j["r_man_short"] = dict(words="a tall bald man in a dark blue suit", **at("man"))
+    j["r_clock_short"] = dict(words="a tall antique grandfather clock", **at("clock"))
+    j["r_him_short"] = dict(words="The old man of <image1> looks down into an open book he holds in both hands. <image2> shows his face.", pics=him, **at("man"))
+    j["r_him_with"] = dict(words="The old man of <image2> looks down into an open book he holds in both hands. <image3> shows his face. Everything else is as in <image1>.",
+                           pics=[SRC / "pic_1.png", *him], **at("man"))
+    j["r_him_with_fast"] = {**j["r_him_with"], "loras": [F], "steps": 8}
+    # The clay holding by less than its depth: its poses alone, half as strongly, and a sketch by hand alone (wave 4's kitchen), its lines white on black or as drawn.
+    for n in (1, 2):
+        j[f"k_{n}_pose"] = {**j[f"c_{n}_guide_fast"], "control": {"image": fit(C / f"{n}_pose.png", 0, crop=True), "strength": 0.8}}
+    # 7 lost her raised arms and 8 its whole arrangement at 0.8 by depth: by poses, by depth harder, and by depth with the pictures left out (do they pull it away?).
+    for n in (7, 8):
+        g = j[f"c_{n}_guide_fast"]
+        j[f"kk_{n}_pose"] = {**g, "control": {"image": fit(C / f"{n}_pose.png", 0, crop=True), "strength": 0.8}}
+        j[f"kk_{n}_pose_full"] = {**g, "control": {"image": fit(C / f"{n}_pose.png", 0, crop=True), "strength": 1.2}}
+        j[f"kk_{n}_depth_full"] = {**g, "control": {**g["control"], "strength": 1.2}}
+        j[f"kk_{n}_depth_bare"] = dict(words=said[n], size=(1280, 704), loras=[F], steps=8, control=g["control"])
+    j["k_2_half"] = {**j["c_2_guide_fast"], "control": {**j["c_2_guide_fast"]["control"], "strength": 0.4}}
+    sketch = "A woman in a long red coat stands beside a round wooden table in the old kitchen of a lighthouse at dusk, a lamp hangs above the table, a window looks out on the sea. Cinematic photograph."
+    for k in ("white", "black"):
+        j[f"k_lines_{k}"] = dict(words=sketch, size=(1280, 704), loras=[F], steps=8, control={"image": SRC / f"lines_{k}.png", "strength": 0.8})
+    # Held at 0.8 to the end, the woman of a rough sketch became the red shape that was drawn. Softer, and only for the first steps:
+    for k, (strength, end) in {"half": (0.4, 1.0), "early": (0.8, 0.3), "mid": (0.6, 0.5)}.items():
+        j[f"ks_lines_{k}"] = {**j["k_lines_white"], "control": {"image": SRC / "lines_white.png", "strength": strength, "end": end}}
     return j
 
 
 # ---- running them -----------------------------------------------------------------------------------------------------------------------------
 def kept() -> dict:
     return json.loads(RESULTS.read_text(encoding="utf-8")) if RESULTS.exists() else {}
+
+
+def follow(server: str, client: str, spent: dict[str, float]) -> None:
+    """Seconds in each node of the running job, from the engine's own messages."""
+    from websockets.sync.client import connect
+    at, since = None, 0.0
+    try:
+        with connect(f"ws://{server}/ws?clientId={client}", max_size=None) as ws:
+            for m in ws:
+                if isinstance(m, bytes):
+                    continue
+                m = json.loads(m)
+                if m.get("type") == "executing":
+                    if at:
+                        spent[at] = spent.get(at, 0.0) + time.time() - since
+                    at, since = m["data"].get("node"), time.time()
+    except Exception:                                                              # the engine was stopped
+        return
 
 
 def run(which: list[str], again: bool) -> None:
@@ -232,8 +335,11 @@ def run(which: list[str], again: bool) -> None:
                 raise SystemExit(f"the engine stopped while starting: see {log}")
             time.sleep(1)
         threading.Thread(target=watch, daemon=True).start()
+        spent: dict[str, float] = {}
+        threading.Thread(target=follow, args=(e.server, e.client_id, spent), daemon=True).start()
         for k in todo:
             low["free"] = 1e18
+            spent.clear()
             spec = dict(all_[k])
             h, wall, secs = e.run(graph(spec.pop("words"), e.upload, **spec), timeout=1500)
             said = log.read_text(encoding="utf-8", errors="replace")
@@ -248,9 +354,9 @@ def run(which: list[str], again: bool) -> None:
             im = Image.open(io.BytesIO(r.content))
             clear = min(im.getchannel("A").getextrema()) if im.mode == "RGBA" else None
             im.convert("RGB").save(MADE / f"{k}.png")
-            done[k] = {"s": round(secs, 1), "gb": round((low["total"] - low["free"]) / 1e9, 1) if low["total"] else None, "size": im.size, "alpha_min": clear, "at": time.strftime("%Y-%m-%d %H:%M")}
+            done[k] = {"s": round(secs, 1), "gb": round((low["total"] - low["free"]) / 1e9, 1) if low["total"] else None, "size": im.size, "alpha_min": clear, "nodes": {n: round(s, 1) for n, s in spent.items() if s >= 0.5}, "at": time.strftime("%Y-%m-%d %H:%M")}
             RESULTS.write_text(json.dumps(done, indent=1), encoding="utf-8")
-            print(f"  {time.strftime('%H:%M:%S')} {k:18} {secs:6.1f} s  {done[k]['gb']} GB  {im.size} {'' if clear is None else f'alpha from {clear}'}", flush=True)
+            print(f"  {time.strftime('%H:%M:%S')} {k:18} {secs:6.1f} s  {done[k]['gb']} GB  {im.size} {'' if clear is None else f'alpha from {clear}'}  {done[k]['nodes']}", flush=True)
     finally:
         p.terminate()
         p.wait(30)

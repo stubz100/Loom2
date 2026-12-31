@@ -14,6 +14,8 @@ the automatic checks. Licences are read for use in the EU (D17).
 | Klein 9B base | the default for refining; a place all round, painted round a photograph (D279) | FLUX non-commercial | full |
 | Klein 9B KV | words to picture, fills | FLUX non-commercial | full |
 | **Klein 4B**, 4B base | the same jobs in `open`; quick samples | Apache 2.0 | both |
+| **Qwen-Image 2.1** | from words and up to ten basis pictures; changes by words; *Inpaint*, *Outpaint* and the clay as a *hold* with its control model; *Refine*; another angle from any side with its LoRA (D305, D307) | Qwen Research, "for research or evaluation purposes only": to be decided again before an alpha | full |
+| **Qwen-Image-Layered** | *Take apart*: a picture into layers (D306) | Apache 2.0 | full (its size, 41 GB) |
 | **Qwen-Image-Edit 2509** | changes by instruction; another angle, quarter turns for a prop's sides among them (D282) | Apache 2.0 | both |
 | Krea 2 Turbo, Krea 2 Raw | more inventive pictures, styles | Krea community | full |
 | Z-Image, Chroma1-HD | more inventive pictures | Apache 2.0 | both |
@@ -74,6 +76,16 @@ Kept on the author's word (2026-12-27). Do not delete them as unused.
 | InfiniteTalk, with Wan 2.1 I2V | a speaking figure |
 | Wan 2.2 Fun Control, Wan Move | clips led by control pictures or by paths |
 | LTX-2.5's second picture decoder and its upscaler in time | kept for later |
+
+## Known to loom2, not on the author's disk
+
+Deleted on the author's word (2026-12-31) because nothing they do needs them. loom2 still knows them, shows them as not here and can fetch them again.
+
+| Files | GB | What does the job instead |
+| --- | --- | --- |
+| SD 3.5 Medium, Lumina 2, Klein 4B base | 30 | the other picture models; style samples come from Klein 4B |
+| Wan 2.2 S2V (*Speaking*) | 16 | *Lip-sync*; the new version leaves *Speaking* out |
+| LoRA training: its program and two text models | 36 | nothing: training has no button (D293); `scripts/trainer-setup.ps1` sets it up again |
 
 ## Rules for models
 

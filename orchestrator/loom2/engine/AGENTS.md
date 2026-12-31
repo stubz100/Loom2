@@ -41,8 +41,9 @@ Recipes are pydantic models in `orchestrator/loom2/recipes.py`; weights in `orch
    estimates (VRAM, seconds), video presets. `registry.load()` validates it against the roster at import. Nothing else names the id:
    `scripts/model_literals_check.py` (CI) fails on a quoted roster id in the orchestrator's or the frontend's code.
 3. **Builder** — only for a new `graph` (a new family's node layout). Builders read the spec; they never compare model ids. A new *image*
-   family that only needs T2I / I2I is a row in `image_families.py` plus the `Graph` literal and `registry.IMAGE_GRAPHS` (D89); inpaint, tiled
-   refine, Angle, Stage and references stay on `registry.FLUX_GRAPHS` (`_flux2_loaders` refuses anything else).
+   family that only needs T2I / I2I is a row in `image_families.py` plus the `Graph` literal and `registry.IMAGE_GRAPHS` (D89); tiled
+   refine, Stage and references stay on `registry.FLUX_GRAPHS` (`_flux2_loaders` refuses anything else); basis pictures and a fast LoRA are
+   `registry.BASIS_GRAPHS` (D305), and a spec's `recipes.control` opens Inpaint, Outpaint and the clay as a hold.
 4. **Fixture** — if the graph uses node classes the fixture lacks, capture `/object_info` from the running engine and rerun
    `scripts/make_object_info_fixture.py`.
 5. **Tests** — `test_registry_d65.py::test_sweep_every_spec_compiles` compiles every spec × tier / mode / preset against the fixture with
@@ -83,6 +84,10 @@ Recipes are pydantic models in `orchestrator/loom2/recipes.py`; weights in `orch
 - D89: `IMAGE_GRAPHS` (Generate and Refine) is wider than `FLUX_GRAPHS` (every Edit graph). The FLUX.2 graphs keep their node ids (`"1"`–`"11"`);
   the creative families add `"21"` (T5 options) and `"22"` (the shift node), and SD 3.5's one checkpoint is `"1"` with outputs 0 / 1 / 2.
   A real-CFG family encodes its negative even when it is empty (the Comfy templates'); guidance is `None` where there is no FluxGuidance.
+- D305 (Qwen-Image-2.1, `qwen21`): its text node takes the basis pictures and its words call them `<image1>` (`name_pictures`), sides are multiples
+  of 32 (`edit_ai.in_steps`), the VAE writes RGBA (`SplitImageWithAlpha`). Reading the pictures costs more than painting; `ref_read_seconds` is
+  for one picture of 512 × 512, once for the same words. A picture that goes on from one made with the same seed burns: give each its own.
+- D305: `refine_params` is the one place that says what a refine runs at (steps, guidance, negative, sampler, scheduler, fast LoRA), for every model.
 - D193: a video spec's `geometry.frame_base` offsets the frame grid (H3: 17n + 5), `fps_fixed` overrides the panel's rate, `max_px` refuses a
   larger size (422), `estimates.work_exponent` bends the estimate; a weight whose roster entry has `confirm` (a Settings flag: H3's licence) is
   hidden from `/capabilities` and refused by the queue until the flag is set (`registry.unconfirmed`).

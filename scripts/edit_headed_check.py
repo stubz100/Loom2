@@ -1707,7 +1707,7 @@ def main() -> int:
             drag(row("C"), row(base, 0.85), modifiers=1)
             check(len(order()) == n0 + 1 and order()[-1] == "C" and order().count("C") == 2, f"Alt on release drops a copy ({order()})")
             # eye sweep over three rows in one step
-            eyes = json.loads(cdp.eval("JSON.stringify([...document.querySelectorAll('.layer-row[data-id] button.eye')].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }))"))
+            eyes = json.loads(cdp.eval("JSON.stringify([...document.querySelectorAll('.layer-row[data-id] button.layer-eye')].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }))"))
             h0 = hist()
             e0, e2 = eyes[0], eyes[2]
             drag(e0, (e2[0], e2[1] + 2))
@@ -2548,11 +2548,11 @@ def main() -> int:
             after2 = cdp.shot(OUT / f"{mode}{tag}-mask1.png")
             d2 = region_diff(before2, after2, (band[0], cy + 20, band[2], cy + 100))
             check(d2 > 5, f"the brush (mask colours: black) on the mask hides the layer there (checker shows): band changed by {d2:.1f}/255")
-            cdp.eval("document.querySelector('.layer-row button.eye')?.click(); 1"); time.sleep(0.5)
+            cdp.eval("document.querySelector('.layer-row button.layer-eye')?.click(); 1"); time.sleep(0.5)
             hidden = cdp.shot(OUT / f"{mode}{tag}-hidden.png")
             d3 = region_diff(after2, hidden, (canvas["x"] + canvas["cssW"] * 0.2, canvas["y"] + canvas["cssH"] * 0.3, canvas["x"] + canvas["cssW"] * 0.8, canvas["y"] + canvas["cssH"] * 0.7))
             check(d3 > 20, f"layer eye off re-renders the stage: changed by {d3:.1f}/255")
-            cdp.eval("document.querySelector('.layer-row button.eye')?.click(); 1"); time.sleep(0.3)
+            cdp.eval("document.querySelector('.layer-row button.layer-eye')?.click(); 1"); time.sleep(0.3)
             cdp.eval("(() => { const b = [...document.querySelectorAll('button')].find(b => (b.getAttribute('title') || b.getAttribute('aria-label') || '').startsWith('Brushes')); b && b.click(); return !!b })()")
             time.sleep(0.5)
             cdp.shot(OUT / f"{mode}{tag}-brushes.png")

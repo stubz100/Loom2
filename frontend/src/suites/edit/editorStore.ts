@@ -369,6 +369,13 @@ function findParent(doc: DocumentStack, id: string): { list: Node[]; index: numb
   return out
 }
 export function countRasters(doc: DocumentStack): number { let n = 0; walk(doc.layers, (x) => { if (x.kind === 'raster') n++ }); return n }
+/** A group the server made, put into the stack as it is here: candidates on top; the parts of a picture taken apart (D306) over the layer they stand
+ *  over there, so what was added above meanwhile stays above. */
+function landGroup(next: DocumentStack, server: DocumentStack, group: Node): void {
+  const there = group.name.startsWith('AI ') ? null : findParent(server, group.id)
+  const under = there?.list[there.index + 1], here = under ? findParent(next, under.id) : null
+  if (here) here.list.splice(here.index, 0, group); else next.layers.unshift(group)
+}
 /** An AI candidate group left unpicked: an "AI …" group of several layers, at most one of them visible. */
 const unpickedGroup = (n: Node | null | undefined): n is Node => !!n && n.kind === 'group' && n.name.startsWith('AI ') && (n.children?.length ?? 0) > 1 && n.children!.filter((c) => c.visible).length <= 1
 /** review K116: the candidate strip for a stack undo / redo put back — the shown one while its group (or its loose layers) still holds
@@ -820,7 +827,7 @@ export const useEditor = create<EditorState>()(
               if (local?.children) {                                           // later candidates join the group that is already here
                 const have = new Set(local.children.map((c) => c.id))
                 gnode.children?.forEach((c, i) => { if (!have.has(c.id) && fresh.has(c.id)) local.children!.splice(Math.min(i, local.children!.length), 0, clone(c)) })
-              } else next.layers.unshift({ ...clone(gnode), children: (gnode.children ?? []).filter((c) => fresh.has(c.id)).map((c) => clone(c)) })
+              } else landGroup(next, server, { ...clone(gnode), children: (gnode.children ?? []).filter((c) => fresh.has(c.id)).map((c) => clone(c)) })
             } else for (const lid of [...added].reverse()) { const n = findNode(server, lid); if (n && !findNode(next, lid)) next.layers.unshift(clone(n)) }
             next.revision = server.revision; next.saved_at = server.saved_at
             // F5: a grown canvas resamples the selection inside the same history step (the old one rides in `selSwap` for undo)
@@ -828,15 +835,16 @@ export const useEditor = create<EditorState>()(
             let selection = old, selSwap: HistoryEntry['selSwap']
             if (grown && old) { selection = new LayerPixels(server.w, server.h, true); selection.ctx.drawImage(old.canvas, dx, dy); selection.refresh(); selSwap = { lp: old } }
             if (grown && get().transform) { endTransformState(); set({ transform: null }); useSession.getState().toast('The canvas grew: the free transform was cancelled', 'info') }   // F10
-            const ids = gnode ? findNode(next, gnode.id)?.children?.map((c) => c.id) ?? [] : added   // review K94: the group as it is here
+            const strip = !gnode || gnode.name.startsWith('AI ')                   // D306: a picture taken apart is a group of layers to keep, not of candidates to pick from
+            const ids = !strip ? [] : gnode ? findNode(next, gnode.id)?.children?.map((c) => c.id) ?? [] : added   // review K94: the group as it is here
             // review K116: the result takes the active layer only when nothing else was chosen since the job was sent (or the active one is gone)
             const was = get().activeId
             const take = !findNode(next, was) || (aiFollow?.docId === doc.id && aiFollow.activeId === was)
             if (take) aiFollow = null
             set({ doc: next, selection, candidates: ids.length > 1 ? { group: group ?? '', ids } : null, candPreview: null, ...(take ? { activeId: added[0], editingMask: false } : {}), revision: get().revision + 1 })
-            get().pushHistory({ label: 'AI result', layerId: added[0], kind: 'image', tiles: [], stack: before, at: Date.now(), selSwap, ...movedFrom(was) })
+            get().pushHistory({ label: strip ? 'AI result' : 'take apart', layerId: added[0], kind: 'image', tiles: [], stack: before, at: Date.now(), selSwap, ...movedFrom(was) })
             if (grown) get().requestFit()
-            useSession.getState().toast(ids.length > 1 ? `Candidate ${ids.indexOf(added[0]) + 1} of ${ids.length} arrived — pick with 1–4 or the strip` : 'AI layer added', 'success')
+            useSession.getState().toast(ids.length > 1 ? `Candidate ${ids.indexOf(added[0]) + 1} of ${ids.length} arrived — pick with 1–4 or the strip` : strip ? 'AI layer added' : `${gnode.name}: ${added.length} layer${added.length === 1 ? '' : 's'}${gnode.visible ? '' : ', hidden for now'}`, 'success')
           } catch (e) { useSession.getState().toast(`Could not load the AI result: ${(e as Error).message}`, 'error') }
         },
         pickCandidate: (keepId) => {
@@ -1118,7 +1126,9 @@ export const useEditor = create<EditorState>()(
               if (cur && cur.id === doc.id && cur.revision !== server.revision) set({ doc: { ...cur, revision: server.revision } })
               return
             }
-            const group = server.layers.find((t) => t.kind === 'group' && t.children?.some((c) => added.includes(c.id)))?.id
+            const found: { id?: string } = {}
+            walk(server.layers, (t) => { if (t.kind === 'group' && t.children?.some((c) => added.includes(c.id))) { found.id = t.id; return true } })   // D306: the parts of a layer in a group stand in that group
+            const group = found.id
             await get().mergeServerLayers(added, group)
           } catch { /* the next event or save reconciles */ }
         },

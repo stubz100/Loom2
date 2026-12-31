@@ -51,6 +51,9 @@ describe('how a picture was made', () => {
   it('has the look, the clay, the files, and says when what should not be in it was not used', () => {
     expect(i.look).toEqual({ name: 'Rain', words: 'cold light', left: ['its pictures'] })
     expect(i.clay).toEqual({ way: 'as a guide', who: 'Walter from behind, a chair' })
+    const way = (c: object) => infoOf(asset({ params: { recipe: { kind: 't2i', clay: { asset_id: 'c1', ...c } } } }), caps).clay!.way
+    expect([way({ way: 'over', strength: 0.7 }), way({ way: 'held', shows: 'depth', hold: 0.8, hold_until: 1 }), way({ way: 'held', shows: 'pose', hold: 0.45, hold_until: 0.6 }), way({ way: 'held', shows: 'lines' }), way({ way: 'guide', shows: 'lines' })])
+      .toEqual(['painted over at 0.7', 'held to its depth at 0.8', 'held to its poses at 0.45, for 60 % of the steps', 'held to its lines', 'only what was drawn over it by hand, as a guide'])
     expect(i.files).toEqual([{ key: 'l1', label: 'rain', value: '0.8' }])
     expect(i.not).toEqual({ text: 'people', used: false })
   })

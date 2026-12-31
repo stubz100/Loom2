@@ -47,6 +47,8 @@ def _dynamic_sub_spec(req: dict, opt: dict, inputs: dict, key: str) -> Any:
         t = pspec[1].get("template") or {}
         n = sub.removeprefix(t.get("prefix") or "")
         one = next(iter(((t.get("input") or {}).get("required") or {}).values()), None)
+        if t.get("names"):                                                     # D305: or each by a name of its own (`images.image_1`)
+            return one if sub in t["names"] else None
         return one if sub.startswith(t.get("prefix") or "") and n.isdigit() and int(n) < int(t.get("max") or 0) else None
     if not pspec or pspec[0] != "COMFY_DYNAMICCOMBO_V3" or len(pspec) < 2 or not isinstance(pspec[1], dict):
         return None
@@ -59,6 +61,11 @@ def _dynamic_sub_spec(req: dict, opt: dict, inputs: dict, key: str) -> Any:
                 return _dynamic_sub_spec(r, op, {k.split(".", 1)[1]: v for k, v in inputs.items() if k.startswith(prefix + ".")}, sub)
             return r.get(sub) or op.get(sub)
     return None
+
+
+def _may_be_empty(spec: Any) -> bool:
+    """D305: a growing list the node takes with nothing in it (TextEncodeQwenImage21's pictures: words alone are enough)."""
+    return bool(spec) and spec[0] == "COMFY_AUTOGROW_V3" and len(spec) > 1 and (spec[1].get("template") or {}).get("min") == 0
 
 
 def _types_meet(want: str, have: str) -> bool:
@@ -108,7 +115,7 @@ def check_graph(object_info: dict, graph: dict) -> list[str]:
         req, opt = _spec_lists(info)
         inputs = node.get("inputs", {})
         for key, spec in req.items():
-            if key not in inputs:
+            if key not in inputs and not _may_be_empty(spec):
                 problems.append(f"{nid} ({cls}): required '{key}' missing")
         for key, val in inputs.items():
             spec = req.get(key) or opt.get(key) or _dynamic_sub_spec(req, opt, inputs, key)

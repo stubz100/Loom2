@@ -413,7 +413,7 @@ def test_k28_instruct_names_what_its_graph_loads():
     from loom2.engine.graphs import instruct_weights, recipe_weights
     from loom2.models import registry
     from loom2.recipes import Instruct
-    spec = registry.instruct_specs()[0]
+    spec = registry.get(registry.default_model("instruct"))              # D305: 2.1 is offered beside it
     want = instruct_weights(spec)
     assert spec.roles.extra["angles"] not in want and spec.roles.extra["lightning"] in want and spec.roles.vae in want and len(want) == 4
     assert recipe_weights(Instruct(document_id="d", model_id=spec.id, prompt_text="make it night")) == want

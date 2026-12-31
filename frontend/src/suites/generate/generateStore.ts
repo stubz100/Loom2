@@ -286,20 +286,27 @@ export const GENERATE_ORIGIN: JobOrigin = { suite: 'generate', surface: 'results
 
 // ---- P14 (D82): the Angle tab — a new viewpoint of one asset; the server picks E12's method per move (`auto`) and says which
 export type Move = 'left45' | 'right45' | 'left90' | 'right90' | 'topdown' | 'closeup' | 'wide'
-export type AngleMethod = 'auto' | 'angles_lora' | 'klein_prompt'
-export interface AngleState { asset_id: string | null; move: Move; method: AngleMethod; prompt_text: string; count: number }
+export type AngleMethod = 'auto' | 'angles_lora' | 'klein_prompt' | 'views'
+/** D305: where the camera stands (blank: as the move says), and what the picture is made at (blank: the model's). Only what is set is sent. */
+export type AngleSettings = {                                  // a type, not an interface: it goes out as a recipe's fields
+  turn?: number; height?: 'eye' | 'raised' | 'high' | 'top'; close?: boolean; strength?: number; max_pixels?: number; turbo?: boolean; turbo_strength?: number
+  steps?: number; cfg?: number; negative?: string; sampler?: string; scheduler?: string
+}
+export interface AngleState { asset_id: string | null; move: Move; method: AngleMethod; prompt_text: string; count: number; at: AngleSettings }
+/** The settings with one changed; a blank one is as the model or the move has it. */
+export const angleWith = (at: AngleSettings, k: keyof AngleSettings, v: unknown): AngleSettings => Object.fromEntries(Object.entries({ ...at, [k]: v }).filter(([, x]) => x !== null && x !== undefined && x !== '')) as AngleSettings
 export const MOVES: { id: Move; label: string; hint: string }[] = [
   { id: 'left45', label: 'Rotate left 45°', hint: 'the camera orbits to the subject\'s left' }, { id: 'right45', label: 'Rotate right 45°', hint: 'the camera orbits to the subject\'s right' },
   { id: 'left90', label: 'Rotate left 90°', hint: 'a quarter turn: what is at the picture\'s left now faces the camera' }, { id: 'right90', label: 'Rotate right 90°', hint: 'a quarter turn: what is at the picture\'s right now faces the camera' },   // D282
   { id: 'topdown', label: 'Top-down', hint: 'from above, looking straight down' }, { id: 'closeup', label: 'Close-up', hint: 'in to the face and shoulders' },
   { id: 'wide', label: 'Wide', hint: 'back, the whole scene around the subject' },
 ]
-export const DEFAULT_ANGLE: AngleState = { asset_id: null, move: 'left45', method: 'auto', prompt_text: '', count: 1 }
+export const DEFAULT_ANGLE: AngleState = { asset_id: null, move: 'left45', method: 'auto', prompt_text: '', count: 1, at: {} }
 export const ANGLE_ORIGIN: JobOrigin = { suite: 'generate', surface: 'angle' }
 /** The `reangle` recipe body: one seed per candidate (random), the move and the method as chosen (`auto` resolves on the server). */
-export function reangleRecipe(a: AngleState): { kind: 'reangle'; asset_id: string; move: Move; method: AngleMethod; prompt_text: string; seeds: number[] } {
+export function reangleRecipe(a: AngleState): { kind: 'reangle'; asset_id: string; move: Move; method: AngleMethod; prompt_text: string; seeds: number[] } & AngleSettings {
   if (!a.asset_id) throw new Error('no source')
-  return { kind: 'reangle', asset_id: a.asset_id, move: a.move, method: a.method, prompt_text: a.prompt_text.trim(), seeds: Array.from({ length: Math.max(1, Math.min(4, a.count)) }, () => 0) }
+  return { kind: 'reangle', asset_id: a.asset_id, move: a.move, method: a.method, prompt_text: a.prompt_text.trim(), seeds: Array.from({ length: Math.max(1, Math.min(4, a.count)) }, () => 0), ...a.at }
 }
 /** The batch a job belongs to, as Generate's "this batch" view names it (a single job is its own batch). */
 export const batchOf = (j: Pick<Job, 'id' | 'batch_id'>): string => j.batch_id ?? j.id
@@ -481,7 +488,10 @@ export const useGenerate = create<GenerateState>()(
         } catch { set({ lorasAvailable: [] }) }
       },
 
-      setAngle: (patch) => { set({ angle: { ...get().angle, ...patch } }); void get().refreshAnglePreview() },
+      setAngle: (patch) => {                                                                       // another move is another side: the one set by hand is forgotten
+        const a = get().angle, { turn: _t, height: _h, close: _c, ...rest } = a.at
+        set({ angle: { ...a, ...(patch.move ? { at: rest } : {}), ...patch } }); void get().refreshAnglePreview()
+      },
       refreshAnglePreview: async () => {
         const a = get().angle
         if (!a.asset_id) { set({ anglePreview: null, anglePreviewError: null }); return }

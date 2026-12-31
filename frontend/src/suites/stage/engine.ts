@@ -1792,7 +1792,7 @@ export class StageEngine {
     return this.working(async () => {
       this.sync(doc); await this.settled()
       const c = typeof cam === 'function' ? cam(this) : cam
-      const { blobs } = await this.sequenceNow([{ cam: c, doc, frame: look.frame ?? 0 }], w, h, look.shows === 'lines' ? 'sketch' : 'colour', doc, undefined, null, look)
+      const { blobs } = await this.sequenceNow([{ cam: c, doc, frame: look.frame ?? 0 }], w, h, look.shows === 'lines' ? 'sketch' : look.shows === 'depth' || look.shows === 'pose' ? look.shows : 'colour', doc, undefined, null, look)
       return { blob: blobs[0], seen: look.shows === 'lines' ? [] : this.seenBy(c, w, h) }
     })
   }

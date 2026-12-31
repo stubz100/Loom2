@@ -24,7 +24,7 @@ class ClayPictureBody(BaseModel):
     who: list[ClayWho] = Field(default_factory=list)
     ground: str = Field("#b8b8b8", pattern=r"^#[0-9a-fA-F]{6}$")
     behind: bool = False
-    shows: Literal["clay", "both", "lines"] = "clay"   # 4e: with what is drawn over it by hand, or that alone
+    shows: Literal["clay", "both", "lines", "depth", "pose"] = "clay"   # 4e: with what is drawn over it by hand, or that alone; D307: what holds a picture to it
     name: str = Field("", max_length=200)          # the arrangement or the member, for the Bin
 
 

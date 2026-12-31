@@ -3,7 +3,7 @@
 // method runs and how long it took on the rig. Mouse-first (D32): every move is a button on the pad; the source arrives by drop, by the
 // Catalogue's "New angle…" or by the loupe's hub.
 import { DeclLabel } from '../../frame/DeclLabel'
-import { X } from 'lucide-react'
+import { User, X } from 'lucide-react'
 import { useEffect } from 'react'
 import './generateCommands'
 import { api } from '../../api/client'
@@ -15,7 +15,8 @@ import { markUsed, runCommand } from '../../frame/commands'
 import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { angleDrop } from '../../frame/dropRules'
 import { useSession } from '../../store/session'
-import { MOVES, useGenerate, type AngleMethod } from './generateStore'
+import { DeclField } from '../edit/DeclField'
+import { angleWith, MOVES, type AngleSettings, useGenerate, type AngleMethod } from './generateStore'
 
 /** The Panel's pinned action on the Angle tab: the verb, the missing-weights fetch, the estimate with the method that will run. */
 export function AnglePrimary() {
@@ -35,6 +36,16 @@ export function AnglePrimary() {
   )
 }
 
+const SIDE = new Set(['turn', 'height', 'close'])
+/** D305: round somebody or a thing, seen from above: they face down, their right side is at the left, as in a picture from the front. */
+function Round({ turns, turn, onPick }: { turns: Record<string, string>; turn: number; onPick: (deg: number) => void }) {
+  return <div className="angle-round" role="group" aria-label="from which side">
+    <User size={22} aria-hidden />
+    {Object.entries(turns).map(([d, w]) => { const deg = Number(d), a = (deg * Math.PI) / 180, name = w.replace(/ view$/, '')
+      return <button key={d} type="button" className={deg === turn ? 'active' : ''} aria-pressed={deg === turn} aria-label={name} title={name} style={{ left: `${50 - 41 * Math.sin(a)}%`, top: `${50 + 41 * Math.cos(a)}%` }} onClick={() => onPick(deg)} /> })}
+  </div>
+}
+
 export function AngleTab() {
   const g = useGenerate()
   const a = g.angle
@@ -45,6 +56,10 @@ export function AngleTab() {
   const method = pv?.params?.method as string | undefined
   const methodCap = method && rc ? rc.methods[method] : undefined
   const seconds = pv?.estimate?.seconds ?? methodCap?.seconds ?? null
+  const around = !!rc?.methods[a.method]?.around, said = rc?.views[a.move], runs = (pv?.params ?? {}) as Record<string, number | string | null>
+  const put = (k: keyof AngleSettings, v: unknown) => g.setAngle({ at: angleWith(a.at, k, v) })
+  const decl = (k: keyof AngleSettings) => ({ kind: 'reangle', k, value: a.at[k] ?? null, onChange: (v: unknown) => put(k, v) })
+  const turn = a.at.turn ?? said?.turn ?? 0
   return (
     <div className="angle-tab">
       <div ref={dropRef} className={`ref-slot source${over ? ' over' : ''}`} title={a.asset_id ? 'the source image' : 'drop a picture from the Bin here, or use "New angle…" on a tile'}>
@@ -54,27 +69,38 @@ export function AngleTab() {
         </> : <span className="empty">source</span>}
       </div>
       {/* D90 (02 §6.3): the five moves as drawn icons; the words are the tooltip */}
-      <div className="angle-pad"><PresetIcons label="Camera move" size={48} items={MOVES.map((m) => ({ id: m.id, label: m.label, icon: glyphFor('move', m.id), hint: m.hint }))} selected={a.move} onPick={(id) => runCommand(`gen.angle.${id}`)} /></div>
-      <p className="disabled-why">{MOVES.find((m) => m.id === a.move)?.hint}</p>
+      {around && rc ? <div className="angle-pad around"><Round turns={rc.turns} turn={turn} onPick={(deg) => put('turn', deg)} /><b>{rc.turns[turn]?.replace(/ view$/, '')}</b>
+        <div className="gen-form"><DeclField {...decl('height')} value={a.at.height ?? said?.height ?? null} plain /><DeclField {...decl('close')} value={a.at.close ?? said?.close ?? false} plain /></div></div>
+      : <><div className="angle-pad"><PresetIcons label="Camera move" size={48} items={MOVES.map((m) => ({ id: m.id, label: m.label, icon: glyphFor('move', m.id), hint: m.hint }))} selected={a.move} onPick={(id) => runCommand(`gen.angle.${id}`)} /></div>
+      <p className="disabled-why">{MOVES.find((m) => m.id === a.move)?.hint}</p></>}
       <div className="gen-form" style={{ gridTemplateColumns: '84px 1fr' }}>
         <DeclLabel kind="reangle" k="method" />{/* K1f: Reangle's declarations */}
         <div>
           {/* D186: the one card — Auto (the model E12 measured best for the move), then each method's model */}
           <ModelCards label="angle model" testId="angle-models" time value={a.method}
             items={[{ id: 'auto', label: `Auto · ${rc ? rc.methods[rc.auto[a.move] ?? '']?.short ?? rc.auto[a.move] ?? '…' : '…'}`, hint: 'the method E12 measured best for this move', health: rc ? rc.methods[rc.auto[a.move] ?? '']?.health : null, seconds: rc ? rc.methods[rc.auto[a.move] ?? '']?.seconds : null },
-              ...(rc ? Object.entries(rc.methods).map(([id, m]) => ({ id, label: m.short, hint: `${m.label}${m.hint ? ` — ${m.hint}` : ''}${m.moves.includes(a.move) ? '' : ' (not measured for this move)'}`, health: m.health, seconds: m.seconds })) : [])]}
+              ...(rc ? Object.entries(rc.methods).map(([id, m]) => ({ id, label: m.short, hint: m.around ? `${m.label} — all the way round somebody or a thing, on a plain ground; not a place` : `${m.label}${m.hint ? ` — ${m.hint}` : ''}${m.moves.includes(a.move) ? '' : ' (not measured for this move)'}`, health: m.health, seconds: m.seconds })) : [])]}
             onPick={(id) => g.setAngle({ method: id as AngleMethod })} />
-          {methodCap && <span className="disabled-why"> {methodCap.hint ?? methodCap.label}{methodCap.moves.includes(a.move) ? '' : ' — not measured for this move'}</span>}
+          {methodCap && <span className="disabled-why"> {methodCap.around ? 'all the way round somebody or a thing, on a plain ground; not a place' : <>{methodCap.hint ?? methodCap.label}{methodCap.moves.includes(a.move) ? '' : ' — not measured for this move'}</>}</span>}
         </div>
         <DeclLabel kind="reangle" k="prompt_text" />
         <input value={a.prompt_text} onChange={(e) => g.setAngle({ prompt_text: e.target.value })} placeholder="optional: what the scene is, what must stay (one sentence)" />
         <label>count</label>
         <div className="angle-count"><button onClick={() => g.setAngle({ count: Math.max(1, a.count - 1) })} disabled={a.count <= 1} title="fewer">−</button><span>{a.count}</span><button onClick={() => g.setAngle({ count: Math.min(4, a.count + 1) })} disabled={a.count >= 4} title="more (up to 4)">+</button></div>
       </div>
+      <details className="advanced"><summary>Settings{Object.keys(a.at).some((k) => !SIDE.has(k)) ? ' · changed' : ''}</summary><div className="gen-form">
+        {methodCap?.turbo_steps ? <><DeclField {...decl('turbo')} />{!!a.at.turbo && <DeclField {...decl('turbo_strength')} />}</> : null}
+        <DeclField {...decl('steps')} own={runs.steps} />
+        <DeclField {...decl('cfg')} own={runs.cfg} />
+        <DeclField {...decl('negative')} />
+        {method !== 'klein_prompt' && <><DeclField {...decl('strength')} /><DeclField {...decl('max_pixels')} /></>}
+        <DeclField {...decl('sampler')} choices={caps?.samplers ?? []} own={runs.sampler} />
+        <DeclField {...decl('scheduler')} choices={caps?.schedulers ?? []} own={runs.scheduler} />
+      </div></details>
       {!a.asset_id && <p className="disabled-why">Pick a source: right-click a picture in the Bin → New angle…, or drop one on the slot.</p>}
       {g.anglePreviewError && <p className="disabled-why">{g.anglePreviewError}</p>}
       {pv && pv.missing.length > 0 && <p className="disabled-why">Weights missing for this method: {pv.missing.map((m) => m.model_id).join(', ')} — Models › Fetch.</p>}
-      {pv && seconds != null && <p className="disabled-why">{pv.params?.label as string} · ≈ {Math.round(seconds)} s each (measured 2026-10-12)</p>}
+      {pv && seconds != null && <p className="disabled-why">{pv.params?.label as string} · ≈ {Math.round(seconds)} s each</p>}
     </div>
   )
 }

@@ -8,12 +8,13 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ReadPeople, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
-                       inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ReadPeople, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TakeApart, TrainLora, TTS, Upscale,
+                       HEIGHTS, MOVE_VIEWS, TURNS, Height, inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from .. import clay_picture, look, panorama
 from ..colour_names import in_words as colours_in_words
@@ -563,10 +564,12 @@ def flatten_json_prompt(p: dict | list | str | int | float | None, depth: int = 
     return ". ".join(parts) if depth == 0 else ", ".join(parts)
 
 
-def kept_refs(recipe: T2I | Inpaint | I2I, spec: ModelSpec) -> list:
+def kept_refs(recipe: T2I | Inpaint | I2I | Instruct, spec: ModelSpec) -> list:
     """D73: the references the model takes (its `refs_max`, in order); the rest are dropped — and said so (`refs_dropped`), never silently.
     D152: the Edit graphs chain references only on the FLUX.2 family (ReferenceLatent); another family takes none there."""
-    limit = spec.inputs.refs_max if isinstance(recipe, T2I) or spec.graph in registry.FLUX_GRAPHS else 0
+    limit = spec.inputs.refs_max if isinstance(recipe, T2I) or spec.graph in registry.BASIS_GRAPHS else 0
+    if isinstance(recipe, Instruct) or (isinstance(recipe, Inpaint) and spec.recipes.control):   # D305: the picture that is changed takes the first place
+        limit = max(0, spec.inputs.refs_max - 1)
     return recipe.refs[:limit]
 
 
@@ -595,6 +598,42 @@ def _ref_chain(g: dict[str, Any], cond: list, refs: list, ref_files: dict[str, s
     return cond, nid
 
 
+def _words_and_pictures(g: dict[str, Any], clip: list, vae: list, words: str, negative: str, refs: list, ref_files: dict[str, str] | None, nid: int = 30, source: list | None = None) -> int:
+    """D305: Qwen-Image-2.1's own text node as "5" (positive 0, negative 1): the words, and the basis pictures its encoder looks at. They come fitted to
+    the recipe's `ref_max_px` (pipeline.fit_reference), so the node only rounds them to sides of 32 (budget 0). `source`: the picture that is changed, always its first. Returns the next free node id."""
+    g["5"] = {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": clip, "prompt": words, "negative_prompt": negative, "vae": vae, "resolution": 0}}
+    if source:
+        g["5"]["inputs"]["images.image_1"] = source
+    for i, ref in enumerate(refs, 2 if source else 1):
+        key = ref.asset_id or ref.blob or ""
+        name = (ref_files or {}).get(key)
+        if not name:
+            raise CompileError(f"reference {i} ({key}) was not uploaded to the engine")
+        g[str(nid)] = {"class_type": "LoadImage", "inputs": {"image": name}}
+        g["5"]["inputs"][f"images.image_{i}"] = [str(nid), 0]
+        nid += 1
+    return nid
+
+
+_PICTURE = re.compile(r"\b(?:reference )?(?:image (\d{1,2})|images (\d{1,2}(?:(?:–|, )\d{1,2})*))\b(?!\.\d)", re.I)
+
+
+def name_pictures(text: str, spec: ModelSpec, n: int) -> str:
+    """D305: *image 2* and *reference images 1–3* as this model's words call them (`inputs.picture_name`: <image2>), so the same words, notes and
+    sentences serve every model. Only pictures it was given (1 to `n`); the preview and the record show what it got."""
+    form = spec.inputs.picture_name
+    if not form or n < 1:
+        return text
+
+    def said(m: re.Match[str]) -> str:
+        at: list[int] = []
+        for part in (m[1] or m[2]).split(", "):
+            a, _, b = part.partition("–")
+            at += range(int(a), int(b or a) + 1)
+        return ", ".join(form.format(n=i) for i in at) if at and all(1 <= i <= n for i in at) else m[0]
+    return _PICTURE.sub(said, text)
+
+
 def _unmention(v: Any, names: list[str], said: dict[str, str] | None = None) -> Any:
     """D73: '@hero' → 'hero' in every string of the prompt (the mention's images and note carry the rest). D302: or what it is called
     instead (`said`)."""
@@ -611,7 +650,7 @@ def _unmention(v: Any, names: list[str], said: dict[str, str] | None = None) -> 
     return v
 
 
-def _said(recipe: T2I | Inpaint, spec: ModelSpec, first: int = 1) -> dict[str, str]:
+def _said(recipe: T2I | Inpaint | Instruct, spec: ModelSpec, first: int = 1) -> dict[str, str]:
     """D302: name → what the model is told instead, for the mentions that say so. `first`: the number of the first basis picture."""
     kept = kept_refs(recipe, spec)
     return {m.name: called(m.called, m.name, [first + i for i, r in enumerate(kept) if r.mention == m.group_id]) for m in recipe.mentions if m.name and m.called}
@@ -635,8 +674,8 @@ def ref_notes(recipe: T2I, spec: ModelSpec, bound: set[int] | None = None) -> li
     return [(i + 1, r.note.strip()) for i, r in enumerate(kept_refs(recipe, spec)) if r.note and r.note.strip() and (i + 1) not in (bound or set())]
 
 
-def inpaint_words(recipe: Inpaint, spec: ModelSpec) -> str:
-    """The words of a masked change as the engine gets them. D295 (2e): a name from the cast loses its @, and what each basis picture it
+def inpaint_words(recipe: Inpaint | Instruct, spec: ModelSpec) -> str:
+    """The words of a masked change (D305: or of a change by words) as the engine gets them. D295 (2e): a name from the cast loses its @, and what each basis picture it
     brought shows follows the words; the picture itself is image 1, so they start at 2. Without names: the words as written."""
     text = recipe.prompt_text.strip()
     if not recipe.mentions:
@@ -728,10 +767,16 @@ def _hold(sub: dict, prose: bool, name: str = "", span: str | None = None) -> di
 
 
 def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, str]:
+    """`_serialized`, its pictures called as the model's words call them (D305)."""
+    spec = spec or registry.get(recipe.model_id) or registry.SPECS[registry.default_model("t2i")]
+    text, how = _serialized(recipe, spec)
+    return name_pictures(text, spec, len(kept_refs(recipe, spec))), how
+
+
+def _serialized(recipe: T2I, spec: ModelSpec) -> tuple[str, str]:
     """The exact string the engine receives and how it was produced: 'json' | 'prose' | 'text'. D73: reference notes go in per model
     family — a JSON-prompted model (dev) gets a `references: [{index, note}]` section, prose and text prompts (Klein) a sentence per
     image ("Image 2 shows the hero."); @mentions read as the plain name."""
-    spec = spec or registry.get(recipe.model_id) or registry.SPECS[registry.default_model("t2i")]
     names = sorted((m.name for m in recipe.mentions if m.name), key=len, reverse=True)
     binds = [b for b in subject_bindings(recipe, spec) if b["refs"]] if binds_refs(recipe, spec) else []   # D93 (A3, C6)
     notes = ref_notes(recipe, spec, {i for b in binds for i in b["refs"]})
@@ -871,13 +916,14 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
             "refs": min(len(recipe.refs), refs_max), "max_refs": refs_max, "refs_dropped": max(0, len(recipe.refs) - refs_max),
             "ref_notes": len(ref_notes(recipe, spec, {i for b in bindings for i in b["refs"]} if bind else None)), "loras": loras_summary(recipe.loras, roster),
             "bind_refs": bind, "bindings": bindings,
-            **({"clay": {"way": clay.way, "told": clay_picture.told(clay, _said(recipe, spec), spec), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
+            **({"clay": {"way": clay.way, "told": clay_picture.told(clay, _said(recipe, spec), spec), "strength": clay.strength if clay.way == "over" else None,
+                         **({"shows": clay.shows, "hold": clay.hold, "hold_until": clay.hold_until} if clay.way == "held" else {})}} if clay else {}),
             **({"look": {**recipe.look.model_dump(), "told": look.told(recipe, kept_refs(recipe, spec))}} if recipe.look else {}),   # D295 (2g): its pictures and LoRA files
             "style_id": recipe.style_id, "style_text": recipe.style_text}                                   # D85: what the Story style added (the manifest keeps both)
 
 
 def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files: dict[str, str] | None = None, clay_name: str | None = None) -> Compiled:
-    """`clay_name`: the clay picture at the new picture's own size, when it is painted over (D295 2f)."""
+    """`clay_name`: the clay picture at the new picture's own size, when it is painted over (D295 2f) or holds the picture (D307)."""
     spec = image_spec(recipe.model_id)
     ep = effective_params(recipe, roster)
     fam = family(spec)
@@ -889,12 +935,16 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
     g: dict[str, Any] = {}
     model_link, clip, vae = _image_loaders(g, roster, spec, ep["te_id"], ep["te_device"], ep["weight_dtype"])
     prefix = spec.sampling.prompt_prefix or ""                                  # D91: Lumina 2's system prompt leads the positive (its example's)
-    g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prefix + text, "clip": clip}}
+    nid = 30
+    if fam.own_words:
+        nid = _words_and_pictures(g, clip, vae, prefix + text, recipe.negative if ep["negative_used"] else "", kept_refs(recipe, spec), ref_files)
+    else:
+        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prefix + text, "clip": clip}}
     denoise = 1.0
     clay = recipe.clay
+    if clay is not None and clay.way != "guide" and not clay_name:
+        raise CompileError("the clay picture was not uploaded to the engine")
     if clay is not None and clay.way == "over":                                  # the way of Refine: the picture's own latent, and the schedule's last part
-        if not clay_name:
-            raise CompileError("the clay picture was not uploaded to the engine")
         denoise = float(clay.strength)
         g["100"] = {"class_type": "LoadImage", "inputs": {"image": clay_name}}
         g["8"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["100", 0], "vae": vae}}
@@ -907,13 +957,19 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
                                                               "temporal_size": 64, "temporal_overlap": 8}}
     else:
         g["10"] = {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": vae}}
+    if fam.clear:                                                                # D305: the picture without its alpha
+        g["18"] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": ["10", 0]}}
+        g["11"]["inputs"]["images"] = ["18", 0]
     # reference images: LoadImage → (downscale) → VAEEncode → ReferenceLatent chained on the conditioning (D152: one helper with the Edit graphs)
-    cond, nid = _ref_chain(g, ["5", 0], kept_refs(recipe, spec), ref_files, vae, recipe.ref_max_px)
+    cond, nid = (["5", 0], nid) if fam.own_words else _ref_chain(g, ["5", 0], kept_refs(recipe, spec), ref_files, vae, recipe.ref_max_px)
     positive: list = cond
+    negative: list = ["7", 0]
     if fam.flux_guidance:
         g["6"] = {"class_type": "FluxGuidance", "inputs": {"conditioning": cond, "guidance": float(ep["guidance"])}}
         positive = ["6", 0]
-    if ep["negative_used"] or not (fam.flux_guidance or ep["distilled"]):       # D89: a real-CFG family encodes its negative, empty or not (the templates')
+    if fam.own_words:
+        negative = ["5", 1]
+    elif ep["negative_used"] or not (fam.flux_guidance or ep["distilled"]):     # D89: a real-CFG family encodes its negative, empty or not (the templates')
         g["7"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.negative, "clip": clip}}
     else:
         g["7"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}}
@@ -925,6 +981,17 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
         g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model_link, "lora_name": lora, "strength_model": float(ep["turbo_strength"])}}
         model_link = ["4", 0]
     model_link, nid = _lora_chain(g, model_link, recipe.loras, roster, nid)     # B11: after the reference nodes, never over them
+    if clay is not None and clay.way == "held":                                  # D307: the control model is shown the clay's depth, its poses or its lines
+        g["100"] = {"class_type": "LoadImage", "inputs": {"image": clay_name}}
+        shown: list = ["100", 0]
+        if clay.shows == "lines":                                                # drawn black on white; an outline is white on black to it
+            g["101"] = {"class_type": "ImageInvert", "inputs": {"image": shown}}
+            shown = ["101", 0]
+        _, control = roster.require(spec.recipes.control or "")
+        g["24"] = {"class_type": "ModelPatchLoader", "inputs": {"name": control}}
+        g["25"] = {"class_type": "ZImageFunControlnet", "inputs": {"model": model_link, "model_patch": ["24", 0], "vae": vae, "strength": float(clay.hold), "start_percent": 0.0,
+                                                                  "end_percent": float(clay.hold_until), "image": shown}}
+        model_link = ["25", 0]
     if ep["scheduler"] == FLUX2_SCHEDULE:
         # BFL's resolution-shifted sigmas (Flux2Scheduler) need the custom sampler path; CFG > 1 keeps the negative through CFGGuider
         g["13"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": int(seed)}}
@@ -936,13 +1003,13 @@ def build_t2i(recipe: T2I, roster: Roster, seed: int, out_prefix: str, ref_files
             g["17"] = {"class_type": "SplitSigmas", "inputs": {"sigmas": ["15", 0], "step": whole - int(ep["steps"])}}
             sigmas = ["17", 1]
         if float(ep["cfg"]) > 1.0:
-            g["16"] = {"class_type": "CFGGuider", "inputs": {"model": model_link, "positive": positive, "negative": ["7", 0], "cfg": float(ep["cfg"])}}
+            g["16"] = {"class_type": "CFGGuider", "inputs": {"model": model_link, "positive": positive, "negative": negative, "cfg": float(ep["cfg"])}}
         else:
             g["16"] = {"class_type": "BasicGuider", "inputs": {"model": model_link, "conditioning": positive}}
         g["9"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["13", 0], "guider": ["16", 0], "sampler": ["14", 0], "sigmas": sigmas, "latent_image": ["8", 0]}}
     else:
         g["9"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": int(ep["steps"]), "cfg": float(ep["cfg"]),
-                                                     "sampler_name": ep["sampler"], "scheduler": ep["scheduler"], "positive": positive, "negative": ["7", 0],
+                                                     "sampler_name": ep["sampler"], "scheduler": ep["scheduler"], "positive": positive, "negative": negative,
                                                      "latent_image": ["8", 0], "denoise": denoise}}
     summary = {k: v for k, v in ep.items() if k != "serialized_prompt"}
     if prefix:
@@ -1000,11 +1067,82 @@ def _image_loaders(g: dict[str, Any], roster: Roster, spec: ModelSpec, te_id: st
     return model, clip, vae
 
 
+def paint_params(recipe: Inpaint, spec: ModelSpec) -> dict[str, Any]:
+    """D305: what a masked change paints at — the recipe's settings over the model's preset, as the form, the preview and the record show them. LanPaint
+    (Fill, Outpaint) runs at the model's own steps and guidance for a change, the ICM modes and a control model at its preset."""
+    sm, own = spec.sampling, bool(spec.recipes.control)
+    lan = not own and recipe.mode in ("fill", "fill_hero", "outpaint")
+    fast = bool(own and recipe.turbo and sm.turbo)
+    steps = sm.turbo.steps if fast and sm.turbo else (sm.edit_steps if lan and sm.edit_steps is not None else sm.steps)
+    guidance = (sm.edit_guidance if sm.edit_guidance is not None else sm.guidance) if lan else sm.cfg
+    out: dict[str, Any] = {"steps": int(recipe.steps or steps), "guidance": float(recipe.guidance if recipe.guidance is not None else guidance)}
+    if not own:
+        return out
+    sampler, scheduler = recipe.sampler or sm.sampler, recipe.scheduler or sm.scheduler
+    if sampler not in SAMPLERS:
+        raise CompileError(f"unknown sampler {sampler!r} (the pinned engine offers {len(SAMPLERS)})")
+    if scheduler not in SCHEDULERS:
+        raise CompileError(f"unknown scheduler {scheduler!r}")
+    return out | {"sampler": sampler, "scheduler": scheduler, "shift": recipe.shift if recipe.shift is not None else sm.model_shift, "turbo": fast,
+                  "turbo_strength": float(recipe.turbo_strength) if fast else None, "hold": float(recipe.hold), "hold_until": float(recipe.hold_until),
+                  "reads_picture": bool(kept_refs(recipe, spec) or _PICTURE.search(recipe.prompt_text))}
+
+
+def painted_seconds(recipe: Inpaint, spec: ModelSpec) -> float | None:
+    """D305: a masked change with a control model at its engine size — `control_step` for each step, and the pictures read first (T6)."""
+    if not spec.estimates.control_step:
+        return None
+    still, size, beside = spec.estimates.control_step
+    ep, mp = paint_params(recipe, spec), recipe.max_pixels / 1_048_576
+    pics = (mp if ep["reads_picture"] else 0.0) + ref_load(len(kept_refs(recipe, spec)), recipe.ref_max_px) / 4
+    paint = ep["steps"] * (still + size * mp + beside * pics)
+    return round(paint * (2.0 if ep["guidance"] > 1.0 else 1.0) + 4 * pics * (spec.estimates.ref_read_seconds or 0.0) + 4.0, 1)
+
+
+def _paint_held(recipe: Inpaint, spec: ModelSpec, roster: Roster, seed: int, out_prefix: str, image_name: str, mask_name: str, w: int, h: int,
+                ref_files: dict[str, str] | None) -> Compiled:
+    """D305: Fill and Outpaint on Qwen-Image-2.1 — its control model is given the picture with the marked part blanked and holds what stands around it, the
+    model paints there from the words alone. With basis pictures (or words that speak of image 1) it reads the picture as <image1> and them after it; that
+    takes twice as long. What lies outside the mark is put back pixel for pixel."""
+    ep = paint_params(recipe, spec)
+    kept = kept_refs(recipe, spec)
+    prompt = name_pictures(inpaint_words(recipe, spec), spec, 1 + len(kept) if ep["reads_picture"] else 0)
+    g: dict[str, Any] = {"100": {"class_type": "LoadImage", "inputs": {"image": image_name}}, "102": {"class_type": "LoadImageMask", "inputs": {"image": mask_name, "channel": "red"}}}
+    model, clip, vae = _image_loaders(g, roster, spec, recipe.te_id, recipe.te_device, spec.sampling.weight_dtype)
+    if ep["turbo"]:
+        _, lora = roster.require(spec.sampling.turbo.lora)                           # type: ignore[union-attr]
+        g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": lora, "strength_model": ep["turbo_strength"]}}
+        model = ["4", 0]
+    model, _ = _lora_chain(g, model, recipe.loras, roster, 300)
+    if ep["shift"] is not None:
+        g["23"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": model, "shift": float(ep["shift"])}}
+        model = ["23", 0]
+    _, control = roster.require(spec.recipes.control or "")
+    g["24"] = {"class_type": "ModelPatchLoader", "inputs": {"name": control}}
+    g["25"] = {"class_type": "ZImageFunControlnet", "inputs": {"model": model, "model_patch": ["24", 0], "vae": vae, "strength": ep["hold"], "start_percent": 0.0, "end_percent": ep["hold_until"],
+                                                              "inpaint_image": ["100", 0], "mask": ["102", 0]}}
+    _words_and_pictures(g, clip, vae, prompt, recipe.negative if ep["guidance"] > 1.0 else "", kept, ref_files, source=["100", 0] if ep["reads_picture"] else None)
+    g["9"] = {"class_type": "EmptyLatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}}
+    g["10"] = {"class_type": "KSampler", "inputs": {"model": ["25", 0], "seed": int(seed), "steps": ep["steps"], "cfg": ep["guidance"], "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
+                                                  "positive": ["5", 0], "negative": ["5", 1], "latent_image": ["9", 0], "denoise": 1.0}}
+    g["11"] = {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": vae}}
+    g["12"] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": ["11", 0]}}
+    g["13"] = {"class_type": "ImageCompositeMasked", "inputs": {"destination": ["100", 0], "source": ["12", 0], "x": 0, "y": 0, "resize_source": False, "mask": ["102", 0]}}
+    g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": out_prefix}}
+    summary = {"mode": recipe.mode, "model_id": spec.id, "width": w, "height": h, "seed": int(seed), "feather": recipe.feather, "margin_pct": recipe.margin_pct,
+               "loras": loras_summary(recipe.loras, roster), **ep, "refs": len(kept)}
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
+
+
 def build_inpaint(recipe: Inpaint, roster: Roster, seed: int, out_prefix: str, image_name: str, mask_name: str, w: int, h: int,
                   variant: str = "full", ref_files: dict[str, str] | None = None) -> Compiled:
     model_id = inpaint_model_id(recipe, variant)
     spec = image_spec(model_id, "preset for inpaint model")
-    sm = spec.sampling
+    if spec.recipes.control:
+        if recipe.mode not in spec.recipes.inpaint:
+            raise CompileError(f"{spec.short or spec.label} paints Fill and Outpaint only")
+        return _paint_held(recipe, spec, roster, seed, out_prefix, image_name, mask_name, w, h, ref_files)
+    ep = paint_params(recipe, spec)
     g: dict[str, Any] = {}
     model_link = _flux2_loaders(g, roster, model_id, spec, recipe.te_device, recipe.te_id)
     model_link, _ = _lora_chain(g, model_link, recipe.loras, roster, 300)           # LT1: the slots, after the Turbo LoRA the loaders chain
@@ -1016,8 +1154,7 @@ def build_inpaint(recipe: Inpaint, roster: Roster, seed: int, out_prefix: str, i
                                "loras": loras_summary(recipe.loras, roster)}
     if recipe.mode in ("fill", "fill_hero", "outpaint"):
         # LanPaint: image-encode with the mask, ReferenceLatent of the same image, custom sampler with LanPaint steps
-        steps = int(sm.edit_steps if sm.edit_steps is not None else sm.steps)
-        guidance = float(sm.edit_guidance if sm.edit_guidance is not None else sm.guidance)
+        steps, guidance = ep["steps"], ep["guidance"]
         prompt_first = recipe.prompt_mode == "prompt_first"
         g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}}
         g["6"] = {"class_type": "FluxGuidance", "inputs": {"conditioning": ["5", 0], "guidance": guidance}}
@@ -1048,16 +1185,48 @@ def build_inpaint(recipe: Inpaint, roster: Roster, seed: int, out_prefix: str, i
         cond, _ = _ref_chain(g, ["8", 0], kept_refs(recipe, spec), ref_files, ["3", 0], recipe.ref_max_px)   # D152: the deck after the source
         g["9"] = {"class_type": "InpaintModelConditioning", "inputs": {"positive": cond, "negative": ["6", 0], "vae": ["3", 0], "pixels": image, "mask": mask, "noise_mask": True}}
         g["10"] = {"class_type": "DifferentialDiffusion", "inputs": {"model": model_link}}
-        g["11"] = {"class_type": "KSampler", "inputs": {"model": ["10", 0], "seed": int(seed), "steps": int(sm.steps), "cfg": float(sm.cfg),
+        g["11"] = {"class_type": "KSampler", "inputs": {"model": ["10", 0], "seed": int(seed), "steps": ep["steps"], "cfg": ep["guidance"],
                                                         "sampler_name": "euler", "scheduler": "simple", "positive": ["9", 0], "negative": ["9", 1],
                                                         "latent_image": ["9", 2], "denoise": 1.0}}
         g["12"] = {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["3", 0]}}
         g["13"] = {"class_type": "ImageCompositeMasked", "inputs": {"destination": image, "source": ["12", 0], "x": 0, "y": 0, "resize_source": False, "mask": mask}}
         out = "13"
-        summary |= {"sampler": "icm", "steps": int(sm.steps), "cfg": float(sm.cfg), "hole": recipe.mode == "remove", "prefill": bool(recipe.prefill)}
+        summary |= {"sampler": "icm", "steps": ep["steps"], "cfg": ep["guidance"], "hole": recipe.mode == "remove", "prefill": bool(recipe.prefill)}
     summary["refs"] = len(kept_refs(recipe, spec))
     g["99"] = {"class_type": "SaveImage", "inputs": {"images": [out, 0], "filename_prefix": out_prefix}}
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
+
+
+REFINE_NEGATIVE = "blurry, low quality, text, watermark"
+
+
+def refine_params(recipe: I2I, spec: ModelSpec) -> dict[str, Any]:
+    """D305: what a refine runs at — the recipe's settings over the model's, as the form, the preview and the record show them. `guidance` is the model's own
+    (FLUX.2), else the CFG; `negative` None: this model runs without one."""
+    sm, fam = spec.sampling, family(spec)
+    fast = bool(fam.own_words and recipe.turbo and sm.turbo)
+    steps = sm.turbo.steps if fast and sm.turbo else (sm.edit_steps if sm.edit_steps is not None else sm.steps)
+    cfg = float(recipe.guidance if recipe.guidance is not None and not fam.flux_guidance else sm.cfg)
+    flux = spec.graph in registry.FLUX_GRAPHS
+    sampler, scheduler = recipe.sampler or ("euler" if flux else sm.sampler), recipe.scheduler or ("simple" if flux else sm.scheduler)
+    if sampler not in SAMPLERS:
+        raise CompileError(f"unknown sampler {sampler!r} (the pinned engine offers {len(SAMPLERS)})")
+    if scheduler not in SCHEDULERS:
+        raise CompileError(f"unknown scheduler {scheduler!r}")
+    none = sm.edit_negative == "zero_out" or (not flux and sm.distilled and cfg <= 1.0) or (fam.own_words and cfg <= 1.0)
+    return {"steps": int(recipe.steps or steps), "cfg": cfg, "guidance": float(recipe.guidance if recipe.guidance is not None else sm.guidance) if fam.flux_guidance else None,
+            "sampler": sampler, "scheduler": scheduler, "negative": None if none else (recipe.negative.strip() or REFINE_NEGATIVE),
+            "turbo": fast, "turbo_strength": float(recipe.turbo_strength) if fast else None}
+
+
+def refined_seconds(recipe: I2I, spec: ModelSpec) -> float | None:
+    """D305: a refine on 2.1 at 1280 × 720 (the picture's own size is read when it runs): all its steps, whatever the strength, and its basis pictures."""
+    est, sm = spec.estimates, spec.sampling
+    if est.base_seconds is None or est.ref_read_seconds is None:
+        return est.doc_seconds
+    ep, load = refine_params(recipe, spec), ref_load(len(kept_refs(recipe, spec)), recipe.ref_max_px)
+    paint = est.base_seconds * (1280 * 720) / (960 * 544) * ep["steps"] / max(1, sm.steps) + load * (est.ref_step_seconds or 0.0) * ep["steps"]
+    return round(paint * (2.0 if ep["cfg"] > 1.0 else 1.0) + load * est.ref_read_seconds + 7.0, 1)
 
 
 def build_i2i(recipe: I2I, roster: Roster, seed: int, out_prefix: str, image_name: str, w: int, h: int, ref_files: dict[str, str] | None = None) -> Compiled:
@@ -1067,39 +1236,52 @@ def build_i2i(recipe: I2I, roster: Roster, seed: int, out_prefix: str, image_nam
         raise CompileError("refine needs Klein base or FLUX.2 dev: distilled Klein cannot partial-denoise (04 §4)")
     fam = family(spec)
     flux = spec.graph in registry.FLUX_GRAPHS
+    ep = refine_params(recipe, spec)
     g: dict[str, Any] = {}
     if flux:
         model_link = _flux2_loaders(g, roster, recipe.model_id, spec, recipe.te_device, recipe.te_id)
         clip, vae = ["2", 0], ["3", 0]
-        sampler, scheduler = "euler", "simple"
     else:                                                                           # D89: the creative families, at their own sampler / scheduler
         model_link, clip, vae = _image_loaders(g, roster, spec, recipe.te_id, recipe.te_device, sm.weight_dtype)
-        sampler, scheduler = sm.sampler, sm.scheduler
+    if ep["turbo"]:                                                                 # D305: 2.1's fast LoRA
+        _, lora = roster.require(sm.turbo.lora)                                     # type: ignore[union-attr]
+        g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model_link, "lora_name": lora, "strength_model": ep["turbo_strength"]}}
+        model_link = ["4", 0]
     model_link, _ = _lora_chain(g, model_link, recipe.loras, roster, 300)           # LT1: the slots
-    steps = int(recipe.steps or (sm.edit_steps if sm.edit_steps is not None else sm.steps))
     strength = max(0.05, min(1.0, float(recipe.strength)))
-    prompt = recipe.prompt_text.strip()
-    g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": (sm.prompt_prefix or "") + prompt, "clip": clip}}   # D91: a system prompt first (Lumina 2)
+    kept = kept_refs(recipe, spec)
+    prompt = name_pictures(recipe.prompt_text.strip(), spec, len(kept))
     positive: list = ["5", 0]
+    if fam.own_words:
+        _words_and_pictures(g, clip, vae, prompt, ep["negative"] or "", kept, ref_files)
+    else:
+        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": (sm.prompt_prefix or "") + prompt, "clip": clip}}   # D91: a system prompt first (Lumina 2)
     if fam.flux_guidance:
-        g["6"] = {"class_type": "FluxGuidance", "inputs": {"conditioning": ["5", 0], "guidance": float(sm.guidance)}}
+        g["6"] = {"class_type": "FluxGuidance", "inputs": {"conditioning": ["5", 0], "guidance": ep["guidance"]}}
         positive = ["6", 0]
     if flux:                                                                        # D152: the deck's references on the FLUX.2 family (ReferenceLatent)
-        positive, _ = _ref_chain(g, positive, kept_refs(recipe, spec), ref_files, vae, recipe.ref_max_px)
-    if sm.edit_negative == "zero_out" or (not flux and sm.distilled):
+        positive, _ = _ref_chain(g, positive, kept, ref_files, vae, recipe.ref_max_px)
+    negative: list = ["7", 0]
+    if fam.own_words:
+        negative = ["5", 1]
+    elif ep["negative"] is None:
         g["7"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}}
     else:
-        g["7"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "blurry, low quality, text, watermark", "clip": clip}}
+        g["7"] = {"class_type": "CLIPTextEncode", "inputs": {"text": ep["negative"], "clip": clip}}
     g["100"] = {"class_type": "LoadImage", "inputs": {"image": image_name}}
     g["8"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["100", 0], "vae": vae}}
-    g["9"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": steps, "cfg": float(sm.cfg), "sampler_name": sampler, "scheduler": scheduler,
-                                                 "positive": positive, "negative": ["7", 0], "latent_image": ["8", 0], "denoise": strength}}
+    g["9"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": ep["steps"], "cfg": ep["cfg"], "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
+                                                 "positive": positive, "negative": negative, "latent_image": ["8", 0], "denoise": strength}}
     g["10"] = {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": vae}}
-    g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": out_prefix}}
-    summary = {"model_id": recipe.model_id, "source": recipe.source, "strength": strength, "loras": loras_summary(recipe.loras, roster), "steps": steps, "cfg": float(sm.cfg),
-               "guidance": float(sm.guidance) if fam.flux_guidance else None, "width": w, "height": h, "seed": int(seed)}
-    if not flux:
-        summary |= {"sampler": sampler, "scheduler": scheduler}
+    if fam.clear:                                                                   # D305: the picture without its alpha
+        g["12"] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": ["10", 0]}}
+    g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["12" if fam.clear else "10", 0], "filename_prefix": out_prefix}}
+    summary = {"model_id": recipe.model_id, "source": recipe.source, "strength": strength, "loras": loras_summary(recipe.loras, roster), "steps": ep["steps"], "cfg": ep["cfg"],
+               "guidance": ep["guidance"], "width": w, "height": h, "seed": int(seed)}
+    if not flux or recipe.sampler or recipe.scheduler:
+        summary |= {"sampler": ep["sampler"], "scheduler": ep["scheduler"]}
+    if fam.own_words:
+        summary |= {"turbo": ep["turbo"], "turbo_strength": ep["turbo_strength"], "refs": len(kept)}
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
 
 
@@ -1124,19 +1306,53 @@ KLEIN_VIEW_PROMPT = ("Using the input image as the strict visual reference, crea
                      "{angle}. Photorealistic, same subject, same pose, same setting and lighting, only the viewing angle changes.")
 
 
+def reangle_view(recipe: Reangle) -> tuple[int, Height, bool]:
+    """Where the camera stands (`views`): as set, and what is blank as the move says."""
+    turn, height, close = MOVE_VIEWS[recipe.move]
+    return (turn if recipe.turn is None else recipe.turn, recipe.height or height, close if recipe.close is None else recipe.close)
+
+
 def reangle_prompt(recipe: Reangle, variant: str = "full") -> str:
     """The exact text the engine gets: the method's own instruction for the move, then the recipe's sentence (if any)."""
     extra = recipe.prompt_text.strip()
+    if reangle_method(recipe, variant) == "views":
+        turn, height, close = reangle_view(recipe)
+        return f"<mva> {TURNS[turn]}, {HEIGHTS[height]}{' close-up' if close else ''}" + (f". {extra}" if extra else "")
     if reangle_method(recipe, variant) == "angles_lora":
         return ANGLE_INSTRUCTIONS[recipe.move] + (f"，{extra}" if extra else "")
     view, angle = KLEIN_VIEWS[recipe.move]
     return KLEIN_VIEW_PROMPT.format(view=view, angle=angle) + (f" {extra}" if extra else "")
 
 
+def _as_change(recipe: Reangle, spec: ModelSpec, words: str = "") -> Instruct:
+    """D305: a new angle with the settings of a change by words; `views` is one, in the words its LoRA was taught."""
+    return Instruct(model_id=spec.id, prompt_text=words, max_pixels=recipe.max_pixels, turbo=recipe.turbo, turbo_strength=recipe.turbo_strength, steps=recipe.steps, cfg=recipe.cfg,
+                    negative=recipe.negative, sampler=recipe.sampler, scheduler=recipe.scheduler, loras=[LoraRef(model_id=spec.recipes.angles, strength=recipe.strength)] if spec.recipes.angles else [])
+
+
+def reangle_params(recipe: Reangle, spec: ModelSpec) -> dict[str, Any]:
+    """What a new angle runs at, as the preview and the record show it."""
+    ep = instruct_params(_as_change(recipe, spec), spec)
+    klein = spec.recipes.reangle == "klein_prompt"                     # at the picture's own size, and no LoRA turns its camera
+    turn, height, close = reangle_view(recipe)
+    return {**{k: ep[k] for k in ("steps", "cfg", "sampler", "scheduler")}, **({"turn": turn, "height": height, "close": close, "turbo": ep["turbo"], "turbo_strength": ep["turbo_strength"]} if spec.recipes.angles else {}),
+            "strength": None if klein else float(recipe.strength), "max_pixels": None if klein else recipe.max_pixels}
+
+
+def reangle_seconds(recipe: Reangle, spec: ModelSpec) -> float | None:
+    return instruct_seconds(_as_change(recipe if spec.recipes.reangle != "klein_prompt" else recipe.model_copy(update={"max_pixels": 1_048_576}), spec), spec)
+
+
+def reangle_weights(spec: ModelSpec, turbo: bool = False) -> list[str]:
+    """What `build_reangle` loads; `recipe_weights` and `/capabilities.reangle` read this one list."""
+    return [*instruct_weights(spec, turbo), spec.recipes.angles] if spec.recipes.angles else spec.weights()
+
+
 def build_reangle(recipe: Reangle, roster: Roster, seed: int, out_prefix: str, image_name: str, w: int, h: int, variant: str = "full") -> Compiled:
     """angles_lora: Qwen-Image-Edit 2509 fp8 + Lightning 4-step + the Multiple-angles LoRA, the source through TextEncodeQwenImageEditPlus and
     as the latent (1 MP, the LoRA's training size). klein_prompt: Klein 9B (4B under `open`), the source as ReferenceLatent, the
-    strict-reference prompt, the output at the source's size. Both measured in E12 (journal 2026-10-12)."""
+    strict-reference prompt, the output at the source's size. Both measured in E12 (journal 2026-10-12). views (D305): Qwen-Image-2.1 with the
+    Multiple Angles LoRA, its graph of a change by words."""
     method = reangle_method(recipe, variant)
     try:
         spec = registry.get(reangle_model_id(recipe, variant))
@@ -1144,7 +1360,11 @@ def build_reangle(recipe: Reangle, roster: Roster, seed: int, out_prefix: str, i
         raise CompileError(str(e)) from e
     if spec is None or spec.recipes.reangle != method:
         raise CompileError(f"no spec implements the angles method {method!r}")
-    prompt = reangle_prompt(recipe, variant)
+    prompt, ep = reangle_prompt(recipe, variant), reangle_params(recipe, spec)
+    summary = {"model_id": spec.id, "method": method, "method_requested": recipe.method, "move": recipe.move, **ep, "seed": int(seed), "source_size": [w, h]}   # what was asked and what ran
+    if method == "views":
+        c = build_instruct(_as_change(recipe, spec, prompt), roster, seed, out_prefix, image_name)
+        return Compiled(graph=c.graph, output_node=c.output_node, summary=summary, serialized_prompt=c.serialized_prompt)
     g: dict[str, Any] = {"100": {"class_type": "LoadImage", "inputs": {"image": image_name}}}
     if method == "angles_lora":
         _, unet = roster.require(spec.id)
@@ -1156,75 +1376,173 @@ def build_reangle(recipe: Reangle, roster: Roster, seed: int, out_prefix: str, i
         g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "qwen_image", "device": "default"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
         g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": lightning, "strength_model": 1.0}}
-        g["41"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["4", 0], "lora_name": angles, "strength_model": 1.0}}
+        g["41"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["4", 0], "lora_name": angles, "strength_model": ep["strength"]}}
         g["5"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["41", 0], "shift": float(spec.sampling.model_shift or 3.0)}}
         g["6"] = {"class_type": "CFGNorm", "inputs": {"model": ["5", 0], "strength": 1.0}}
-        g["20"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["100", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 8}}
+        g["20"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["100", 0], "upscale_method": "lanczos", "megapixels": round(recipe.max_pixels / 1048576, 2), "resolution_steps": 8}}
         g["7"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": prompt, "vae": ["3", 0], "image1": ["20", 0]}}
-        g["8"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": "", "vae": ["3", 0], "image1": ["20", 0]}}
+        g["8"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": recipe.negative, "vae": ["3", 0], "image1": ["20", 0]}}
         g["9"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["20", 0], "vae": ["3", 0]}}
-        g["10"] = {"class_type": "KSampler", "inputs": {"model": ["6", 0], "seed": int(seed), "steps": int(spec.sampling.steps), "cfg": float(spec.sampling.cfg),
-                                                      "sampler_name": spec.sampling.sampler, "scheduler": spec.sampling.scheduler,
+        g["10"] = {"class_type": "KSampler", "inputs": {"model": ["6", 0], "seed": int(seed), "steps": ep["steps"], "cfg": ep["cfg"],
+                                                      "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
                                                       "positive": ["7", 0], "negative": ["8", 0], "latent_image": ["9", 0], "denoise": 1.0}}
     else:
         model_link = _flux2_loaders(g, roster, spec.id, spec, None, recipe.te_id)
         mult = spec.geometry.size_mult
         ow, oh = max(mult, (w // mult) * mult), max(mult, (h // mult) * mult)
         g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}}
-        g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["2", 0]}}
+        g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.negative, "clip": ["2", 0]}}
         g["7"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["100", 0], "vae": ["3", 0]}}
         g["8"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["5", 0], "latent": ["7", 0]}}
         g["9"] = {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": ow, "height": oh, "batch_size": 1}}
-        g["10"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": int(spec.sampling.steps), "cfg": float(spec.sampling.cfg),
-                                                      "sampler_name": spec.sampling.sampler, "scheduler": spec.sampling.scheduler,
+        g["10"] = {"class_type": "KSampler", "inputs": {"model": model_link, "seed": int(seed), "steps": ep["steps"], "cfg": ep["cfg"],
+                                                      "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
                                                       "positive": ["8", 0], "negative": ["6", 0], "latent_image": ["9", 0], "denoise": 1.0}}
     g["11"] = {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["3", 0]}}
     g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": out_prefix}}
-    summary = {"model_id": spec.id, "method": method, "method_requested": recipe.method, "move": recipe.move, "steps": int(spec.sampling.steps),
-               "cfg": float(spec.sampling.cfg), "seed": int(seed), "source_size": [w, h]}                 # what was asked and what ran
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
 
 
-def instruct_weights(spec: Any) -> list[str]:
+def instruct_weights(spec: Any, turbo: bool = False) -> list[str]:
     """Review K28: what `build_instruct` loads — the transformer, the encoder, the VAE and the Lightning LoRA (not the angles LoRA, which
-    is Reangle's); `recipe_weights` and `/capabilities.instruct` read this one list."""
-    ids = [spec.id, spec.roles.te.default if spec.roles.te else None, spec.roles.vae, spec.roles.extra.get("lightning")]
+    is Reangle's); `recipe_weights` and `/capabilities.instruct` read this one list. D305: 2.1's fast LoRA where it is asked for."""
+    ids = [spec.id, spec.roles.te.default if spec.roles.te else None, spec.roles.vae, spec.roles.extra.get("lightning"),
+           spec.sampling.turbo.lora if turbo and spec.sampling.turbo else None]
     return list(dict.fromkeys(x for x in ids if x))
 
 
-def build_instruct(recipe: Instruct, roster: Roster, seed: int, out_prefix: str, image_name: str) -> Compiled:
+def instruct_params(recipe: Instruct, spec: ModelSpec) -> dict[str, Any]:
+    """D305: what a change by words runs at — the recipe's settings over the model's preset, as the preview and the record show them."""
+    sm = spec.sampling
+    fast = bool(recipe.turbo and sm.turbo)
+    sampler, scheduler = recipe.sampler or sm.sampler, recipe.scheduler or sm.scheduler
+    if sampler not in SAMPLERS:
+        raise CompileError(f"unknown sampler {sampler!r} (the pinned engine offers {len(SAMPLERS)})")
+    if scheduler not in SCHEDULERS:
+        raise CompileError(f"unknown scheduler {scheduler!r}")
+    if recipe.te_device is not None and recipe.te_device not in TE_DEVICES:
+        raise CompileError(f"unknown text-encoder device {recipe.te_device!r}")
+    kept, most = kept_refs(recipe, spec), max(0, spec.inputs.refs_max - 1)
+    return {"steps": int(recipe.steps or (sm.turbo.steps if fast and sm.turbo else sm.steps)), "cfg": float(recipe.cfg if recipe.cfg is not None else sm.cfg),
+            "sampler": sampler, "scheduler": scheduler, "shift": recipe.shift if recipe.shift is not None else sm.model_shift, "turbo": fast,
+            "turbo_strength": float(recipe.turbo_strength) if fast else None, "refs": len(kept), "max_refs": most, "refs_dropped": len(recipe.refs) - len(kept),
+            "words": name_pictures(inpaint_words(recipe, spec), spec, 1 + len(kept))}
+
+
+def instruct_seconds(recipe: Instruct, spec: ModelSpec) -> float | None:
+    """D305: a change by words at its engine size. 2.1 reads the picture and every basis picture first (`ref_read_seconds`), then paints with them beside it."""
+    est, sm, ep = spec.estimates, spec.sampling, instruct_params(recipe, spec)
+    if est.base_seconds is None:
+        return None
+    twice = 2.0 if ep["cfg"] > 1.0 else 1.0
+    if est.ref_read_seconds is None:                                                # 2509: measured at 1 MP and its four steps (E12)
+        return round(est.base_seconds * (recipe.max_pixels / 1_048_576) * (ep["steps"] / max(1, sm.steps)) * twice, 1)
+    load = recipe.max_pixels / 512 ** 2 + ref_load(ep["refs"], recipe.ref_max_px)
+    paint = est.base_seconds * recipe.max_pixels / (960 * 544) * ep["steps"] / max(1, sm.steps) + load * (est.ref_step_seconds or 0.0) * ep["steps"]
+    return round(paint * twice + load * est.ref_read_seconds + 7.0, 1)               # T6: 68 s with the picture alone, about 7 of them bringing the encoder in
+
+
+def build_instruct(recipe: Instruct, roster: Roster, seed: int, out_prefix: str, image_name: str, ref_files: dict[str, str] | None = None) -> Compiled:
     """D151: an edit by instruction — the angles verb's graph (build_reangle, angles_lora) without the angles LoRA: Qwen-Image-Edit 2509 fp8 +
     Lightning 4-step, the source through TextEncodeQwenImageEditPlus with the instruction and as the latent at ≤ max_pixels (the
-    pipeline brings the result back to the source's size)."""
+    pipeline brings the result back to the source's size). D305: Qwen-Image-2.1 instead, whose own text node takes the source as <image1>, the basis
+    pictures after it, and gives the latent of the source's size."""
     spec = registry.get(recipe.model_id)
     if spec is None or not spec.recipes.instruct:
         raise CompileError(f"{recipe.model_id!r} does not edit by instruction")
-    prompt = recipe.prompt_text.strip()
-    if not prompt:
+    if not recipe.prompt_text.strip():
         raise CompileError("an edit by instruction needs the instruction (what to change)")
+    ep = instruct_params(recipe, spec)
+    prompt = ep["words"]
+    summary = {"model_id": spec.id, "instruction": prompt, "source": recipe.source, "max_pixels": recipe.max_pixels, "seed": int(seed), "loras": loras_summary(recipe.loras, roster),
+               **{k: v for k, v in ep.items() if k != "words"}}
+    if spec.graph in registry.BASIS_GRAPHS:
+        g = {"100": {"class_type": "LoadImage", "inputs": {"image": image_name}}}
+        model, clip, vae = _image_loaders(g, roster, spec, None, recipe.te_device, spec.sampling.weight_dtype)
+        if ep["turbo"]:
+            _, lora = roster.require(spec.sampling.turbo.lora)                       # type: ignore[union-attr]
+            g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": lora, "strength_model": ep["turbo_strength"]}}
+            model = ["4", 0]
+        model, _ = _lora_chain(g, model, recipe.loras, roster, 300)
+        if ep["shift"] is not None:
+            g["23"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": model, "shift": float(ep["shift"])}}
+            model = ["23", 0]
+        _words_and_pictures(g, clip, vae, prompt, recipe.negative if ep["cfg"] > 1.0 else "", kept_refs(recipe, spec), ref_files, source=["100", 0])
+        g["10"] = {"class_type": "KSampler", "inputs": {"model": model, "seed": int(seed), "steps": ep["steps"], "cfg": ep["cfg"], "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
+                                                      "positive": ["5", 0], "negative": ["5", 1], "latent_image": ["5", 2], "denoise": 1.0}}
+        g["11"] = {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": vae}}
+        g["12"] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": ["11", 0]}}
+        g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["12", 0], "filename_prefix": out_prefix}}
+        return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
     _, unet = roster.require(spec.id)
     _, te = roster.require(spec.roles.te.default)                      # type: ignore[union-attr]
     _, vae = roster.require(spec.roles.vae or "")
     _, lightning = roster.require(spec.roles.extra["lightning"])
     g: dict[str, Any] = {"100": {"class_type": "LoadImage", "inputs": {"image": image_name}}}
     g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": spec.sampling.weight_dtype}}
-    g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "qwen_image", "device": "default"}}
+    g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "qwen_image", "device": recipe.te_device or "default"}}
     g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
     g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": lightning, "strength_model": 1.0}}
-    g["5"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["4", 0], "shift": float(spec.sampling.model_shift or 3.0)}}
+    model, _ = _lora_chain(g, ["4", 0], recipe.loras, roster, 300)
+    g["5"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": model, "shift": float(ep["shift"] if ep["shift"] is not None else 3.0)}}
     g["6"] = {"class_type": "CFGNorm", "inputs": {"model": ["5", 0], "strength": 1.0}}
     g["20"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["100", 0], "upscale_method": "lanczos", "megapixels": round(recipe.max_pixels / 1048576, 2), "resolution_steps": 8}}
     g["7"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": prompt, "vae": ["3", 0], "image1": ["20", 0]}}
-    g["8"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": "", "vae": ["3", 0], "image1": ["20", 0]}}
+    g["8"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": recipe.negative, "vae": ["3", 0], "image1": ["20", 0]}}
     g["9"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["20", 0], "vae": ["3", 0]}}
-    g["10"] = {"class_type": "KSampler", "inputs": {"model": ["6", 0], "seed": int(seed), "steps": int(spec.sampling.steps), "cfg": float(spec.sampling.cfg),
-                                                  "sampler_name": spec.sampling.sampler, "scheduler": spec.sampling.scheduler,
+    g["10"] = {"class_type": "KSampler", "inputs": {"model": ["6", 0], "seed": int(seed), "steps": ep["steps"], "cfg": ep["cfg"],
+                                                  "sampler_name": ep["sampler"], "scheduler": ep["scheduler"],
                                                   "positive": ["7", 0], "negative": ["8", 0], "latent_image": ["9", 0], "denoise": 1.0}}
     g["11"] = {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["3", 0]}}
     g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": out_prefix}}
-    summary = {"model_id": spec.id, "instruction": prompt, "source": recipe.source, "max_pixels": recipe.max_pixels, "steps": int(spec.sampling.steps),
-               "cfg": float(spec.sampling.cfg), "seed": int(seed)}
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
+
+
+def apart_weights(spec: Any) -> list[str]:
+    """What `build_take_apart` loads; `recipe_weights` and `/capabilities.take_apart` read this one list."""
+    ids = [spec.id, spec.roles.te.default if spec.roles.te else None, spec.roles.vae]
+    return list(dict.fromkeys(x for x in ids if x))
+
+
+def build_take_apart(recipe: TakeApart, roster: Roster, seed: int, out_prefix: str, image_name: str, w: int, h: int) -> Compiled:
+    """D306: a picture into layers — the pinned engine's template image_qwen_image_layered. The latent holds the picture itself first (cut off), then the
+    layers, the lowest first; each is decoded to RGBA and saved as a picture of its own."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.apart:
+        raise CompileError(f"{recipe.model_id!r} does not take a picture apart")
+    sm = spec.sampling
+    _, unet = roster.require(spec.id)
+    _, te = roster.require(spec.roles.te.default)                      # type: ignore[union-attr]
+    _, vae = roster.require(spec.roles.vae or "")
+    steps, cfg, shift = int(recipe.steps or sm.steps), float(recipe.cfg if recipe.cfg is not None else sm.cfg), float(recipe.shift if recipe.shift is not None else sm.model_shift or 1.0)
+    sampler, scheduler = recipe.sampler or sm.sampler, recipe.scheduler or sm.scheduler
+    if sampler not in SAMPLERS:
+        raise CompileError(f"unknown sampler {sampler!r}")
+    if scheduler not in SCHEDULERS:
+        raise CompileError(f"unknown scheduler {scheduler!r}")
+    words = recipe.prompt_text.strip()
+    if words == recipe.negative.strip():                               # both sides say the same: guidance compares nothing, and leaving it out halves each step
+        cfg = 1.0
+    g: dict[str, Any] = {"100": {"class_type": "LoadImage", "inputs": {"image": image_name}}}
+    g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": sm.weight_dtype}}
+    g["2"] = _te_loader(te, recipe.te_device, "qwen_image")
+    g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
+    g["4"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": shift}}
+    g["5"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["100", 0], "vae": ["3", 0]}}
+    g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": words, "clip": ["2", 0]}}
+    g["7"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.negative.strip(), "clip": ["2", 0]}}
+    g["8"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["6", 0], "latent": ["5", 0]}}
+    g["9"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["7", 0], "latent": ["5", 0]}}
+    g["10"] = {"class_type": "EmptyQwenImageLayeredLatentImage", "inputs": {"width": w, "height": h, "layers": int(recipe.parts), "batch_size": 1}}
+    g["11"] = {"class_type": "KSampler", "inputs": {"model": ["4", 0], "seed": int(seed), "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
+                                                  "positive": ["8", 0], "negative": ["9", 0], "latent_image": ["10", 0], "denoise": 1.0}}
+    g["12"] = {"class_type": "LatentCut", "inputs": {"samples": ["11", 0], "dim": "t", "index": 1, "amount": 16384}}
+    g["13"] = {"class_type": "LatentCutToBatch", "inputs": {"samples": ["12", 0], "dim": "t", "slice_size": 1}}
+    g["14"] = {"class_type": "VAEDecode", "inputs": {"samples": ["13", 0], "vae": ["3", 0]}}
+    g["99"] = {"class_type": "SaveImage", "inputs": {"images": ["14", 0], "filename_prefix": out_prefix}}
+    summary = {"model_id": spec.id, "parts": int(recipe.parts), "width": w, "height": h, "steps": steps, "cfg": cfg, "model_shift": shift, "sampler": sampler, "scheduler": scheduler,
+               "seed": int(seed), "source": recipe.source, "pixels": recipe.pixels}
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=words)
 
 
 # ---- P13 ST3 (D78, 16 §7): the Stage → image graphs, ported from engine/spikes/e10_stage.py ----------------------------------------
@@ -2252,7 +2570,7 @@ def build_face_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: st
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
 
 
-def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instruct | StageShot | ImageToMesh | ImageToSet | Keypoints | MatteSequence | LayerPass, roster: Roster, object_info: dict, seed: int, out_prefix: str,
+def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instruct | TakeApart | StageShot | ImageToMesh | ImageToSet | Keypoints | MatteSequence | LayerPass, roster: Roster, object_info: dict, seed: int, out_prefix: str,
                    ref_files: dict[str, str] | None = None, inputs: dict[str, Any] | None = None, variant: str = "full") -> Compiled:
     """`inputs` carries the uploaded engine input names and sizes for the document recipes (queue._prepare_document_inputs)."""
     if isinstance(recipe, T2I):
@@ -2283,7 +2601,12 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         i = inputs or {}
         if "image" not in i:
             raise CompileError("an edit by instruction needs the uploaded source (pipeline.prepare_document)")
-        c = build_instruct(recipe, roster, seed, out_prefix, i["image"])
+        c = build_instruct(recipe, roster, seed, out_prefix, i["image"], ref_files)
+    elif isinstance(recipe, TakeApart):                                # D306: the same way in
+        i = inputs or {}
+        if "image" not in i:
+            raise CompileError("taking a picture apart needs the uploaded source (pipeline.prepare_document)")
+        c = build_take_apart(recipe, roster, seed, out_prefix, i["image"], int(i["w"]), int(i["h"]))
     elif isinstance(recipe, StageShot):
         i = inputs or {}
         if not (i.get("clay") or i.get("pose")):
@@ -2422,8 +2745,12 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
     ids: list[str] = []
     if isinstance(recipe, T2I):
         ids += model_ids(recipe.model_id, bool(recipe.turbo))
+        if recipe.clay is not None and recipe.clay.way == "held" and (spec := registry.get(recipe.model_id)) is not None and spec.recipes.control:
+            ids.append(spec.recipes.control)                           # D307
     elif isinstance(recipe, Reangle):
-        ids += model_ids(reangle_model_id(recipe, variant), False)     # the spec's extras carry the Lightning and angles LoRAs
+        mid = reangle_model_id(recipe, variant)
+        spec = registry.get(mid)
+        ids += reangle_weights(spec, recipe.turbo) if spec is not None and spec.recipes.angles else model_ids(mid, False)     # the spec's extras carry the Lightning and angles LoRAs
     elif isinstance(recipe, StageShot):
         mid = stage_model_id(recipe, variant)
         ids += model_ids(mid, True)                                    # D186: _flux2_loaders chains a guest's Turbo LoRA (dev), as in the Edit graphs; Klein has none
@@ -2431,14 +2758,20 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         if spec is not None and spec.recipes.stage_lora:
             ids.append(spec.recipes.stage_lora)                        # ST3: the pose LoRA rides only on the Stage graph
     elif isinstance(recipe, Inpaint):
-        ids += model_ids(inpaint_model_id(recipe, variant), True)      # _flux2_loaders chains the spec's Turbo LoRA in the Edit graphs
+        spec = registry.get(mid := inpaint_model_id(recipe, variant))
+        own = spec is not None and bool(spec.recipes.control)
+        ids += model_ids(mid, recipe.turbo if own else True)           # _flux2_loaders chains the spec's Turbo LoRA in the Edit graphs; 2.1's is a switch
+        ids += [spec.recipes.control] if own and spec and spec.recipes.control else []       # D305
     elif isinstance(recipe, I2I):
-        ids += model_ids(recipe.model_id, True)
+        ids += model_ids(recipe.model_id, recipe.turbo if (spec := registry.get(recipe.model_id)) is not None and family(spec).own_words else True)   # D305: 2.1's fast LoRA is a switch
     elif isinstance(recipe, Segment):
         ids += model_ids(segment_model_id(recipe), False)              # K5: SAM 3 (full only, D26) for points / text / box — what the graph loads
     elif isinstance(recipe, Instruct):
         spec = registry.get(recipe.model_id)
-        ids += instruct_weights(spec) if spec else [recipe.model_id]    # review K28: the encoder, VAE and Lightning named when missing
+        ids += instruct_weights(spec, recipe.turbo) if spec else [recipe.model_id]    # review K28: the encoder, VAE and Lightning named when missing
+    elif isinstance(recipe, TakeApart):
+        spec = registry.get(recipe.model_id)
+        ids += apart_weights(spec) if spec else [recipe.model_id]
     elif isinstance(recipe, Upscale):
         ids += model_ids(recipe.model_id, False)                       # D153: SeedVR2 loads its VAE too
         if recipe.refine:
@@ -2456,7 +2789,8 @@ CPU_SECONDS = 1.0
 def painted_like(recipe: Inpaint, variant: str = "full") -> dict[str, Any]:
     """What the time of a masked change goes by: the model that runs, how it paints, the size it paints at and its basis pictures."""
     spec = registry.get(mid := inpaint_model_id(recipe, variant))
-    return {"kind": "inpaint", "model_id": mid, "mode": recipe.mode, "max_pixels": recipe.max_pixels, "ref_load": ref_load(min(len(recipe.refs), spec.inputs.refs_max if spec else 0), recipe.ref_max_px)}
+    steps = paint_params(recipe, spec)["steps"] if spec and recipe.mode != "quick_remove" else None              # D305: a run with other steps says nothing about this one
+    return {"kind": "inpaint", "model_id": mid, "mode": recipe.mode, "steps": steps, "max_pixels": recipe.max_pixels, "ref_load": ref_load(min(len(recipe.refs), spec.inputs.refs_max if spec else 0), recipe.ref_max_px)}
 
 
 def doc_estimate_seconds(recipe: I2I | Inpaint | Upscale | Segment, variant: str = "full", history: list[dict] | None = None) -> dict[str, Any]:
@@ -2482,11 +2816,15 @@ def doc_estimate_seconds(recipe: I2I | Inpaint | Upscale | Segment, variant: str
         same = [h for h in history or [] if all(h.get(k) == v for k, v in like.items() if k != "ref_load") and abs(h["ref_load"] - load) <= 0.25 * load][-5:]
         if len(same) >= 2:
             return {"seconds": round(sum(h["wall_s"] for h in same) / len(same), 1), "source": f"measured ({len(same)} jobs)"}
+        if spec and spec.estimates.control_step:                               # D305
+            return {"seconds": painted_seconds(recipe, spec), "source": f"baseline ({spec.estimates.source})"}
         per = spec.estimates.doc_ref_seconds if spec else None
         if load and per and spec.estimates.doc_seconds is not None:
             return {"seconds": round(spec.estimates.doc_seconds + load * per, 1), "source": f"baseline (rig, warm, incl. model swap); basis pictures ≈ {load * per:.0f} s", "refs_seconds": round(load * per, 1)}
     mid = inpaint_model_id(recipe, variant) if isinstance(recipe, Inpaint) else recipe.model_id
     spec = registry.get(mid)
+    if isinstance(recipe, I2I) and spec and spec.estimates.ref_read_seconds:           # D305: 2.1
+        return {"seconds": refined_seconds(recipe, spec), "source": f"baseline ({spec.estimates.source}), at 1280 × 720"}
     return {"seconds": spec.estimates.doc_seconds if spec else None, "source": "baseline (rig, warm, incl. model swap)"}
 
 
@@ -2515,10 +2853,14 @@ def estimate_seconds(recipe: T2I, history: list[dict] | None = None) -> dict[str
     fit = est.ref_fit if est else None
     spill = fit is not None and load > fit
     per = est.ref_step_seconds if est else None
-    ref_s = load * per * ep["steps"] if per is not None else 4 * load
+    read = est.ref_read_seconds if est else None                       # D305: once for the words and their pictures, whatever the steps
+    ref_s = (load * per * ep["steps"] if per is not None else 4 * load) + load * (read or 0.0)
+    held = recipe.clay is not None and recipe.clay.way == "held" and bool(est and est.control_step)      # D307: the control model beside it, at every step
+    if held and est and est.control_step:
+        ref_s = load / 4 * est.control_step[2] * ep["steps"] + load * (read or 0.0)
     refs: dict[str, Any] = {"refs_fit": ("spill" if spill else "ok") if n else None, "refs_seconds": round(ref_s * (REF_SPILL if spill else 1.0), 1) if n else None,
                             "refs_fit_px": next((s for s in (768, 512) if ref_load(n, s) <= fit), None) if spill and fit is not None else None}
-    matches = [h for h in (history or []) if h.get("model_id") == recipe.model_id and h.get("wall_s") and abs(h.get("px", 0) - px) / px < 0.25 and h.get("steps") == ep["steps"]
+    matches = [h for h in (history or []) if h.get("model_id") == recipe.model_id and bool(h.get("held")) == held and h.get("wall_s") and abs(h.get("px", 0) - px) / px < 0.25 and h.get("steps") == ep["steps"]
                and abs(h.get("ref_load", 0.0) - load) <= 0.25 * load]
     if len(matches) >= 2:
         recent = matches[-5:]
@@ -2528,5 +2870,7 @@ def estimate_seconds(recipe: T2I, history: list[dict] | None = None) -> dict[str
     turbo = spec.sampling.turbo if spec else None
     base_steps = (turbo.steps if ep["turbo"] and turbo else (spec.sampling.steps if spec else 20))
     seconds = (base * (px / (960 * 544)) * (ep["steps"] / max(1, base_steps)) + ref_s) * (REF_SPILL if spill else 1.0)
+    if held and est and est.control_step:
+        seconds = ep["steps"] * (est.control_step[0] + est.control_step[1] * px / 1_048_576) * (2.0 if ep["cfg"] > 1.0 else 1.0) + ref_s + 4.0
     source = "baseline (spikes)" + (f"; {n} reference{'s' if n > 1 else ''} ≈ {ref_s:.0f} s" if n else "") + ("; they spill out of VRAM" if spill else "")
     return {"seconds": round(seconds, 1), "source": source, **refs}

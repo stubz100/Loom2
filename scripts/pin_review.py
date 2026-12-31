@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "orchestrator" / "tests"))
 
 from loom2.engine import graphs  # noqa: E402
 from loom2.engine.contract import check_graph  # noqa: E402
-from loom2.recipes import (AnimateChain, AudioRef, Camera, Beat, ExtendFrom, Guide, I2I, I2V, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, MatteSequence,  # noqa: E402
+from loom2.recipes import (AnimateChain, AudioRef, Camera, Beat, Clay, ExtendFrom, Guide, I2I, I2V, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, MatteSequence, TakeApart,  # noqa: E402
                            Reangle, RefImage, Segment, StageShot, T2I, Upscale)
 from loom2.roster import ROSTER_BY_ID, Roster  # noqa: E402
 
@@ -85,6 +85,9 @@ def recipes() -> list[tuple[str, object, dict]]:
         ("t2i lumina 2", T2I(model_id="lumina-image-2", prompt_mode="text", prompt_text="a cat", negative="blurry ugly bad", seeds=[1]), {}),
         ("t2i sd3.5 medium", T2I(model_id="sd35-medium-fp8", prompt_mode="text", prompt_text="a cat", seeds=[1]), {}),
         ("i2i sd3.5 medium", I2I(document_id="d", model_id="sd35-medium-fp8", source="visible", strength=0.55, seeds=[1]), img),
+        # D305: Qwen-Image-2.1 — from words, and with its fast LoRA and two basis pictures
+        ("t2i qwen 2.1", T2I(model_id="qwen-image-21-bf16", prompt_mode="text", prompt_text="a cat", seeds=[1]), {}),
+        ("t2i qwen 2.1 fast + refs", T2I(model_id="qwen-image-21-bf16", prompt_mode="text", prompt_text="a cat", turbo=True, seeds=[1], refs=[RefImage(asset_id="a", note="a cat"), RefImage(asset_id="b")]), {"refs": {"a": png, "b": png}}),
         ("segment birefnet", Segment(document_id="d", mode="subject"), img),
         ("segment sam3 text", Segment(document_id="d", model_id="sam3", mode="text", text="a woman"), img),
         ("i2v wan draft", I2V(start_asset="a"), {"start": "alley-rain_s20261004.png"}),
@@ -106,6 +109,7 @@ def recipes() -> list[tuple[str, object, dict]]:
         ("i2v ltx extend (9 lead frames)", I2V(model_id="ltx23-distilled-fp8", start_asset="a", frames=121, fps=24, width=1024, height=576, extend_from=ExtendFrom(clip_id="c", lead=9)), {"start": png, "lead": "lead.mp4"}),
         ("i2v wan extend (the last frame)", I2V(start_asset="a", extend_from=ExtendFrom(clip_id="c", lead=1)), {"start": png}),
         ("reangle angles lora (left45)", Reangle(asset_id="a", move="left45"), img),
+        ("reangle qwen 2.1 (from behind, raised)", Reangle(asset_id="a", move="left45", method="views", turn=180, height="raised"), img),   # D305
         ("reangle klein (wide)", Reangle(asset_id="a", move="wide"), img),
         ("stage shot clay", StageShot(stage_id="s", camera_id="c", passes={"clay": "p"}, refs=[RefImage(asset_id="a")]), {"clay": png, "w": 1280, "h": 720, "refs": {"a": png}}),
         ("stage shot refcontrol", StageShot(stage_id="s", camera_id="c", passes={"pose": "p"}, method="refcontrol", refs=[RefImage(asset_id="a")]), {"pose": png, "w": 1280, "h": 720, "refs": {"a": png}}),
@@ -114,7 +118,15 @@ def recipes() -> list[tuple[str, object, dict]]:
         ("keypoints (sdpose)", Keypoints(asset_id="a"), {"image": png}),
         ("matte sequence sam3 (text)", MatteSequence(final_id="f", layer_id="l"), {"video": "frames.mp4"}),
         ("matte sequence birefnet (subject)", MatteSequence(final_id="f", layer_id="l", mode="subject"), {"video": "frames.mp4"}),
+        ("t2i qwen 2.1 held by its lines", T2I(model_id="qwen-image-21-bf16", prompt_mode="text", prompt_text="a cat", seeds=[1], clay=Clay(asset_id="c", way="held", shows="lines")), {"clay": png}),   # D307
+        ("i2i qwen 2.1", I2I(document_id="d", model_id="qwen-image-21-bf16", source="visible", strength=0.3, prompt_text="a cat", seeds=[1]), img),   # D305
+        ("i2i qwen 2.1 fast + ref", I2I(document_id="d", model_id="qwen-image-21-bf16", source="visible", strength=0.3, turbo=True, prompt_text="the cat of image 1", refs=[RefImage(asset_id="a")], seeds=[1]), {**img, "refs": {"a": png}}),
+        ("inpaint qwen 2.1", Inpaint(document_id="d", model_id="qwen-image-21-bf16", mode="fill", prompt_text="x", seeds=[1]), img),   # D305
+        ("inpaint qwen 2.1 fast + ref", Inpaint(document_id="d", model_id="qwen-image-21-bf16", mode="fill", turbo=True, prompt_text="a coat as in image 2", refs=[RefImage(asset_id="a")], seeds=[1]), {**img, "refs": {"a": png}}),   # D305
+        ("instruct qwen 2.1 + ref", Instruct(document_id="d", model_id="qwen-image-21-bf16", prompt_text="a coat as in image 2", refs=[RefImage(asset_id="a")], seeds=[1]), {**img, "refs": {"a": png}}),   # D305
         ("instruct (qwen edit)", Instruct(document_id="d", prompt_text="make it dusk"), img),                       # D151 (2026-10-28)
+        ("take apart (qwen layered)", TakeApart(document_id="d"), {**img, "w": 1024, "h": 576}),                    # D306 (2026-12-31)
+        ("take apart with words", TakeApart(document_id="d", prompt_text="a man at a counter", parts=3), {**img, "w": 1024, "h": 576}),
     ]
 
 

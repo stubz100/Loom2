@@ -107,6 +107,8 @@ Bin beside them; the Storyboard is built, the Shot room is being built, the Epis
 - **The clay behind a picture**: an arrangement of today's *Clay*, through one of its cameras and in its own colours, goes along with the words as a guide or is painted over. The form says who is in it and who the words do not name yet.
   Where somebody is seen from the side or from behind, it says how many of their basis pictures show another side; one click leaves those out, another takes a picture from that very side out of their own clay. The same choice stands in the menu of a name and in *Redo*, without any clay.
   In the *Cast* somebody's own clay is turned to any side, for their basis or behind a new picture. The clay shows a model with its own hands and feet as they were made (D296): whole, but they do not bend; the fitted ones that do are two settings.
+- **The clay as a hold** (D307), the third way beside *a guide* and *painted over*, on a model that has a control model (Qwen-Image 2.1): its depth, its poses or the lines drawn over it keep the new picture to them, how strongly and for how much of the steps as set. The clay itself is not shown to the model, so its
+  colours and its grey do not come through; who people are comes from the words and the basis pictures.
 - **A keyframe's own clay** (D300): an open keyframe has a switch, *Picture · Clay · Both*. The clay begins in one of several ways: *Read from the picture* finds everybody in it with their pose, where they stand and the camera, and lets the
   author say who is who before anything is made; *Who is in the picture* goes by the outlines; or a copy of another keyframe's, a place's set, a scene of today's Clay, or empty. People, things, ground, sky and lights are then moved in the room itself, and
   *Both* lays the picture over what the clay's camera sees. *Pose from the picture* gives one figure one person's pose. *Draw over it…* puts it behind the next picture, and the words and the model the keyframe was made with come back with a click. Neither changes the other by itself.
@@ -133,6 +135,10 @@ Bin beside them; the Storyboard is built, the Shot room is being built, the Epis
   and who they show, its look, the clay behind it, and in one fold every other setting with the value that ran. What loom2 did not make says where it came from. The words and the seed can be copied, a picture it was made from gone to and back, and *More like this* fills the band.
 - **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and its *Info*; or in a window of its own.
 - **A picture edited**: the pencil beside that icon, a double click, or *Edit* in the large look opens it with its tools at the left, all of them as icons, its layers, and the form for changing a part with a model; that form takes its basis pictures from the same small Bin as the band (D301).
+- **Take apart** (D306), among the changes of an open picture: the picture, or one layer of it, becomes a group of layers, the place at the bottom with what stood behind everybody painted in, and each person or thing above it. They have the picture's own size and sharpness. How many, the size the model works at, words, steps, guidance, seeds and
+  how the edges are taken are all in the form. In today's Edit too.
+- **Another angle, any side** (D305): beside the quarter turns, a ring of twelve directions and four heights, or a close-up, with a model that has them. For people and things; a whole place comes out as another place.
+- **Refine with every setting** (D305): steps, guidance, what should not be in it, the fast way, sampler and scheduler, for every model that refines. An empty field shows the model's own value.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 
 ## What it does not do

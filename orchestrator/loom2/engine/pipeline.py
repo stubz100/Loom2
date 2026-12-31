@@ -22,22 +22,22 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from PIL import Image, ImageOps
 
-from .. import native, panorama
+from .. import native, panorama, take_apart
 from ..documents import RasterLayer
-from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..edit_ai import RegionPlan, crop_inputs, dilate, in_steps, layer_plan, outpaint_inputs, outpaint_plan, plan_region, sized_plan, whole_plan
+from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..people import fov_of
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
-from .graphs import (inpaint_words, kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
-                     estimate_vram_gb, i2v_params, reangle_prompt, recipe_weights, stage_binds, stage_bindings, stage_pass_for, stage_prompt, stage_refs)
+from .graphs import (inpaint_words, name_pictures, paint_params, refine_params, instruct_params, instruct_seconds, kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
+                     estimate_vram_gb, i2v_params, reangle_params, reangle_prompt, reangle_seconds, recipe_weights, stage_binds, stage_bindings, stage_pass_for, stage_prompt, stage_refs)
 
 if TYPE_CHECKING:
     from ..queue import JobQueue, JobRecord
 
 AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V
-DOCUMENT_KINDS = (Inpaint, I2I, Upscale, Segment, Instruct)        # D151: + an edit by instruction
+DOCUMENT_KINDS = (Inpaint, I2I, Upscale, Segment, Instruct, TakeApart)        # D151: + an edit by instruction
 
 
 class JobCancelled(Exception):
@@ -175,14 +175,20 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
             raise CompileError(str(e)) from e
         spec = registry.get(mid)
         params = {"move": recipe.move, "method": reangle_method(recipe, variant), "model_id": mid, "prompt": reangle_prompt(recipe, variant),
-                  "label": spec.label if spec else mid}
-        est = {"seconds": spec.estimates.base_seconds if spec else None, "source": "baseline (E12 2026-10-12, warm)"}
+                  "label": spec.label if spec else mid, **(reangle_params(recipe, spec) if spec else {})}
+        est = {"seconds": reangle_seconds(recipe, spec) if spec else None, "source": f"baseline ({(spec.estimates.source if spec else None) or 'E12 2026-10-12, warm'})"}
     elif isinstance(recipe, Instruct):                                # D151: the angles verb's weights, one LoRA fewer — E12's warm seconds
         spec = registry.get(recipe.model_id)
         if spec is None or not spec.recipes.instruct:
             raise CompileError(f"{recipe.model_id!r} does not edit by instruction")
-        params = {"model_id": spec.id, "label": spec.label, "instruction": recipe.prompt_text, "source": recipe.source, "max_pixels": recipe.max_pixels}
-        est = {"seconds": spec.estimates.base_seconds, "source": "baseline (E12 2026-10-12, warm; D151's rig)"}
+        params = {"model_id": spec.id, "label": spec.label, "instruction": recipe.prompt_text, "source": recipe.source, "max_pixels": recipe.max_pixels, **instruct_params(recipe, spec)}
+        est = {"seconds": instruct_seconds(recipe, spec), "source": f"baseline ({spec.estimates.source or 'E12 2026-10-12, warm; D151 rig'})"}
+    elif isinstance(recipe, TakeApart):                               # D306
+        spec = registry.get(recipe.model_id)
+        if spec is None or not spec.recipes.apart:
+            raise CompileError(f"{recipe.model_id!r} does not take a picture apart")
+        params = {"model_id": spec.id, "label": spec.label, "source": recipe.source, "parts": recipe.parts, "size": recipe.size, "pixels": recipe.pixels}
+        est = {"seconds": take_apart.seconds(recipe.parts, recipe.size, bool(recipe.prompt_text.strip() or recipe.negative.strip()), spec.estimates.base_seconds or 0), "source": "baseline (T7 2026-12-31, the model already read from the disk)"}
     elif isinstance(recipe, ImageToMesh):                             # P18 (D84): a background job — E14's warm and cold seconds shown together
         spec = registry.get(recipe.model_id)
         if spec is None or not spec.recipes.mesh:
@@ -267,9 +273,14 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         if isinstance(recipe, (Inpaint, I2I)):                        # D152: the deck the model takes, and what it leaves out
             spec = registry.get(inpaint_model_id(recipe, variant) if isinstance(recipe, Inpaint) else recipe.model_id)   # the model that runs: Fill Hero takes ten
             kept = kept_refs(recipe, spec) if spec else []
-            params |= {"refs": len(kept), "max_refs": (spec.inputs.refs_max if spec and spec.graph in registry.FLUX_GRAPHS else 0), "refs_dropped": max(0, len(recipe.refs) - len(kept))}
+            most = 0 if spec is None or spec.graph not in registry.BASIS_GRAPHS else max(0, spec.inputs.refs_max - 1) if isinstance(recipe, Inpaint) and spec.recipes.control else spec.inputs.refs_max
+            params |= {"refs": len(kept), "max_refs": most, "refs_dropped": max(0, len(recipe.refs) - len(kept))}
+            if isinstance(recipe, Inpaint) and spec and recipe.mode != "quick_remove":
+                params |= paint_params(recipe, spec)                   # D305: the steps and the rest it paints at
+            if isinstance(recipe, I2I) and spec and spec.recipes.i2i:
+                params |= refine_params(recipe, spec)
             if isinstance(recipe, Inpaint) and recipe.mentions and spec:
-                params["words"] = inpaint_words(recipe, spec)          # D295 (2e): the words with the names' pictures said, as the engine gets them
+                params["words"] = name_pictures(inpaint_words(recipe, spec), spec, 1 + len(kept) if spec.recipes.control else 0)   # D295 (2e): the words with the names' pictures said, as the engine gets them
         est = doc_estimate_seconds(recipe, variant, history)
     resolved = isinstance(recipe, (Reangle, StageShot))               # the model the method runs in this build, not the property's `full` answer
     return Plan(kind=recipe.kind, model_id=None if quick else str(params["model_id"]) if resolved else getattr(recipe, "model_id", None), engine=not quick,
@@ -316,7 +327,7 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
                 **({"lead": _placeholder_video(object_info)} if recipe.extend_from and recipe.extend_from.lead > 1 else {}),
                 **({"audio": _placeholder_audio(object_info)} if recipe.audio else {})}
     if isinstance(recipe, T2I):
-        return {"clay": img} if recipe.clay is not None and recipe.clay.way == "over" else {}
+        return {"clay": img} if recipe.clay is not None and recipe.clay.way in ("over", "held") else {}
     if isinstance(recipe, CountPeople):
         return {"images": [img for _ in recipe.pictures]}
     if isinstance(recipe, ReadPeople):
@@ -406,7 +417,7 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
     refs = getattr(recipe, "refs", []) or []
     if isinstance(recipe, Panorama) and (spec := registry.get(recipe.model_id)):
         refs = panorama_refs(recipe, spec)                             # D279: the picture painted on first, when the author asked for it
-    elif isinstance(recipe, (T2I, Inpaint, I2I)) and (spec := registry.get(inpaint_model_id(recipe, q.app.settings.variant) if isinstance(recipe, Inpaint) else recipe.model_id)):
+    elif isinstance(recipe, (T2I, Inpaint, I2I, Instruct)) and (spec := registry.get(inpaint_model_id(recipe, q.app.settings.variant) if isinstance(recipe, Inpaint) else recipe.model_id)):
         refs = kept_refs(recipe, spec)                                 # D73 / D152: references over the model's limit are not uploaded (preview says so)
     for ref in refs:
         key = ref.asset_id or ref.blob or ""
@@ -425,7 +436,7 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
     q.check_cancel(job)
     inputs: dict[str, Any] = {}
     clay = recipe.clay if isinstance(recipe, T2I) else None
-    if clay is not None and clay.way == "over":                        # D295 (2f): the clay picture at the new one's size
+    if clay is not None and clay.way in ("over", "held"):              # D295 (2f), D307: the clay picture at the new one's size
         ep, aid = effective_params(recipe), clay.asset_id or ""
         start = await asyncio.to_thread(cover, q, picture_file(q, aid, "the clay picture"), ep["width"], ep["height"], aid)
         inputs = {"clay": await q.engine.client.upload_image(start)}
@@ -565,7 +576,7 @@ def pad_reference(q: JobQueue, src: Path, w: int, h: int, key: str) -> Path:
 
 
 # ---- M5 document jobs (10 §4, D7): the region in ----------------------------------------------------------------------------------
-async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Segment | Instruct, q: JobQueue) -> dict[str, Any]:
+async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Segment | Instruct | TakeApart, q: JobQueue) -> dict[str, Any]:
     """Crop/scale the document's composite (and mask) for the engine, upload them and keep the plan (edit_ai)."""
     if q.documents is None:
         raise ValueError("documents are not available (no project open)")
@@ -574,10 +585,13 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
     tmp.mkdir(parents=True, exist_ok=True)
     # B3: candidates of one batch are alternatives — the engine must not see the candidate layers already pasted back
     exclude = {f"grp_{job.batch_id or job.id}"}
+    exclude |= {n.id for n in od.doc.walk() if n.id.startswith(f"grp_{job.batch_id or job.id}_")}   # D306: a take apart's seeds, a group each
 
     def work() -> dict[str, Any]:
         comp = od.flatten(exclude=exclude)
         out: dict[str, Any] = {}
+        of = registry.get(inpaint_model_id(recipe, q.app.settings.variant) if isinstance(recipe, Inpaint) else recipe.model_id) if isinstance(recipe, (Inpaint, Instruct, I2I)) else None
+        sides = (lambda pl: in_steps(pl, 32)) if of is not None and of.graph in registry.BASIS_GRAPHS and of.graph not in registry.FLUX_GRAPHS else (lambda pl: pl)   # noqa: E731  D305: 2.1 reads a picture at sides of 32
         if isinstance(recipe, Inpaint):
             if recipe.mode == "outpaint":
                 pad = recipe.outpaint or {}
@@ -586,7 +600,7 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
                 w0, h0 = (od.doc.w - pl - pr, od.doc.h - pt - pb) if grown else (od.doc.w, od.doc.h)
                 if grown:
                     comp = comp[pt:pt + h0, pl:pl + w0]                  # the picture the batch started from, not the grown canvas's empty strips
-                plan = outpaint_plan(w0, h0, pad, max_pixels=recipe.max_pixels)
+                plan = sides(outpaint_plan(w0, h0, pad, max_pixels=recipe.max_pixels))
                 if plan.w == w0 and plan.h == h0:
                     raise ValueError("outpaint needs at least one side to grow")
                 img, msk, strips = outpaint_inputs(comp, plan)
@@ -601,6 +615,7 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
                 plan = plan_region(mask, od.doc.w, od.doc.h, recipe.margin_pct, recipe.min_size, max_pixels=recipe.max_pixels)
                 if plan is None:
                     raise ValueError("the selection is empty")
+                plan = sides(plan)
                 img, msk = crop_inputs(comp, mask, plan)
                 if recipe.mode == "remove" and recipe.prefill:      # D62: the hole content-aware filled before the engine sees it
                     if not native.available():
@@ -627,7 +642,7 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
                 px = od.pixels.get(recipe.layer_id or "")
                 if node is None or px is None or not isinstance(node, RasterLayer):
                     raise ValueError("refine on the active layer needs a raster layer with pixels")
-                plan = layer_plan(node.x, node.y, int(px.shape[1]), int(px.shape[0]))
+                plan = sides(layer_plan(node.x, node.y, int(px.shape[1]), int(px.shape[0])))
                 img = np.ascontiguousarray(px[..., :3])
                 if (plan.ew, plan.eh) != (plan.w, plan.h):
                     img = np.asarray(Image.fromarray(img).resize((plan.ew, plan.eh), Image.Resampling.LANCZOS))
@@ -640,11 +655,12 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
                 plan = plan_region(sel, od.doc.w, od.doc.h, recipe.margin_pct, 0)
                 if plan is None:
                     raise ValueError("the selection is empty")
+                plan = sides(plan)
                 img, _ = crop_inputs(comp, None, plan)
                 out["alpha_mask"] = sel
                 out["context"] = np.ascontiguousarray(comp[plan.y:plan.y + plan.h, plan.x:plan.x + plan.w, :3])
             else:
-                plan = whole_plan(od.doc.w, od.doc.h)
+                plan = sides(whole_plan(od.doc.w, od.doc.h))
                 img, _ = crop_inputs(comp, None, plan)
                 out["alpha_mask"] = None
                 out["context"] = np.ascontiguousarray(comp[..., :3])
@@ -655,15 +671,35 @@ async def prepare_document(job: JobRecord, recipe: Inpaint | I2I | Upscale | Seg
                 px = od.pixels.get(recipe.layer_id or "")
                 if node is None or px is None or not isinstance(node, RasterLayer):
                     raise ValueError("an edit by instruction on the active layer needs a raster layer with pixels")
-                plan = layer_plan(node.x, node.y, int(px.shape[1]), int(px.shape[0]), max_pixels=recipe.max_pixels)
+                plan = sides(layer_plan(node.x, node.y, int(px.shape[1]), int(px.shape[0]), max_pixels=recipe.max_pixels))
                 img = np.ascontiguousarray(px[..., :3])
                 if (plan.ew, plan.eh) != (plan.w, plan.h):
                     img = np.asarray(Image.fromarray(img).resize((plan.ew, plan.eh), Image.Resampling.LANCZOS))
                 out["alpha_mask"] = np.ascontiguousarray(px[..., 3])         # the layer keeps its own alpha
+            elif recipe.source == "selection":                               # D305: the model sees what is around it, and what is selected alone is changed
+                sel = od.selection
+                if sel is None or not sel.any():
+                    raise ValueError("a change of the selection needs a selection")
+                plan = sides(plan_region(sel, od.doc.w, od.doc.h, recipe.margin_pct, max_pixels=recipe.max_pixels))   # type: ignore[arg-type]
+                img, _ = crop_inputs(comp, None, plan)
+                out["alpha_mask"] = sel
+                out["context"] = np.ascontiguousarray(comp[plan.y:plan.y + plan.h, plan.x:plan.x + plan.w, :3])
             else:
-                plan = whole_plan(od.doc.w, od.doc.h, max_pixels=recipe.max_pixels)
+                plan = sides(whole_plan(od.doc.w, od.doc.h, max_pixels=recipe.max_pixels))
                 img, _ = crop_inputs(comp, None, plan)
                 out["alpha_mask"] = None
+            Image.fromarray(img, "RGB").save(tmp / "image.png")
+        elif isinstance(recipe, TakeApart):                                # D306: at the asked size; `take_apart` puts the layers on the picture as it is here
+            if recipe.source == "active":
+                node = od.doc.find(recipe.layer_id or "")
+                px = od.pixels.get(recipe.layer_id or "")
+                if node is None or px is None or not isinstance(node, RasterLayer):
+                    raise ValueError("taking the active layer apart needs a layer with a picture in it")
+                plan, picture = sized_plan(node.x, node.y, int(px.shape[1]), int(px.shape[0]), recipe.size), np.array(px)
+            else:
+                plan, picture = sized_plan(0, 0, od.doc.w, od.doc.h, recipe.size), np.array(comp)
+            img = np.asarray(Image.fromarray(np.ascontiguousarray(picture[..., :3])).resize((plan.ew, plan.eh), Image.Resampling.LANCZOS))
+            out["picture"] = picture
             Image.fromarray(img, "RGB").save(tmp / "image.png")
         else:
             if recipe.source == "active":
@@ -702,6 +738,11 @@ async def prepare_reangle(job: JobRecord, recipe: Reangle, q: JobQueue) -> dict[
     if not src or not Path(src).is_file():
         raise ValueError(f"the source image ({recipe.asset_id}) is missing from the Catalogue")
     fitted = await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"angle-{recipe.asset_id}")
+    if reangle_method(recipe, q.app.settings.variant) == "views":      # D305: 2.1 reads a picture at sides of 32
+        with Image.open(fitted) as im:
+            k = (recipe.max_pixels / (im.width * im.height)) ** 0.5
+            size = tuple(max(32, round(v * k / 32) * 32) for v in im.size)
+            im.resize(size, Image.Resampling.LANCZOS).save(fitted, "PNG")
     with Image.open(fitted) as im:
         w, h = im.size
     name = await q.engine.client.upload_image(fitted)

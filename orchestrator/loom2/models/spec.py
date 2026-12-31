@@ -9,8 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
-                "wan22", "wan22_vace", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "body", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
+Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2", "qwen21",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
+                "wan22", "wan22_vace", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "qwen_layered", "pixal3d", "keypoints", "body", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
 
 
 class Strict(BaseModel):
@@ -70,6 +70,7 @@ class Recipes(Strict):
     i2i: bool = False                              # partial denoise (refine, tiled refine): base and dev models
     inpaint: list[str] = []                        # modes this model runs (fill, fill_match, remove, outpaint)
     inpaint_hero: bool = False                     # Fill Hero runs this model, whatever the panel named
+    control: str | None = None                     # D305: its control model's roster id — what stands around a marked part held while it paints (2.1); loaded only there
     icm_default: list[str] = []                    # variants where this is the ICM fallback (Fill-Match / Remove on a model that cannot)
     upscale_factor: int | None = None
     segment: list[str] = []                        # AI Select modes (subject · text · points · box)
@@ -81,8 +82,10 @@ class Recipes(Strict):
     beat_strength: bool = True                     # D278 (KY6): False — a held picture is held in full, its strength is not used (H3's guide node takes none)
     references: int | None = None                  # D278 (KY7): a clip from reference pictures, no start picture — the most it takes (I2V.references; H3's Ref2VA: 9)
     multishot: bool = False                        # D251 (KY5): several consecutive shots in one pass, each shot's first key at its cut
-    reangle: str | None = None                     # P14 (D82): the angles method this model implements — angles_lora | klein_prompt
+    reangle: str | None = None                     # P14 (D82): the angles method this model implements — angles_lora | klein_prompt | views (D305)
+    angles: str | None = None                      # D305: `views` — the LoRA that turns the camera, loaded only there
     instruct: bool = False                         # D151: an edit by instruction (Qwen-Image-Edit: the source and the instruction, the whole image back)
+    apart: bool = False                            # D306: a picture taken apart into layers (Qwen-Image-Layered)
     reangle_moves: list[str] = []                  # the moves it is good for (E12 ≥ 7/10): auto picks the first model listing the move
     stage: str | None = None                       # P13 ST3 (D78): the Stage → image method this model implements — clay | refcontrol
     stage_lora: str | None = None                  # refcontrol: the pose LoRA's roster id (only the Stage graph loads it)
@@ -132,6 +135,7 @@ class Inputs(Strict):
     refs_max: int = 0
     refs_suggest: RefsSuggest | None = None
     bind_refs: bool = False                        # D93 (A3): the prompt binds each linked subject to its reference images ("Mara (reference images 1–3)")
+    picture_name: str | None = None                # D305: how this model's words call a basis picture ("<image{n}>"); None: the way loom2 writes it, image 1
     clay_drawn: Literal["lines", "outline"] = "lines"   # 4e (D304): what the sentence calls what is drawn over the clay by hand. *Lines*, dev draws more of them; *an outline*, Klein leaves it standing (proto05/14 §4)
 
 
@@ -186,6 +190,8 @@ class Estimates(Strict):
     tile_seconds: float | None = None              # one 1024² tile of a tiled refine
     cold_seconds: float | None = None              # P18: the same job with nothing resident (shown beside the warm figure)
     ref_step_seconds: float | None = None          # F27 (U0): one reference at ≤ 512² adds this per sampling step (a ≤ 1024² one four times it)
+    control_step: list[float] | None = None        # D305 (T6): with the control model, seconds a step: at all (it streams in), per megapixel painted, per megapixel of pictures beside it
+    ref_read_seconds: float | None = None          # D305: reading one reference at ≤ 512² once, before the first step (Qwen's text encoder looks at every picture)
     ref_fit: float | None = None                   # F27: the reference load (in ≤ 512² references) past which the job spills out of VRAM
     work_exponent: float = 1.0                     # D193: video seconds grow with (pixels × frames)^this over the Draft clip's (E64: H3 1.58)
     source: str | None = None                      # review K85: where the preset seconds were measured (the estimate says so); None: E4/E5

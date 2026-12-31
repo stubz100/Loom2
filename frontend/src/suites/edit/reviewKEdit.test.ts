@@ -119,6 +119,40 @@ describe('K116 the candidate strip follows undo; K94 a late candidate re-adds no
   })
 })
 
+describe('D306 the layers of a picture taken apart', () => {
+  const serve = (server: ReturnType<typeof stack>) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      if (/\/layers\/([^/]+)\/pixels$/.test(url.pathname)) return new Response(new Uint8Array(64 * 64 * 4), { headers: { 'x-loom-width': '64', 'x-loom-height': '64', 'x-loom-channels': '4' } })
+      return url.pathname === '/documents/doc_1' ? Response.json(server) : new Response('not stubbed', { status: 500 })
+    }))
+    setBackend({ host: '127.0.0.1', port: 8766, token: 't' })
+    useSession.setState({ backend: { host: '127.0.0.1', port: 8766, token: 't' } } as never)
+  }
+  const parts = (id = 'grp_1') => group('Taken apart', [raster('man'), raster('place')], { id })
+  afterEach(() => { vi.unstubAllGlobals(); useSession.setState({ toasts: [] }) })
+
+  it('all stay, shown and none to pick from; one step back takes the group away', async () => {
+    serve(stack([parts(), raster('a')]))
+    open([raster('a')], 'a')
+    await ed().mergeServerLayers(['man', 'place'], 'grp_1')
+    expect(ed().doc!.layers.map((n) => n.id)).toEqual(['grp_1', 'a'])
+    expect(findNode(ed().doc, 'grp_1')!.children!.every((c) => c.visible)).toBe(true)
+    expect(ed().candidates).toBeNull()
+    expect(useSession.getState().toasts.at(-1)?.text).toBe('Taken apart: 2 layers')
+    ed().undo()
+    expect(ed().doc!.layers.map((n) => n.id)).toEqual(['a'])
+  })
+
+  it("a layer's parts come right above it, in its group too, and under what was added meanwhile", async () => {
+    serve(stack([raster('top'), group('g', [raster('b'), parts(), raster('a')], { id: 'g' })]))
+    open([raster('new'), raster('top'), group('g', [raster('b'), raster('a')], { id: 'g' })], 'a')
+    await ed().resync()
+    expect(ed().doc!.layers.map((n) => n.id)).toEqual(['new', 'top', 'g'])
+    expect(findNode(ed().doc, 'g')!.children!.map((n) => n.id)).toEqual(['b', 'grp_1', 'a'])
+  })
+})
+
 describe('K64 a pixel operation on a text layer rasterises it first, asking', () => {
   afterEach(() => { useSession.setState({ toasts: [] }) })
   it('Clear asks; no leaves the text and the pixels alone; yes rasterises (its own step), then clears', async () => {

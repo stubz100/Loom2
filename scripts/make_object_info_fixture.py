@@ -75,6 +75,8 @@ CLASSES = [
     "MiniMaxH3ReferenceToVideo",
     # D300 (proto05 wave 3): the people of a picture read as bodies (merged from the v0.39.0 capture 2026-12-30)
     "SAM3DBody_Loader", "SAM3DBody_Predict", "BuildPoseFile",
+    # D305 / D306: Qwen-Image-Layered, and Qwen-Image-2.1 with its control model (merged from the v0.39.0 capture 2026-12-31)
+    "EmptyQwenImageLayeredLatentImage", "LatentCut", "LatentCutToBatch", "TextEncodeQwenImage21", "QwenImage21Cache", "ModelPatchLoader", "ZImageFunControlnet", "SplitImageWithAlpha", "ImageInvert",
 ]
 
 

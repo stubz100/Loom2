@@ -235,12 +235,15 @@ class FakeComfy:
         vid = next((n for n in graph.values() if n.get("class_type") in ("WanImageToVideo", "WanFirstLastFrameToVideo", "LTXVImgToVideo", "WanAnimateToVideo", "WanSoundImageToVideo",
                                                                           "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo")), None)   # D193: H3
         sam_video = self._sam_video(graph)
+        apart = None
         if vid:                                                  # M6: a video graph decodes `length` frames; SaveImage writes one PNG each
             w, h, count = int(vid["inputs"].get("width", 64)), int(vid["inputs"].get("height", 64)), int(vid["inputs"].get("length", 1))
         elif sam_video:                                          # D111 (PS5d): SAM 3 over an uploaded video answers one mask per frame
             w, h, count = sam_video
         elif (loaded := self._loaded_video(graph)):              # D118 (AE4a): a pass over an uploaded clip answers one frame per frame
             w, h, count = loaded
+        elif (apart := next((n["inputs"] for n in graph.values() if n.get("class_type") == "EmptyQwenImageLayeredLatentImage"), None)):   # D306: a picture for each layer
+            w, h, count = int(apart["width"]), int(apart["height"]), int(apart["layers"])
         elif (allround := self._panorama(graph)):                # D279: a picture all round comes as wide as it was asked for
             (w, h), count = allround, 1
         else:
@@ -258,6 +261,11 @@ class FakeComfy:
                 im.save(out_dir / fname)
             elif pointed is not None:
                 pointed.save(out_dir / fname)
+            elif apart:                                          # the place whole, then somebody in a column of their own; clear is not quite clear, as the model's
+                im = Image.new("RGBA", (w, h), (90, 90, 90, 255) if i == 0 else (0, 0, 0, 5))
+                if 0 < i < getattr(self, "stand_out", 99) + 1:
+                    im.paste((200, 40 * i, 60, 255), (w * (2 * i - 1) // 10, h // 4, w * (2 * i + 1) // 10, h))
+                im.save(out_dir / fname)
             elif getattr(self, "matte", None) is not None and any(n.get("class_type") == "RemoveBackground" for n in graph.values()):
                 self.matte.save(out_dir / fname)                 # RG1: the subject matte a test drew (a hand, a foot)
             else:

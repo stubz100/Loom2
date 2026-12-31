@@ -12,7 +12,7 @@ from loom2.engine import graphs  # noqa: E402
 from loom2.engine.finishers import _parents  # noqa: E402
 from loom2.engine.pipeline import placeholder_inputs, plan, preview_problems  # noqa: E402
 from loom2.models import registry  # noqa: E402
-from loom2.recipes import MOVES, Reangle, parse_recipe, reangle_method, reangle_model_id, warm_group  # noqa: E402
+from loom2.recipes import MOVES, TURNS, Reangle, parse_recipe, reangle_method, reangle_model_id, warm_group  # noqa: E402
 from test_graph_parity_d64 import _pin_review  # noqa: E402
 
 IMG = {"image": "alley-rain_s20261004.png", "w": 1024, "h": 576}
@@ -86,10 +86,65 @@ def test_capabilities_describe_the_verb(tmp_path: Path):
         caps = cl.get("/capabilities").json()
         rc = caps["reangle"]
         assert rc["moves"] == list(MOVES)
-        assert set(rc["methods"]) == {"angles_lora", "klein_prompt"}                     # both Apache: offered under `open` too
+        assert set(rc["methods"]) == {"angles_lora", "klein_prompt"}                     # both Apache: offered under `open` too; 2.1 is not
         assert rc["methods"]["angles_lora"]["model_id"] == "qwen-edit-2509-fp8" and rc["methods"]["angles_lora"]["seconds"] == 32.0
         assert rc["methods"]["klein_prompt"]["moves"] == ["topdown", "closeup", "wide"] and rc["methods"]["klein_prompt"]["model_id"] == "klein-4b"
         assert rc["auto"] == {"left45": "angles_lora", "right45": "angles_lora", "left90": "angles_lora", "right90": "angles_lora", "topdown": "klein_prompt", "closeup": "klein_prompt", "wide": "klein_prompt"}
         pv = cl.post("/recipes/preview", json={"recipe": {"kind": "reangle", "asset_id": "ast_x", "move": "right45"}}).json()
         assert pv["kind"] == "reangle" and pv["params"]["method"] == "angles_lora" and pv["needs"] == ["source"]
         assert pv["estimate"]["seconds"] == 32.0 and "qwen-edit-2509-angles" in pv["weights"]
+
+
+# ---- D305: all the way round somebody or a thing, on Qwen-Image 2.1 -----------------------------------------------------------------------------
+VIEWS = next(s for s in registry.reangle_specs() if s.recipes.angles)
+
+
+def _around(**kw):
+    return Reangle(**{"asset_id": "a", "move": "left90", "method": "views", **kw})
+
+
+def test_any_side_is_said_in_the_words_its_lora_was_taught():
+    said = lambda **kw: graphs.reangle_prompt(_around(**kw))  # noqa: E731
+    assert said() == "<mva> right side view, eye-level shot"                              # what a move says, as a side: what is at the picture's left is their right side
+    assert said(turn=180, height="raised") == "<mva> back view, elevated shot" and said(move="topdown") == "<mva> front view, top-down shot"
+    assert said(move="closeup", turn=0) == "<mva> front view, eye-level shot close-up" and said(move="closeup", close=False) == "<mva> front view, eye-level shot"
+    assert said(turn=330, prompt_text=" A tin lamp. ") == "<mva> front-left view, eye-level shot. A tin lamp."
+    assert len(TURNS) == 12 and all(said(turn=t).startswith(f"<mva> {w}, ") for t, w in TURNS.items())
+    with pytest.raises(ValueError):
+        _around(turn=45)
+    assert reangle_method(Reangle(asset_id="a", move="left90")) == "angles_lora"          # auto stays with what was measured for the move
+
+
+def test_any_side_is_a_change_by_words_with_every_setting(tmp_path: Path, object_info: dict):
+    roster = _pin_review().full_roster(tmp_path)
+    c = graphs.compile_recipe(_around(strength=0.8, turbo=True, turbo_strength=0.9, cfg=2.0, negative="a wall", sampler="dpmpp_2m", scheduler="beta", steps=12), roster, object_info, 7, "loom2/angle", inputs=IMG)
+    assert c.problems == []
+    loras = [n["inputs"] for n in c.graph.values() if n["class_type"] == "LoraLoaderModelOnly"]
+    assert [round(x["strength_model"], 2) for x in loras] == [0.9, 0.8] and "angles" in loras[1]["lora_name"]
+    ks = next(n["inputs"] for n in c.graph.values() if n["class_type"] == "KSampler")
+    assert (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"], ks["seed"]) == (12, 2.0, "dpmpp_2m", "beta", 7)
+    words = next(n["inputs"] for n in c.graph.values() if n["class_type"] == "TextEncodeQwenImage21")
+    assert words["prompt"] == "<mva> right side view, eye-level shot" and words["negative_prompt"] == "a wall" and [k for k in words if k.startswith("images.")] == ["images.image_1"]
+    assert (c.summary["turn"], c.summary["height"], c.summary["close"], c.summary["strength"], c.summary["steps"]) == (90, "eye", False, 0.8, 12)
+    assert VIEWS.recipes.angles in graphs.recipe_weights(_around()) and VIEWS.sampling.turbo.lora not in graphs.recipe_weights(_around())
+    assert VIEWS.sampling.turbo.lora in graphs.recipe_weights(_around(turbo=True)) and VIEWS.recipes.angles not in graphs.recipe_weights(parse_recipe({"kind": "t2i", "model_id": VIEWS.id, "prompt_mode": "text", "prompt_text": "x"}))
+
+
+def test_the_other_two_take_the_settings_that_are_theirs(tmp_path: Path, object_info: dict):
+    roster = _pin_review().full_roster(tmp_path)
+    at = {"steps": 6, "cfg": 1.5, "negative": "a wall", "sampler": "dpmpp_2m", "scheduler": "beta", "strength": 0.7, "max_pixels": 2_097_152}
+    q = graphs.compile_recipe(Reangle(asset_id="a", move="left90", **at), roster, object_info, 7, "loom2/angle", inputs=IMG)
+    k = graphs.compile_recipe(Reangle(asset_id="a", move="wide", **at), roster, object_info, 7, "loom2/angle", inputs=IMG)
+    for c in (q, k):
+        ks = c.graph["10"]["inputs"]
+        assert c.problems == [] and (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (6, 1.5, "dpmpp_2m", "beta")
+        assert "a wall" in [n["inputs"].get("prompt", n["inputs"].get("text")) for n in c.graph.values()]
+    assert q.graph["41"]["inputs"]["strength_model"] == 0.7 and q.graph["4"]["inputs"]["strength_model"] == 1.0 and q.graph["20"]["inputs"]["megapixels"] == 2.0
+    assert q.summary["strength"] == 0.7 and k.summary["strength"] is None and k.summary["max_pixels"] is None     # Klein: at the picture's own size, no LoRA
+
+
+def test_any_side_is_offered_with_its_time():
+    p = plan(_around())
+    assert p.model_id == VIEWS.id and 55 <= p.estimate["seconds"] <= 85 and p.params["turn"] == 90                # 68-71 s on the card (T6)
+    assert plan(_around(turbo=True)).estimate["seconds"] < 45
+    assert plan(Reangle(asset_id="a", move="left45", max_pixels=2_097_152)).estimate["seconds"] == 64.0

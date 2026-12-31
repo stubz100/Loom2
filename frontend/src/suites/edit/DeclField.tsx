@@ -10,10 +10,12 @@ import { ValueField } from './widgets'
 type Value = number | string | boolean | null
 type Opt = { value: string | number; label: string; hint?: string | null }
 
-export function DeclField({ kind, k, value, onChange, plain = false, min, max, fixed }: {
+export function DeclField({ kind, k, value, onChange, plain = false, min, max, fixed, choices, own }: {
   kind: string; k: string; value: Value; onChange: (v: Value) => void
   fixed?: string                                                               // shown, not editable — what runs and why (T8: never offered when it cannot run)
   plain?: boolean                                                              // the panel keeps the value itself (no null for the default)
+  own?: number | string | null                                                 // D305: what the model uses where the field is blank, shown in it
+  choices?: string[]                                                           // a long list of the engine's own (the samplers): a menu, blank = the model's
   min?: number; max?: number                                                   // a narrower range the panel offers (the slider's), inside the declared one
 }) {
   const d = paramOf(useSession((s) => s.capabilities?.params?.[kind]), k)
@@ -21,6 +23,9 @@ export function DeclField({ kind, k, value, onChange, plain = false, min, max, f
   const help = d.help ? <> <Help text={d.help} /></> : null
   const label = <label>{d.label}{help}</label>
   if (fixed) return <>{label}<span className="hint" data-decl={`${kind}.${k}`} data-fixed>{fixed}</span></>
+  if (choices) return <>{label}<select aria-label={d.label} data-decl={`${kind}.${k}`} value={String(value ?? '')} onChange={(e) => onChange(e.target.value || null)}>
+    <option value="">{own != null ? `the model’s · ${own}` : 'the model’s'}</option>{choices.map((x) => <option key={x} value={x}>{x}</option>)}</select></>
+  if (d.kind === 'text') return <>{label}<textarea rows={2} aria-label={d.label} data-decl={`${kind}.${k}`} placeholder={own != null ? `${own}` : d.placeholder ?? undefined} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} /></>
   if (d.kind === 'toggle') {
     return <><label /><label className="chk" data-decl={`${kind}.${k}`}><input type="checkbox" checked={!!(value ?? d.default)} aria-label={d.label}
       onChange={(e) => onChange(plain || e.target.checked !== d.default ? e.target.checked : null)} /> {d.label}{help}</label></>
@@ -36,7 +41,7 @@ export function DeclField({ kind, k, value, onChange, plain = false, min, max, f
   const scale = d.scale ?? 1
   const lo = Math.max(d.min ?? -1e9, min ?? -1e9), hi = Math.min(d.max ?? 1e9, max ?? 1e9)
   if (d.default == null && !plain) {                                           // none: the model's (its preset) — blank until set
-    return <>{label}<input type="number" aria-label={d.label} data-decl={`${kind}.${k}`} placeholder="the model's" min={lo * scale} max={hi * scale} step={d.step ?? 1}
+    return <>{label}<input type="number" aria-label={d.label} data-decl={`${kind}.${k}`} placeholder={own != null ? `${own}` : "the model's"} title={own != null ? `blank: the model’s, ${own}` : undefined} min={lo * scale} max={hi * scale} step={d.step ?? 1}
       value={value == null ? '' : Number(value) * scale} style={{ width: 96 }}
       onChange={(e) => onChange(e.target.value === '' ? null : Math.min(hi, Math.max(lo, Number(e.target.value) / scale)))} /></>
   }

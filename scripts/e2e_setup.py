@@ -60,8 +60,10 @@ def fake_models(root: Path) -> list[str]:
     specs += [s for s in registry.video_specs() if s.recipes.beats]            # KY6 (D278): every model that holds a shot's keys — H3 among them (its confirmation still hides it)
     specs += registry.reference_specs()                                        # KY7 (D278): a clip from reference pictures
     specs += [s for s in registry.load().values() if s.recipes.panorama_lora or s.recipes.set]   # D279: a place all round — its models with the 360° LoRA, MoGe for its depth
+    specs += registry.apart_specs()                                            # D306: a picture taken apart into layers
+    specs += [s for s in registry.load().values() if s.recipes.instruct]       # D305: a picture changed by words, with basis pictures where the model reads them
     for rid in dict.fromkeys(r for s in specs for r in [*s.weights(), *([s.recipes.stage_lora] if s.recipes.stage_lora else []), *([s.recipes.guide_lora] if s.recipes.guide_lora else []),
-                                                        *([s.recipes.panorama_lora] if s.recipes.panorama_lora else []),
+                                                        *([s.recipes.panorama_lora] if s.recipes.panorama_lora else []), *([s.recipes.control] if s.recipes.control else []), *([s.recipes.angles] if s.recipes.angles else []),
                                                         *([s.sampling.turbo.lora] if s.sampling.turbo else [])]):
         e = ROSTER_BY_ID[rid]
         p = root / e.folder / e.name

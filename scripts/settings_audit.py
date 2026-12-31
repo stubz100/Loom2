@@ -45,8 +45,11 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "te_devices": ["recipe:T2I.te_device", "recipe:I2I.te_device", "recipe:Inpaint.te_device", "recipe:Upscale.te_device"],
     "te_alternates": ["recipe:T2I.te_id", "recipe:I2I.te_id", "recipe:Inpaint.te_id", "recipe:Upscale.te_id"],
     "advanced": ["recipe:T2I.base_shift", "recipe:T2I.max_shift", "recipe:T2I.tile_size"],
-    "reangle": ["recipe:Reangle.move", "recipe:Reangle.method", "recipe:Reangle.te_id"],   # P14 (D82): the Angle tab's moves and methods
+    "reangle": ["recipe:Reangle.move", "recipe:Reangle.method", "recipe:Reangle.te_id", "recipe:Reangle.turn"],   # P14 (D82): the Angle tab's moves and methods
+    "inpaint": ["recipe:Inpaint.steps", "recipe:Inpaint.guidance", "recipe:Inpaint.hold"],             # D305: what each model paints a marked part at, shown where a setting is blank
+    "refine": ["recipe:I2I.steps", "recipe:I2I.guidance", "recipe:I2I.negative", "recipe:I2I.turbo", "recipe:I2I.sampler", "recipe:I2I.scheduler"],   # D305: … and what it refines at
     "instruct": ["recipe:Instruct.model_id", "recipe:Instruct.source", "recipe:Instruct.max_pixels"],   # D151: the AI tab's edit by instruction — the model, what it edits, the engine size
+    "take_apart": ["recipe:TakeApart.model_id"],         # D306: a picture into layers — its model tiles
     "stage": ["recipe:StageShot.method", "recipe:StageShot.passes", "recipe:StageShot.refs", "recipe:StageShot.te_id", "recipe:I2V.guide"],   # P13 ST3 / ST4: the Shot tab's methods, passes and the clip's guide
     "set": ["recipe:ImageToSet.model_id", "recipe:I2V.model_id", "recipe:I2V.preset"],   # RS2b: the set's run forms' tiles (the fit's model, the loop's models and presets)
     "film_clip": ["recipe:FilmClip.start_s", "recipe:FilmClip.end_s", "recipe:FilmClip.fps"],   # D287: the most frames a clip holds

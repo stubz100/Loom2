@@ -135,6 +135,7 @@ CLAY_SENTENCES = {                                 # what the model is told abou
              "photograph: keep image 1's camera, framing, composition, and every figure's pose, position and size exactly; the faces, hair and clothes come from the other images; the "
              "plain grey ground becomes the real place described below, nothing stays grey.",
     "over": "",
+    "held": "",                                     # D307: the control model is shown it, the words need not speak of it
     # 4e (D304): what is drawn over the clay by hand (D212): alone, black on white, in the words of E81's trial, or together with the clay
     "lines": "Image 1 is a rough sketch of this exact shot, drawn with a mouse: black lines on white. Render it as a finished cinematic photograph: keep image 1's camera, framing, "
              "composition, perspective and every figure's place and pose; the lines are outlines, not objects: draw no lines, no paper and no pencil marks. The faces, hair and "
@@ -173,16 +174,21 @@ class ClayFrom(BaseModel):
 
 class Clay(BaseModel):
     """D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the
-    trial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references."""
+    trial's way C); painted over, the model starts from the picture itself (way D). As a hold (D307) a control model beside the model is shown its
+    depth, its poses or its lines, and the model itself never sees it. `queue.resolve_mentions` puts a guide among the references."""
     asset_id: str | None = None                   # None: not drawn yet (a preview)
-    way: Literal["guide", "over"] = Field("guide", json_schema_extra=p("the clay is", choices={
+    way: Literal["guide", "over", "held"] = Field("guide", json_schema_extra=p("the clay is", choices={
         "guide": ("a guide", "the model is shown it beside the basis pictures and paints a new picture"),
-        "over": ("painted over", "the model starts from it and changes it, by the strength below")}),
-        description="How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.")
-    shows: Literal["clay", "both", "lines"] = Field("clay", json_schema_extra=p("what of it", choices={
+        "over": ("painted over", "the model starts from it and changes it, by the strength below"),
+        "held": ("a hold", "the picture is held to its depth, its poses or its lines; its colours and its grey are not seen")}),
+        description="How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can. "
+        "As a hold, camera, places and sizes stay, and all the rest comes from the words and the basis pictures; only a model with a control model can (Qwen-Image 2.1).")
+    shows: Literal["clay", "both", "lines", "depth", "pose"] = Field("clay", json_schema_extra=p("what of it", choices={
         "clay": ("the clay", "without the lines drawn over it"),
         "both": ("the clay and the lines", "what is drawn over it by hand shows what else is there"),
-        "lines": ("only the lines", "what is drawn by hand alone, black on white")}),
+        "lines": ("only the lines", "what is drawn by hand alone, black on white"),
+        "depth": ("its depth", "how far everything is from the camera: people, things and the place stay where they are, as large as they are"),
+        "pose": ("its poses", "how everybody stands and where; the things and the place are free")}),
         description="Lines drawn over the clay by hand can go along, or stand alone as a sketch. A model that keeps to its pictures keeps a sketch's places best (Klein, measured); FLUX.2 dev drew people larger and nearer than sketched.")
     sentence: str | None = Field(None, max_length=2000, json_schema_extra=p("sentence"),
         description="What the model is told about the clay, before the words. {who}: the names from left to right, and which way each is turned; leave it out where your words name them, because somebody named twice can be drawn twice. A sentence whose {who} has nobody is left out.")
@@ -190,6 +196,10 @@ class Clay(BaseModel):
         description="After the words: “Image 2 shows Mara, seen from the front.” On for a guide. Off for painted over: said there, it split the picture into panels, one for each picture.")
     strength: float = Field(0.85, ge=0.05, le=1.0, json_schema_extra=p("strength", step=0.01),
         description="Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.")
+    hold: float = Field(0.8, ge=0.0, le=2.0, json_schema_extra=p("holds", step=0.05),          # D307
+        description="A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.")
+    hold_until: float = Field(1.0, ge=0.0, le=1.0, json_schema_extra=p("holds until", unit="%", step=1, scale=100, more=True),
+        description="A hold: for how much of the steps. The last ones are the model's alone, where it finds hands, folds and faces.")
     ground: str = Field("#b8b8b8", pattern=r"^#[0-9a-fA-F]{6}$", json_schema_extra=p("ground", more=True),
         description="The colour behind the clay. The sentence speaks of a plain grey ground: change both together.")
     behind: bool = Field(False, json_schema_extra=p("its own background", more=True),
@@ -289,6 +299,14 @@ class I2I(BaseModel):
     strength: float = Field(0.3, ge=0.0, le=1.0, description="How far the refine moves from the picture (the denoise): low keeps it, high redraws it.", json_schema_extra=p("strength", step=0.01))   # denoise (schedule semantics exact)
     steps: int | None = Field(None, ge=1, le=200, json_schema_extra=p("steps", step=1, more=True),
                               description="The refine's sampling steps. Blank: the model's own for an edit (its preset).")
+    guidance: float | None = Field(None, ge=0.0, le=20.0, json_schema_extra=p("guidance", step=0.1, more=True),              # D305: every setting of a refine is reachable (D269)
+                                   description="How closely the refine follows the words. Blank: the model's own. Above 1 a model without a guidance of its own runs each step twice, and the negative counts.")
+    negative: str = Field("", json_schema_extra=p("negative", more=True), description="What the refined picture shall not show. Blank: a short text against blur, poor quality, lettering and "
+                          "watermarks. It counts only where the model runs above guidance 1.")
+    turbo: bool = Field(False, json_schema_extra=p("fast", more=True), description="The model's fast LoRA: 8 steps instead of 25, coarser. Only where the model has one to switch.")
+    turbo_strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p("fast strength", step=0.05, more=True), description="The fast LoRA's strength.")
+    sampler: str | None = Field(None, json_schema_extra=p("sampler", kind="choice", more=True), description="The sampler. Blank: the preset's (euler); the list is the pinned engine's own.")
+    scheduler: str | None = Field(None, json_schema_extra=p("scheduler", kind="choice", more=True), description="The scheduler. Blank: the preset's (simple).")
     seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
     loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p("LoRA slots", more=True),
         description="LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.")
@@ -336,6 +354,18 @@ class Inpaint(BaseModel):
     prefill: bool = Field(False, description="Remove: the hole is content-aware filled (CPU) and the model starts from that instead of a grey hole — try it where Remove leaves an object's ghost (D62).", json_schema_extra=p("pre-fill the hole (content-aware)"))
     prompt_mode: Literal["image_first", "prompt_first"] = Field("image_first", json_schema_extra=p("LanPaint", more=True, choices={"image_first": ("image first", None), "prompt_first": ("prompt first", None)}),
         description="LanPaint's weighting: image first keeps the surroundings in charge; prompt first follows the words harder (E8b: λ 8).")
+    # ---- D305: what every model paints at; blank runs as the model's preset. The last seven are the ones of a model with a control model (2.1)
+    steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p("steps", step=1, more=True), description="The sampling steps. Blank: the model's own for a change (its preset).")
+    guidance: float | None = Field(None, ge=0.0, le=20.0, json_schema_extra=p("guidance", step=0.1, more=True), description="How closely the words are followed. Blank: the model's own for a change.")
+    hold: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p("hold around it", step=0.05, more=True),
+                        description="How strongly the control model holds on to what stands around the marked part, so the new goes on from it.")
+    hold_until: float = Field(1.0, ge=0.0, le=1.0, json_schema_extra=p("hold until", unit="%", step=1, scale=100, more=True), description="The share of the steps the control model holds for; the last ones are the model's alone.")
+    turbo: bool = Field(False, json_schema_extra=p(same_as="i2i.turbo"))
+    turbo_strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p(same_as="i2i.turbo_strength"))
+    negative: str = Field("", json_schema_extra=p("negative", more=True), description="What the new part shall not show. It counts above a guidance of 1.")
+    shift: float | None = Field(None, ge=0.0, le=20.0, json_schema_extra=p(same_as="instruct.shift"))
+    sampler: str | None = Field(None, json_schema_extra=p(same_as="t2i.sampler"))
+    scheduler: str | None = Field(None, json_schema_extra=p(same_as="i2i.scheduler"))
     outpaint: dict[str, Annotated[int, Field(ge=0, le=4096)]] | None = None   # {left, top, right, bottom} for mode == outpaint
     refs: list[RefImage] = Field(default_factory=list, description=REFS_HELP, json_schema_extra=p("references"))   # D152: chained after the source's ReferenceLatent
     ref_max_px: int = Field(1024, description=REF_MAX_HELP, json_schema_extra=p("reference size", unit="px", step=64, more=True))
@@ -518,6 +548,13 @@ class I2V(BaseModel):
 
 MOVES = ("left45", "right45", "left90", "right90", "topdown", "closeup", "wide")   # left90 / right90: D282, a prop's sides
 Move = Literal["left45", "right45", "left90", "right90", "topdown", "closeup", "wide"]
+# D305 (T6): where the camera stands round somebody or a thing, in the words the Multiple Angles LoRA was taught: from their front on towards their right side
+TURNS = {0: "front view", 30: "front-right view", 60: "front-right quarter view", 90: "right side view", 120: "back-right quarter view", 150: "back-right view", 180: "back view",
+         210: "back-left view", 240: "back-left quarter view", 270: "left side view", 300: "front-left quarter view", 330: "front-left view"}
+HEIGHTS = {"eye": "eye-level shot", "raised": "elevated shot", "high": "high-angle shot", "top": "top-down shot"}
+Height = Literal["eye", "raised", "high", "top"]
+MOVE_VIEWS: dict[str, tuple[int, Height, bool]] = {"left45": (60, "eye", False), "right45": (300, "eye", False), "left90": (90, "eye", False), "right90": (270, "eye", False),
+                                                   "topdown": (0, "top", False), "closeup": (0, "eye", True), "wide": (0, "eye", False)}
 
 
 class Reangle(BaseModel):
@@ -529,10 +566,28 @@ class Reangle(BaseModel):
     move: Move = Field(json_schema_extra=p("move", choices={"left45": ("left 45°", None), "right45": ("right 45°", None),
         "left90": ("left 90°", None), "right90": ("right 90°", None), "topdown": ("top-down", None),
         "closeup": ("close-up", None), "wide": ("wide", None)}), description="The camera's move from the picture: turned 45° or a quarter left or right, from above, closer or wider.")
-    method: Literal["auto", "angles_lora", "klein_prompt"] = Field("auto", json_schema_extra=p("model", choices={"auto": ("auto", "by the move (E12)"),
-        "angles_lora": ("angles LoRA", "Qwen-Image-Edit 2509 with the angles LoRA — the rotations"), "klein_prompt": ("Klein", "Klein 9B with a strict-reference prompt — the framing moves")}),
-        description="Which model makes the new angle: by the move (E12: the rotations on the angles LoRA, the framing moves on Klein), or one of the two.")
+    method: Literal["auto", "angles_lora", "klein_prompt", "views"] = Field("auto", json_schema_extra=p("model", choices={"auto": ("auto", "by the move (E12)"),
+        "angles_lora": ("angles LoRA", "Qwen-Image-Edit 2509 with the angles LoRA — the rotations"), "klein_prompt": ("Klein", "Klein 9B with a strict-reference prompt — the framing moves"),
+        "views": ("any side", "Qwen-Image 2.1 with the Multiple Angles LoRA — all the way round somebody or a thing, on a plain ground; not a place")}),
+        description="Which model makes the new angle: by the move (E12: the rotations on the angles LoRA, the framing moves on Klein), or one of them.")
+    turn: int | None = Field(None, ge=0, le=330, multiple_of=30, json_schema_extra=p("from which side", unit="°", step=30),
+        description="Where the camera stands round them, from their front on towards their right side: 90 is their right side, 180 from behind. Blank: as the move says. "
+        "How far round it goes is followed, which side it goes to is not always: asked for either side of the same person, Qwen-Image 2.1 drew one and the same (measured). Flip the picture, or try another seed.")
+    height: Height | None = Field(None, json_schema_extra=p("how high", choices={"eye": ("eye level", None), "raised": ("raised", "30° above"), "high": ("high", "60° above"), "top": ("from above", "straight down")}),
+        description="How high the camera stands. Blank: as the move says.")
+    close: bool | None = Field(None, json_schema_extra=p("close-up"), description="Nearer: about two thirds of the picture. Blank: as the move says.")
     prompt_text: str = Field("", description="An extra sentence after the move's instruction — what the scene is, what to keep.", json_schema_extra=p("keep"))
+    strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p("angle strength", step=0.05, more=True),
+        description="How strongly the LoRA that turns the camera works. Lower it towards 0.8 when the new picture stays too close to the old one.")
+    max_pixels: int = Field(1_048_576, ge=262_144, le=4_194_304, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
+        description="The size the new picture is made at, in megapixels. Klein makes it at the picture's own size instead.")
+    turbo: bool = Field(False, json_schema_extra=p(same_as="i2i.turbo"))
+    turbo_strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p(same_as="i2i.turbo_strength"))
+    steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p(same_as="instruct.steps"))
+    cfg: float | None = Field(None, ge=1.0, le=20.0, json_schema_extra=p(same_as="instruct.cfg"))
+    negative: str = Field("", json_schema_extra=p(same_as="instruct.negative"))
+    sampler: str | None = Field(None, json_schema_extra=p(same_as="t2i.sampler"))
+    scheduler: str | None = Field(None, json_schema_extra=p(same_as="i2i.scheduler"))
     seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
     te_id: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_id"))                      # Klein's encoder override (D31); the angles LoRA has one encoder
 
@@ -569,17 +624,71 @@ class Instruct(BaseModel):
     """Post-MVP item 8 (D151): an edit by instruction on the document — Qwen-Image-Edit 2509 fp8 + Lightning 4-step (the angles verb's
     weights without its LoRA): the visible composite or the active layer at ≤ `max_pixels` through TextEncodeQwenImageEditPlus with the
     instruction, the result a new layer the source's size. E8 (04 §4) found 2509 softer than Klein and no remover, so the fills stay Klein's;
-    this is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume."""
+    this is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume. D305: or Qwen-Image-2.1, which takes a thing out
+    cleanly too (T6), with basis pictures and names from the cast; and a selection, whose surroundings the model sees and which alone is changed."""
     kind: Literal["instruct"] = "instruct"
     model_id: str = _default("instruct", "The edit-by-instruction model; its tile says how long a candidate takes.")
     document_id: str = ""
-    source: Literal["visible", "active"] = "visible"
+    source: Literal["visible", "active", "selection"] = "visible"
     layer_id: str | None = None                   # for source == active
     prompt_text: str = Field("", description="What to change — the time of day, the weather, a thing in a hand, a costume; for a precise area, Inpaint with a selection does better.", json_schema_extra=p("change"))   # the instruction
     seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
-    max_pixels: int = Field(1_048_576, ge=262_144, le=2_097_152, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
-                            description="The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the "
-                            "picture's size.")   # the engine image
+    max_pixels: int = Field(1_048_576, ge=262_144, le=4_194_304, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
+                            description="The size the edit model redraws at, in megapixels — 1 MP is Qwen-Image-Edit 2509's own (E12); 2.1 goes to 4 and takes "
+                            "as much longer. The result comes back at the picture's size.")   # the engine image
+    # ---- D305: every setting of both models; what is blank runs as the model's preset
+    refs: list[RefImage] = Field(default_factory=list, description=REFS_HELP, json_schema_extra=p("references"))      # 2.1; the picture itself is image 1, they follow from 2
+    ref_max_px: int = Field(1024, description=REF_MAX_HELP, json_schema_extra=p("reference size", unit="px", step=64, more=True))
+    mentions: list[Mention] = Field(default_factory=list)      # somebody of the cast named in the words, as in a masked change (D295 2e)
+    negative: str = Field("", json_schema_extra=p("negative", more=True), description="What the changed picture shall not show. It counts above a guidance of 1.")
+    turbo: bool = Field(False, json_schema_extra=p(same_as="i2i.turbo"))
+    turbo_strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p(same_as="i2i.turbo_strength"))
+    steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p("steps", step=1, more=True), description="The sampling steps. Blank: the model's preset.")
+    cfg: float | None = Field(None, ge=1.0, le=20.0, json_schema_extra=p("guidance", step=0.1, more=True),
+                              description="How closely the change follows the words. Blank: the model's preset (1). Above 1 the negative counts and each step takes twice as long.")
+    shift: float | None = Field(None, ge=0.0, le=20.0, json_schema_extra=p("shift", step=0.1, more=True), description="The model's noise shift. Blank: its preset.")
+    sampler: str | None = Field(None, json_schema_extra=p(same_as="t2i.sampler"))
+    scheduler: str | None = Field(None, json_schema_extra=p(same_as="i2i.scheduler"))
+    te_device: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_device"))
+    loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.loras"))
+    margin_pct: int = Field(25, ge=0, le=200, json_schema_extra=p("margin", unit="%", step=1, more=True),
+                            description="On a selection: the ring of picture around it the model sees, as a share of its longer side.")
+    feather: int = Field(8, ge=0, le=256, json_schema_extra=p("feather", unit="px", step=1, more=True), description="On a selection: the change fades in over this many pixels at its edge.")
+
+
+class TakeApart(BaseModel):
+    """D306: the open picture (or its active layer) taken apart into layers — the lowest the place with what stands behind everybody painted in, above it
+    each person or thing. The model works at `size`; `loom2.take_apart` brings its layers to the picture's size with the picture's own pixels."""
+    kind: Literal["take_apart"] = "take_apart"
+    model_id: str = _default("take_apart", "The model that takes the picture apart.")
+    document_id: str = ""
+    source: Literal["visible", "active"] = "visible"
+    layer_id: str | None = None                   # for source == active
+    parts: int = Field(4, ge=2, le=10, json_schema_extra=p("layers", step=1),
+                       description="How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, "
+                       "an empty layer is left out. Each one takes longer.")
+    size: int = Field(1024, ge=512, le=1536, json_schema_extra=p("works at", unit="px", step=64),
+                      description="The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind "
+                      "people better than 640 and takes about half as long again.")
+    prompt_text: str = Field("", json_schema_extra=p("words", more=True),
+                             description="What the whole picture shows. Best left empty: words that name somebody make the model keep them in the place, and reading "
+                             "them takes about a minute.")
+    negative: str = Field("", json_schema_extra=p("negative", more=True), description="What to keep out of the layers.")
+    seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
+    pixels: Literal["picture", "model"] = Field("picture", json_schema_extra=p("pixels from", choices={
+        "picture": ("the picture", "sharp: the picture's own wherever it shows the layer, the model's where something covers it"), "model": ("the model", "the model's everywhere: softer, all from one hand")}),
+        description="Where a layer's pixels come from. The picture's own keep its sharpness.")
+    edge: int = Field(3, ge=0, le=32, json_schema_extra=p("edge", unit="px", step=1, more=True),
+                      description="With the picture's own pixels: how far around somebody the layers below take the model's instead, so that nobody's edge stays behind.")
+    keep_place: bool = Field(True, json_schema_extra=p("keep the place", more=True), description="Keep the lowest layer, the place with nobody in it.")
+    steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p("steps", step=1, more=True), description="The sampling steps. Blank: the model's preset (20).")
+    cfg: float | None = Field(None, ge=1.0, le=20.0, json_schema_extra=p("guidance", step=0.1, more=True),
+                              description="How closely the layers follow the words. Blank: the model's preset (2.5). High values kept somebody in the place. "
+                              "With neither words nor a negative it has nothing to work on and is left out, which halves the time.")
+    shift: float | None = Field(None, ge=0.0, le=20.0, json_schema_extra=p("shift", step=0.1, more=True), description="The model's noise shift. Blank: its preset (1.0).")
+    sampler: str | None = Field(None, json_schema_extra=p(same_as="t2i.sampler"))
+    scheduler: str | None = Field(None, json_schema_extra=p(same_as="i2i.scheduler"))
+    te_device: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_device"))
 
 
 class StageShot(BaseModel):
@@ -1150,9 +1259,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople, ReadPeople],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, TakeApart, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople, ReadPeople],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople | ReadPeople
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | TakeApart | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople | ReadPeople
 
 
 class RecipeEnvelope(BaseModel):

@@ -4064,6 +4064,9 @@
           "i2v": {
             "$ref": "#/components/schemas/I2vCaps"
           },
+          "inpaint": {
+            "$ref": "#/components/schemas/PaintCaps"
+          },
           "instruct": {
             "$ref": "#/components/schemas/InstructCaps"
           },
@@ -4110,6 +4113,9 @@
             "title": "Recipes",
             "type": "array"
           },
+          "refine": {
+            "$ref": "#/components/schemas/RefineCaps"
+          },
           "refine_edge": {
             "$ref": "#/components/schemas/RefineEdgeCaps"
           },
@@ -4152,6 +4158,9 @@
                 "type": "null"
               }
             ]
+          },
+          "take_apart": {
+            "$ref": "#/components/schemas/InstructCaps"
           },
           "te_alternates": {
             "additionalProperties": {
@@ -4254,6 +4263,9 @@
           "content_aware",
           "reangle",
           "instruct",
+          "inpaint",
+          "refine",
+          "take_apart",
           "stage",
           "mesh"
         ],
@@ -4805,7 +4817,7 @@
         "type": "object"
       },
       "Clay": {
-        "description": "D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the\ntrial's way C); painted over, the model starts from the picture itself (way D). `queue.resolve_mentions` puts a guide among the references.",
+        "description": "D295 (2f): a picture of the clay behind a new picture. As a guide it is shown to the model as image 1, before the basis pictures (the\ntrial's way C); painted over, the model starts from the picture itself (way D). As a hold (D307) a control model beside the model is shown its\ndepth, its poses or its lines, and the model itself never sees it. `queue.resolve_mentions` puts a guide among the references.",
         "properties": {
           "asset_id": {
             "anyOf": [
@@ -4839,6 +4851,33 @@
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "Ground",
             "type": "string"
+          },
+          "hold": {
+            "default": 0.8,
+            "description": "A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.",
+            "loom": {
+              "label": "holds",
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Hold",
+            "type": "number"
+          },
+          "hold_until": {
+            "default": 1.0,
+            "description": "A hold: for how much of the steps. The last ones are the model's alone, where it finds hands, folds and faces.",
+            "loom": {
+              "label": "holds until",
+              "more": true,
+              "scale": 100,
+              "step": 1,
+              "unit": "%"
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Hold Until",
+            "type": "number"
           },
           "say_pictures": {
             "anyOf": [
@@ -4879,7 +4918,9 @@
             "enum": [
               "clay",
               "both",
-              "lines"
+              "lines",
+              "depth",
+              "pose"
             ],
             "loom": {
               "choices": [
@@ -4897,6 +4938,16 @@
                   "hint": "what is drawn by hand alone, black on white",
                   "label": "only the lines",
                   "value": "lines"
+                },
+                {
+                  "hint": "how far everything is from the camera: people, things and the place stay where they are, as large as they are",
+                  "label": "its depth",
+                  "value": "depth"
+                },
+                {
+                  "hint": "how everybody stands and where; the things and the place are free",
+                  "label": "its poses",
+                  "value": "pose"
                 }
               ],
               "label": "what of it"
@@ -4929,10 +4980,11 @@
           },
           "way": {
             "default": "guide",
-            "description": "How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.",
+            "description": "How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can. As a hold, camera, places and sizes stay, and all the rest comes from the words and the basis pictures; only a model with a control model can (Qwen-Image 2.1).",
             "enum": [
               "guide",
-              "over"
+              "over",
+              "held"
             ],
             "loom": {
               "choices": [
@@ -4945,6 +4997,11 @@
                   "hint": "the model starts from it and changes it, by the strength below",
                   "label": "painted over",
                   "value": "over"
+                },
+                {
+                  "hint": "the picture is held to its depth, its poses or its lines; its colours and its grey are not seen",
+                  "label": "a hold",
+                  "value": "held"
                 }
               ],
               "label": "the clay is"
@@ -5148,6 +5205,39 @@
       "ClayOut": {
         "additionalProperties": true,
         "properties": {
+          "hold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
+          "shows": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows"
+          },
           "strength": {
             "anyOf": [
               {
@@ -5166,7 +5256,8 @@
           "way": {
             "enum": [
               "guide",
-              "over"
+              "over",
+              "held"
             ],
             "title": "Way",
             "type": "string"
@@ -5208,7 +5299,9 @@
             "enum": [
               "clay",
               "both",
-              "lines"
+              "lines",
+              "depth",
+              "pose"
             ],
             "title": "Shows",
             "type": "string"
@@ -18670,6 +18763,26 @@
             "title": "Feather",
             "type": "integer"
           },
+          "guidance": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How closely the refine follows the words. Blank: the model's own. Above 1 a model without a guidance of its own runs each step twice, and the negative counts.",
+            "loom": {
+              "label": "guidance",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Guidance"
+          },
           "kind": {
             "const": "i2i",
             "default": "i2i",
@@ -18732,6 +18845,16 @@
             "title": "Model Id",
             "type": "string"
           },
+          "negative": {
+            "default": "",
+            "description": "What the refined picture shall not show. Blank: a short text against blur, poor quality, lettering and watermarks. It counts only where the model runs above guidance 1.",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "title": "Negative",
+            "type": "string"
+          },
           "prompt_text": {
             "default": "",
             "description": "What the picture shows — it keeps the refine on its subject; blank: the source asset's prompt.",
@@ -18763,6 +18886,42 @@
             },
             "title": "Refs",
             "type": "array"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The sampler. Blank: the preset's (euler); the list is the pinned engine's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "sampler",
+              "more": true
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The scheduler. Blank: the preset's (simple).",
+            "loom": {
+              "kind": "choice",
+              "label": "scheduler",
+              "more": true
+            },
+            "title": "Scheduler"
           },
           "seeds": {
             "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
@@ -18863,6 +19022,29 @@
               "more": true
             },
             "title": "Te Id"
+          },
+          "turbo": {
+            "default": false,
+            "description": "The model's fast LoRA: 8 steps instead of 25, coarser. Only where the model has one to switch.",
+            "loom": {
+              "label": "fast",
+              "more": true
+            },
+            "title": "Turbo",
+            "type": "boolean"
+          },
+          "turbo_strength": {
+            "default": 1.0,
+            "description": "The fast LoRA's strength.",
+            "loom": {
+              "label": "fast strength",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Turbo Strength",
+            "type": "number"
           }
         },
         "title": "I2I",
@@ -20780,6 +20962,54 @@
             "title": "Feather",
             "type": "integer"
           },
+          "guidance": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How closely the words are followed. Blank: the model's own for a change.",
+            "loom": {
+              "label": "guidance",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Guidance"
+          },
+          "hold": {
+            "default": 1.0,
+            "description": "How strongly the control model holds on to what stands around the marked part, so the new goes on from it.",
+            "loom": {
+              "label": "hold around it",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Hold",
+            "type": "number"
+          },
+          "hold_until": {
+            "default": 1.0,
+            "description": "The share of the steps the control model holds for; the last ones are the model's alone.",
+            "loom": {
+              "label": "hold until",
+              "more": true,
+              "scale": 100,
+              "step": 1,
+              "unit": "%"
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Hold Until",
+            "type": "number"
+          },
           "image_blob": {
             "anyOf": [
               {
@@ -20929,6 +21159,16 @@
             "title": "Model Id",
             "type": "string"
           },
+          "negative": {
+            "default": "",
+            "description": "What the new part shall not show. It counts above a guidance of 1.",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "title": "Negative",
+            "type": "string"
+          },
           "outpaint": {
             "anyOf": [
               {
@@ -21013,6 +21253,36 @@
             "title": "Refs",
             "type": "array"
           },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "t2i.sampler"
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "i2i.scheduler"
+            },
+            "title": "Scheduler"
+          },
           "seeds": {
             "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
             "items": {
@@ -21023,6 +21293,43 @@
             },
             "title": "Seeds",
             "type": "array"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "instruct.shift"
+            },
+            "title": "Shift"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The sampling steps. Blank: the model's own for a change (its preset).",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
+            "title": "Steps"
           },
           "te_device": {
             "anyOf": [
@@ -21070,6 +21377,24 @@
               "more": true
             },
             "title": "Te Id"
+          },
+          "turbo": {
+            "default": false,
+            "loom": {
+              "same_as": "i2i.turbo"
+            },
+            "title": "Turbo",
+            "type": "boolean"
+          },
+          "turbo_strength": {
+            "default": 1.0,
+            "loom": {
+              "same_as": "i2i.turbo_strength"
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Turbo Strength",
+            "type": "number"
           }
         },
         "title": "Inpaint",
@@ -21092,6 +21417,17 @@
             "title": "Clay Drawn",
             "type": "string"
           },
+          "picture_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Name"
+          },
           "refs_max": {
             "default": 0,
             "title": "Refs Max",
@@ -21112,12 +21448,46 @@
         "type": "object"
       },
       "Instruct": {
-        "description": "Post-MVP item 8 (D151): an edit by instruction on the document — Qwen-Image-Edit 2509 fp8 + Lightning 4-step (the angles verb's\nweights without its LoRA): the visible composite or the active layer at ≤ `max_pixels` through TextEncodeQwenImageEditPlus with the\ninstruction, the result a new layer the source's size. E8 (04 §4) found 2509 softer than Klein and no remover, so the fills stay Klein's;\nthis is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume.",
+        "description": "Post-MVP item 8 (D151): an edit by instruction on the document — Qwen-Image-Edit 2509 fp8 + Lightning 4-step (the angles verb's\nweights without its LoRA): the visible composite or the active layer at ≤ `max_pixels` through TextEncodeQwenImageEditPlus with the\ninstruction, the result a new layer the source's size. E8 (04 §4) found 2509 softer than Klein and no remover, so the fills stay Klein's;\nthis is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume. D305: or Qwen-Image-2.1, which takes a thing out\ncleanly too (T6), with basis pictures and names from the cast; and a selection, whose surroundings the model sees and which alone is changed.",
         "properties": {
+          "cfg": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How closely the change follows the words. Blank: the model's preset (1). Above 1 the negative counts and each step takes twice as long.",
+            "loom": {
+              "label": "guidance",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Cfg"
+          },
           "document_id": {
             "default": "",
             "title": "Document Id",
             "type": "string"
+          },
+          "feather": {
+            "default": 8,
+            "description": "On a selection: the change fades in over this many pixels at its edge.",
+            "loom": {
+              "label": "feather",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 256,
+            "minimum": 0,
+            "title": "Feather",
+            "type": "integer"
           },
           "kind": {
             "const": "instruct",
@@ -21137,9 +21507,33 @@
             "default": null,
             "title": "Layer Id"
           },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "same_as": "i2i.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "margin_pct": {
+            "default": 25,
+            "description": "On a selection: the ring of picture around it the model sees, as a share of its longer side.",
+            "loom": {
+              "label": "margin",
+              "more": true,
+              "step": 1,
+              "unit": "%"
+            },
+            "maximum": 200,
+            "minimum": 0,
+            "title": "Margin Pct",
+            "type": "integer"
+          },
           "max_pixels": {
             "default": 1048576,
-            "description": "The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the picture's size.",
+            "description": "The size the edit model redraws at, in megapixels — 1 MP is Qwen-Image-Edit 2509's own (E12); 2.1 goes to 4 and takes as much longer. The result comes back at the picture's size.",
             "loom": {
               "label": "engine size",
               "more": true,
@@ -21147,10 +21541,17 @@
               "step": 0.25,
               "unit": "MP"
             },
-            "maximum": 2097152,
+            "maximum": 4194304,
             "minimum": 262144,
             "title": "Max Pixels",
             "type": "integer"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "title": "Mentions",
+            "type": "array"
           },
           "model_id": {
             "description": "The edit-by-instruction model; its tile says how long a candidate takes.",
@@ -21158,6 +21559,16 @@
               "label": "model"
             },
             "title": "Model Id",
+            "type": "string"
+          },
+          "negative": {
+            "default": "",
+            "description": "What the changed picture shall not show. It counts above a guidance of 1.",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "title": "Negative",
             "type": "string"
           },
           "prompt_text": {
@@ -21168,6 +21579,59 @@
             },
             "title": "Prompt Text",
             "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "description": "References are downscaled to fit this square before they go to the model, at their own shape (D194).",
+            "loom": {
+              "label": "reference size",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "refs": {
+            "description": "Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.",
+            "items": {
+              "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "label": "references"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "t2i.sampler"
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "i2i.scheduler"
+            },
+            "title": "Scheduler"
           },
           "seeds": {
             "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
@@ -21180,14 +21644,88 @@
             "title": "Seeds",
             "type": "array"
           },
+          "shift": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The model's noise shift. Blank: its preset.",
+            "loom": {
+              "label": "shift",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Shift"
+          },
           "source": {
             "default": "visible",
             "enum": [
               "visible",
-              "active"
+              "active",
+              "selection"
             ],
             "title": "Source",
             "type": "string"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The sampling steps. Blank: the model's preset.",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
+            "title": "Steps"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "i2i.te_device"
+            },
+            "title": "Te Device"
+          },
+          "turbo": {
+            "default": false,
+            "loom": {
+              "same_as": "i2i.turbo"
+            },
+            "title": "Turbo",
+            "type": "boolean"
+          },
+          "turbo_strength": {
+            "default": 1.0,
+            "loom": {
+              "same_as": "i2i.turbo_strength"
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Turbo Strength",
+            "type": "number"
           }
         },
         "title": "Instruct",
@@ -21229,6 +21767,10 @@
             "title": "Approx Gb",
             "type": "number"
           },
+          "cfg": {
+            "title": "Cfg",
+            "type": "number"
+          },
           "health": {
             "title": "Health",
             "type": "string"
@@ -21259,12 +21801,24 @@
             ],
             "title": "License"
           },
+          "max_refs": {
+            "title": "Max Refs",
+            "type": "integer"
+          },
           "missing": {
             "items": {
               "type": "string"
             },
             "title": "Missing",
             "type": "array"
+          },
+          "sampler": {
+            "title": "Sampler",
+            "type": "string"
+          },
+          "scheduler": {
+            "title": "Scheduler",
+            "type": "string"
           },
           "seconds": {
             "anyOf": [
@@ -21277,9 +21831,39 @@
             ],
             "title": "Seconds"
           },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
           "short": {
             "title": "Short",
             "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "turbo": {
+            "title": "Turbo",
+            "type": "boolean"
+          },
+          "turbo_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turbo Steps"
           },
           "vram_gb": {
             "anyOf": [
@@ -21298,7 +21882,13 @@
           "short",
           "health",
           "missing",
-          "approx_gb"
+          "approx_gb",
+          "steps",
+          "cfg",
+          "sampler",
+          "scheduler",
+          "max_refs",
+          "turbo"
         ],
         "title": "InstructModelCaps",
         "type": "object"
@@ -26544,7 +27134,8 @@
               "embeddings",
               "geometry_estimation",
               "latent_upscale_models",
-              "detection"
+              "detection",
+              "model_patches"
             ],
             "title": "Folder",
             "type": "string"
@@ -28044,6 +28635,136 @@
           }
         },
         "title": "OwnBody",
+        "type": "object"
+      },
+      "PaintCaps": {
+        "additionalProperties": true,
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PaintModelCaps"
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "PaintCaps",
+        "type": "object"
+      },
+      "PaintModelCaps": {
+        "additionalProperties": true,
+        "properties": {
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "max_refs": {
+            "title": "Max Refs",
+            "type": "integer"
+          },
+          "modes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PaintPreset"
+            },
+            "title": "Modes",
+            "type": "object"
+          },
+          "turbo_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turbo Steps"
+          }
+        },
+        "required": [
+          "held",
+          "max_refs",
+          "modes"
+        ],
+        "title": "PaintModelCaps",
+        "type": "object"
+      },
+      "PaintPreset": {
+        "additionalProperties": true,
+        "description": "D305: what one mode of a masked change paints at with nothing set; the last ones only for a model with a control model.",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "number"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduler"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "steps",
+          "guidance"
+        ],
+        "title": "PaintPreset",
         "type": "object"
       },
       "PanoAsk": {
@@ -34384,12 +35105,28 @@
             },
             "title": "Moves",
             "type": "array"
+          },
+          "turns": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Turns",
+            "type": "object"
+          },
+          "views": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReangleView"
+            },
+            "title": "Views",
+            "type": "object"
           }
         },
         "required": [
           "moves",
           "methods",
-          "auto"
+          "auto",
+          "views",
+          "turns"
         ],
         "title": "ReangleCaps",
         "type": "object"
@@ -34401,6 +35138,11 @@
           "approx_gb": {
             "title": "Approx Gb",
             "type": "number"
+          },
+          "around": {
+            "default": false,
+            "title": "Around",
+            "type": "boolean"
           },
           "health": {
             "title": "Health",
@@ -34453,6 +35195,17 @@
           "short": {
             "title": "Short",
             "type": "string"
+          },
+          "turbo_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turbo Steps"
           }
         },
         "required": [
@@ -34465,6 +35218,30 @@
           "approx_gb"
         ],
         "title": "ReangleMethodCaps",
+        "type": "object"
+      },
+      "ReangleView": {
+        "additionalProperties": true,
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "boolean"
+          },
+          "height": {
+            "title": "Height",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn",
+          "height",
+          "close"
+        ],
+        "title": "ReangleView",
         "type": "object"
       },
       "RebuildReply": {
@@ -34550,6 +35327,9 @@
           },
           {
             "$ref": "#/components/schemas/Instruct"
+          },
+          {
+            "$ref": "#/components/schemas/TakeApart"
           }
         ],
         "title": "Recipe"
@@ -34832,9 +35612,25 @@
       "Recipes": {
         "additionalProperties": false,
         "properties": {
+          "angles": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angles"
+          },
           "animate": {
             "default": false,
             "title": "Animate",
+            "type": "boolean"
+          },
+          "apart": {
+            "default": false,
+            "title": "Apart",
             "type": "boolean"
           },
           "beat_strength": {
@@ -34851,6 +35647,17 @@
             "default": false,
             "title": "Camera",
             "type": "boolean"
+          },
+          "control": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control"
           },
           "default_for": {
             "default": [],
@@ -35753,6 +36560,23 @@
         "title": "ReferenceClipCaps",
         "type": "object"
       },
+      "RefineCaps": {
+        "additionalProperties": true,
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RefineModelCaps"
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "RefineCaps",
+        "type": "object"
+      },
       "RefineEdge": {
         "description": "D45 Refine Edge (Photoshop's Select and Mask units). Defaults = matting.DEFAULTS, published in /capabilities.refine_edge (T8).",
         "properties": {
@@ -35823,6 +36647,63 @@
           "ranges"
         ],
         "title": "RefineEdgeCaps",
+        "type": "object"
+      },
+      "RefineModelCaps": {
+        "additionalProperties": true,
+        "description": "D305: what a model refines at with nothing set.",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "number"
+          },
+          "negative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative"
+          },
+          "negative_on_guidance": {
+            "default": false,
+            "title": "Negative On Guidance",
+            "type": "boolean"
+          },
+          "sampler": {
+            "title": "Sampler",
+            "type": "string"
+          },
+          "scheduler": {
+            "title": "Scheduler",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "turbo_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turbo Steps"
+          }
+        },
+        "required": [
+          "steps",
+          "guidance",
+          "sampler",
+          "scheduler"
+        ],
+        "title": "RefineModelCaps",
         "type": "object"
       },
       "RefineReply": {
@@ -47832,6 +48713,263 @@
           "picks"
         ],
         "title": "Take",
+        "type": "object"
+      },
+      "TakeApart": {
+        "description": "D306: the open picture (or its active layer) taken apart into layers — the lowest the place with what stands behind everybody painted in, above it\neach person or thing. The model works at `size`; `loom2.take_apart` brings its layers to the picture's size with the picture's own pixels.",
+        "properties": {
+          "cfg": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How closely the layers follow the words. Blank: the model's preset (2.5). High values kept somebody in the place. With neither words nor a negative it has nothing to work on and is left out, which halves the time.",
+            "loom": {
+              "label": "guidance",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Cfg"
+          },
+          "document_id": {
+            "default": "",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "edge": {
+            "default": 3,
+            "description": "With the picture's own pixels: how far around somebody the layers below take the model's instead, so that nobody's edge stays behind.",
+            "loom": {
+              "label": "edge",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 32,
+            "minimum": 0,
+            "title": "Edge",
+            "type": "integer"
+          },
+          "keep_place": {
+            "default": true,
+            "description": "Keep the lowest layer, the place with nobody in it.",
+            "loom": {
+              "label": "keep the place",
+              "more": true
+            },
+            "title": "Keep Place",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "take_apart",
+            "default": "take_apart",
+            "title": "Kind",
+            "type": "string"
+          },
+          "layer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Layer Id"
+          },
+          "model_id": {
+            "description": "The model that takes the picture apart.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id",
+            "type": "string"
+          },
+          "negative": {
+            "default": "",
+            "description": "What to keep out of the layers.",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "title": "Negative",
+            "type": "string"
+          },
+          "parts": {
+            "default": 4,
+            "description": "How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out. Each one takes longer.",
+            "loom": {
+              "label": "layers",
+              "step": 1
+            },
+            "maximum": 10,
+            "minimum": 2,
+            "title": "Parts",
+            "type": "integer"
+          },
+          "pixels": {
+            "default": "picture",
+            "description": "Where a layer's pixels come from. The picture's own keep its sharpness.",
+            "enum": [
+              "picture",
+              "model"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "sharp: the picture's own wherever it shows the layer, the model's where something covers it",
+                  "label": "the picture",
+                  "value": "picture"
+                },
+                {
+                  "hint": "the model's everywhere: softer, all from one hand",
+                  "label": "the model",
+                  "value": "model"
+                }
+              ],
+              "label": "pixels from"
+            },
+            "title": "Pixels",
+            "type": "string"
+          },
+          "prompt_text": {
+            "default": "",
+            "description": "What the whole picture shows. Best left empty: words that name somebody make the model keep them in the place, and reading them takes about a minute.",
+            "loom": {
+              "label": "words",
+              "more": true
+            },
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "t2i.sampler"
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "i2i.scheduler"
+            },
+            "title": "Scheduler"
+          },
+          "seeds": {
+            "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
+            "items": {
+              "type": "integer"
+            },
+            "loom": {
+              "label": "seed"
+            },
+            "title": "Seeds",
+            "type": "array"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The model's noise shift. Blank: its preset (1.0).",
+            "loom": {
+              "label": "shift",
+              "more": true,
+              "step": 0.1
+            },
+            "title": "Shift"
+          },
+          "size": {
+            "default": 1024,
+            "description": "The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes about half as long again.",
+            "loom": {
+              "label": "works at",
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 1536,
+            "minimum": 512,
+            "title": "Size",
+            "type": "integer"
+          },
+          "source": {
+            "default": "visible",
+            "enum": [
+              "visible",
+              "active"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The sampling steps. Blank: the model's preset (20).",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
+            "title": "Steps"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "loom": {
+              "same_as": "i2i.te_device"
+            },
+            "title": "Te Device"
+          }
+        },
+        "title": "TakeApart",
         "type": "object"
       },
       "TakeBody": {

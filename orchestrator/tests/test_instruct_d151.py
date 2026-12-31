@@ -31,7 +31,7 @@ def test_the_recipe_runs_the_registrys_instruct_model():
     assert isinstance(r, Instruct) and r.model_id == registry.default_model("instruct") and r.source == "visible" and r.max_pixels == 1_048_576
     spec = registry.get(r.model_id)
     assert spec is not None and spec.recipes.instruct and spec.recipes.reangle          # the same weights serve the Angle tab (D82)
-    for bad in ({"kind": "instruct", "max_pixels": 1000}, {"kind": "instruct", "source": "selection"}):
+    for bad in ({"kind": "instruct", "max_pixels": 1000}, {"kind": "instruct", "source": "somewhere"}):
         with pytest.raises(ValueError):
             parse_recipe(bad)
 

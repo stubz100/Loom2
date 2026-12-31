@@ -94,11 +94,11 @@ describe('mergeServerLayers (C20: merge into the local stack, never adopt the se
   })
 
   it('collects candidates into their AI group, later ones joining the group already here', async () => {
-    let server = stack([group('grp_ai', [raster('cand_1')]), raster('lyr_a')])
+    let server = stack([{ ...group('grp_ai', [raster('cand_1')]), name: 'AI inpaint' }, raster('lyr_a')])
     orchestrator(() => server)
     useEditor.setState({ doc: stack([raster('lyr_a')]) })
     await useEditor.getState().mergeServerLayers(['cand_1'], 'grp_ai')
-    server = stack([group('grp_ai', [raster('cand_1'), raster('cand_2')]), raster('lyr_a')])
+    server = stack([{ ...group('grp_ai', [raster('cand_1'), raster('cand_2')]), name: 'AI inpaint' }, raster('lyr_a')])
     await useEditor.getState().mergeServerLayers(['cand_2'], 'grp_ai')
     const st = useEditor.getState()
     expect(st.doc!.layers.map((n) => n.id)).toEqual(['grp_ai', 'lyr_a'])

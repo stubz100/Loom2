@@ -3,7 +3,7 @@ import type { Capabilities } from '../api/types'
 import { useSession } from '../store/session'
 import { DEFAULT_PANEL, panelFromRecipe, recipeFromPanel, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { useCast, type CastView, type Member } from './castStore'
-import { behind, cameraIntoBasis, cannot, clayForRun, clayNow, drawAgain, drawingOf, showOf, sentenceOf, linesIn, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, roundFrom, sideIntoBasis, sideways, sizeFor, standThere, takeFrom, turnClay, seenFrom, useClay } from './clay'
+import { behind, cameraIntoBasis, cannot, clayForRun, clayNow, drawAgain, drawingOf, givenAs, showOf, sentenceOf, linesIn, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, roundFrom, sideIntoBasis, sideways, sizeFor, standThere, takeFrom, turnClay, seenFrom, useClay } from './clay'
 import { followWords } from './names'
 import { useStudio } from './studioStore'
 
@@ -44,6 +44,22 @@ describe('the clay behind the next picture', () => {
   })
   it('says what the basis pictures show as the way needs it, or as it is set', () => {
     expect([{ way: 'guide' }, {}, { way: 'over' }, { way: 'over', say_pictures: true }, { way: 'guide', say_pictures: false }].map((c) => saysPictures(c as never))).toEqual([true, true, false, true, false])
+  })
+  it('holds the picture by its depth, its poses or its lines, and shows the clay itself for the other ways (D307)', async () => {
+    behind(from); showOf('lines'); setClay({ way: 'held' })
+    expect([clayNow()!.shows, givenAs(clayNow()!), sentenceOf(clayNow()!), saysPictures(clayNow()!)]).toEqual(['lines', 'held to its lines', 'held', true])       // what is drawn by hand can hold it too
+    setClay({ way: 'guide' }); showOf('clay'); const was = drawingOf(now()); setClay({ way: 'held', hold: 0.6 })
+    expect(clayNow()).toMatchObject({ way: 'held', shows: 'depth', hold: 0.6, asset_id: null }); expect(drawingOf(now())).not.toBe(was)
+    showOf('pose'); behind({ member: 'm1', version: 'v1' }); expect(clayNow()).toMatchObject({ way: 'held', shows: 'pose', hold: 0.6 })                              // another clay is held the same way …
+    behind(from); showOf('lines'); behind({ member: 'm1', version: 'v1' }); expect(clayNow()!.shows).toBe('depth')                                                     // … but nothing is drawn over that one
+    drawn.drawClay.mockResolvedValue({ blob: new Blob(['x']), who: both, name: 'shop', revision: 1 }); drawn.keepClay.mockResolvedValue({ id: 'ast_d' })
+    expect(await clayForRun({ width: 1280, height: 704 })).toMatchObject({ clay: { way: 'held', shows: 'depth', asset_id: 'ast_d' } })
+    expect(drawn.drawClay.mock.calls[0][3]).toMatchObject({ shows: 'depth' }); expect(drawn.keepClay.mock.calls[0][2]).toMatchObject({ shows: 'depth' })
+    setClay({ way: 'over' }); expect([clayNow()!.shows, givenAs(clayNow()!)]).toEqual(['clay', 'painted over'])
+    noClay(); setClay({ way: 'held' }); behind(from); expect(clayNow()!.shows).toBe('depth')                                                                          // set before a clay was picked
+    // the very picture an earlier one was made with is the clay itself: held, its depth has to be drawn
+    noClay(); setClay({ way: 'guide' }); behind(from); useGenerate.getState().set({ clay: { ...clayNow()!, asset_id: 'ast_old' } })
+    setClay({ way: 'over' }); expect(clayNow()!.asset_id).toBe('ast_old'); setClay({ way: 'held' }); expect(clayNow()!.asset_id).toBeNull()
   })
   it('is another picture from another camera, frame, ground or shape — and the same one with another sentence', () => {
     behind(from)
@@ -94,7 +110,7 @@ describe('the clay behind the next picture', () => {
     behind({ member: 'm1', version: 'v1' }); expect(clayNow()!.shows).toBeUndefined()          // another clay: nothing is drawn over that
   })
   it('says what a model cannot be given', () => {
-    expect([cannot('guide'), cannot('over')]).toEqual([null, null])
+    expect([cannot('guide'), cannot('over')]).toEqual([null, null]); expect(cannot('held')).toBe('FLUX.2 dev has no control model that holds a picture')
     useGenerate.getState().set({ model_id: 'plain' })
     expect([cannot('guide'), cannot('over')]).toEqual(['Plain takes no pictures beside the words', 'Plain cannot start from a picture'])
   })

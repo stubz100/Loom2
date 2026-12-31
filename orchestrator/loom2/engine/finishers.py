@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import count, ideas, look_redo, panorama, people, redo, sides, place_sets, place_things, surface_paint
+from .. import count, ideas, look_redo, panorama, people, redo, sides, place_sets, place_things, surface_paint, take_apart
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -60,7 +60,7 @@ def _parents(recipe: Any) -> list[str]:
     spec = registry.get(getattr(recipe, "model_id", "") or "")
     if spec is not None:
         refs = refs[: spec.inputs.refs_max]
-    over = [recipe.clay.asset_id] if isinstance(recipe, T2I) and recipe.clay is not None and recipe.clay.way == "over" and recipe.clay.asset_id else []   # D295 (2f)
+    over = [recipe.clay.asset_id] if isinstance(recipe, T2I) and recipe.clay is not None and recipe.clay.way in ("over", "held") and recipe.clay.asset_id else []   # D295 (2f), D307
     return over + [r.asset_id for r in refs if getattr(r, "asset_id", None)]
 
 if TYPE_CHECKING:
@@ -259,8 +259,9 @@ class DocumentFinisher:
             await add_result_layer(q, job, od, recipe, rgba, 0, 0, "outpaint", as_mask=True)
             return
         if isinstance(recipe, Instruct):                                 # D151: the whole source back at its size, its own alpha kept
-            rgba = await asyncio.to_thread(assemble_layer, arr, plan, inputs.get("alpha_mask"), 0)
-            await add_result_layer(q, job, od, recipe, rgba, plan.x, plan.y, f"instruct · {recipe.prompt_text.strip()[:32]}")
+            part = recipe.source == "selection"                          # D305: only what was selected, its soft edge a mask that can be painted on
+            rgba = await asyncio.to_thread(assemble_layer, arr, plan, inputs.get("alpha_mask"), recipe.feather if part else 0, inputs.get("context"), "feather")
+            await add_result_layer(q, job, od, recipe, rgba, plan.x, plan.y, f"instruct · {recipe.prompt_text.strip()[:32]}", as_mask=part)
             return
         feather_px = recipe.feather if isinstance(recipe, Inpaint) or recipe.source == "selection" else 0
         if isinstance(recipe, Inpaint):
@@ -299,6 +300,54 @@ class DocumentFinisher:
                                                         payload={"set_id": done["set_id"], "thing_id": c["thing_id"]}))[0].id)
             job.result.update({"clean_plate_id": done["asset"].id, "next_job_id": nxt.id, "next_job_ids": [nxt.id, *models]})
             job.log_tail.append(f"the clean plate {done['asset'].id}; the relief rebuilt from it next ({nxt.id}), then {len(models)} model{'s' if len(models) != 1 else ''}")
+
+
+class TakeApartFinisher:
+    """D306: the model's layers, lowest first, become a group of layers in the open picture; a second seed is a second group, hidden."""
+    frees_cache = True
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: TakeApart, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        assert q.documents is not None
+        paths = [p for p in (output_path(q, f) for f in sorted(files, key=lambda f: f["filename"])) if p.is_file()]
+        if not paths:
+            raise ValueError("the engine gave no layers")
+        od = await asyncio.to_thread(q.documents.get, recipe.document_id)
+        plan: RegionPlan = sub.inputs["plan"]
+        planned = tuple(sub.inputs["source_size"])
+        if (od.doc.w, od.doc.h) != planned:                             # review K25, as for every other change
+            raise ValueError(f"the canvas changed while the job ran ({planned[0]}×{planned[1]} → {od.doc.w}×{od.doc.h}) — run it again")
+        q.progress(job, "paste-back")
+
+        def cut() -> list[np.ndarray]:
+            return take_apart.parts(sub.inputs["picture"], [np.asarray(Image.open(p).convert("RGBA")) for p in paths], own_pixels=recipe.pixels == "picture", edge=recipe.edge)
+        layers = await asyncio.to_thread(cut)                          # [0] is always the place
+        if len(layers) == 1:
+            job.log_tail.append("nothing stood out from the place: ask for more layers, or try another seed")
+            if not recipe.keep_place:
+                raise ValueError("nothing stood out from the place, so there is no layer to add — ask for more layers, or try another seed")
+        prefix = f"grp_{job.batch_id or job.id}_"
+        nth = sum(1 for n in od.doc.walk() if n.id.startswith(prefix)) + 1
+        group = GroupLayer(id=f"{prefix}{nth}", name="Taken apart" if nth == 1 else f"Taken apart {nth}", passthrough=True, visible=nth == 1)
+        meta = {**recipe.model_dump(), "seed": job.seed, "job_id": job.id, "batch_id": job.batch_id, "region": job.result.get("region")}
+        above = recipe.layer_id if recipe.source == "active" else None    # a layer's parts stand over that layer, not over the whole stack
+        home = od.doc.layers if above is None else next((n.children for n in od.doc.walk() if isinstance(n, GroupLayer) and any(c.id == above for c in n.children)), od.doc.layers)
+        home.insert(next((k for k, n in enumerate(home) if n.id == above), 0), group)
+        for i, whole in enumerate(layers):
+            if i == 0 and not recipe.keep_place:
+                continue
+            rgba, x, y = take_apart.boxed(whole)
+            lid = new_id("lyr")
+            group.children.insert(0, RasterLayer(id=lid, name="Place" if i == 0 else f"Part {i}", x=plan.x + x, y=plan.y + y, w=int(rgba.shape[1]), h=int(rgba.shape[0]), recipe=meta,
+                                                 lineage_asset_id=od.doc.source_asset_id))
+            od.set_pixels(lid, rgba)
+        od.dirty = True
+        od.doc.revision += 1
+        await asyncio.to_thread(od.save)
+        added = [c.id for c in group.children]
+        job.result.update({"layers": added, "group": group.id, "asked": recipe.parts, "found": len(layers)})
+        q.hub.broadcast("document.changed", {"id": od.doc.id, "job_id": job.id, "batch_id": job.batch_id, "added": added, "group": group.id, "w": od.doc.w, "h": od.doc.h,
+                                             "candidate": nth, "shift": None, "revision": od.doc.revision})
 
 
 async def add_result_layer(q: Any, job: Any, od: Any, recipe: Inpaint | I2I | Upscale | Instruct, rgba: np.ndarray, x: int, y: int, label: str, as_mask: bool = False) -> None:
@@ -1937,6 +1986,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return SelectionFinisher()
     if isinstance(recipe, (Inpaint, I2I, Upscale, Instruct)):
         return DocumentFinisher()
+    if isinstance(recipe, TakeApart):
+        return TakeApartFinisher()
     fin = AssetFinisher()
     if isinstance(recipe, StageShot) and recipe.method == "refcontrol":
         # ST3 rig (journal 2026-10-13): a second exact-pose shot with the same prompt skips the text encode (ComfyUI's cache), so the

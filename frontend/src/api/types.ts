@@ -147,9 +147,10 @@ export type InpaintRecipe = In['Inpaint']
 export type UpscaleRecipe = In['Upscale']
 export type SegmentRecipe = In['Segment']
 export type InstructRecipe = In['Instruct']                  // D151: an edit by instruction
+export type TakeApartRecipe = In['TakeApart']                // D306: a picture into layers
 export type RefineEdgeParams = In['RefineEdge']            // D45
 export type I2VRecipe = In['I2V']
-export type DocumentRecipe = InpaintRecipe | I2IRecipe | UpscaleRecipe | SegmentRecipe | InstructRecipe
+export type DocumentRecipe = InpaintRecipe | I2IRecipe | UpscaleRecipe | SegmentRecipe | InstructRecipe | TakeApartRecipe
 /** D66: where a job was started (`POST /jobs` body `origin`); `Job.origin`, `Asset.origin` and `clip.ready` echo it back. */
 export type JobOrigin = In['JobOrigin-Input']
 

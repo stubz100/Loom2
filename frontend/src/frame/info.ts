@@ -27,10 +27,15 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const empty = (v: unknown): boolean => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length)
 const num = (n: number): string => String(+n.toFixed(4))
+/** How the clay was given, and how far that went (D307: by its depth, its poses or its lines). */
+const clayWay = (c: Record<string, unknown>): string => {
+  if (c.way === 'held') return `held to its ${c.shows === 'pose' ? 'poses' : c.shows === 'lines' ? 'lines' : 'depth'}${typeof c.hold === 'number' ? ` at ${num(c.hold)}` : ''}${typeof c.hold_until === 'number' && c.hold_until < 1 ? `, for ${Math.round(c.hold_until * 100)} % of the steps` : ''}`
+  return `${c.shows === 'lines' ? 'only what was drawn over it by hand, ' : c.shows === 'both' ? 'with what was drawn over it by hand, ' : ''}${c.way === 'over' ? `painted over${typeof c.strength === 'number' ? ` at ${num(c.strength)}` : ''}` : 'as a guide'}`
+}
 
 // ---- what it is -------------------------------------------------------------------------------------------------------------------------
 const MADE: Partial<Record<string, string>> = {
-  t2i: 'made from words', i2i: 'refined', instruct: 'changed by words', upscale: 'made larger', reangle: 'another angle of a picture', image_to_mesh: '3D model made from a picture', image_to_set: 'surface read from a picture',
+  t2i: 'made from words', i2i: 'refined', instruct: 'changed by words', take_apart: 'taken apart into layers', upscale: 'made larger', reangle: 'another angle of a picture', image_to_mesh: '3D model made from a picture', image_to_set: 'surface read from a picture',
   panorama: 'the place all round', frame_sides: 'one side, cut out', stage_shot: 'drawn over the clay', i2v: 'clip', segment: 'an outline', render: 'drawn from its layers', film_clip: 'part of a film',
 }
 const CAME: Partial<Record<string, string>> = {
@@ -152,7 +157,7 @@ export function infoOf(a: Asset, caps: Capabilities | null): Info {
   return {
     way: wayOf(a, p, r), words, sent: got && typed.length && !typed.some((w) => same(w.text, got)) ? got : null, not: not ? { text: not, used: p.negative_used !== false } : null, rows, from,
     look: text(look.name) || words2 ? { name: text(look.name), words: words2, left } : null,
-    clay: clay.way ? { way: `${clay.shows === 'lines' ? 'only what was drawn over it by hand, ' : clay.shows === 'both' ? 'with what was drawn over it by hand, ' : ''}${clay.way === 'over' ? 'painted over' : 'as a guide'}`, who } : null,
+    clay: clay.way ? { way: clayWay(clay), who } : null,
     names: mentions.filter((m) => text(m.name)).map((m) => ({ key: text(m.group_id), label: text(m.name), value: [text(m.called) ? `told as “${text(m.called).replace('{pictures}', 'its picture')}”` : 'told by name', list(m.without).length ? `${list(m.without).length} of the basis pictures left out` : ''].filter(Boolean).join(', ') })),
     files: list(p.loras ?? r.loras).map(bag).map((l) => ({ key: text(l.model_id), label: text(l.lora_name).split(/[\\/]/).pop()!.replace(/\.safetensors$/, '') || text(l.model_id), value: num(Number(l.strength ?? 1)) })),
     rest,

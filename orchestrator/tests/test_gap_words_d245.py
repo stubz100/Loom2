@@ -7,6 +7,8 @@ CASES = [
     ("", ["She waves"], "She waves."),
     ("x", [], "x"),
     ("x", ["", "  "], "x"),
+    ("Calm movement", ["she rises", "she points"], "Calm movement. First, she rises. Then, she points."),
+    ("Rain!", ["she rises"], "Rain! She rises."),
     ("Rain.", ["She Steps forward", "stops", "waves her arm"], "Rain. First, she Steps forward. Then, stops. Finally, waves her arm."),
 ]
 

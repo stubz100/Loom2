@@ -22,5 +22,6 @@ export function joinGapWords(prompt: string, words: readonly (string | null | un
     const lead = i === 0 ? 'First' : i === lines.length - 1 && lines.length > 2 ? 'Finally' : 'Then'
     return `${lead}, ${w[0].toLowerCase()}${w.slice(1)}.`
   })
-  return `${(prompt ?? '').trim()} ${said.join(' ')}`.trim()
+  const base = (prompt ?? '').trim()
+  return `${/[\p{L}\p{N}]$/u.test(base) ? `${base}.` : base} ${said.join(' ')}`.trim()             // words without a stop would run into the first line
 }

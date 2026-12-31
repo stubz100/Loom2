@@ -73,7 +73,7 @@ def capabilities(svc: Services) -> dict:
             "samplers": live("KSampler", "sampler_name") or SAMPLERS, "schedulers": (live("KSampler", "scheduler") or SCHEDULERS) + [FLUX2_SCHEDULE],
             "weight_dtypes": live("UNETLoader", "weight_dtype") or WEIGHT_DTYPES, "te_devices": TE_DEVICES, "te_alternates": te_alternates(),
             "advanced": advanced(), "tiers": image_tiers(), "refine_edge": matting.capabilities(),
-            "clay_sentences": CLAY_SENTENCES,                                  # D295 (2f): what the model is told about the clay, by its way
+            "clay_sentences": CLAY_SENTENCES,                                  # D295 (2f): what the model is told about the clay, by its way and what is shown of it
             "content_aware": native.capabilities(),                            # D62: Quick Remove, the Remove pre-fill, Spot Healing
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
@@ -451,7 +451,8 @@ def _reference_clip(svc: Services, variant: str) -> dict | None:
         return None
     missing = [ROSTER_BY_ID[x].name for x in spec.weights() if svc.roster.resolve(x).health in ("missing", "retired")]
     return {"model_id": spec.id, "label": spec.label, "short": spec.short or spec.label, "max": int(spec.recipes.references or 0),
-            "confirmed": not registry.unconfirmed(spec, svc.app.settings), "missing": missing}
+            "confirmed": not registry.unconfirmed(spec, svc.app.settings), "missing": missing, "geometry": spec.geometry.model_dump(), "size_mult": spec.geometry.size_mult,
+            "license": ROSTER_BY_ID[spec.id].license, "hint": spec.hint}
 
 
 def _i2v_models(svc: Services, variant: str) -> dict:

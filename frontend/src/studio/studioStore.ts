@@ -7,14 +7,16 @@ import { persist } from 'zustand/middleware'
 export type Room = 'storyboard' | 'shot' | 'episode' | 'bin'
 export type View = 'sketches' | 'board' | 'cast' | 'picture'
 export type Home = Exclude<View, 'picture'>
+/** … or the Shot room, from where a keyframe's picture is opened too (D304). */
+export type From = Home | 'shot'
 /** What the band at the foot makes: a whole picture, or one thing for it. */
 export type Kind = 'picture' | 'place' | 'character' | 'prop'
 /** The parts of the band's third column; each folds. `change`: the basis pictures of a change of the open picture (D301). */
 export type Part = 'basis' | 'look' | 'clay' | 'change'
 /** D300: what of an open keyframe shows — its picture, its clay, or the picture over the clay. */
 export type Side = 'picture' | 'clay' | 'both'
-/** What stands at the right of the clay. */
-export type ClayTab = 'about' | 'picked' | 'in' | 'add'
+/** What stands at the right of the clay; a shot's has motions too (D304). */
+export type ClayTab = 'about' | 'picked' | 'in' | 'add' | 'motions'
 /** `about`: the words of the thing itself; `info`: how its picture was made (D303). */
 export type Column = 'about' | 'info' | 'layers' | 'cast'
 /** An open picture, and what it was opened as: a keyframe's, a basis picture of somebody in the cast, or a picture of their clay. */
@@ -27,7 +29,7 @@ export interface StudioState {
   room: Room
   view: View
   /** Where an open picture goes back to. */
-  from: Home
+  from: From
   opened: Opened | null
   drawer: boolean                                          // the Bin over the room
   kind: Kind                                               // D298: what the band makes
@@ -90,4 +92,6 @@ export const show = (view: Home): void => { useStudio.setState({ room: 'storyboa
 /** Another room, or the Bin. */
 export const enter = (room: Room): void => { useStudio.setState({ room, drawer: false, reframing: false }) }
 /** Where a picture opened now goes back to. */
-export const homeNow = (): Home => { const s = useStudio.getState(); return s.view === 'picture' ? s.from : s.view }
+export const homeNow = (): From => { const s = useStudio.getState(); return s.room === 'shot' ? 'shot' : s.view === 'picture' ? s.from : s.view }
+/** Back there. */
+export const goHome = (from: From): void => { if (from !== 'shot') { show(from); return } show('board'); enter('shot') }

@@ -84,20 +84,20 @@ Words as in the [dictionary](08-dictionary.md). What has no row here is in [05](
 | Feature today | Today in | How | W |
 | --- | --- | --- | --- |
 | Timeline with keys, curves, easing, holds, lanes | Clay | merged: the shot's one timeline | 4 |
-| Motion library, own files, recording by mouse, walking along a path, feet on the ground | Clay | as is | 4 |
+| Motion library, own files, walking along a path, feet on the ground (*recording by mouse* stood here too, by mistake: loom2 never had it, [14 §1](14-the-shot.md)) | Clay | as is | 4 |
 | Editing a motion | Clay › Animations | changed: opened from its block on the timeline | 4 |
 | Animatic (the clay, recorded) | Clay | as is | 4 |
 | Clip from keys, on LTX-2.3, LTX-2.5 or H3; also with the clay's depth | Draft | as is: *From the keyframes* | 4 |
 | Clip on the clay's depth (*One pass*) | Draft | as is: *From the clay's movement* | 4 |
 | From a still; first and last frame; camera moves | Draft | as is | 4 |
 | From references (H3) | Draft | as is; the cast's basis fills it in. This also answers the owed *picture of another node* | 4 |
-| From a sketch | Draft | as is | 4 |
+| From a sketch | Draft | through a picture: *A picture from what is drawn*, which becomes a keyframe ([14 §1](14-the-shot.md)) | 4 |
 | A film as the shot's clip (D287); a frame of a clip as a picture | Bin, Frames | as is | 4 |
 | Several takes kept, one picked; what is out of date | Draft | as is | 4 |
 | Words for the gaps between keys; strengths | Draft | as is | 4 |
 | Several shots in one pass | Episode | as is: pick neighbouring shots on the strip | 5 |
 | *Layered*: each figure performed on its own, a plate, mattes, put together | Draft | as is, as one more way to a clip (BQ4) | 5 |
-| The node editors of Draft and Post | Clay › Draft, Post | as is: *Open as a graph*, over the Shot room (BQ3) | 4–5 |
+| The node editors of Draft and Post | Clay › Draft, Post | *Open as a graph*, in the Shot room (BQ3): the steps of its clips, one made at a time; finishing's in wave 5 | 4–5 |
 | 16 to 24 frames a second | shot settings | as is | 4 |
 
 ## 6. Finishing → Shot, tracks above the clip

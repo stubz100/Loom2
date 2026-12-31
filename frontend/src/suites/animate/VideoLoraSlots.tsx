@@ -5,13 +5,12 @@ import { useEffect, useState } from 'react'
 import { http, unwrap } from '../../api/client'
 import { Help } from '../../frame/Help'
 import type { LoraOption } from '../generate/generateStore'
-import { useAnimate, type VideoLora } from './animateStore'
+import type { VideoLora } from './animateStore'
 
 const SLOTS = [0, 1, 2, 3]
 const EXPERTS: [VideoLora['expert'], string][] = [['both', 'both'], ['high', 'high'], ['low', 'low']]
 
-export function VideoLoraSlots({ modelId }: { modelId: string }) {
-  const loras = useAnimate((s) => s.panel.loras) ?? []
+export function VideoLoraSlots({ modelId, loras, set }: { modelId: string; loras: VideoLora[]; set: (next: VideoLora[]) => void }) {
   const [got, setGot] = useState<{ model: string; items: LoraOption[] }>({ model: '', items: [] })
   useEffect(() => {
     if (!modelId) return
@@ -20,7 +19,6 @@ export function VideoLoraSlots({ modelId }: { modelId: string }) {
     return () => { live = false }
   }, [modelId])
   const opts = got.model === modelId ? got.items : []                              // the model's own list, never the last model's
-  const set = (next: VideoLora[]) => useAnimate.getState().set({ loras: next })
   const fitting = opts.filter((o) => o.fits)
   const others = opts.filter((o) => !o.fits)
   const guess = (name: string): VideoLora['expert'] => (/high/i.test(name) ? 'high' : /low/i.test(name) ? 'low' : 'both')   // a pair's files say which they are

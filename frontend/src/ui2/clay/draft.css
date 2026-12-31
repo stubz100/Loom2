@@ -69,6 +69,9 @@
 .d-keytrack { position: relative; flex: 1; min-width: 0; display: flex; }
 .d-keytrack input[type=range] { flex: 1; min-width: 0; }
 .d-keymark { position: absolute; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: var(--accent); cursor: pointer; }
+/* proto05 4f: what a step made, on its card */
+.d-seen { display: flex; gap: 2px; justify-content: center; }
+.d-seen img { flex: 1 1 0; min-width: 0; height: 84px; object-fit: contain; background: var(--bg0); border-radius: var(--radius); }
 /* K8b: a copy of a Library item, and its mark when the item moved on */
 .d-node .d-lib { white-space: nowrap; margin-left: 4px; padding: 0 4px; font-size: 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg3); }
 .d-node .d-lib.newer { border-color: var(--accent); color: var(--accent); }
@@ -110,3 +113,7 @@
 .d-ref-add { display: flex; flex-wrap: wrap; gap: 6px; }
 .d-words { color: var(--fg2); margin-top: 2px; overflow-wrap: anywhere; }
 .d-runs { font-variant-numeric: tabular-nums; } [data-testid="draft-runs"] .hint.warn { color: var(--warn); }
+/* the zoom buttons on a dark ground (React Flow draws them white on white here) */
+.d-flow .react-flow__controls-button { background: var(--bg2); border-bottom: 1px solid var(--line); color: var(--fg2); }
+.d-flow .react-flow__controls-button:hover { background: var(--bg3); color: var(--fg); }
+.d-flow .react-flow__controls-button svg { fill: currentColor; }

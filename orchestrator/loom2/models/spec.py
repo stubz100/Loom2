@@ -132,6 +132,7 @@ class Inputs(Strict):
     refs_max: int = 0
     refs_suggest: RefsSuggest | None = None
     bind_refs: bool = False                        # D93 (A3): the prompt binds each linked subject to its reference images ("Mara (reference images 1–3)")
+    clay_drawn: Literal["lines", "outline"] = "lines"   # 4e (D304): what the sentence calls what is drawn over the clay by hand. *Lines*, dev draws more of them; *an outline*, Klein leaves it standing (proto05/14 §4)
 
 
 class SamplePx(Strict):
@@ -146,6 +147,7 @@ class Geometry(Strict):
     frame_base: int = 1                            # D193: the grid's offset — frames = base + step·n (H3: 17n + 5)
     fps: int | None = None
     fps_fixed: bool = False                        # D193: the clip runs at `fps` whatever the panel asks (H3 makes its sound at 24)
+    fps_told: bool = False                         # proto05 4c: the model is told its rate and makes the movement for it (LTX); else `fps` is what it was made for (Wan: 16), and more frames a second only hurry it
     long_note: str = ""                            # D278 (KY6): what a clip longer than `frames` was measured to do — said on the node
     max_px: int | None = None                      # D193: no size with more pixels runs (H3: 1024×576 — E64's 768p took 21 min)
     frames: int | None = None

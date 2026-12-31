@@ -196,6 +196,10 @@ class ReferenceClipCaps(Open):
     max: int                                       # the pictures it reads at most
     confirmed: bool                                # its licence is ticked in Settings › Licences (D192)
     missing: list[str]                             # weights not on disk
+    geometry: Geometry                             # proto05 4c: its sizes, by their names
+    size_mult: int
+    license: str
+    hint: str | None = None
 
 
 class I2vCaps(Open):
@@ -405,7 +409,7 @@ class GraphPlanNode(Open):
     id: str
     kind: str
     label: str | None = None
-    state: str                                     # done · stale · owed · running · waits (K3c: the graph has a fault — `problems`)
+    state: str                                     # done · stale · owed · running · waits (K3c: the graph has a fault — `problems`; proto05 4f: this one is not finished — `why`)
     gpu: bool
     fingerprint: str
     takes: int
@@ -414,6 +418,9 @@ class GraphPlanNode(Open):
     held: list[int] | None = None                  # D250 (KY4): a clip's frames held from its keys (counted from its first) — Draft's gap words
     notes: list[str] | None = None                 # D250: what the node says of its keys (still clay, a frame two sources share)
     runs: dict[str, Any] | None = None             # D278 (KY6): what the clip runs at after its model's rules — model, width, height, frames, fps, seconds, steps
+    now: str | None = None                         # proto05 4b: what the node would be made from as it stands (`fingerprint` is a held take's)
+    fed: str | None = None                         # … and what it reads, without its settings (a take whose own differs is older than that)
+    follows: list[str] | None = None               # proto05 4b: settings its shot gives it (a clip as long as its shot, at its rate): the node's own rest
     keys: list[dict[str, Any]] | None = None       # D250: a Shot keys node's keys (frame, scene frame, picture, key id)
 
 
@@ -515,7 +522,7 @@ class Capabilities(Open):
     advanced: AdvancedCaps
     tiers: dict[str, dict[str, tuple[int, int]]]
     refine_edge: RefineEdgeCaps
-    clay_sentences: dict[str, str]                # D295 (2f): what the model is told about the clay behind a picture, by its way
+    clay_sentences: dict[str, str]                # D295 (2f): what the model is told about the clay behind a picture, by its way and what is shown of it
     content_aware: ContentAwareCaps
     reangle: ReangleCaps                           # P14 (D82)
     instruct: InstructCaps                         # D151: the edit-by-instruction models and the default

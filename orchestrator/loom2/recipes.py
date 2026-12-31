@@ -135,6 +135,19 @@ CLAY_SENTENCES = {                                 # what the model is told abou
              "photograph: keep image 1's camera, framing, composition, and every figure's pose, position and size exactly; the faces, hair and clothes come from the other images; the "
              "plain grey ground becomes the real place described below, nothing stays grey.",
     "over": "",
+    # 4e (D304): what is drawn over the clay by hand (D212): alone, black on white, in the words of E81's trial, or together with the clay
+    "lines": "Image 1 is a rough sketch of this exact shot, drawn with a mouse: black lines on white. Render it as a finished cinematic photograph: keep image 1's camera, framing, "
+             "composition, perspective and every figure's place and pose; the lines are outlines, not objects: draw no lines, no paper and no pencil marks. The faces, hair and "
+             "clothes come from the other images.",
+    "both": "Image 1 is a rough 3D arrangement of this exact shot, its figures and things already in their own colours, on a plain grey ground, with lines drawn over it by hand. Render it "
+            "as a finished cinematic photograph: keep image 1's camera, framing, composition, and every figure's pose, position and size exactly; the lines are outlines of what else is "
+            "there, at its place and size: render each as the real thing described below, draw no lines; the faces, hair and clothes come from the other images; the plain grey ground "
+            "becomes the real place described below, nothing stays grey.",
+    # … the same for a model that draws lines when it reads of them (`Inputs.clay_drawn`): FLUX.2 dev left some in 3 of 3 pictures with the words above and in 0 of 3 with these; Klein the other way round
+    "both_outline": "Image 1 is a rough 3D arrangement of this exact shot, its figures and things already in their own colours, on a plain grey ground, with the outline of something more "
+                    "put into it by hand. Render it as a finished cinematic photograph: keep image 1's camera, framing, composition, and every figure's pose, position and size exactly; "
+                    "where the outline is stands one more real thing described below, as large as its outline and in its place; the faces, hair and clothes come from the other images; the "
+                    "plain grey ground becomes the real place described below, nothing stays grey.",
 }
 
 
@@ -166,6 +179,11 @@ class Clay(BaseModel):
         "guide": ("a guide", "the model is shown it beside the basis pictures and paints a new picture"),
         "over": ("painted over", "the model starts from it and changes it, by the strength below")}),
         description="How the model is given the clay. As a guide it holds who stands where and paints freely; painted over, the clay's own shapes stay, and some of its grey can.")
+    shows: Literal["clay", "both", "lines"] = Field("clay", json_schema_extra=p("what of it", choices={
+        "clay": ("the clay", "without the lines drawn over it"),
+        "both": ("the clay and the lines", "what is drawn over it by hand shows what else is there"),
+        "lines": ("only the lines", "what is drawn by hand alone, black on white")}),
+        description="Lines drawn over the clay by hand can go along, or stand alone as a sketch. A model that keeps to its pictures keeps a sketch's places best (Klein, measured); FLUX.2 dev drew people larger and nearer than sketched.")
     sentence: str | None = Field(None, max_length=2000, json_schema_extra=p("sentence"),
         description="What the model is told about the clay, before the words. {who}: the names from left to right, and which way each is turned; leave it out where your words name them, because somebody named twice can be drawn twice. A sentence whose {who} has nobody is left out.")
     say_pictures: bool | None = Field(None, json_schema_extra=p("say what each basis picture shows"),    # None: as the way needs it (`clay_picture.says_pictures`)

@@ -3,7 +3,7 @@ import type { Capabilities } from '../api/types'
 import { useSession } from '../store/session'
 import { DEFAULT_PANEL, panelFromRecipe, recipeFromPanel, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { useCast, type CastView, type Member } from './castStore'
-import { behind, cameraIntoBasis, cannot, clayForRun, clayNow, drawAgain, drawingOf, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, roundFrom, sideIntoBasis, sideways, sizeFor, standThere, takeFrom, turnClay, seenFrom, useClay } from './clay'
+import { behind, cameraIntoBasis, cannot, clayForRun, clayNow, drawAgain, drawingOf, showOf, sentenceOf, linesIn, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, roundFrom, sideIntoBasis, sideways, sizeFor, standThere, takeFrom, turnClay, seenFrom, useClay } from './clay'
 import { followWords } from './names'
 import { useStudio } from './studioStore'
 
@@ -72,6 +72,26 @@ describe('the clay behind the next picture', () => {
     expect(await clayForRun({ width: 64, height: 64 })).toBeNull()
     setClay({ strength: 0.5 }); expect(clayNow()!.asset_id).toBe('ast_clay1')
     drawAgain(); expect(clayNow()!.asset_id).toBeNull()
+  })
+  it('goes along with what is drawn over it by hand, or that alone: another picture, and another sentence', async () => {
+    behind(from); setClay({ sentence: 'Mine.' })
+    const line = (frame: number) => ({ id: 'l', name: 'Layer', colour: '#fff', shown: true, keys: [{ frame, strokes: [{ points: [[0, 0, 0], [1, 0, 0]], width: 3, colour: '' }] }] })
+    const scene = (at: number) => useClay.setState({ arrangements: [{ id: 'st1', name: 'Shop', keyframe: 1, cameras: [], camera: 'c1', first: 0, last: 9, members: [], sketch: [line(at)] }] })
+    scene(5); expect(linesIn(clayNow())).toBe(false)                                          // drawn later than the moment it is taken at
+    scene(3); expect(linesIn(clayNow())).toBe(true)
+    const was = drawingOf(now())
+    showOf('clay'); expect(clayNow()!.sentence).toBe('Mine.')                                 // as it was: nothing of the author's goes
+    showOf('lines')
+    expect([clayNow()!.shows, clayNow()!.sentence, sentenceOf(clayNow()!), drawingOf(now()) === was]).toEqual(['lines', null, 'lines', false])
+    expect(sentenceOf({ way: 'over', shows: 'lines' })).toBe('over')
+    // with the clay it is called what the picked model needs it called
+    const caps = useSession.getState().capabilities, of = (called: string) => { useSession.setState({ capabilities: { ...caps, models: { m1: { inputs: { clay_drawn: called } } } } as never }); return sentenceOf({ way: 'guide', shows: 'both' }, { ...now(), model_id: 'm1' }) }
+    expect([of('outline'), of('lines')]).toEqual(['both_outline', 'both']); useSession.setState({ capabilities: caps })
+    drawn.drawClay.mockResolvedValue({ blob: new Blob(), who: [], name: 'Shop', revision: 2 }); drawn.keepClay.mockResolvedValue({ id: 'ast_l' })
+    expect((await clayForRun({ width: 1280, height: 720 })) as unknown).toMatchObject({ clay: { asset_id: 'ast_l', shows: 'lines', who: [] } })
+    expect(drawn.drawClay.mock.calls[0][3]).toMatchObject({ shows: 'lines' })
+    behind({ ...from, frame: 7 }); expect(clayNow()!.shows).toBe('lines')                     // another moment of it
+    behind({ member: 'm1', version: 'v1' }); expect(clayNow()!.shows).toBeUndefined()          // another clay: nothing is drawn over that
   })
   it('says what a model cannot be given', () => {
     expect([cannot('guide'), cannot('over')]).toEqual([null, null])

@@ -9,6 +9,8 @@ describe('gap words (D245)', () => {
     expect(joinGapWords('', ['She waves'])).toBe('She waves.')
     expect(joinGapWords('x', [])).toBe('x')
     expect(joinGapWords('x', ['', '  '])).toBe('x')
+    expect(joinGapWords('Calm movement', ['she rises', 'she points'])).toBe('Calm movement. First, she rises. Then, she points.')
+    expect(joinGapWords('Rain!', ['she rises'])).toBe('Rain! She rises.')
     expect(joinGapWords('Rain.', ['She Steps forward', 'stops', 'waves her arm'])).toBe('Rain. First, she Steps forward. Then, stops. Finally, waves her arm.')
   })
   it('reads the gaps from the start through each held picture to the last frame', () => {

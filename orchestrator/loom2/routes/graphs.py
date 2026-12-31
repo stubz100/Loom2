@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from ..nodegraph import Ctx, Graph, plan, run, validate
 from ..nodegraph.backend import InProcessBackend
 from ..nodegraph.run import Stopped
 from ..nodegraph.library import LibraryGroup
+from ..nodegraph.model import Take
 from ..nodegraph.store import GraphStore, RevisionConflict
 from ..schemas import GraphKind, GraphPlan, GraphRun, GraphSummary
 from .deps import Svc
@@ -35,6 +36,7 @@ class _Run:
 
 
 _RUNS: dict[tuple[str, str], _Run] = {}
+_ONES: dict[tuple[str, str], list[_Run]] = {}      # proto05 4b: one node made once more, on a press; several may wait, their jobs take turns in the queue
 
 
 def _key(ws: Any, gid: str) -> tuple[str, str]:
@@ -48,6 +50,10 @@ def _live(r: _Run | None) -> bool:
 def _running(ws: Any, gid: str) -> _Run | None:
     r = _RUNS.get(_key(ws, gid))
     return r if _live(r) else None
+
+
+def _making(ws: Any, gid: str) -> bool:
+    return bool(_ONES.get(_key(ws, gid)))
 
 
 def _state(ws: Any, gid: str) -> dict[str, Any]:
@@ -237,7 +243,7 @@ async def graphs_pack(svc: Svc, gid: str, body: GraphPack):
 @router.delete("/graphs/{gid}", response_model=Deleted)
 async def graphs_delete(svc: Svc, gid: str):
     ws, _, _ = svc.require_project()
-    if _running(ws, gid):
+    if _running(ws, gid) or _making(ws, gid):
         raise HTTPException(409, "the graph is running")
     ok = await asyncio.to_thread(GraphStore(ws.path).delete, gid)
     if ok:
@@ -247,10 +253,22 @@ async def graphs_delete(svc: Svc, gid: str):
 
 
 @router.get("/graphs/{gid}/plan", response_model=GraphPlan)
-async def graphs_plan(svc: Svc, gid: str):
-    """Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why."""
+async def graphs_plan(svc: Svc, gid: str, apart: bool = False):
+    """Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why. `apart` (proto05 4f):
+    a node that is not finished waits by itself, with its reason, and the others are planned."""
+    from ..nodegraph import KINDS
+    from ..nodegraph.compile import flatten, sound
     ws, cat, q = svc.require_project()
     g = await asyncio.to_thread(_get, ws, gid)
+    waits: dict[str, str] = {}
+    all_nodes = g.nodes
+    if apart:
+        try:
+            whole, waits = await asyncio.to_thread(sound, g)
+            all_nodes = flatten(g).nodes
+            g = whole
+        except ValueError:
+            pass                                                                 # the whole of it cannot be read: said below, as ever
     problems = await asyncio.to_thread(validate, g)
     live = _running(ws, gid)
     out: dict[str, Any] = {"id": gid, "revision": g.revision, "problems": problems, "nodes": [], "seconds": 0.0, "vram_gb": 0.0,
@@ -263,8 +281,6 @@ async def graphs_plan(svc: Svc, gid: str):
             problems = [str(e)]
             out["problems"] = problems
     if problems:                                                                  # K3c: still every node, waiting for the fault to be put right
-        from ..nodegraph import KINDS
-        from ..nodegraph.compile import flatten
         try:
             nodes = flatten(g).nodes
         except ValueError:
@@ -277,10 +293,11 @@ async def graphs_plan(svc: Svc, gid: str):
     planned = await asyncio.to_thread(plan, g, ctx, costs=True)
     for p in planned:
         out["nodes"].append({"id": p.node.id, "kind": p.node.kind, "label": p.node.label, "state": "running" if live and live.node == p.node.id else p.state,
-                             "gpu": p.gpu, "fingerprint": p.fingerprint, "takes": len(p.node.takes), "cost": p.cost, "why": p.why, **p.extra})   # D250: held, notes, keys
+                             "gpu": p.gpu, "fingerprint": p.fingerprint, "now": p.now, "fed": p.fed, "takes": len(p.node.takes), "cost": p.cost, "why": p.why, **p.extra})   # D250: held, notes, keys
         if p.cost:
             out["seconds"] += float(p.cost.get("seconds") or 0)
             out["vram_gb"] = max(out["vram_gb"], float(p.cost.get("vram_gb") or 0))
+    out["nodes"] += [{"id": n.id, "kind": n.kind, "label": n.label, "state": "waits", "gpu": bool(KINDS[n.kind].gpu) if n.kind in KINDS else False, "fingerprint": "", "takes": len(n.takes), "why": waits[n.id]} for n in all_nodes if n.id in waits]
     out["seconds"] = round(out["seconds"], 1)
     return out
 
@@ -296,7 +313,7 @@ async def graphs_run(svc: Svc, gid: str):
     """Makes what is owed or stale, in the background: a node at a time, a GPU node as a job behind the queue's others."""
     ws, cat, q = svc.require_project()
     key = _key(ws, gid)
-    if _running(ws, gid):
+    if _running(ws, gid) or _making(ws, gid):
         raise HTTPException(409, "the graph is already running")
     prev, r = _RUNS.get(key), _Run(starting=True)
     _RUNS[key] = r                                                  # JF2 (review J3): before the first await — a second ▶ meanwhile is refused,
@@ -344,6 +361,39 @@ def _start(svc: Any, ws: Any, cat: Any, q: Any, gid: str, g: Graph, r: _Run) -> 
             svc.hub.broadcast("graph.updated", {"id": gid, "event": "run.ended", "error": r.error, "made": r.made})
 
     return asyncio.create_task(go())
+
+
+def make_one(svc: Any, g: Graph, nid: str, landed: Callable[[Take], None]) -> None:
+    """proto05 4b (D304): one node of the graph made once more, in the background, as the graph is now: what it needs is made first, nothing
+    else is. The graph may be edited meanwhile and the same node asked for again: the jobs wait in the queue. `landed` gets the take."""
+    ws, cat, q = svc.require_project()
+    if _running(ws, g.id):
+        raise HTTPException(409, "the graph is running as a whole: stop it or wait for it")
+    loop, key, r = asyncio.get_running_loop(), _key(ws, g.id), _Run()
+    r.backend = InProcessBackend(ws, cat, q, loop, g.id)
+    store, ctx = GraphStore(ws.path), Ctx(root=ws.path, backend=r.backend, variant=svc.app.settings.variant)
+    had = {n.id: len(n.takes) for n in g.nodes}
+
+    def save(x: Graph) -> None:
+        store.add_takes(x)
+        for n in x.nodes:
+            if n.id == nid and len(n.takes) > had.get(nid, 0):
+                landed(n.takes[-1])
+
+    def event(kind: str, data: dict[str, Any]) -> None:
+        svc.hub.broadcast("graph.updated", {"id": g.id, "event": kind, **data})
+
+    async def go() -> None:
+        try:
+            await asyncio.to_thread(run, g, ctx, save, on_event=event, log=lambda s: None, only=nid)
+        except Exception as e:  # noqa: BLE001 — said, not raised
+            r.error = str(e)
+        finally:
+            _ONES[key].remove(r)
+            svc.hub.broadcast("graph.updated", {"id": g.id, "event": "one.ended", "node": nid, "error": r.error})
+
+    _ONES.setdefault(key, []).append(r)
+    r.task = asyncio.create_task(go())
 
 
 @router.post("/graphs/{gid}/stop", response_model=GraphRun)

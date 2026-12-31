@@ -293,7 +293,7 @@ def _like(ws: "Workspace", k: Keyframe, start: Like) -> dict[str, Any]:
     if other.id == k.id or st is None:
         raise ValueError("that keyframe has no clay to copy")
     doc = st.model_dump()
-    return {f: doc[f] for f in SCENE_COPIED if f not in ("keyframes", "tracks", "range", "length")}
+    return {f: doc[f] for f in SCENE_COPIED if f not in ("keyframes", "tracks", "range", "length", "from_keyframes")}
 
 
 def _in_place(ws: "Workspace", start: InPlace) -> dict[str, Any]:

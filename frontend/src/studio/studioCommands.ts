@@ -117,7 +117,7 @@ registerCommands([
   C({ id: 'studio.framing.around', label: 'Framing around the whole picture', icon: Frame, when: () => !!kf(), why: noKeyframe, run: () => reframe('around') }),
   C({ id: 'studio.framing.extend', label: 'Extend the picture to its framing…', icon: Maximize, placement: ['panel', 'topbar'], when: () => opened() && !!past(), why: () => (!kf() ? 'open a keyframe first' : 'the framing lies inside the picture'), run: () => void extend() }),
   // making
-  C({ id: 'studio.make', label: 'Make', icon: Play, keys: 'Ctrl+Enter', placement: ['panel', 'topbar'], when: () => !submitBlock(useGenerate.getState(), project()), why: () => submitBlock(useGenerate.getState(), project()), run: () => void act.make() }),
+  C({ id: 'studio.make', label: 'Make', icon: Play, keys: 'Ctrl+Enter', placement: ['panel', 'topbar'], when: () => st().room === 'storyboard' && !submitBlock(useGenerate.getState(), project()), why: () => submitBlock(useGenerate.getState(), project()) ?? 'open the Storyboard first', run: () => void act.make() }),
   C({ id: 'studio.settings', label: 'The making, open or folded', icon: SlidersHorizontal, placement: ['panel', 'topbar'], when: () => project() && st().room === 'storyboard', why: () => 'open the Storyboard first', run: () => setBand(!bandOpen()) }),
   ...KINDS.map((k) => C({ id: `studio.kind.${k.id}`, label: k.label, icon: k.icon, placement: ['panel', 'topbar'], when: () => project() && st().room === 'storyboard', why: () => 'open the Storyboard first', hint: k.hint, run: () => pickKind(k.id, false) })),
 ])

@@ -107,10 +107,10 @@ export const placeOf = (kid: string): KeyframeLook | null => v()?.keyframes.find
 // ---- the grade over a picture -------------------------------------------------------------------------------------------------------------
 type Size = 256 | 512 | 1024
 /** A keyframe's picture as the board shows it: with its look's grade over it, unless the grade is switched off or is in the picture already.
- *  `look`: with this one's grade, whatever it has (a look's own page). */
-export function boardPicture(k: Keyframe, size: Size, view: LooksView | null, grade: boolean, look?: Look): string {
+ *  `look`: with this one's grade, whatever it has (a look's own page). Size 0: the picture itself, as large as it is. */
+export function boardPicture(k: Keyframe, size: Size | 0, view: LooksView | null, grade: boolean, look?: Look): string {
   const l = look ?? ofKeyframe(k, view)
-  if (!grade || !l?.grade_key || k.graded.includes(k.picture)) return api.thumbUrl(k.picture, size)
+  if (!grade || !l?.grade_key || k.graded.includes(k.picture)) return size ? api.thumbUrl(k.picture, size) : api.assetUrl(k.picture)
   return gradedUrl(l, k.picture, size)
 }
 export const gradedUrl = (l: Pick<Look, 'id' | 'grade_key'>, picture: string, size: Size | 0): string => api.fileUrl(`/looks/${l.id}/graded/${picture}/${size}?v=${l.grade_key}`)

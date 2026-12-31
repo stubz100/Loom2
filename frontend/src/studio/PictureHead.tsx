@@ -12,7 +12,7 @@ export function PictureHead({ children }: { children?: ReactNode }) {
   const of = useCast((s) => (s.view && (opened?.basisOf ?? opened?.clayOf) ? memberOf((opened!.basisOf ?? opened!.clayOf)!.member)?.name ?? null : null)), n = opened?.keyframe ? numberOf(opened.keyframe) : 0
   return (
     <div className="st-over">
-      <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : 'Sketches'} />
+      <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : from === 'shot' ? 'Shot' : 'Sketches'} />
       <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : of ? (opened?.clayOf ? `${of}, ${opened.clayOf.label.toLowerCase()}` : `Basis of ${of}`) : 'Sketch'}</b><CommandButton id="studio.next" />
       {n > 0 && <div className="segmented st-side-switch" role="group" aria-label="what shows">{(['picture', 'clay', 'both'] as const).map((x) => <CommandButton key={x} id={`studio.side.${x}`} text active={side === x} />)}</div>}
       {children}

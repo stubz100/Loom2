@@ -737,7 +737,7 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
     notes = ref_notes(recipe, spec, {i for b in binds for i in b["refs"]})
     sentences = " ".join(f"Image {i} shows {n.rstrip('.')}." for i, n in notes)
     said = _said(recipe, spec)                                                  # D302: what a name is called instead
-    clay = clay_picture.told(recipe.clay, said) if recipe.clay else ""         # D295 (2f): what the model is told about the clay leads
+    clay = clay_picture.told(recipe.clay, said, spec) if recipe.clay else ""         # D295 (2f): what the model is told about the clay leads
     style = (recipe.style_text or "").strip()                                   # D85: the Story style's fragment, appended after the prompt (loom R104)
     seen = look.told(recipe, kept_refs(recipe, spec))                           # D295 (2g): what the look's pictures are there for, last
     looks = {m.name: colours_in_words(m.sheet) if m.colours == "words" else m.sheet for m in recipe.mentions if m.in_words and m.name and m.sheet}      # D295 (2f): how they look, once, behind their name
@@ -871,7 +871,7 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
             "refs": min(len(recipe.refs), refs_max), "max_refs": refs_max, "refs_dropped": max(0, len(recipe.refs) - refs_max),
             "ref_notes": len(ref_notes(recipe, spec, {i for b in bindings for i in b["refs"]} if bind else None)), "loras": loras_summary(recipe.loras, roster),
             "bind_refs": bind, "bindings": bindings,
-            **({"clay": {"way": clay.way, "told": clay_picture.told(clay, _said(recipe, spec)), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
+            **({"clay": {"way": clay.way, "told": clay_picture.told(clay, _said(recipe, spec), spec), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
             **({"look": {**recipe.look.model_dump(), "told": look.told(recipe, kept_refs(recipe, spec))}} if recipe.look else {}),   # D295 (2g): its pictures and LoRA files
             "style_id": recipe.style_id, "style_text": recipe.style_text}                                   # D85: what the Story style added (the manifest keeps both)
 

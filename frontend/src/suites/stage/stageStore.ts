@@ -84,7 +84,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], walls_open: false, pieces_out: false, piece_of: null, ground: null, sky: null }
 }
 /** PW3: a thing of a kind with everything unset, these fields given — for a place's piece, no scene open. */
 export const thingOf = (kind: Kind, fields: Partial<StageObject>): StageObject => ({ ...newObject({ objects: [] } as unknown as StageDoc, kind), ...fields })
@@ -190,6 +190,9 @@ export function effectiveJoints(o: StageObject): Record<string, number[]> {
   for (const j of JOINTS) out[j] = [...(o.pose?.joints?.[j] ?? preset.j[j] ?? [0, 0, 0])]
   return out
 }
+
+/** D304: a shot keeps one history of its times and its clay: while its clay is open, Undo and Redo of the scene are the shot's. */
+export const history: { own: { can: (way: 'back' | 'on') => boolean; step: (way: 'back' | 'on') => void } | null } = { own: null }
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'path' | 'draw' | 'erase'   // K5b: draw and erase the sketch                        // CA1: path — clicks on the floor add to the selected figure's path
 export type View = 'free' | 'camera'
@@ -413,7 +416,9 @@ interface StageState {
   guideEntry: () => GuideEntry | null
   guideStale: () => boolean                                 // D121: no sequence, or one from another range, length or revision
   guideSize: () => [number, number]                         // the clip model's grid at the project's aspect
-  renderGuide: () => Promise<boolean>
+  /** `ask` (proto05 4e): the sequence a clip asks for — its images, its rate and its size, whatever the scene's own clip panel holds; then a
+   *  failure is thrown and nothing is said. */
+  renderGuide: (ask?: GuideAsk) => Promise<boolean>
   clipAnchors: () => { frame: number; asset_id: string; strength: number }[]
   animateShot: () => Promise<Job[] | null>
   // P18 (D84): the project's mesh assets (GLB props) for the Library
@@ -431,6 +436,12 @@ interface StageState {
   destroy: () => Promise<void>
   /** Apply a document edit (undoable) and save. */
   apply: (fn: (doc: StageDoc) => StageDoc, label: string) => void
+  edits: number                                             // how many edits were made (D304: a new one ends what a shot's Redo had)
+  /** D304: something else changes the open scene on the server (its shot's times move its keys). It is saved first and then taken over as it is
+   *  there; the undo steps stay, and an edit made meanwhile is made on it again. */
+  changedBy: (change: () => Promise<void>) => Promise<void>
+  /** D304: the scene as it was, saved, without a step of its own (a shot's Undo gives it back with its times). */
+  putBack: (doc: StageDoc) => void
   /** D247: the timeline's lanes laid out (folded, hidden, added) — saved with the scene, not an undo step. */
   layoutLanes: (fn: (doc: StageDoc) => StageDoc) => void
   undoEdit: () => void
@@ -540,6 +551,7 @@ let benchBack: (() => void) | null = null                                     //
 function libraryOf(profileId: string | null, version: string | null): void {
   void import('../../ui2/world/worldStore').then((m) => { if (profileId) m.useWorld.getState().openClay(profileId, version, 'build'); else m.useWorld.getState().setMode('make') })
 }
+let meanwhile: ((doc: StageDoc) => StageDoc)[] | null = null                    // D304: the edits made while something else changes the scene (`changedBy`)
 let saveChain: Promise<void> = Promise.resolve()                              // V79: one PUT at a time — the next starts from the revision the last reply gave
 
 /** The document's save, one after another: a save that starts while another is in flight waits for its reply and its revision, so the
@@ -674,6 +686,9 @@ export function takeRendered(next: StageDoc, rendered: StageDoc, get: () => Stag
   if (edited) schedule(get, set)
 }
 
+/** proto05 4e: a sequence a clip asks for. */
+export interface GuideAsk { kind: 'depth' | 'pose'; frames: number; fps: number; size: [number, number] }
+
 /** CA0 / D110 / CW6: a bound thing as Cast has it now — a figure's body and shell, a mesh's model and height, a set's built set (V86: never
  *  an undo step). */
 export function synced(o: StageObject): StageObject {
@@ -711,7 +726,7 @@ function stillSelected(s: Pick<StageState, 'selected' | 'selectedCamera'>, doc: 
 
 function schedule(get: () => StageState, set: (p: Partial<StageState>) => void): void {
   if (saveTimer) window.clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => { saveTimer = null; void save(get, set) }, 300)
+  saveTimer = window.setTimeout(() => { saveTimer = null; if (meanwhile) schedule(get, set); else void save(get, set) }, 300)   // D304: not while something else changes it
 }
 
 /** ST3: a pending or in-flight save completes before the passes are rendered, so they carry the document's real revision. */
@@ -737,7 +752,7 @@ async function putPoses(poses: Record<string, PoseDef>, set: (p: Partial<StageSt
 }
 
 export const useStage = create<StageState>()((set, get) => ({
-  stages: [], current: null, selected: null, also: [], selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
+  stages: [], current: null, selected: null, also: [], selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], edits: 0, saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, selectedFinger: null, trail: null, trailSpan: 0, trailEvery: 1, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
   sketchLayer: null, sketchWidth: SKETCH_WIDTH,
@@ -1027,25 +1042,27 @@ export const useStage = create<StageState>()((set, get) => ({
     const m = get().clipCaps()?.size_mult ?? 64                     // CA3: the guided clip's grid (LTX's IC-LoRA: 64 — its latent is halved)
     return get().clipMethod === 'animate' ? [snap16(h * aspect), snap16(h)] : [snapTo(h * aspect, m), snapTo(h, m)]   // Wan's grid is 16
   },
-  renderGuide: async () => {
+  renderGuide: async (ask) => {
     const s = useSession.getState()
     const cur = get().current, cam = get().activeCamera()
-    if (!cur || !cam) { s.toast('No camera to render the sequence from', 'error'); return false }
+    const no = (why: string, plain: string) => { if (ask) throw new Error(plain); s.toast(why, 'error'); return false }
+    if (!cur || !cam) return no('No camera to render the sequence from', 'the clay has no camera')
     if (!get().sequenceRenderer) (await import('./headless')).ensureHeadless()   // D95 (AN1): no viewport on screen — the headless engine
     const render = get().sequenceRenderer
-    if (!render) { s.toast('The stage is not ready to render', 'error'); return false }
+    if (!render) return no('The stage is not ready to render', 'the clay is not ready yet')
     set({ rendering: true, rendered: { done: 0, total: 0 } })
     try {
       await flushSave(get, set)
       const doc = get().current
       if (!doc) return false
       await blocksReady(doc)                                                          // U5: every clip block evaluated before a frame is sampled
-      const kind = get().guideKind
-      const { start } = get().clipRange() ?? doc.range                                 // RS0b (PG27): the shot's frames, as the final and the animatic
-      const n = get().guideFrames()
-      const frames = Array.from({ length: n }, (_, i) => { const d = sampleDoc(doc, start + i); return { cam: d.cameras.find((c) => c.id === cam.id) ?? cam, doc: d } })
-      const [w, h] = get().guideSize()
-      const out = await render(frames, w, h, kind, sampleDoc(doc, get().frame), (done, total) => set({ rendered: { done, total } }))
+      const kind = ask?.kind ?? get().guideKind, fps = ask?.fps ?? doc.size.fps, step = doc.size.fps / fps      // 4e: at the clip's rate over the same time
+      const { start } = (ask ? null : get().clipRange()) ?? doc.range                  // RS0b (PG27): the shot's frames, as the final and the animatic
+      const n = ask?.frames ?? get().guideFrames()
+      const frames = Array.from({ length: n }, (_, i) => { const d = sampleDoc(doc, start + i * step); return { cam: d.cameras.find((c) => c.id === cam.id) ?? cam, doc: d } })
+      const [w, h] = ask?.size ?? get().guideSize()
+      const depth = ask && kind === 'depth' ? (await get().depthRanger?.(frames, sampleDoc(doc, get().frame))) ?? null : null      // one range for all of it (D167): nothing changes its grey because somebody walks
+      const out = await render(frames, w, h, kind, sampleDoc(doc, get().frame), (done, total) => set({ rendered: { done, total } }), depth)
       const shas: string[] = []
       for (const blob of out.blobs) {
         const sha = await sha256Hex(await blob.arrayBuffer())
@@ -1053,11 +1070,11 @@ export const useStage = create<StageState>()((set, get) => ({
         shas.push(sha)
       }
       const next = await unwrap(http.POST('/stages/{st_id}/guide', { params: { path: { st_id: doc.id } },
-        body: { camera_id: cam.id, revision: doc.revision, kind, fps: doc.size.fps, size: { w, h }, range: { start, end: start + n - 1 }, frames: shas, keypoints: out.keypoints as never } }))
+        body: { camera_id: cam.id, revision: doc.revision, kind, fps, size: { w, h }, range: { start, end: start + Math.round((n - 1) * step) }, frames: shas, keypoints: out.keypoints as never } }))
       takeRendered(next, doc, get, set)                                                   // V84: an edit made during the render stays
-      s.toast(`${kind === 'depth' ? 'Depth' : 'Pose'} sequence rendered: ${n} frames at the draft size, ${w}×${h}, ${doc.size.fps} fps`, 'success')
+      if (!ask) s.toast(`${kind === 'depth' ? 'Depth' : 'Pose'} sequence rendered: ${n} frames at the draft size, ${w}×${h}, ${doc.size.fps} fps`, 'success')
       return true
-    } catch (e) { s.toast(`Render sequence failed: ${(e as ApiError).detail ?? e}`, 'error'); return false } finally { set({ rendering: false, rendered: null }) }
+    } catch (e) { if (ask) throw e; s.toast(`Render sequence failed: ${(e as ApiError).detail ?? e}`, 'error'); return false } finally { set({ rendering: false, rendered: null }) }
   },
   /** D184 (C5): the stage's stills rendered at other frames of the range than the start's — LTX keyframe beats at the clip's frame for each
    *  (a still's frame is on its recipe, D184; a still from before carries none and anchors nothing). */
@@ -1548,10 +1565,26 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!cur) return
     const next = fn(cur)
     if (next === cur) return
-    set({ current: next, undo: [...get().undo.slice(-63), cur], redo: [] })
+    meanwhile?.push(fn)
+    set({ current: next, undo: [...get().undo.slice(-63), cur], redo: [], edits: get().edits + 1 })
     schedule(get, set)
     void label
   },
+  changedBy: async (change) => {
+    const id = get().current?.id
+    await flushSave(get, set)
+    meanwhile = []
+    try {
+      await change()
+      const doc = id && get().current?.id === id ? (await unwrap(http.GET('/stages/{st_id}', { params: { path: { st_id: id } } }))) as StageDoc : null
+      if (!doc || get().current?.id !== id) return
+      const steps: StageDoc[] = []
+      let now = doc
+      for (const fn of meanwhile) { steps.push(now); now = fn(now) }
+      set({ current: now, undo: steps.length ? [...get().undo.slice(0, -steps.length), ...steps] : get().undo, stages: get().stages.map((s) => (s.id === doc.id ? doc : s)), ...stillSelected(get(), now) })
+    } finally { meanwhile = null }
+  },
+  putBack: (doc) => { const cur = get().current; if (cur?.id !== doc.id) return; const d = undoneTo(doc, cur); set({ current: d, ...stillSelected(get(), d) }); schedule(get, set) },
   layoutLanes: (fn) => {
     const cur = get().current
     if (!cur) return

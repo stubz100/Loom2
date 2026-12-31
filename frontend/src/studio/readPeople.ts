@@ -11,8 +11,8 @@ import { declaredDefaults } from '../frame/params'
 import { useSession } from '../store/session'
 import { useStage } from '../suites/stage/stageStore'
 import { inOrder, useCast, versionOf, whoIn, type Member } from './castStore'
-import { inView, openKeyframe } from './ownClay'
-import { poseAsRead, small, tiltOf, whoIsWho, type Chosen, type PeopleRead } from './reading'
+import { itsInView, openKeyframe } from './ownClay'
+import { poseAsRead, small, tiltOf, whereIn, whoIsWho, type Chosen, type PeopleRead } from './reading'
 
 export interface ReadHow { model_id: string; words: string; most: number; threshold: number; lens_mm: number | null; hands: boolean }
 /** The sizes of the model, as the server offers them. */
@@ -59,10 +59,10 @@ export function asSeen(read: PeopleRead, picture: string, keyframe: string | nul
 
 /** For the figure picked in the clay: the pose of one person in the keyframe's picture. The way it faces stays as it is. */
 export function poseItems(): MenuItem[] {
-  const k = openKeyframe(), o = inView() ? useStage.getState().object(useStage.getState().selected) : null, read = readingOf(k?.picture)
+  const k = openKeyframe(), o = itsInView() ? useStage.getState().object(useStage.getState().selected) : null, read = readingOf(k?.picture)
   if (!k || !o || o.kind !== 'mannequin') return []
   if (!read) return [{ label: 'the picture was not read yet: Begin again ▸ Read from the picture', disabled: true, run: () => undefined }]
-  const seen = asSeen(read, k.picture, k.id), all = [...seen].map(([n, w]) => chosen(n, w.member, w.version)), tilt = tiltOf(read, all)
-  return all.map((c, i) => ({ label: `${i + 1} · ${characters().find((m) => m.id === c.member)?.name ?? 'somebody'}`,
+  const seen = asSeen(read, k.picture, k.id), all = [...seen].map(([n, w]) => chosen(n, w.member, w.version)), tilt = tiltOf(read, all), where = whereIn(read, all.map((c) => c.n))
+  return all.map((c, i) => ({ label: `${i + 1} · ${characters().find((m) => m.id === c.member)?.name ?? 'somebody'}${where.has(c.n) ? `, ${where.get(c.n)}` : ''}`,
     run: () => { const p = poseAsRead(read, { n: c.n, body: (o.body as Chosen['body']) ?? null }, tilt); useStage.getState().updateObject(o.id, { pose: { ...o.pose, preset: 'stand', joints: p.joints, extra: p.extra ?? {}, ground: p.ground ?? 0, pins: {}, contacts: {}, gaze: null } }) } }))
 }

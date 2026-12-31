@@ -58,6 +58,19 @@ describe("a place's set (CW6)", () => {
   })
 })
 
+describe('D304: walls seen from behind', () => {
+  const mat = new THREE.MeshBasicMaterial(), sides = (open: boolean, kind: 'room' | 'street') => placeSet({ kind, sizes: {} }, mat, undefined, open).children.filter((c) => c.userData.side).map((c) => c.userData.block as string)
+  it('are there, grey on their outside, unless the place says they are left out', () => {
+    expect(new Set(sides(false, 'room'))).toEqual(new Set(['floor', 'ceiling', 'wall_back', 'wall_left', 'wall_right']))
+    expect(new Set(sides(true, 'room'))).toEqual(new Set(['floor']))
+    expect(new Set(sides(true, 'street'))).toEqual(new Set(['road', 'pavement_left', 'pavement_right']))
+  })
+  it('keeps every face as it is seen from inside', () => {
+    const faces = (open: boolean) => placeSet({ kind: 'room', sizes: {} }, mat, undefined, open).children.filter((c) => c.userData.face).map((c) => c.userData.face as string)
+    expect(faces(true)).toEqual(faces(false))
+  })
+})
+
 describe("D209: a street's raised pavements are drawn closed", () => {
   it('draws each kerb at the road edge looking at the road, and each near end looking out, with the pavement texture folded down', () => {
     const ps = { kind: 'street' as const, sizes: { width: 10, length: 60, pavement: 2.5, height_l: 7, height_r: 7 } }

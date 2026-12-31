@@ -1,6 +1,7 @@
 """D37: the routes split per domain keep exactly the route table they had (method + path, snapshot taken before the move),
 no literal path is shadowed by an earlier parameterised route, and the OpenAPI document lists the same paths."""
 import json
+import re
 from pathlib import Path
 
 from fastapi.routing import APIRoute, APIWebSocketRoute
@@ -31,7 +32,7 @@ def test_no_literal_path_is_shadowed(tmp_path: Path):
 
 def test_openapi_lists_every_http_path(tmp_path: Path):
     app = create_app(tmp_path)
-    paths = {r.path for r in flat_routes(app.routes) if isinstance(r, APIRoute)}
+    paths = {re.sub(r":\w+}", "}", r.path) for r in flat_routes(app.routes) if isinstance(r, APIRoute)}      # `{node:path}` may hold a slash; the document calls it `{node}`
     assert set(app.openapi()["paths"]) == paths
 
 

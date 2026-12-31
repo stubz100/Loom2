@@ -15,9 +15,10 @@ import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 import { WhoIsIn } from './WhoIsIn'
 
-export function KeyframePanel({ k }: { k: Keyframe }) {
+/** `inShot`: it stands at a moment of a shot, so how long the board holds it is not said beside that. */
+export function KeyframePanel({ k, inShot = false }: { k: Keyframe; inShot?: boolean }) {
   const view = useBoard((s) => s.view)!
-  const inPicture = useStudio((s) => s.view === 'picture')
+  const inPicture = useStudio((s) => s.view === 'picture' && s.room === 'storyboard')
   const change = useBoard.getState().change, p = view.pictures[k.picture]
   const line = (i: number, patch: Partial<Keyframe['lines'][number]>) => void change(k.id, { lines: k.lines.map((l, n) => (n === i ? { ...l, ...patch } : l)) })
   return (
@@ -36,8 +37,8 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
         </div>
       ))}
       <button className="quiet st-add" onClick={() => void change(k.id, { lines: [...k.lines, { who: '', text: '' }] })}><Plus size={12} /> line</button>
-      <label htmlFor="st-seconds">Holds for</label>
-      <span><input id="st-seconds" type="number" min={0.1} max={600} step={0.5} value={k.seconds} onChange={(e) => { const v = Number(e.target.value); if (v >= 0.1) void change(k.id, { seconds: v }) }} /> s</span>
+      {!inShot && <><label htmlFor="st-seconds">Holds for</label>
+      <span><input id="st-seconds" type="number" min={0.1} max={600} step={0.5} value={k.seconds} onChange={(e) => { const v = Number(e.target.value); if (v >= 0.1) void change(k.id, { seconds: v }) }} /> s</span></>}
       <label>Framing</label>
       <div className="st-row">
         {inPicture && <CommandButton id="studio.framing.move" text label="Move" />}<CommandButton id="studio.framing.inside" text label="As large as fits" /><CommandButton id="studio.framing.around" text label="Whole picture" />
@@ -46,7 +47,7 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
         {inPicture && <CommandButton id="studio.framing.extend" text label="Extend the picture…" />}</div> : null}
       <label htmlFor="st-notes">Notes</label>
       <textarea id="st-notes" rows={2} value={k.notes} onChange={(e) => void change(k.id, { notes: e.target.value })} />
-      <KeyframeLookPart k={k} open={inPicture} />
+      <KeyframeLookPart k={k} open={inPicture} inShot={inShot} />
       {k.sketches.length > 0 && <><label>Its sketches</label><div className="st-its">
         {k.sketches.map((id) => <span key={id} className="has-eye"><button title="Show this one in the keyframe" onClick={() => { void change(k.id, { picture: id }, true); if (inPicture) void openPicture(id, k.id) }}><img src={api.thumbUrl(id, 256)} alt="" /></button><Eye id={id} among={[k.picture, ...k.sketches]} /></span>)}</div></>}
     </div>

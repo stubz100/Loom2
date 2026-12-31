@@ -4,7 +4,7 @@ As of 2026-12-31, after wave 3 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D303): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D304): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
 **Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
 Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
@@ -17,10 +17,13 @@ place as it is, and the count of people is in the menus only (D302, [13](../prot
 **Wave 3, the clay**, is built (2026-12-31, D300, [12](../proto05/12-the-clay.md)): a keyframe's own arrangement, *Read from the picture*, the basis pictures that fit the side somebody is seen from, the clay of the cast made in the Cast, a picture cast on its place, and the whole way once on the card.
 
 **Info** (2026-12-31, D303), from the author's first look at the Cast: a tab at the right says how the picked picture or 3D model was made, everywhere in the Storyboard room and in the large look, and the words of somebody no longer go away when their clay is opened.
-Wave 4 needs the same tab for its clips.
+Clips have the same tab since wave 4.
 
-**Next: wave 4, the Shot room, moving** ([06](../proto05/06-how-to-build-it.md)): one timeline; first *From the keyframes* without any clay, then the clay's movement; *Open as a graph*; T5. It starts at the author's word.
+**Wave 4, the Shot room, moving**, is being built (the author's word, 2026-12-31; D304, [14](../proto05/14-the-shot.md)) in seven steps. All seven are built and tried on the card: the shot out of keyframes with its timeline; the ways to a clip without clay; the clay that moves, and clips that follow it; pictures from lines drawn by hand; *Open as a graph*.
+T5 gave one answer to know when working: with the clay **and** both keyframes held fully, somebody was doubled or two rooms lay over each other for about half a second; with the second keyframe held by half, or only the first held, never. The author's look at the clips is wanted. Next wave 5, finishing, at their word.
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
+
+**The Qwen picture models** (the author, 2026-12-31; D305, [15](../proto05/15-the-qwen-family.md)): Qwen-Image-2.1 joins the picture models and Qwen-Image-Layered takes a picture apart, each after its trial on the card (T6, T7). Being tried now, before wave 5.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). With the
 place as a clay set as well, a shop stayed the same from behind and from above in 6 of 6 (3f, [12 §5](../proto05/12-the-clay.md)). The author has not judged that sheet yet.
@@ -59,9 +62,13 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **Remove paints somebody else** where a large person stood close to the camera (*Remove* with Klein, twice, with tight and with loose outlines). The way round it is the line above.
 - **The grey of a place, picked in one click.** The form says how much of what the camera sees has no picture. Closing it is five steps by hand: take the view, open it, the wand, *Inpaint*, cast it. The view could open with its grey already picked. Proposed, not built.
 - **The Cast says that the faces of a set laid out of blocks are blank** although pictures lie on them: the line comes from today's version and counts only pictures the set was built from. Not mended.
-- **After *Make a picture with …* one writes in front of the name.** The words then begin with somebody's name and the cursor stands before it, so *waits at the window* becomes *waits at the window@Ada*. The name still counts. Found on 2026-12-31 in a browser scenario; one line to mend, not mended.
 - **"nothing running" breaks into two lines** in the top bar when the window is about 1180 px wide.
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
+- **Moving somebody by hand while it plays** ("recording by mouse"): the study for the new version named it as something loom2 has. It never had it. It would be a new tool, the author's to decide.
+- **A film brought in has to be an .mp4 or a .webm.** A .mov, as a camera or a phone makes, is not taken.
+- **From outside, a place in a keyframe's clay is a grey box** until *Walls seen from behind are left out* is switched on. A shot's clay begins with it on. Whether a keyframe's should too is the author's to say.
+- **A layered shot of today's version does not say it is older after a change of posing keys or keyed settings alone** (somebody hidden from a frame on, say): what it compares holds neither. The clay's film in the new version sees every change. Read in the code on 2026-12-31; it belongs to *Layered* in wave 5.
+- **The bar of the drawing tool lies over the top left corner of the picture** one draws on, in both versions. Lines can be drawn under it, but not seen there.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 
 ## To decide

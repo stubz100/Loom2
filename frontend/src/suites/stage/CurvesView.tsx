@@ -10,21 +10,22 @@ import { st } from './stageStore'
 import { FigureCurves } from './FigureCurves'
 import { keyframesOf } from './anim'
 
-const LABEL_W = 150, BAND = 56, PAD = 8
+const BAND = 56, PAD = 8
 
 interface Band { id: string; path: string; name: string; label: string; kind: 'number' | 'colour' | 'bool'; keys: PropKey[]; lo: number; hi: number; min: number; max: number }
 
-export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null }) {
+/** `gutter` and `right`: the label column and what stays free at the right, in pixels — so the curves stand under the frames of a timeline above them. */
+export function CurvesView({ doc, span, frame, focus, gutter = 150, right }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null; gutter?: number; right?: number }) {
   const host = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(800)
   const [drag, setDrag] = useState<{ band: string; from: number; frame: number; value?: number } | null>(null)
   useEffect(() => {
     const el = host.current
     if (!el) return
-    const ro = new ResizeObserver(() => setW(Math.max(200, el.clientWidth - LABEL_W)))
+    const ro = new ResizeObserver(() => setW(Math.max(200, right === undefined ? el.clientWidth - gutter : el.offsetWidth - gutter - right)))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [gutter, right])
   const bands = useMemo<Band[]>(() => {
     const out: Band[] = []
     for (const [id, ps] of Object.entries(propKeysOf(doc))) {
@@ -42,8 +43,8 @@ export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: r
     return out
   }, [doc])
   const [a, b] = span
-  const x = (f: number) => LABEL_W + ((f - a) / Math.max(1, b - a)) * w
-  const fOf = (px: number) => Math.round(Math.min(b, Math.max(a, a + ((px - LABEL_W) / w) * (b - a))))
+  const x = (f: number) => gutter + ((f - a) / Math.max(1, b - a)) * w
+  const fOf = (px: number) => Math.round(Math.min(b, Math.max(a, a + ((px - gutter) / w) * (b - a))))
   const y = (band: Band, v: number, i: number) => i * BAND + PAD + (1 - (v - band.lo) / (band.hi - band.lo)) * (BAND - 2 * PAD)
   const vOf = (band: Band, py: number, i: number) => band.lo + (1 - (py - i * BAND - PAD) / (BAND - 2 * PAD)) * (band.hi - band.lo)
   const keyMenu = (e: React.MouseEvent, band: Band, key: PropKey) => {
@@ -57,8 +58,8 @@ export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: r
   if (!bands.length && !figureKeyed) return <div className="curves-empty w-empty" data-testid="curves" ref={host}>Nothing keyed to show — key the selection, or a property's ◇ in the Inspector</div>
   return (
     <div className="curves" ref={host} data-testid="curves" onPointerDown={(e) => e.stopPropagation()}>
-      {figureKeyed && <FigureCurves doc={doc} span={span} frame={frame} focus={focus} w={w} />}
-      {bands.length > 0 && <svg width={LABEL_W + w} height={bands.length * BAND} onPointerMove={(e) => {
+      {figureKeyed && <FigureCurves doc={doc} span={span} frame={frame} focus={focus} w={w} gutter={gutter} />}
+      {bands.length > 0 && <svg width={gutter + w} height={bands.length * BAND} onPointerMove={(e) => {
         if (!drag) return
         const i = bands.findIndex((bb) => `${bb.id}|${bb.path}` === drag.band), band = bands[i]
         const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
@@ -75,13 +76,13 @@ export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: r
           const frames = Array.from({ length: Math.max(2, Math.min(400, b - a + 1)) }, (_, j) => a + ((b - a) * j) / Math.max(1, Math.min(399, b - a)))
           return (
             <g key={key} data-band={key} className={focus === band.id ? 'focus' : ''}>
-              <rect x={0} y={i * BAND} width={LABEL_W + w} height={BAND} className="curves-band" />
+              <rect x={0} y={i * BAND} width={gutter + w} height={BAND} className="curves-band" />
               <text x={8} y={i * BAND + 22} className="curves-name">{band.name}</text>
               <text x={8} y={i * BAND + 38} className="curves-label">{band.label}</text>
               {band.kind === 'number' && <polyline className="curves-line" fill="none" points={frames.map((f) => `${x(f)},${y(band, Number(valueAt(keys, f, 'number')), i)}`).join(' ')} />}
               {band.kind === 'bool' && <polyline className="curves-line" fill="none" points={frames.map((f) => `${x(f)},${y(band, valueAt(keys, f, 'bool') ? 1 : 0, i)}`).join(' ')} />}
               {band.kind === 'colour' && <><defs><linearGradient id={`g-${i}`} x1="0" x2="1">{frames.filter((_, j) => j % 8 === 0).map((f) => <stop key={f} offset={(f - a) / Math.max(1, b - a)} stopColor={String(valueAt(keys, f, 'colour'))} />)}</linearGradient></defs>
-                <rect x={LABEL_W} y={i * BAND + 18} width={w} height={20} fill={`url(#g-${i})`} /></>}
+                <rect x={gutter} y={i * BAND + 18} width={w} height={20} fill={`url(#g-${i})`} /></>}
               {keys.map((k) => {
                 const cy = band.kind === 'number' ? y(band, Number(k.value), i) : band.kind === 'bool' ? y(band, k.value ? 1 : 0, i) : i * BAND + 28
                 return <circle key={k.frame} cx={x(k.frame)} cy={cy} r={6} className={`curves-key${k.ease === 'hold' ? ' hold' : ''}`} data-key={k.frame}

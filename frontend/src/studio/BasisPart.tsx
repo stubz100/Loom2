@@ -74,6 +74,11 @@ export function PickOne({ now, says, onPick }: { now: string | null; says: strin
   const none = () => undefined
   return <Held.Provider value={{ refs: now ? [{ asset_id: now }] : [], model: '', max: 1, px: 0, add: (ids) => onPick(ids[0]), out: () => onPick(null), clear: () => onPick(null), move: none, read: none, says }}><SmallBin /></Held.Provider>
 }
+/** Several of them: a click puts one in, another takes it out. */
+export function PickSome({ ids, max, says, add, out }: { ids: string[]; max: number; says: string; add: (ids: string[]) => void; out: (id: string) => void }) {
+  const none = () => undefined
+  return <Held.Provider value={{ refs: ids.map((asset_id) => ({ asset_id })), model: '', max, px: 0, add, out, clear: none, move: none, read: none, says }}><SmallBin /></Held.Provider>
+}
 
 /** `named`: somebody comes along by their name, so the size counts without a picture chosen here. */
 export function BasisOf({ held, named, children }: { held: Holder; named: boolean; children?: ReactNode }) {

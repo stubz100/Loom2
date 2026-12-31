@@ -17,6 +17,7 @@ from .surface_paint import SurfacePaint
 
 from .body import Body
 from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
+from .params import p
 from .workspace import SCENE_SECONDS_DEFAULT, SCENE_SECONDS_MAX, Workspace
 
 STAGE_SCHEMA_VERSION = 5                           # 2 (D108): a set is architecture; schema 1's set blocks are read as props;
@@ -450,6 +451,7 @@ class StageObject(BaseModel):
     things_document_id: str | None = None          # D123: the set's own document (its picture), where SAM 3 finds them and the plate is cleaned
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4: a mesh's model scaled to this height (metres); None = the GLB's own size
     place_set: PlaceSet | None = None              # CW6: a built set (kind set, preset `built`): its kind, sizes, parts and baked faces
+    walls_open: bool = False                       # D304 (4d): its walls, ceiling, fronts and backdrop are left out where they are seen from behind (a wall taken out of a film set): a camera outside looks into the room
     view_layer: str | None = None                  # K7a (proto03 17): the view layer it is rendered in; None = Main (the scene as a final splits it)
     scatter: "ScatterSpec | None" = None           # K7b (proto03 17 §2.2): a scatter's settings (kind scatter): instances of entities, expanded by the client
     repeat: "RepeatSpec | None" = None             # PW1 (D272): copies of a set, prop, mesh or plane in a row or a grid, expanded by the client (repeat.ts)
@@ -740,6 +742,36 @@ class StageLanes(BaseModel):
         return list(dict.fromkeys(v))
 
 
+class Taken(BaseModel):
+    """D304 (4d): what one keyframe's clay gave the scene of its shot — as it was then, how it was laid over the rest (turned about the
+    upright, in degrees, then moved), and which of its things is which here."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    keyframe: str
+    arrangement: str
+    revision: int = 0
+    lined: Literal["same", "place", "people", "as_is"] = "as_is"
+    turn: float = 0.0
+    move: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    things: dict[str, str] = Field(default_factory=dict)
+
+
+class FromKeyframes(BaseModel):
+    """D304 (4d): the scene of a shot made out of the clay of its keyframes — how they are laid over each other (`auto`: by the place, else by
+    the people in both, else as they are), how everything goes from one to the next, and whether somebody who is not in all of them is there
+    throughout or only from the keyframe that has them until one that does not. `taken`: what each gave."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    line_up: Literal["auto", "place", "people", "as_is"] = Field("auto", description="Each keyframe's clay has a floor of its own. They are turned and moved until what is in both stands in one place.",
+                                                                 json_schema_extra=p("laid over each other by", choices={
+        "auto": ("what fits", "the place when it is in both, else the people who are in both, else as they are"), "place": ("the place", None), "people": ("the people in both", None), "as_is": ("nothing, as they are", None)}))
+    ease: Literal["smooth", "ease", "linear", "hold"] = Field("smooth", description="How the camera and everybody go from one keyframe to the next. Each key can be changed later.", json_schema_extra=p("from one to the next", choices={
+        "smooth": ("smooth", "through the keyframes without a stop"), "ease": ("eased", "slowly out of one and into the next"), "linear": ("straight", "at one speed"), "hold": ("held", "each stays until the next one, then it jumps")}))
+    others: Literal["while", "throughout"] = Field("while", description="Somebody or something that not every keyframe has. A place, the ground, the sky and the lights are always there.", json_schema_extra=p("who is not in all of them", choices={
+        "while": ("is there while a keyframe has them", None), "throughout": ("is there throughout", None)}))
+    walls: Literal["open", "whole"] = Field("open", description="Laid into one place, the camera of a keyframe can stand outside its room, behind a wall. Left out, it looks into the room. The place has the same setting, for later.", json_schema_extra=p("walls seen from behind", choices={
+        "open": ("are left out", None), "whole": ("are there", "grey on their outside")}))
+    taken: list[Taken] = Field(default_factory=list, max_length=64)
+
+
 class Stage(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = STAGE_SCHEMA_VERSION
@@ -760,6 +792,7 @@ class Stage(BaseModel):
     sketch: list[SketchLayer] = Field(default_factory=list, max_length=32)                     # K5b (proto03 15): the strokes drawn over the blocking, layer by layer, keyed
     view_layers: list[ViewLayer] = Field(default_factory=list, max_length=16)                  # K7a (proto03 17): the parts rendered apart; Main is not listed
     lanes: StageLanes = Field(default_factory=StageLanes)                                       # D247: the timeline's lanes — hidden, collapsed, added
+    from_keyframes: FromKeyframes | None = None                                                # D304 (4d): the scene of a shot made from keyframes: what their clay gave
     group_id: str | None = None                                                                # ST3: the album page the passes and shots are placed on (server-set)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
@@ -953,6 +986,9 @@ def check(st: Stage) -> None:
             raise ValueError(f"object {o.id}: the {o.preset or 'empty'} {'stand-in' if o.kind == 'prop' else 'set'} is retired (RS8) — use a block")
 
 
+_REVISIONS: dict[str, tuple[tuple[int, int], int]] = {}
+
+
 class StageStore:
     def __init__(self, ws: Workspace) -> None:
         self.ws = ws
@@ -982,6 +1018,19 @@ class StageStore:
 
     def save(self, st: Stage) -> None:
         atomic_write_json(self.path(st.id), st.model_dump())
+
+    def revision(self, st_id: str) -> int | None:
+        """D304: where a scene stands, read from its file only when the file changed."""
+        p = self.path(st_id)
+        try:
+            at = p.stat()
+        except OSError:
+            return None
+        key, mark = str(p), (at.st_mtime_ns, at.st_size)
+        had = _REVISIONS.get(key)
+        if had is None or had[0] != mark:
+            had = _REVISIONS[key] = (mark, int(read_json(p).get("revision", 0)))
+        return had[1]
 
     def lock(self, st_id: str) -> threading.RLock:
         """Review K50: the stage's lock — held across a read-modify-write of its document."""
@@ -1146,7 +1195,7 @@ class StageStore:
             base = data.get("revision")
             if base is not None and int(base) != cur.revision:
                 raise StaleStage(f"the stage is at revision {cur.revision}, the change is based on {base} — reload it first")
-            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch", "view_layers", "lanes")   # K5b: the sketch; K7a; D247: the lanes
+            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch", "view_layers", "lanes", "from_keyframes")   # K5b: the sketch; K7a; D247: the lanes
             merged = {**cur.model_dump(), **{k: v for k, v in data.items() if k in keep}, "id": st_id, "schema_version": STAGE_SCHEMA_VERSION,
                       "revision": cur.revision + 1, "created_at": cur.created_at, "updated_at": utc_now()}
             alive = {o.get("id") for o in merged.get("objects") or [] if isinstance(o, dict)}

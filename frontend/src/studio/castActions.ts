@@ -80,7 +80,7 @@ export function startWith(m: Member, version: string | null = null): void {
   const p = useGenerate.getState().panel
   if (!namesIn(allWords(p), [m]).length) { const text = mainOf(p); writeMain(`${text.trimEnd()}${text.trim() ? ' ' : ''}@${m.name} `) }
   followWords(); inVersion(m.id, v.id)
-  toWords()
+  toWords(true)
 }
 
 /** Today's loom2 on this member's page. */

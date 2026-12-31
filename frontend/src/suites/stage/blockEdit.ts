@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import { http, unwrap } from '../../api/client'
 import type { StageDoc } from '../../api/types'
 import type { MenuItem } from '../../frame/commands'
+import { motionly as w, say } from '../../frame/say'
 import { isTauri, pickFiles } from '../../shell/tauri'
 import { askText, useSession } from '../../store/session'
 import { keyframesOf, sampleFigure, type ObjectKey } from './anim'
@@ -25,7 +26,7 @@ export async function editBlock(oid: string, bid: string, patch: Partial<MotionB
   const next = { ...b, ...patch }
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [oid]: (doc.tracks?.[oid] ?? []).map((x) => (x.id === bid ? next : x)) } }
   const keys = await blockKeys(probe, oid, bid)
-  if (!keys?.length) { toast(`The clip was not changed: ${useBlocks.getState().errors[bid] ?? 'it could not be evaluated'}`, 'error'); return false }
+  if (!keys?.length) { toast(`${w('The clip')} was not changed: ${useBlocks.getState().errors[bid] ?? 'it could not be evaluated'}`, 'error'); return false }
   st().patchBlock(oid, bid, { ...patch, length: keys[keys.length - 1].frame - keys[0].frame + 1 })
   return true
 }
@@ -61,7 +62,7 @@ export async function bakeBlock(oid: string, bid: string): Promise<void> {
   const doc = st().current
   if (!doc) return
   const keys = await blockKeys(doc, oid, bid)
-  if (!keys?.length) { toast('The clip could not be evaluated, so it was not baked', 'error'); return }
+  if (!keys?.length) { toast(w('The clip could not be evaluated, so it was not baked'), 'error'); return }
   st().bakeBlock(oid, bid, thinKeys(keys))
 }
 
@@ -93,14 +94,14 @@ async function saveTemplate(name: string, keys: ObjectKey[], oid: string, from: 
   await useTemplates.getState().load()
   const t = { id: newId('anm'), name, rig: 'mannequin', frames: keys[keys.length - 1].frame - keys[0].frame + 1, fps: doc.size.fps || 24, hip: hipOf(o), keys: rebased(keys),
     source: { stage_id: doc.id, object_id: oid, start: from.start, end: from.end } } as unknown as AnimationTemplate
-  if (await putTemplates([...useTemplates.getState().items, t])) toast(`${name} saved — under Mine in the motion library; it applies to any figure`, 'success')
+  if (await putTemplates([...useTemplates.getState().items, t])) toast(`${name} saved — under Mine in the ${say('motion library', 'motions')}; it applies to any figure`, 'success')
 }
 
 /** *Save as animation…* from a block: its evaluated frames, re-based to frame 0. */
 export async function saveBlockAsAnimation(oid: string, bid: string): Promise<void> {
   const doc = st().current, b = blockOf(doc, oid, bid)
   if (!doc || !b) return
-  const name = await askText({ title: 'Save as an animation', text: 'Kept in the project, in the stage\'s own keys: it applies to any figure, its root scaled to that figure\'s hips.', initial: b.source.clip || 'Animation' })
+  const name = await askText({ title: say('Save as an animation', 'Save as a motion'), text: say('Kept in the project, in the stage\'s own keys: it applies to any figure, its root scaled to that figure\'s hips.', 'Kept in the project, for anybody: it is fitted to their legs.'), initial: b.source.clip || w('Animation') })
   if (!name?.trim()) return
   // D286: as it plays on a level floor — it follows whatever ground it is put on next
   const level = { ...doc, tracks: { ...doc.tracks, [oid]: (doc.tracks?.[oid] ?? []).map((x) => (x.id === bid ? { ...x, follow_ground: false } : x)) } }
@@ -124,7 +125,7 @@ export async function rangeKeys(oid: string): Promise<ObjectKey[]> {
 export async function saveRangeAsAnimation(oid: string): Promise<void> {
   const doc = st().current, o = doc?.objects.find((x) => x.id === oid)
   if (!doc || !o) return
-  const name = await askText({ title: `Save ${o.name}'s motion as an animation`, text: `Frames ${doc.range.start}–${doc.range.end}: its clips, keys and corrections, kept in the project in the stage's own keys.`, initial: `${o.name}'s motion` })
+  const name = await askText({ title: w(`Save ${o.name}'s motion as an animation`), text: say(`Frames ${doc.range.start}–${doc.range.end}: its clips, keys and corrections, kept in the project in the stage's own keys.`, `Everything ${o.name} does from the beginning of the shot to its end, kept in the project, for anybody.`), initial: `${o.name}'s motion` })
   if (!name?.trim()) return
   const keys = await rangeKeys(oid)
   if (keys.length) await saveTemplate(name.trim(), thinKeys(keys), oid, doc.range)
@@ -133,7 +134,7 @@ export async function saveRangeAsAnimation(oid: string): Promise<void> {
 /** A template applied as a block to a figure (the selected one) — after its last clip, or at `start` when dropped on its track (C2, P10). */
 export async function applyTemplate(t: AnimationTemplate, oid?: string, start?: number): Promise<void> {
   const doc = st().current, o = oid ? doc?.objects.find((x) => x.id === oid) : st().object(st().selected)
-  if (!doc || !o || o.kind !== 'mannequin') { toast('Select a figure to apply the animation to', 'info'); return }
+  if (!doc || !o || o.kind !== 'mannequin') { toast(say('Select a figure to apply the animation to', 'Pick somebody to apply the motion to'), 'info'); return }
   const had = (keyframesOf(doc).objects[o.id]?.length ?? 0) > 0 || (doc.tracks?.[o.id]?.length ?? 0) > 0
   const block = { id: newId('blk'), source: { kind: 'template', id: t.id, clip: t.name }, start: start ?? nextStart(doc, o.id), trim_in: 0, trim_out: null, loops: 1, speed: 1,
     blend_in: had ? 6 : 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: true, mirror: false, path: false, length: 0 } as MotionBlock
@@ -181,7 +182,7 @@ export function blockMenu(oid: string, bid: string): MenuItem[] {
   const flag = (label: string, key: 'mirror' | 'in_place' | 'foot_lock' | 'ground' | 'follow_ground'): MenuItem => ({ label, checked: !!b[key], run: set({ [key]: !b[key] } as Partial<MotionBlock>) })
   const hasPath = !!o.path && o.path.length >= 2
   return [
-    { heading: `${b.source.clip || 'animation'} · frames ${b.start}–${b.start + Math.max(1, b.length) - 1}` },
+    { heading: `${b.source.clip || w('animation')} · frames ${b.start}–${b.start + Math.max(1, b.length) - 1}` },
     { label: 'Speed', items: [0.5, 0.75, 1, 1.25, 1.5, 2].map((v): MenuItem => ({ label: `×${v}`, checked: b.speed === v, run: set({ speed: v }) })) },
     { label: 'Loops', items: [...[1, 2, 3, 4, 6, 8].map((v): MenuItem => ({ label: `${v}×`, checked: b.loops === v, run: set({ loops: v }) })),
       ...(hasPath ? [{ label: `As far as ${o.name}'s path goes`, checked: b.loops === 0, run: set({ loops: 0, path: true }) } as MenuItem] : [])] },
@@ -190,9 +191,9 @@ export function blockMenu(oid: string, bid: string): MenuItem[] {
     flag('Mirror', 'mirror'), flag('In place', 'in_place'), flag('Foot lock', 'foot_lock'), flag('Feet on the floor', 'ground'), flag('Follow the ground\'s shape', 'follow_ground'),
     ...(hasPath ? [{ label: `Along ${o.name}'s path`, checked: b.path, run: set({ path: !b.path }) } as MenuItem] : []),
     { sep: true },
-    { label: 'Bake to keys', run: () => void bakeBlock(oid, bid) },
-    { label: 'Save as animation…', run: () => void saveBlockAsAnimation(oid, bid) },
+    { label: say('Bake to keys', 'Into keys, one for each frame'), run: () => void bakeBlock(oid, bid) },
+    { label: w('Save as animation…'), run: () => void saveBlockAsAnimation(oid, bid) },
     { sep: true },
-    { label: 'Remove the clip', danger: true, run: () => st().removeBlock(oid, bid) },
+    { label: w('Remove the clip'), danger: true, run: () => st().removeBlock(oid, bid) },
   ]
 }

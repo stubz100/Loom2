@@ -39,7 +39,7 @@ describe('the menu bar', () => {
 describe('the right-click menus', () => {
   it('have at most ten entries, all of them in the menu bar as well', () => {
     const src = SOURCES['./menus.ts'], bar = new Set(ids(all()))
-    for (const name of ['sketchMenu', 'keyframeMenu', 'pileMenu', 'memberMenu', 'castTileMenu', 'basisMenu', 'pictureMenu', 'lookMenu', 'lookTileMenu', 'lookPictureMenu', 'clayThingMenu', 'clayFloorMenu', 'clayCameraMenu', 'memberViewMenu', 'memberPoseMenu', 'memberSetMenu', 'memberFaceMenu', 'memberSkyMenu', 'memberRoundMenu']) {
+    for (const name of ['sketchMenu', 'keyframeMenu', 'shotKeyMenu', 'shotMenu', 'stripMenu', 'clipMenu', 'wayMenu', 'stepMenu', 'lineMenu', 'graphMenu', 'pileMenu', 'memberMenu', 'castTileMenu', 'basisMenu', 'pictureMenu', 'lookMenu', 'lookTileMenu', 'lookPictureMenu', 'clayThingMenu', 'clayFloorMenu', 'clayCameraMenu', 'memberViewMenu', 'memberPoseMenu', 'memberSetMenu', 'memberFaceMenu', 'memberSkyMenu', 'memberRoundMenu']) {
       const body = src.slice(src.indexOf(`export const ${name}`)).split(/\n(?=export const)/)[0], top = body.replace(/items: usable\(\[[^\]]*\]\)/g, '')
       const cmds = [...top.matchAll(/cmd: '([^']+)'/g)].map((m) => m[1])
       expect(cmds.length + [...top.matchAll(/label: '/g)].length, name).toBeLessThanOrEqual(10)                    // a submenu is one

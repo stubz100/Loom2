@@ -67,6 +67,39 @@ class GraphStore:
             g.revision = (cur.revision if cur else g.revision) + 1
             return self._write(g)
 
+    def add_takes(self, g: Graph) -> Graph | None:
+        """proto05 4b: the takes a run of one node made, put on the graph as it is now: it may be edited while a clip is being made. A node
+        taken out meanwhile takes nothing; None: the graph is gone."""
+        def merge(mine: list[Any], theirs: list[Any]) -> bool:
+            by, any_ = {n.id: n for n in mine}, False
+            for n in theirs:
+                if (m := by.get(n.id)) is None:
+                    continue
+                had = {(t.fingerprint, t.at) for t in n.takes}
+                fresh = [t for t in m.takes if (t.fingerprint, t.at) not in had]
+                n.takes.extend(fresh)
+                inside = bool(m.graph and n.graph and merge(m.graph.nodes, n.graph.nodes))
+                any_ = any_ or bool(fresh) or inside
+            return any_
+        with _LOCK:
+            cur = self.get(g.id)
+            if cur is None:
+                return None
+            if merge(g.nodes, cur.nodes):
+                cur.revision += 1
+                self._write(cur)
+            return cur
+
+    def change(self, gid: str, f: Any) -> Graph:
+        """A change of loom2's own on the graph as it is now (no window asked with a revision)."""
+        with _LOCK:
+            cur = self.get(gid)
+            if cur is None:
+                raise KeyError(f"no graph {gid!r}")
+            f(cur)
+            cur.revision += 1
+            return self._write(Graph.model_validate(cur.model_dump()))
+
     def delete(self, gid: str) -> bool:
         with _LOCK:
             p = self.path(gid)

@@ -52,7 +52,8 @@ export function LookParts() {
   </>
 }
 /** In a keyframe's panel: the look it has, what its picture was made with, and the grade over it. */
-export function KeyframeLookPart({ k, open }: { k: Keyframe; open: boolean }) {
+/** `inShot`: making its picture again has its form in the Storyboard, so it is not offered there. */
+export function KeyframeLookPart({ k, open, inShot = false }: { k: Keyframe; open: boolean; inShot?: boolean }) {
   const view = useLooks((s) => s.view)
   if (!view?.looks.length) return null
   const l = ofKeyframe(k, view), board = lookOf(view.board), says = madeWith(view.keyframes.find((x) => x.keyframe === k.id) ?? null, l), own = k.look === NONE || (k.look !== view.board && lookOf(k.look)) ? k.look! : ''
@@ -62,6 +63,6 @@ export function KeyframeLookPart({ k, open }: { k: Keyframe; open: boolean }) {
       {view.looks.filter((x) => x.id !== view.board).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
     {says && <p className="st-facts">Its picture was {says}.</p>}
     {l?.grade_key && <label className="chk"><input type="checkbox" checked={!k.graded.includes(k.picture)} onChange={(e) => setGraded(k, !e.target.checked)} /> the grade lies over this picture</label>}
-    <div className="st-row"><CommandButton id="studio.look.redo" text />{open && l?.grade_key ? <CommandButton id="studio.grade.into" text /> : null}</div>
+    {!inShot && <div className="st-row"><CommandButton id="studio.look.redo" text />{open && l?.grade_key ? <CommandButton id="studio.grade.into" text /> : null}</div>}
   </>
 }

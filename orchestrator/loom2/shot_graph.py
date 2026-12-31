@@ -63,10 +63,12 @@ def _fp(v: Any) -> str:
 _QUIET = {"name", "locked", "colour_id"}                                      # an object's fields that change nothing it renders
 
 
-def stage_stamps(stage: Any, camera_id: str) -> dict[str, str]:
+def stage_stamps(stage: Any, camera_id: str, every: bool = False) -> dict[str, str]:
     """What a final read of its stage, part by part, when it was made (UX0 W6: an edit marks what depends on it): `camera` (the camera and
     its keys), `set` (the sets, lights and the ambient — the plate's world) and `object:<id>` for each figure and prop (its transform,
-    pose, path, binding and keys). A layer goes stale when its own object or the camera changes, the plate when the set or the camera does."""
+    pose, path, binding and keys). A layer goes stale when its own object or the camera changes, the plate when the set or the camera does.
+    `every` (proto05 4e): the poses keyed in time and the keyed settings too (`keys:<id>`), which the stamps kept until then left out; `every`
+    itself stands in them, so that kept ones are compared as they were made."""
     keys = stage.keyframes or {}
     cam = next((c for c in stage.cameras if c.id == camera_id), None)
     out = {"camera": _fp([cam.model_dump(exclude={"name"}) if cam else None, (keys.get("camera") or {}).get(camera_id)])}
@@ -79,7 +81,9 @@ def stage_stamps(stage: Any, camera_id: str) -> dict[str, str]:
             if tracks.get(o.id):                                       # U5 (G8): its clip blocks (a figure without any keeps its stamp)
                 parts.append([b.model_dump(exclude={"length"}) for b in tracks[o.id]])
             out[f"object:{o.id}"] = _fp(parts)
-    return out
+        if every and any(keyed := [(keys.get(k) or {}).get(o.id) for k in ("skeleton", "props")]):
+            out[f"keys:{o.id}"] = _fp(keyed)
+    return {**out, "every": "1"} if every else out
 
 
 def final_for(shot_id: str, version: Any, finals: Iterable[Any]) -> Any | None:

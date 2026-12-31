@@ -88,7 +88,7 @@ function namesIn(caps: Capabilities): Map<string, string> {
   const walk = (x: unknown): void => {
     if (!x || typeof x !== 'object') return
     if (!Array.isArray(x)) { const o = x as Bag, id = o.model_id ?? o.id, name = o.short ?? o.label; if (typeof id === 'string' && typeof name === 'string' && !out!.has(id)) out!.set(id, name) }
-    for (const v of Object.values(x)) walk(v)
+    for (const [k, v] of Object.entries(x)) { const s = (v as Bag | null)?.short; if (typeof s === 'string' && !out!.has(k)) out!.set(k, s); walk(v) }          // the clip models: a table by their ids
   }
   walk(caps)
   return out
@@ -152,7 +152,7 @@ export function infoOf(a: Asset, caps: Capabilities | null): Info {
   return {
     way: wayOf(a, p, r), words, sent: got && typed.length && !typed.some((w) => same(w.text, got)) ? got : null, not: not ? { text: not, used: p.negative_used !== false } : null, rows, from,
     look: text(look.name) || words2 ? { name: text(look.name), words: words2, left } : null,
-    clay: clay.way ? { way: clay.way === 'over' ? 'painted over' : 'as a guide', who } : null,
+    clay: clay.way ? { way: `${clay.shows === 'lines' ? 'only what was drawn over it by hand, ' : clay.shows === 'both' ? 'with what was drawn over it by hand, ' : ''}${clay.way === 'over' ? 'painted over' : 'as a guide'}`, who } : null,
     names: mentions.filter((m) => text(m.name)).map((m) => ({ key: text(m.group_id), label: text(m.name), value: [text(m.called) ? `told as “${text(m.called).replace('{pictures}', 'its picture')}”` : 'told by name', list(m.without).length ? `${list(m.without).length} of the basis pictures left out` : ''].filter(Boolean).join(', ') })),
     files: list(p.loras ?? r.loras).map(bag).map((l) => ({ key: text(l.model_id), label: text(l.lora_name).split(/[\\/]/).pop()!.replace(/\.safetensors$/, '') || text(l.model_id), value: num(Number(l.strength ?? 1)) })),
     rest,

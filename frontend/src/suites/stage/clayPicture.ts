@@ -11,6 +11,7 @@ import { blocksReady } from './blocks'
 import { cameraThrough } from './cameraThrough'
 import { withHidden } from './headless'
 import { matrixOf } from './held'
+import { drawingAt, type SketchLayer } from './sketch'
 import type { SourceCam } from './setOverlay'
 import { alone, synced } from './stageStore'
 
@@ -76,12 +77,15 @@ async function bareIn(blob: Blob): Promise<number | null> {
   return plainGrey(c.getImageData(0, 0, w, h).data, w, h)
 }
 
+/** Whether anything is drawn over the clay by hand at this moment. */
+export const drawnAt = (doc: Pick<StageDoc, 'id'>, frame: number): boolean => drawingAt((doc as { sketch?: SketchLayer[] }).sketch ?? [], frame).some((x) => x.key.strokes.length > 0)
+
 /** Draw it, at the size the new picture will have. `stands`: the member as it stands in the 3D view now, instead of as the cast has it. */
 export async function drawClay(from: ClayFrom, w: number, h: number, look: ClayLook, stands: StageDoc | null = null): Promise<Drawn> {
   if (from.member) {
     const doc = stands ?? await memberAlone(from.member, from.version ?? null), through = viewCamera(from.view)
     if (!doc) throw new Error('there is no clay of them yet')
-    const { blob, seen } = await withHidden((e) => e.clayShot(doc, through ?? ((x) => cameraAround(x.boxOf('alone')!, viewOf(from.view), w / h)), w, h, look))
+    const { blob, seen } = await withHidden((e) => e.clayShot(doc, through ?? ((x) => cameraAround(x.boxOf('alone')!, viewOf(from.view), w / h)), w, h, { ...look, shows: 'clay' }))
     return { blob, who: named(doc, seen), name: doc.name, revision: null }
   }
   if (!from.stage_id) throw new Error('pick an arrangement first')
@@ -89,8 +93,9 @@ export async function drawClay(from: ClayFrom, w: number, h: number, look: ClayL
   await blocksReady(doc)
   const at = sampleDoc(doc, from.frame ?? 0), cam = cameraOf(at, from.camera_id ?? null)
   if (!cam) throw new Error('the arrangement has no camera')
-  const { blob, seen } = await withHidden((e) => e.clayShot(at, cam, w, h, look))
-  return { blob, who: named(at, seen), name: doc.name, revision: doc.revision, bare: at.objects.some(pictured) ? await bareIn(blob).catch(() => null) : null }
+  if (look.shows === 'lines' && !drawnAt(doc, from.frame ?? 0)) throw new Error('nothing is drawn over it by hand at this moment')
+  const { blob, seen } = await withHidden((e) => e.clayShot(at, cam, w, h, { ...look, frame: from.frame ?? 0 }))
+  return { blob, who: named(at, seen), name: doc.name, revision: doc.revision, bare: look.shows !== 'lines' && at.objects.some(pictured) ? await bareIn(blob).catch(() => null) : null }
 }
 /** The camera asked for, else the arrangement's own. */
 export const cameraOf = (doc: Pick<StageDoc, 'cameras' | 'active_camera'>, id: string | null): StageCamera | null =>
@@ -100,5 +105,5 @@ export const cameraOf = (doc: Pick<StageDoc, 'cameras' | 'active_camera'>, id: s
 export async function keepClay(d: Drawn, from: ClayFrom, look: ClayLook): Promise<S['AssetRecord']> {
   const sha = await sha256Hex(await d.blob.arrayBuffer())
   await api.putBlob(sha, d.blob)
-  return unwrap(http.POST('/clay/pictures', { body: { blob: sha, taken: { ...from, revision: d.revision }, who: d.who, ground: look.ground, behind: look.behind, name: d.name } }))
+  return unwrap(http.POST('/clay/pictures', { body: { blob: sha, taken: { ...from, revision: d.revision }, who: d.who, ground: look.ground, behind: look.behind, shows: look.shows ?? 'clay', name: d.name } }))
 }

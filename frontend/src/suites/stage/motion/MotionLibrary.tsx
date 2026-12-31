@@ -9,6 +9,7 @@ import { CommandButton } from '../../../frame/CommandButton'
 import { beginDrag } from '../../../frame/drag'
 import { Help } from '../../../frame/Help'
 import { markUsed } from '../../../frame/commands'
+import { motionly as w, plainly, say } from '../../../frame/say'
 import { useSession } from '../../../store/session'
 import { applyPose, clay, mannequin, POSES } from '../builders'
 import { useStage } from '../stageStore'
@@ -32,16 +33,16 @@ export function MotionLibrary() {
   const p = m.picked
   return (
     <div className="stage-panel motion-lib">
-      <div className="head"><b>Motion library</b><span className="hint">{m.files.length} file{m.files.length === 1 ? '' : 's'}</span><CommandButton id="stage.motion.refresh" size={13} /></div>
+      <div className="head"><b>{say('Motion library', 'Motions')}</b><span className="hint">{m.files.length} file{m.files.length === 1 ? '' : 's'}</span><CommandButton id="stage.motion.refresh" size={13} /></div>
       <div className="motion-bar">
         <span className="segmented" role="group" aria-label="motion source">
           {(['all', 'starter', 'local', 'mine'] as MotionFilter[]).map((k) => <button key={k} type="button" className={m.filter === k ? 'active' : ''} onClick={() => m.set({ filter: k })}>{k === 'starter' ? 'Starter (CC0)' : k === 'local' ? 'Local' : k === 'mine' ? 'Mine' : 'All'}</button>)}
         </span>
         {m.filter === 'local' && <button type="button" className="link" title="Copy a .glb, .gltf or .fbx into the local motion folder (U5)" disabled={!m.localDir} onClick={() => void importMotion(() => m.refresh())}>Import…</button>}
-        <input type="search" aria-label="search the motion library" placeholder="search clips" value={m.q} onChange={(e) => m.set({ q: e.target.value })} />
+        <input type="search" aria-label={say('search the motion library', 'search the motions')} placeholder={w('search clips')} value={m.q} onChange={(e) => m.set({ q: e.target.value })} />
       </div>
       {m.error && <span className="hint error">{m.error}</span>}
-      {m.loaded && !m.files.length && <span className="hint">No motion files found — the starter set lives in &lt;models root&gt;/motion; your own clips go in Settings › Motion.</span>}
+      {m.loaded && !m.files.length && <span className="hint">No motion files found — the starter set lives in &lt;models root&gt;/motion; {w('your own clips')} go in Settings › Motion.</span>}
       {m.loaded && m.filter !== 'starter' && !m.localDir && <span className="hint">No local folder yet <Help text="Set one in Settings › Motion for your own downloads (FBX at 24 fps, without skin)." /></span>}
       {m.filter === 'mine' ? <MineList q={m.q} fig={fig?.name ?? null} /> : <div className="motion-list" role="list">
         {files.map((f) => <FileRow key={f.id} f={f} />)}
@@ -50,21 +51,21 @@ export function MotionLibrary() {
         <div className="motion-picked">
           <MotionPreview clip={p} start={m.start} end={m.end} speed={m.speed} inPlace={m.inPlace} who={fig?.name ?? null}
             view={view ? view.split(',').map(Number) as [number, number] : null} pathYaw={m.alongPath && fig?.path && fig.path.length >= 2 ? pathYaw(fig.path) : null} />
-          <div className="kv"><span>clip</span><span>{p.name}{p.duration ? ` · ${secs(p.duration)}` : ''} <span className="hint">({p.file.source === 'starter' ? 'CC0' : 'your file'})</span></span></div>
+          <div className="kv"><span>{w('clip')}</span><span>{p.name}{p.duration ? ` · ${secs(p.duration)}` : ''} <span className="hint">({p.file.source === 'starter' ? 'CC0' : 'your file'})</span></span></div>
           <div className="kv"><span>trim</span><span>
             <input type="number" aria-label="trim start (s)" min={0} step={0.1} value={m.start} onChange={(e) => m.set({ start: Math.max(0, Number(e.target.value) || 0) })} /> –{' '}
             <input type="number" aria-label="trim end (s)" min={0} step={0.1} value={m.end ?? ''} placeholder="end" onChange={(e) => m.set({ end: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })} /> s</span></div>
           <div className="kv"><span>speed</span><span><input type="range" aria-label="speed" min={0.25} max={2} step={0.05} value={m.speed} onChange={(e) => m.set({ speed: Number(e.target.value) })} /> ×{m.speed.toFixed(2)}</span></div>
           <label className="hint check"><input type="checkbox" checked={m.lock} onChange={(e) => m.set({ lock: e.target.checked })} /> foot lock (the planted foot stays put; an in-place walk travels)</label>
-          <label className="hint check" title="Each step's planted foot set on the floor, a foot still under it bent up — the clip fitted to this figure's legs (D141)"><input type="checkbox" checked={m.ground} onChange={(e) => m.set({ ground: e.target.checked })} /> feet on the floor</label>
+          <label className="hint check" title={w("Each step's planted foot set on the floor, a foot still under it bent up — the clip fitted to this figure's legs (D141)")}><input type="checkbox" checked={m.ground} onChange={(e) => m.set({ ground: e.target.checked })} /> feet on the floor</label>
           <label className="hint check" title="On a shaped ground the feet go up and down with it, the legs bent to it (D286). Off: it plays at the height it starts from"><input type="checkbox" checked={m.follow} onChange={(e) => m.set({ follow: e.target.checked })} /> follow the ground's shape</label>
           {fig?.path && fig.path.length >= 2
             ? <label className="hint check"><input type="checkbox" checked={m.alongPath} onChange={(e) => m.set({ alongPath: e.target.checked })} /> along {fig.name}'s path ({fig.path.length} points; a loop repeats to its end)</label>
             : <label className="hint check"><input type="checkbox" checked={m.inPlace} onChange={(e) => m.set({ inPlace: e.target.checked })} /> in place (no travel)</label>}
           <div className="kv"><span>blend in</span><span><input type="number" aria-label="blend in frames" min={0} max={24} step={1} value={m.blend} onChange={(e) => m.set({ blend: Math.max(0, Math.min(24, Number(e.target.value) || 0)) })} /> frames from what the figure was doing</span></div>
           {fig && <div className="verbs"><CommandButton id="stage.tool.path" text label={fig.path?.length ? 'Add to the path (click the floor)' : 'Draw a path (click the floor)'} /><CommandButton id="stage.path.clear" text /></div>}
-          <div className="verbs"><CommandButton id="stage.motion.apply" text label={m.applying ? 'Applying…' : fig ? `Apply to ${fig.name}` : 'Apply (select a figure)'} />
-            <Help text="Apply puts the clip after the figure's last clip, or at the shot's start — never silently at the playhead. To put it elsewhere, drag the clip's name onto the figure's track: it lands at the frame under the mouse (C2, P10)." /></div>
+          <div className="verbs"><CommandButton id="stage.motion.apply" text label={m.applying ? 'Applying…' : fig ? `Apply to ${fig.name}` : say('Apply (select a figure)', 'Apply (pick somebody first)')} />{plainly() && <CommandButton id="stage.motion.applyHere" text label="From the playhead" />}
+            <Help text={w("Apply puts the clip after the figure's last clip, or at the shot's start — never silently at the playhead. To put it elsewhere, drag the clip's name onto the figure's track: it lands at the frame under the mouse (C2, P10).")} /></div>
         </div>
       )}
     </div>
@@ -82,13 +83,13 @@ function MineList({ q, fig }: { q: string; fig: string | null }) {
     <div key={`${from}:${x.id}`} className="motion-clip mine" role="listitem" data-id={x.id}>
       <span title="drag it onto a figure's track" onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'preset', id: `template:${x.id}` }], label: `${x.name} — onto a figure's track` }))}>{x.name}<small> · {(x.frames / Math.max(1, x.fps)).toFixed(1)} s</small></span>
       <span className="verbs">
-        <button type="button" className="link" disabled={!fig} title={fig ? `A clip block on ${fig}, after its last clip` : 'Select a figure'} onClick={() => void applyTemplate(x)}>Apply</button>
+        <button type="button" className="link" disabled={!fig} title={fig ? w(`A clip block on ${fig}, after its last clip`) : say('Select a figure', 'Pick somebody first')} onClick={() => void applyTemplate(x)}>Apply</button>
         {from === 'project' && !inLib.has(x.id) && <button type="button" className="link" title="Every project has it under Mine" onClick={() => void templateToLibrary(x)}>To my library</button>}
         <button type="button" className="link danger" title={from === 'project' ? 'Remove it from the project' : 'Remove it from your library'} onClick={() => void removeTemplate(x, from)}>Remove</button>
       </span>
     </div>)
   if (!t.loaded) return <span className="hint">Reading…</span>
-  if (!t.items.length && !t.library.length) return <span className="hint">None yet — a clip's or a track's right-click has Save as animation…</span>
+  if (!t.items.length && !t.library.length) return <span className="hint">{w("None yet — a clip's or a track's right-click has Save as animation…")}</span>
   return (
     <div className="motion-list" role="list">
       {shown(t.items).length > 0 && <><b className="motion-sub">This project</b>{shown(t.items).map((x) => row(x, 'project'))}</>}
@@ -114,7 +115,7 @@ function FileRow({ f }: { f: MotionFile }) {
       </button>
       {open && (clips === 'loading' || !clips ? <span className="hint">loading…</span>
         : 'error' in (clips as object) ? <span className="hint error">{(clips as { error: string }).error}</span>
-        : (clips as MotionClip[]).length === 0 ? <span className="hint">no clips in this file (a mannequin only)</span>
+        : (clips as MotionClip[]).length === 0 ? <span className="hint">{w('no clips in this file (a mannequin only)')}</span>
         : <div className="motion-clips">{(clips as MotionClip[]).map((c) => (
           <button key={c.name} type="button" className={`motion-clip${isPicked(c) ? ' active' : ''}`} onClick={() => useMotion.getState().pick(c)} title={`${c.rig ? `rig: ${c.rig}` : 'an unknown rig'} — drag it onto a figure's track`}
             onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'preset', id: `clip:${f.id}:${c.name}` }], label: `${c.name} — onto a figure's track` }))}>
@@ -194,7 +195,7 @@ function MotionPreview({ clip, start, end, speed, inPlace, who, view, pathYaw: a
       {r && 'error' in r && <span className="hint error">{r.error}</span>}
       {r && !('error' in r) && <span className="hint">{r.frames.length} frames at {r.fps} fps · {r.rig}{r.travel > 0.05 ? ` · ${r.travel.toFixed(2)} m` : ''}</span>}
       {r && !('error' in r) && yaw != null && view && <span className="hint" data-facing>{who ?? 'the figure'} {facingWords(yaw + clipYaw(r.frames), view[1])}
-        <Help text="Once applied: the clip turned to the figure's way at the playhead (or its path's), seen here from the shot camera's side. Turn the figure first to change it." /></span>}
+        <Help text={w("Once applied: the clip turned to the figure's way at the playhead (or its path's), seen here from the shot camera's side. Turn the figure first to change it.")} /></span>}
     </div>
   )
 }

@@ -2,7 +2,7 @@
 # loom2 · proto05 — storyboard first: a study for a new version
 
 Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; the trial on consistency is
-judged (2026-12-29); wave 1, the Storyboard room, wave 2, the cast ([11](11-the-cast.md)), and wave 3, the clay ([12](12-the-clay.md)), are built.** The decisions are D288–D303 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
+judged (2026-12-29); wave 1, the Storyboard room, wave 2, the cast ([11](11-the-cast.md)), and wave 3, the clay ([12](12-the-clay.md)), are built.** The decisions are D288–D304 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
 
 ## The request
 
@@ -59,6 +59,8 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 11 | [The cast](11-the-cast.md) | wave 2: what is kept about the cast, its tools, and the seven steps it is built in |
 | 12 | [The clay](12-the-clay.md) | wave 3: a keyframe's arrangement, the clay of the cast, the steps and the marks of its trials |
 | 13 | [Runs, and what the model is told for a name](13-runs-and-names.md) | every press of *Make* kept beside the selector, names and colours in the words, the trial on places that change |
+| 14 | [The shot](14-the-shot.md) | wave 4: what a shot of keyframes keeps, the Shot room, its seven steps, the marks of its runs and what came out |
+| 15 | [The Qwen picture models](15-the-qwen-family.md) | what the family offers, the trials T6 and T7 with their marks, and what came out |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

@@ -13,10 +13,16 @@ if TYPE_CHECKING:
 TURNED = {"front": "", "side": ", seen from the side", "behind": ", seen from behind", None: ""}
 
 
-def told(clay: Clay, said: dict[str, str] | None = None) -> str:
+def sentence_of(clay: Clay, spec: "ModelSpec | None" = None) -> str:
+    """Which of the sentences speaks of it, unless the author writes one: by its way, and as a guide by what is shown of it and by what the model makes of the word *lines*."""
+    key = clay.shows if clay.way == "guide" and clay.shows != "clay" else clay.way
+    return CLAY_SENTENCES["both_outline" if key == "both" and spec is not None and spec.inputs.clay_drawn == "outline" else key]
+
+
+def told(clay: Clay, said: dict[str, str] | None = None, spec: "ModelSpec | None" = None) -> str:
     """The sentence about the clay as the model gets it. `said`: what a name is called instead (D302)."""
     names = "; ".join(f"{(said or {}).get(w.name.strip(), w.name.strip())}{TURNED[w.turned]}" for w in clay.who if w.name.strip())
-    return filled(CLAY_SENTENCES[clay.way] if clay.sentence is None else clay.sentence, {"{who}": names}, ("{who}",))
+    return filled(sentence_of(clay, spec) if clay.sentence is None else clay.sentence, {"{who}": names}, ("{who}",))
 
 
 def says_pictures(clay: Clay | None) -> bool:

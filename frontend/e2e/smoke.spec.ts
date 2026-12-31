@@ -8832,7 +8832,7 @@ test('proto05: sketches kept on the board, put in order with their words, chapte
   await page.locator('.st-side textarea').first().fill('She takes the cup.')
   await page.locator('.st-side input[type=number]').fill('4.5')
   await expect.poll(async () => (await boardNow()).keyframes.find((k) => k.picture === c)).toMatchObject({ happens: 'She takes the cup.', seconds: 4.5 })
-  await contextSub(page, tiles.nth(1), 'Size and chapter', 'Start a chapter here…')
+  await contextSub(page, tiles.nth(1), 'Place, size and chapter', 'Start a chapter here…')
   await page.locator('.modal input').fill('The café'); await page.locator('.modal button', { hasText: 'Start' }).click()
   await expect(page.locator('.st-chapter h3', { hasText: 'The café' })).toBeVisible()
   await tiles.nth(1).click()
@@ -9369,6 +9369,7 @@ test('proto05: a picture made with somebody’s name is drawn from their basis, 
   await page.locator('.st-over button', { hasText: 'Make a picture with' }).click()
   await expect(page.locator('#st-words')).toBeFocused()
   await page.locator('#st-words').pressSequentially('waits at the window')
+  await expect(page.locator('#st-words')).toHaveValue(`@${name} waits at the window`)                                  // behind the name, not in front of it
   await oneAtATime(page)
   await page.locator('.st-make button.primary').click()
   type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[] }; result?: { asset_ids?: string[]; assets?: string[] } | null }
@@ -9475,7 +9476,8 @@ test('proto05: Info at the right says how a picture was made, the same on the Sk
   await page.locator(`.st-offer button[data-id="${a}"]`).click(); await expect(page.locator(`.st-basis-row .st-part[data-id="${a}"]`)).toBeVisible()
   await page.locator('.st-over button', { hasText: 'Make a picture with' }).click()
   await page.locator('#st-words').pressSequentially(`waits at the window ${tag}`)
-  const typed = await page.locator('#st-words').inputValue()
+  const typed = `@${name} waits at the window ${tag}`
+  await expect(page.locator('#st-words')).toHaveValue(typed)
   await oneAtATime(page); await page.locator('.st-make button.primary').click()
   await expect.poll(async () => (await barJobs(tag)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(1)
   type W = { asset: { id: string; prompt_text: string | null; seed: number; w: number; h: number } }
@@ -9695,7 +9697,7 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
 })
 
 /** The recipe of a picture made in the bar, as the clay and the count are read from it. */
-type ClayRecipe = { clay: { way: string; asset_id: string | null; strength: number; sentence: string | null; taken: { stage_id?: string | null; member?: string | null; view?: { turn: number } | null }; who: { profile_id: string; turned: string }[] } | null; count_after: { words: string } | null; refs: { asset_id: string }[]; prompt_text: string }
+type ClayRecipe = { clay: { way: string; shows?: string; asset_id: string | null; strength: number; sentence: string | null; taken: { stage_id?: string | null; member?: string | null; view?: { turn: number } | null }; who: { profile_id: string; turned: string }[] } | null; count_after: { words: string } | null; refs: { asset_id: string }[]; prompt_text: string }
 const barJobs = async (word: string) => (await api<{ items: { id: string; kind: string; status: string; recipe: ClayRecipe }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(word))
 
 test('proto05: an arrangement in the clay stands behind the next picture: who is in it and how they are turned is said, one click names them, and the very clay comes back with More like this', async ({ page }) => {
@@ -9798,7 +9800,7 @@ test('proto05: a keyframe gets a clay of its own: begun empty, things added and 
   const [k1, k2] = await keptAndOpen(page, await studio(page, 2)), ways = page.getByTestId('clay-ways'), view = page.locator('.st-clay .stage-host'), scenes = (await api<{ items: unknown[] }>('GET', '/stages')).items.length
   await sideOf(page, 'Clay')
   await expect(ways).toBeVisible({ timeout: 30_000 })
-  await expect(ways.locator('.st-begin-way')).toHaveCount(6)                                                             // all at once, and what is missing said where one is not possible
+  await expect(ways.locator('.st-begin-way')).toHaveCount(7)                                                             // all at once, and what is missing said where one is not possible
   await expect(ways.locator('.st-begin-way[data-way="people"]')).toContainText('nobody of the cast is in it yet')
   expect(await clayOf(k1)).toBeNull()                                                                              // made only when it is asked for
   await page.screenshot({ path: 'node_modules/.e2e/w3a-ways.png' })
@@ -10454,6 +10456,18 @@ test('proto05: a keyframe’s picture is cast onto its place without whoever sta
   await today.locator('button.primary').click()
   await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => (await clayOf(k))?.objects.length).toBe(2)
+  // its walls seen from behind can be left out: beside it, and in the menu, which says how it stands
+  const open = async () => !!(await api<{ objects: { kind: string; walls_open?: boolean }[] }>('GET', `/stages/${(await clayOf(k))!.id}`)).objects.find((o) => o.kind === 'set')?.walls_open
+  await page.locator('.st-side .tabs2 button', { hasText: /^in it$/i }).click(); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: yard }).click()
+  await page.locator('.st-side .tabs2 button', { hasText: /^picked$/i }).click()
+  const walls = page.getByRole('group', { name: 'walls seen from behind' })
+  await walls.getByRole('button', { name: 'left out' }).click()
+  await expect.poll(open).toBe(true)
+  await page.locator('.st-menus button', { hasText: /^Clay$/ }).click()
+  await page.locator('.ctx-menu .item', { hasText: /^Camera/ }).last().hover()
+  await page.locator('.ctx-menu .item', { hasText: 'Walls seen from behind are left out' }).last().click()
+  await expect.poll(open).toBe(false)
+  await expect(walls.getByRole('button', { name: 'there' })).toHaveAttribute('aria-pressed', 'true')
   // asked for in the menu: the place is picked and the form stands open; nothing is cast yet
   const before = await jobs(), form = page.getByTestId('cast-on'), shown = page.getByTestId('cast-preview')
   await page.locator('.st-menus button', { hasText: /^Clay$/ }).click()
@@ -10764,4 +10778,626 @@ test('proto05: the menus say why an entry is grey; the board goes on paper; the 
   await page.locator('[data-testid="new-version"]').click()
   await expect(page.locator('.frame.st')).toBeVisible()
   await barMenu(page, 'File', 'Back to today')
+})
+
+// ---- proto05 wave 4 (D304): the Shot room ----------------------------------------------------------------------------------------------------
+type ShotsNow = { shots: { id: string; name: string; graph: string | null; clip: string | null; time: { fps: number; frames: number; moments: { keyframe: string; frame: number; strength: number | null }[] } }[] }
+const shotsNow = () => api<ShotsNow>('GET', '/board/shots')
+const momentsNow = async (i = 0) => { const t = (await shotsNow()).shots[i]?.time; return t ? [...t.moments.map((m) => m.frame), t.frames] : [] }
+/** `n` keyframes on the board, each holding for two seconds, and no shot of an earlier scenario's. */
+async function keyframes(page: import('@playwright/test').Page, n: number): Promise<string[]> {
+  for (const s of (await shotsNow()).shots) await api('DELETE', `/board/shots/${s.id}`)
+  const pics = await studio(page, n)
+  const order = (await api<BoardNow>('POST', '/board/keep', { ids: pics })).board.order
+  for (const k of order) await api('PATCH', `/board/keyframes/${k}`, { changes: { seconds: 2 } })
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await expect(page.locator('.st-board .st-tile')).toHaveCount(n)
+  return order
+}
+
+test('proto05: a shot made out of neighbouring keyframes, played, its keyframes moved in time, and taken apart', async ({ page }) => {
+  const order = await keyframes(page, 4)
+  const tiles = page.locator('.st-board .st-tile'), room = (name: string) => page.locator('.st-rooms button', { hasText: name }).click()
+  await room('Shot')
+  await expect(page.locator('.st-noshot')).toContainText('No shot yet')
+  await room('Storyboard')
+  await tiles.nth(0).click(); await tiles.nth(2).click({ modifiers: ['Control'] })                                // not side by side: the menu says so
+  await page.locator('.st-menus button', { hasText: /^Motion$/ }).click()
+  await expect(page.locator('.ctx-menu button.item', { hasText: 'Make a shot' })).toHaveAttribute('title', /side by side/)
+  await page.keyboard.press('Escape')
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] })
+  await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  // the room: two keyframes, each for its two seconds
+  const viewer = page.getByTestId('shot-viewer'), moment = (i: number) => page.locator('.st-moment').nth(i), clock = page.getByTestId('shot-clock')
+  await expect(page.locator('.st-shot-name')).toHaveText('Shot 1')
+  await expect(viewer).toHaveAttribute('data-keyframe', order[0])
+  await expect(clock).toContainText('4 s')
+  expect(await momentsNow()).toEqual([0, 48, 96])
+  await moment(1).click(); await expect(viewer).toHaveAttribute('data-keyframe', order[1])
+  await page.keyboard.press('Home'); await page.keyboard.press('Space')                                            // it plays through both and stops at the end
+  await expect(viewer).toHaveAttribute('data-keyframe', order[1], { timeout: 10_000 })
+  await expect(clock).toContainText('3.96', { timeout: 10_000 })
+  await expect(page.locator('.st-transport button.active')).toHaveCount(0)
+  // moved by hand, by its number, and back
+  const box = (await moment(1).boundingBox())!
+  await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + 90, box.y + 20, { steps: 5 }); await page.mouse.up()
+  await expect.poll(async () => (await momentsNow())[1]).toBeGreaterThan(50)
+  await page.locator('.st-moments input[type=number]').fill('1.5')
+  await expect.poll(momentsNow).toEqual([0, 36, 96])
+  await page.getByLabel('length in seconds').fill('6')
+  await expect.poll(momentsNow).toEqual([0, 36, 144])
+  await page.locator('.st-clock').click()
+  await page.keyboard.press('Control+z')
+  await expect.poll(momentsNow).toEqual([0, 36, 96])
+  expect((await boardNow()).keyframes[0].seconds).toBe(2)                                                         // the board's own seconds stay
+  // another keyframe from the strip at the foot, and out again
+  await page.locator('.st-strip .st-tile').nth(2).click()
+  await page.locator('.st-foot-do button', { hasText: 'Add to Shot 1' }).click()
+  await expect(viewer).toHaveAttribute('data-keyframe', order[2])
+  await expect.poll(momentsNow).toEqual([0, 36, 96, 144])
+  await page.keyboard.press('Delete')
+  await expect.poll(momentsNow).toEqual([0, 36, 96])
+  // its framing is set from here too
+  await moment(0).click(); await page.locator('.st-side .tabs2 button', { hasText: /^keyframe$/i }).click()
+  const framingOf = async () => (await boardNow()).keyframes.find((k) => k.id === order[0])!.framing
+  const whole = await framingOf()
+  for (const button of ['Whole picture', 'As large as fits']) {                                                   // its picture has the project's shape: both are the whole of it
+    await api('PATCH', `/board/keyframes/${order[0]}`, { changes: { framing: { ...whole, x: 0.2, y: 0.2, width: 0.5 } } })
+    await expect.poll(async () => (await viewer.locator('img').boundingBox())!.width / (await viewer.locator('.st-seen').boundingBox())!.width).toBeCloseTo(2, 1)
+    await page.locator('.st-side button', { hasText: button }).click()
+    await expect.poll(framingOf).toEqual(whole)
+  }
+  await page.locator('.st-side .tabs2 button', { hasText: /^shot$/i }).click()
+  // its picture is opened from here, and leads back here
+  await moment(0).click(); await page.keyboard.press('Enter')
+  await expect(page.locator('.st-stage canvas').first()).toBeVisible()
+  await page.locator('.st-over button', { hasText: 'Shot' }).first().click()
+  await expect(viewer).toHaveAttribute('data-keyframe', order[0])
+  // the board says which keyframes stand in it; its name leads there
+  await room('Storyboard')
+  await expect(page.locator('.st-board .st-in-shot')).toHaveCount(2)
+  await page.locator('.st-board .st-in-shot button', { hasText: 'Shot 1' }).click()
+  await expect(viewer).toBeVisible()
+  await page.locator('.st-side button', { hasText: 'Take the shot apart' }).click()
+  await expect(page.locator('.st-noshot')).toBeVisible()
+  expect((await boardNow()).board.order).toEqual(order)
+  await page.locator('.toast button', { hasText: 'Undo' }).last().click()                                          // as it was
+  await expect.poll(momentsNow).toEqual([0, 36, 96])
+  await expect(page.locator('.st-shot-name')).toHaveText('Shot 1')
+})
+
+/** The shot's clip and its graph as the server has them. */
+type ShotGraph = { nodes: { id: string; kind: string; props: Record<string, unknown> }[] }
+const shotNow = async () => { const b = (await shotsNow()).shots.at(-1)!; return { ...b, nodes: b.graph ? (await api<ShotGraph>('GET', `/graphs/${b.graph}`)).nodes : [] } }
+
+test('proto05: a clip made from a shot’s keyframes, another one, one of them picked, and its settings taken again', async ({ page }) => {
+  await keyframes(page, 3)
+  const tiles = page.locator('.st-board .st-tile'), viewer = page.getByTestId('shot-viewer'), form = page.getByTestId('clip-form'), takes = page.locator('.st-takes button')
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] })
+  await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await expect(viewer).toBeVisible()
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  // a way opened: a form, and nothing is made yet
+  await page.getByTestId('shot-ways').getByRole('button', { name: 'From the keyframes' }).click()
+  await expect(form).toBeVisible()
+  await expect(form.getByTestId('clip-runs')).toContainText('As long as the shot: 4')
+  await expect(form.locator('.st-between > div')).toHaveCount(2)
+  expect((await shotNow()).clip).toBeNull()
+  await form.getByLabel('in the whole clip', { exact: true }).fill('the camera stands still')
+  await form.getByLabel('after keyframe 1').fill('a hand comes in')
+  await form.getByText('As the model gets it').click()
+  await expect(form.locator('[data-fold="clip-sent"]')).toContainText('a hand comes in', { ignoreCase: true })
+  await form.getByLabel('how strongly keyframe 2 is held').fill('0.6')
+  await expect.poll(async () => (await shotNow()).time.moments[1].strength).toBe(0.6)
+  // one press, one clip; the words may be changed while it is made
+  await form.getByRole('button', { name: 'Make a clip' }).click()
+  await expect(viewer).toHaveAttribute('data-clip', /.+/, { timeout: 30_000 })
+  const first = (await viewer.getAttribute('data-clip'))!, seed = await form.getByLabel('seed', { exact: true }).inputValue()
+  await expect.poll(async () => (await shotNow()).clip).toBe(first)
+  await expect(page.locator('.st-strip-film')).toHaveAttribute('data-clip', first)
+  // pressed again with nothing changed: another seed, and the shot shows the newer one
+  await form.getByRole('button', { name: 'Make a clip' }).click()
+  await expect(viewer).not.toHaveAttribute('data-clip', first, { timeout: 30_000 })
+  const second = (await viewer.getAttribute('data-clip'))!
+  expect(await form.getByLabel('seed', { exact: true }).inputValue()).not.toBe(seed)
+  // the one before picked, and let go again
+  await tab('takes')
+  await expect(takes).toHaveCount(2)
+  await expect(takes.nth(0)).toHaveAttribute('data-its', 'yes')
+  await takes.nth(1).click()
+  await expect(viewer).toHaveAttribute('data-clip', first)
+  await page.locator('.st-side').getByRole('button', { name: 'Use it in the shot' }).click()
+  await expect(takes.nth(1)).toHaveAttribute('data-its', 'yes')
+  await expect.poll(async () => (await shotNow()).clip).toBe(first)
+  await page.locator('.st-side').getByRole('button', { name: 'The newest again' }).click()
+  await expect.poll(async () => (await shotNow()).clip).toBe(second)
+  // other words, then its settings again
+  await tab('clip')
+  await form.getByLabel('in the whole clip', { exact: true }).fill('something else'); await form.locator('h3').click()
+  await expect.poll(async () => (await shotNow()).nodes.find((n) => n.kind === 'picture_to_clip')!.props.prompt_text).toBe('something else')
+  await tab('takes'); await contextChoose(page, takes.nth(1), 'Its settings again')
+  await expect(form.getByLabel('in the whole clip', { exact: true })).toHaveValue('the camera stands still')
+  await expect(form.getByLabel('seed', { exact: true })).toHaveValue(seed)
+  // the film plays, and the playhead goes with it to the end of the shot
+  await page.locator('.st-clock').click()
+  await page.keyboard.press('Home'); await page.keyboard.press('Space')
+  await expect(page.getByTestId('shot-clock')).toContainText('3.96', { timeout: 15_000 })
+  // the image under the playhead is kept as a picture
+  const wall = async () => (await api<{ total: number }>('GET', '/board/wall?limit=1')).total, had = await wall()
+  await page.locator('.st-over button', { hasText: 'Keep this frame' }).click()
+  await expect(page.locator('.toast', { hasText: 'Kept as a picture' })).toBeVisible()
+  expect(await wall()).toBe(had + 1)
+  // a keyframe moved: both were made before that
+  await tab('takes'); await expect(page.locator('.st-takes button.older')).toHaveCount(0)
+  await page.locator('.st-moment').nth(1).click(); await tab('shot')
+  await page.locator('.st-moments input[type=number]').fill('1.5')
+  await tab('takes'); await expect(page.locator('.st-takes button.older')).toHaveCount(2)
+  // the keyframes in the middle again; the way taken out leaves its clips in the Bin
+  await page.locator('.st-over .segmented button', { hasText: 'keyframes' }).click()
+  await expect(viewer).toHaveAttribute('data-keyframe', /.+/)
+  await contextChoose(page, page.getByTestId('shot-ways').locator('button').first(), 'Take this way out')
+  await expect.poll(async () => (await shotNow()).nodes.filter((n) => n.kind === 'picture_to_clip').length).toBe(0)
+  expect((await api<{ items: { id: string }[] }>('GET', '/clips')).items.filter((c) => [first, second].includes(c.id))).toHaveLength(2)
+})
+
+test('proto05: the clay of a shot out of its keyframes’ clay, keyed between them, undone together with the times, taken in again after a change, and recorded', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 3), tag = Date.now().toString(36), mara = `Mara ${tag}`, tiles = page.locator('.st-board .st-tile')
+  const mid = (await api<{ id: string }>('POST', '/story/profiles', { name: mara, cls: 'character' })).id
+  const figure = (id: string, x: number) => ({ id, kind: 'mannequin', name: mara, preset: 'adult', profile_id: mid, version: null, body: null, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null })
+  const scene = (id: string, x: number, mm: number) => ({ start: { kind: 'scene', objects: [figure(id, x)], cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: mm, sensor_mm: 36 }], active_camera: `cam_${id}`, ambient: null } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a', 0, 35)); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b', 1, 50))
+  await tiles.nth(0).click(); await tiles.nth(2).click({ modifiers: ['Shift'] })
+  await contextSub(page, tiles.nth(2), 'Shot', 'Make a shot')
+  await expect(page.getByTestId('shot-viewer')).toBeVisible()
+  type Key = { frame: number; ease: string; focal_mm?: number; transform?: { pos: number[] } }
+  type Scene = { id: string; revision: number; range: { end: number }; objects: { id: string; name: string }[]; keyframes: { camera: Record<string, Key[]>; objects: Record<string, Key[]> } } & Record<string, unknown>
+  const shot = async () => (await shotsNow()).shots.at(-1) as unknown as { id: string; scene: string | null; recorded: { clip_id: string; frames: number } | null }
+  const its = async (): Promise<Scene | null> => { const id = (await shot()).scene; return id ? api<Scene>('GET', `/stages/${id}`) : null }
+  const frames = async () => { const d = await its(); return d ? Object.values(d.keyframes.objects).flat().map((k) => k.frame) : null }
+  const middle = (name: string) => page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name }).click()
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  const view = page.locator('.st-clay .stage-host'), ways = page.getByTestId('shot-clay-ways'), says = (i: number) => page.locator('.st-moments > div').nth(i).locator('.st-moment-clay'), lane = (name: string) => page.locator('.st-timeline .tl-row', { hasText: name })
+  // ---- begun out of the two that have clay; the third says it has none
+  await expect(page.getByTestId('shot-clay')).toHaveCount(0)                                                            // nothing about clay while there is none
+  await middle('clay')
+  await expect(ways.locator('.st-begin-of')).toHaveCount(3)
+  await expect(ways.locator('.st-begin-of').nth(2)).toContainText('Make its clay')
+  expect(await its()).toBeNull()
+  await ways.locator('.st-begin-way[data-way="keyframes"] summary').click()                                                // she is the only one in both: laid by her, she would stand still and the camera would move
+  await page.getByTestId('shot-clay-settings').locator('[data-field="line_up"] button', { hasText: 'nothing, as they are' }).click()
+  await ways.locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(view).toBeVisible({ timeout: 30_000 })
+  const first = (await its())!
+  expect(first.objects.map((o) => o.name)).toEqual([mara])                                                                // one figure, who is in both
+  expect(first.range.end).toBe(143)                                                                                       // as long as the shot
+  expect(Object.values(first.keyframes.camera)[0].map((k) => [k.frame, k.focal_mm])).toEqual([[0, 35], [48, 50]])
+  expect(await frames()).toEqual([0, 48])
+  await expect(says(0)).toHaveAttribute('data-clay', 'in'); await expect(says(1)).toHaveAttribute('data-clay', 'in'); await expect(says(2)).toHaveAttribute('data-clay', 'none')
+  // ---- somebody keyed between the two; then a keyframe moved: its keys go along, and Undo goes back through both
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: mara }).click()
+  await page.locator('.st-frame input').fill('24')
+  await page.getByRole('button', { name: 'Key what is picked' }).click()
+  await expect.poll(frames).toEqual([0, 24, 48])
+  await expect(lane('spot').or(lane(mara)).first()).toBeVisible()
+  await tab('shot')
+  await page.getByLabel('keyframe 2 stands at').fill('3'); await page.getByLabel('keyframe 2 stands at').blur()
+  await expect.poll(frames).toEqual([0, 36, 72])
+  await page.keyboard.press('Control+z')
+  await expect.poll(frames).toEqual([0, 24, 48])
+  await page.keyboard.press('Control+z')
+  await expect.poll(frames).toEqual([0, 48])
+  await page.keyboard.press('Control+y')
+  await expect.poll(frames).toEqual([0, 24, 48])
+  await page.screenshot({ path: 'node_modules/.e2e/w4d-clay.png' })
+  // Delete is the clay's: she goes, and with nothing picked there no keyframe leaves the shot unseen
+  await page.keyboard.press('Delete')
+  await expect.poll(async () => (await its())!.objects.length).toBe(0)
+  await page.keyboard.press('Delete')
+  await expect(page.locator('.st-moments > div')).toHaveCount(3)
+  await page.keyboard.press('Control+z')
+  await expect.poll(frames).toEqual([0, 24, 48])
+  // ---- a motion of a file put on her where the playhead stands, and undone
+  const motions = async () => Object.values(((await its())!.tracks ?? {}) as Record<string, { start: number; source: { clip: string } }[]>).flat().map((x) => [x.source.clip, x.start])
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: mara }).click()
+  await page.locator('.st-frame input').fill('12'); await tab('motions')
+  const lib = page.locator('.motion-lib')
+  await lib.locator('.motion-file-head', { hasText: 'test_rig' }).click(); await lib.locator('.motion-clip', { hasText: 'Walk_RM' }).click()
+  await lib.getByRole('button', { name: 'From the playhead' }).click()
+  await expect.poll(motions).toEqual([['Walk_RM', 12]])
+  await lib.locator('button', { hasText: `Apply to ${mara}` }).click()                                                    // after the last one she has
+  await expect.poll(motions).toEqual([['Walk_RM', 12], ['Walk_RM', 37]])
+  await page.keyboard.press('Control+z'); await expect.poll(motions).toEqual([['Walk_RM', 12]])
+  expect.soft(await oldWords(page)).toEqual([])
+  await page.screenshot({ path: 'node_modules/.e2e/w4d-motion.png' })
+  // ---- while the keyframes show, one row says when it moves; a click on it is the way back
+  await middle('keyframes')
+  await expect(lane('Clay').locator('.tl-key')).toHaveCount(3); await expect(lane('Clay').locator('.tl-bar')).toHaveCount(1)
+  await lane('Clay').locator('.tl-label').click()
+  await expect(view).toBeVisible()
+  await page.locator('.st-transport').getByRole('button', { name: /undo/i }).click()
+  await expect.poll(motions).toEqual([])
+  // ---- a keyframe's own clay changed: said, not taken, until it is asked for
+  await tab('shot'); await says(1).getByRole('button', { name: /open the clay of keyframe 2/ }).click()
+  await expect(page.getByTestId('own-clay').locator('.stage-host')).toBeVisible({ timeout: 30_000 })
+  await page.locator('.st-side .tabs2 button', { hasText: 'in it' }).click()
+  await page.getByTestId('clay-in-it').locator('.st-in-row').first().dblclick()
+  await page.locator('.modal input').fill(`${mara} there`); await page.locator('.modal button', { hasText: 'Rename' }).click()
+  await page.locator('.st-rooms button', { hasText: 'Shot' }).click()
+  await tab('shot')
+  await expect(says(1)).toHaveAttribute('data-clay', 'changed', { timeout: 15_000 })
+  await expect(says(0)).toHaveAttribute('data-clay', 'in')
+  await says(1).getByRole('button', { name: 'Take it again' }).click()
+  await expect(says(1)).toHaveAttribute('data-clay', 'in')
+  // ---- a moment of it behind the next picture, with its settings; nothing runs
+  await page.locator('.st-frame input').fill('24')
+  await page.getByRole('button', { name: 'A picture from here' }).click()
+  await expect(page.getByTestId('clay-form').locator('#st-clay-which option:checked')).toHaveText('Shot 1')
+  expect((await its())!.id).toBe(first.id)
+  await page.locator('.st-rooms button', { hasText: 'Shot' }).click()
+  await expect(view).toBeVisible({ timeout: 30_000 })
+  // ---- as a film, short here: one picture after the other is drawn on the processor
+  await tab('shot')
+  await page.getByLabel('length in seconds').fill('0.5'); await page.getByLabel('length in seconds').blur()
+  await expect.poll(async () => (await its())!.range.end).toBeLessThan(143)
+  const long = (await its())!.range.end + 1
+  await page.getByLabel('how high the film is').selectOption('360')
+  await page.getByTestId('shot-clay').getByRole('button', { name: 'Record the clay' }).click()
+  await expect(page.locator('.st-clay-film')).toBeVisible({ timeout: 60_000 })
+  expect((await shot()).recorded!.frames).toBe(long)
+  // ---- taken away, and back as it was
+  await page.getByTestId('shot-clay').getByRole('button', { name: 'Take the clay of the shot away' }).click()
+  await expect.poll(its).toBeNull()
+  await page.locator('.toast', { hasText: 'is taken away' }).getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await its())?.id).toBe(first.id)
+})
+
+/** How much of a picture is nearly black and nearly white. */
+const inkOf = (page: import('@playwright/test').Page, aid: string) => page.evaluate(async (aid) => {
+  const q = new URLSearchParams(location.search), bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${q.get('port')}/assets/${aid}/file`, { headers: { 'X-Loom-Token': q.get('token')! } })).blob())
+  const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!; g.drawImage(bmp, 0, 0)
+  const px = g.getImageData(0, 0, bmp.width, bmp.height).data; let black = 0, white = 0
+  for (let i = 0; i < px.length; i += 4) { if (px[i] < 60 && px[i + 1] < 60 && px[i + 2] < 60) black++; if (px[i] > 245 && px[i + 1] > 245 && px[i + 2] > 245) white++ }
+  return { black: (black * 4) / px.length, white: (white * 4) / px.length, size: [bmp.width, bmp.height] }
+}, aid)
+
+test('proto05: a picture from what is drawn over the clay by hand, alone or together with the clay, of a keyframe and of a moment in a shot', async ({ page }) => {
+  const [k1] = await keyframes(page, 2), tag = Date.now().toString(36)
+  await api('POST', `/board/keyframes/${k1}/clay`, { start: { kind: 'scene', objects: [{ id: 'blk', kind: 'prop', name: 'Counter', preset: 'box', size: [1, 1, 1], transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false }],
+    cameras: [{ id: 'cam_l', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_l' } })
+  await page.locator('.st-board .st-tile').nth(0).dblclick()
+  await sideOf(page, 'Clay')
+  const view = page.locator('.st-clay .stage-host'), form = page.getByTestId('clay-form'), lines = page.locator('.st-clay-row button[aria-label*="A picture from what is drawn"]'), what = form.getByRole('group', { name: 'what of the clay goes behind it' })
+  await expect(view).toBeVisible({ timeout: 30_000 })
+  const line = async (from: [number, number], to: [number, number]) => {
+    const box = (await view.boundingBox())!, at = ([x, y]: [number, number]) => [box.x + box.width * x, box.y + box.height * y] as const
+    await page.locator('.st-tools button[aria-label*="Draw over it by hand"]').click()
+    await page.mouse.move(...at(from)); await page.mouse.down(); await page.mouse.move(...at(to), { steps: 12 }); await page.mouse.up()
+  }
+  // ---- nothing is drawn yet: no button for it, and the form has nothing to choose
+  await expect(lines).toHaveCount(0)
+  await page.locator('.st-clay-row button', { hasText: 'Draw over it' }).click()
+  await expect(form).toBeVisible(); await expect(what).toHaveCount(0)
+  await line([0.35, 0.3], [0.65, 0.5])
+  await expect(what.locator('button')).toHaveText(['the clay', 'the clay and the lines', 'only the lines'])
+  await expect(what.getByRole('button', { name: 'the clay', exact: true })).toHaveAttribute('aria-pressed', 'true')                  // as it was: the lines come along when they are asked for
+  await lines.click()
+  await expect(what.getByRole('button', { name: 'Only the lines' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('clay-who')).toHaveText('A sketch by hand: who is in it is what the words say.')
+  await expect(form.locator('#st-clay-sentence')).toHaveValue(/rough sketch of this exact shot/)
+  await page.locator('#st-words').fill(`A lamp ${tag}`)
+  await expect(form.locator('.st-as-sent')).toContainText('black lines on white', { timeout: 15_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/w4e-lines.png' })
+  const made = async (n: number) => { await expect.poll(async () => (await barJobs(tag)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(n); return (await barJobs(tag)).find((j) => !seen.has(j.id))! }, seen = new Set<string>()
+  await oneAtATime(page)
+  await page.locator('.st-make button.primary').click()
+  const one = await made(1); seen.add(one.id)
+  expect(one.recipe.clay).toMatchObject({ way: 'guide', shows: 'lines', who: [] })
+  const ink = await inkOf(page, one.recipe.clay!.asset_id!)
+  expect(ink.white).toBeGreaterThan(0.95); expect(ink.black).toBeGreaterThan(0.0005)                                      // black lines on white, and nothing of the clay
+  // ---- together with the clay: another picture of it, another sentence
+  await what.getByRole('button', { name: 'The clay and the lines' }).click()
+  await expect(form.locator('#st-clay-sentence')).toHaveValue(/(lines drawn over it|something more put into it) by hand/)
+  await page.locator('.st-make button.primary').click()
+  const two = await made(2)
+  expect(two.recipe.clay).toMatchObject({ shows: 'both' })
+  expect((await inkOf(page, two.recipe.clay!.asset_id!)).white).toBeLessThan(0.5)
+  // ---- in a shot's clay the lines hold from the moment they are drawn at
+  await page.locator('.st-over button', { hasText: 'Board' }).first().click()
+  const tiles = page.locator('.st-board .st-tile')
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] }); await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  await page.getByTestId('shot-clay-ways').locator('.st-begin-way[data-way="empty"] button.primary').click()
+  await expect(view).toBeVisible({ timeout: 30_000 })
+  const frame = page.locator('.st-frame input')
+  await frame.fill('12'); await frame.press('Enter')
+  await line([0.3, 0.6], [0.6, 0.3])
+  await expect(lines).toBeVisible()
+  await frame.fill('4'); await frame.press('Enter'); await expect(lines).toHaveCount(0)
+  await frame.fill('20'); await frame.press('Enter'); await lines.click()
+  await expect(what.getByRole('button', { name: 'Only the lines' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 })
+  await expect(form.locator('.st-clay-pic')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
+})
+
+test('proto05: a clip from the movement of the shot’s clay, drawn for it first and again after a change, on its depth or its poses, with every keyframe held or the first', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 2), tag = Date.now().toString(36), mara = `Mara ${tag}`, tiles = page.locator('.st-board .st-tile')
+  const mid = (await api<{ id: string }>('POST', '/story/profiles', { name: mara, cls: 'character' })).id
+  const scene = (id: string, x: number) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: mara, preset: 'adult', profile_id: mid, version: null, body: null, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false }],
+    cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: `cam_${id}` } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a', 0)); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b', 1))
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] })
+  await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  const viewer = page.getByTestId('shot-viewer'), form = page.getByTestId('clip-form'), ways = page.getByTestId('shot-ways'), runs = form.getByTestId('clip-runs'), its = ways.locator('[data-way="clay"]')
+  await expect(viewer).toBeVisible()
+  // short: every image of it is drawn on the processor here
+  await page.getByLabel('keyframe 2 stands at').fill('0.5'); await page.getByLabel('keyframe 2 stands at').blur()
+  await page.getByLabel('length in seconds').fill('1'); await page.getByLabel('length in seconds').blur()
+  await expect(its.getByRole('button')).toBeDisabled()                                                                    // there is no clay to follow yet
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  await page.getByTestId('shot-clay-ways').locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('shot-clay').getByRole('button', { name: 'A clip from its movement' }).click()                    // from the clay itself; the ways stand beside the keyframes
+  await expect(form).toHaveAttribute('data-way', 'clay')
+  await expect(runs).toContainText('1.0 s, 25 images at 24 a second, 1024 × 576')                                          // said before anything is drawn
+  await expect(form).toContainText('The clay is drawn first, as it moves now.')
+  type Recipe = { guide: { asset_id: string; kind: string; strength: number }; beats?: { frame: number }[]; prompt_text: string }
+  const recipe = async () => (await api<{ params: { recipe: Recipe } }>('GET', `/clips/${await viewer.getAttribute('data-clip')}`)).params.recipe
+  const make = async () => { const was = await viewer.getAttribute('data-clip'); await form.getByRole('button', { name: 'Make a clip' }).click(); await expect.poll(async () => { const now = await viewer.getAttribute('data-clip'); return !!now && now !== was }, { timeout: 60_000 }).toBe(true) }
+  await form.getByLabel('in the whole clip', { exact: true }).fill('late light')
+  await make()
+  const first = await recipe()
+  expect([first.guide.kind, first.guide.strength, first.beats?.map((b) => b.frame), first.prompt_text]).toEqual(['depth', 1, [12], 'late light'])
+  // ---- what the model follows can be looked at; nothing changed, so it is not drawn again
+  const fold = form.locator('[data-fold="clip-drawn"]')
+  await fold.locator('summary').click()
+  await expect(fold.locator('video')).toHaveAttribute('src', new RegExp(first.guide.asset_id))
+  await expect(fold.getByRole('button', { name: 'Draw the clay for it' })).toBeDisabled()
+  await page.screenshot({ path: 'node_modules/.e2e/w4e-form.png' })
+  // ---- only the poses, and only the first keyframe held
+  await form.getByRole('button', { name: 'its poses' }).click()
+  await form.getByRole('button', { name: 'only the first' }).click()
+  await expect(form.getByText('not held')).toBeVisible()
+  await expect(its.locator('small')).toContainText('its poses · only the first held')
+  await expect(form).toContainText('The clay is drawn first, as it moves now.')
+  await make()
+  const second = await recipe()
+  expect([second.guide.kind, second.beats?.length ?? 0]).toEqual(['pose', 0])
+  // ---- somebody moved in the clay: the clips were made before that, and the clay is drawn again, here to be looked at first
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  await page.locator('.st-side .tabs2 button', { hasText: /^in it$/i }).click(); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: mara }).click()
+  await page.locator('.st-frame input').fill('6')
+  await page.getByRole('button', { name: 'Key what is picked' }).click()
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clip' }).click()
+  await its.getByRole('button').click()
+  await expect(fold.locator('summary')).toContainText('drawn before the clay changed', { timeout: 15_000 })
+  await fold.locator('summary').click()
+  await fold.getByRole('button', { name: 'Draw the clay for it' }).click()
+  await expect(fold).toContainText('As the clay moves now.', { timeout: 60_000 })
+  await expect(fold.locator('video')).not.toHaveAttribute('src', new RegExp(second.guide.asset_id))
+  await page.locator('.st-side .tabs2 button', { hasText: /^takes$/i }).click()
+  await expect(page.locator('.st-takes button.older')).toHaveCount(2)
+  await expect(page.getByTestId('shot-takes')).toContainText('Made before the keyframes, their moments, the clay or the length were changed.')
+  // ---- the first clip's settings again: its depth, every keyframe held
+  await contextChoose(page, page.locator('.st-takes button').last(), 'Its settings again')
+  await expect(form.getByRole('button', { name: 'its depth' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(form.getByRole('button', { name: 'each at its moment' })).toHaveAttribute('aria-pressed', 'true')
+  expect.soft(await oldWords(page)).toEqual([])
+})
+test('proto05: a clip from one keyframe that ends on a picture, one from pictures of the cast, and a film as the clip of a shot', async ({ page }) => {
+  const s0 = await api<{ h3_licence_confirmed: boolean }>('GET', '/settings'), tag = Date.now().toString(36)
+  await api('PUT', '/settings', { h3_licence_confirmed: true })
+  try {
+    const order = await keyframes(page, 3), board = await api<BoardNow & { keyframes: { id: string; picture: string }[] }>('GET', '/board'), pic = (k: number) => board.keyframes.find((x) => x.id === order[k])!.picture
+    const face = await freePicture(tag), mara = await api<{ id: string; versions: { id: string }[] }>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', hero_asset_id: face })
+    await api('POST', `/cast/pictures/${pic(0)}/who`, { member: mara.id, version: mara.versions[0].id })
+    const film = (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: [fileURLToPath(new URL('quay.mp4', import.meta.url))] })).items[0].id
+    const tiles = page.locator('.st-board .st-tile'), viewer = page.getByTestId('shot-viewer'), form = page.getByTestId('clip-form'), ways = page.getByTestId('shot-ways'), runs = form.getByTestId('clip-runs')
+    await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] })
+    await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+    await expect(viewer).toBeVisible()
+    type Its = { kind: string; props: Record<string, unknown>; inputs: Record<string, { node: string }>; id: string }
+    const nodes = async () => (await shotNow()).nodes as unknown as Its[]
+    const fed = async (input: string) => { const all = await nodes(), n = all.find((x) => x.kind === 'picture_to_clip')!; return all.find((x) => x.id === n.inputs[input]?.node)?.props ?? null }
+    const make = async () => { const was = await viewer.getAttribute('data-clip'); await form.getByRole('button', { name: 'Make a clip' }).click(); await expect(viewer).not.toHaveAttribute('data-clip', was ?? '-', { timeout: 30_000 }); await expect(viewer).toHaveAttribute('data-clip', /.+/, { timeout: 30_000 }); return (await viewer.getAttribute('data-clip'))! }
+    // ---- one keyframe: another one to begin with, and what it ends on
+    await ways.getByRole('button', { name: 'From one keyframe' }).click()
+    await expect(form).toHaveAttribute('data-way', 'one')
+    await expect(runs).toContainText('As long as the shot')
+    const begins = form.getByRole('group', { name: 'the keyframe it begins with' }), ends = form.getByTestId('clip-end')
+    await expect(begins.getByRole('button', { name: 'keyframe 1' })).toHaveAttribute('aria-pressed', 'true')
+    await begins.getByRole('button', { name: 'keyframe 2' }).click()
+    await expect.poll(() => fed('start')).toEqual({ keyframe: order[1] })
+    await ends.getByRole('button', { name: 'Another picture' }).click()
+    await ends.locator('.st-home', { hasText: 'Sketches' }).click()
+    await ends.locator('.st-bin-one > button:first-child').first().click()
+    await expect.poll(async () => (await fed('end'))?.asset_id).toMatch(/^ast_/)
+    await ends.getByRole('button', { name: 'keyframe 1' }).click()
+    await expect.poll(() => fed('end')).toEqual({ keyframe: order[0] })
+    await form.getByLabel('what happens', { exact: true }).fill('she turns round')
+    const first = await make()
+    expect((await api<{ params: { recipe: { start_asset: string; end_asset: string; prompt_text: string } } }>('GET', `/clips/${first}`)).params.recipe).toMatchObject({ prompt_text: 'she turns round' })
+    // a model that moves the camera cannot end on a picture, and says so; without one it moves
+    await form.locator('.model-card', { hasText: 'Camera' }).click()
+    await expect(form.getByRole('alert')).toContainText('does not end on a picture')
+    await ends.getByRole('button', { name: 'open', exact: true }).click()
+    await expect(form.getByRole('alert')).toHaveCount(0)
+    await expect.poll(() => fed('end')).toBeNull()
+    await form.getByLabel(/^The camera/).selectOption('pan_left')
+    await expect.poll(async () => (await nodes()).find((n) => n.kind === 'picture_to_clip')!.props.camera).toEqual({ move: 'pan_left', speed: 1 })
+    // its own rate until a number is set
+    await expect(runs).toContainText('at 16 a second')
+    await form.getByLabel(/^Images a second/).fill('24'); await form.locator('h3').click()
+    await expect(runs).toContainText('at 24 a second')
+    await form.getByRole('button', { name: 'the usual rate' }).click()
+    await expect(runs).toContainText('at 16 a second')
+    // the settings of the clip there is: its model, and the keyframes it began with and ended on
+    await page.locator('.st-side .tabs2 button', { hasText: /^takes$/i }).click()
+    await contextChoose(page, page.locator('.st-takes button').first(), 'Its settings again')
+    await expect.poll(() => fed('end')).toEqual({ keyframe: order[0] })
+    // ---- pictures of the cast: whoever is in the keyframes stands there already
+    await ways.getByRole('button', { name: 'From pictures of the cast' }).click()
+    await expect(form).toHaveAttribute('data-way', 'cast')
+    const from = form.getByTestId('clip-pictures')
+    await expect(from.getByLabel('what picture 1 shows')).toHaveValue(`Mara ${tag}`)
+    await form.locator('[data-fold="clip-bin"] > summary').click()                                             // the Bin is unfolded as it was left
+    await form.locator('[data-fold="clip-bin"] .st-bin-one:not(.on) > button:first-child').first().click()
+    await expect(from.locator('[data-n]')).toHaveCount(2)
+    await from.getByLabel('what picture 2 shows').fill('the harbour'); await form.locator('h3').click()
+    await form.getByLabel('what happens', { exact: true }).fill('She waits.')
+    await from.getByRole('button', { name: /^Call it in the words: .*picture 1$/ }).click()
+    await expect(form.getByLabel('what happens', { exact: true })).toHaveValue('She waits. <Picture 1>')
+    await form.locator('[data-fold="clip-sent"] > summary').click()
+    await expect(form.locator('[data-fold="clip-sent"]')).toContainText('<Picture 2> shows the harbour. She waits. <Picture 1>')
+    const second = await make()
+    expect(second).not.toBe(first)
+    // ---- a film: as much of it as the shot is long; made as it stands, a second press makes nothing
+    await ways.getByRole('button', { name: 'A film of one’s own' }).click()
+    await expect(form.getByRole('alert')).toContainText('pick a film first')
+    await form.locator(`.st-films [data-id="${film}"]`).click()
+    await expect(form.getByLabel('the film', { exact: true })).toBeVisible()
+    await expect(runs).toContainText('The clip: 4.0 s')
+    await form.getByLabel('where in the film the clip begins, in seconds').fill('1'); await form.locator('h3').click()
+    await expect(form.locator('.st-note')).toContainText('the film ends before the shot does')
+    const third = await make()
+    await form.getByRole('button', { name: 'Make a clip' }).click()
+    await expect(page.locator('.toast', { hasText: 'It is this one already' })).toBeVisible()
+    await expect(ways.locator('[data-way="film"] small')).toHaveText('1 clip')
+    expect((await shotNow()).clip).toBe(third)
+    // one taken out goes with what fed it alone
+    await contextChoose(page, ways.locator('[data-way="one"] button'), 'Take this way out')
+    await expect.poll(async () => (await nodes()).filter((n) => ['picture_to_clip', 'keyframe', 'picture_asset'].includes(n.kind)).length).toBe(0)
+    await api('DELETE', `/story/profiles/${mara.id}`)
+  } finally { await api('PUT', '/settings', { h3_licence_confirmed: s0.h3_licence_confirmed }) }
+})
+
+test('proto05: a shot opened as a graph — a clip that begins with an image of another, a step made only after the one before it, steps and lines taken out and back, a group, and every kind of step in the words of this version', async ({ page }) => {
+  await keyframes(page, 2)
+  const tiles = page.locator('.st-board .st-tile')
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] })
+  await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  const viewer = page.getByTestId('shot-viewer'), form = page.getByTestId('clip-form'), ways = page.getByTestId('shot-ways'), middle = page.getByRole('group', { name: 'what the middle shows' })
+  await expect(viewer).toBeVisible()
+  await expect(middle.getByRole('button', { name: 'graph' })).toHaveCount(0)                                                // no way yet: nothing to show
+  await ways.getByRole('button', { name: 'From the keyframes' }).click()
+  await form.getByLabel('in the whole clip', { exact: true }).fill('late light')
+  await form.getByRole('button', { name: 'Make a clip' }).click()
+  await expect(viewer).toHaveAttribute('data-clip', /.+/, { timeout: 30_000 })
+  const first = (await viewer.getAttribute('data-clip'))!
+  // ---- the graph takes the middle; the ways stay at the left and the form at the right
+  await middle.getByRole('button', { name: 'graph' }).click()
+  const graph = page.getByTestId('shot-graph'), card = (kind: string, i = 0) => graph.locator(`.d-node[data-kind="${kind}"]`).nth(i), step = page.getByTestId('step-form'), menu = page.locator('.ctx-menu')
+  await expect(graph.locator('.d-node')).toHaveCount(2)
+  await expect(viewer).toHaveCount(0)
+  await expect(card('picture_to_clip').locator('.lbl')).toHaveText('From the keyframes')                                    // a way goes by its name at the left
+  await expect(card('picture_to_clip').locator('.d-seen img')).toHaveCount(1)
+  await expect(card('keyframes').locator('.d-seen img')).toHaveCount(2)
+  await expect(form).toHaveAttribute('data-way', 'keyframes')
+  const at = page.locator('.st-frame')
+  await expect(at).toHaveCount(0)                                                                                            // the timeline gave way with it
+  await card('keyframes').click()
+  await expect(step).toHaveAttribute('data-kind', 'keyframes')
+  await expect(step.getByRole('button', { name: 'Make this step' })).toHaveCount(0)
+  await card('picture_to_clip').click()
+  await expect(form).toBeVisible()
+  // ---- a line pulled out of the clip and let go on empty space offers what takes it; from its image the next clip begins
+  const nodes = async () => (await shotNow()).nodes as unknown as { id: string; kind: string; props: Record<string, unknown>; inputs: Record<string, { node: string }> }[]
+  const pull = async (from: Locator, dx: number, dy: number, take: string) => {
+    const h = from.locator('.react-flow__handle.source')
+    let was = ''; await expect.poll(async () => { const b = JSON.stringify(await h.boundingBox()), same = b === was; was = b; return same }, { intervals: [150] }).toBe(true)      // the editor brings a new card into view first
+    const box = (await h.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up()
+    await menu.locator('button.item').filter({ hasText: take }).click()
+  }
+  await pull(card('picture_to_clip'), 60, 150, 'One image of a clip')
+  await expect(step).toHaveAttribute('data-kind', 'frame')
+  await step.getByLabel('which image').fill('5'); await step.getByLabel('which image').press('Enter')
+  await expect.poll(async () => (await nodes()).find((n) => n.kind === 'frame')?.props.index).toBe(5)
+  // ---- a step nothing leads to yet says so, and holds up no other
+  await graph.getByRole('button', { name: 'Add a step ▾' }).click(); await menu.locator('button.item').filter({ hasText: 'A clip goes on' }).click()
+  await expect(step).toHaveAttribute('data-kind', 'extend')
+  await expect(step.getByRole('alert')).toHaveText('Nothing leads to “clip” yet: pull a line there from a step that gives a clip.')
+  await expect(step.getByRole('button', { name: 'Make this step' })).toBeDisabled()
+  await expect(card('extend')).toHaveAttribute('data-state', 'waits')
+  await expect(card('picture_to_clip')).toHaveAttribute('data-state', 'done')
+  await page.keyboard.press('Delete')
+  await expect(card('extend')).toHaveCount(0)
+  await pull(card('frame'), 60, 120, 'A clip from a picture')
+  await expect(step).toHaveAttribute('data-kind', 'picture_to_clip')
+  await step.locator('[data-prop="prompt_text"]').fill('he leaves'); await step.locator('[data-prop="prompt_text"]').blur()
+  const next = async () => { const all = await nodes(), im = all.find((n) => n.kind === 'frame')!; return all.find((n) => n.inputs.start?.node === im.id) }
+  await expect.poll(async () => (await next())?.props.prompt_text).toBe('he leaves')
+  await expect(ways.locator('[data-way="graph"] button')).toContainText('no clip yet')
+  await page.screenshot({ path: 'node_modules/.e2e/w4f-graph.png' })
+  await step.getByRole('button', { name: 'Make this step' }).click()
+  await expect(ways.locator('[data-way="graph"] small')).toHaveText('1 clip', { timeout: 30_000 })
+  await expect(graph).toBeVisible()                                                                                          // a made clip does not take the graph away
+  await expect(card('picture_to_clip', 1).locator('.d-seen img')).toHaveCount(1)
+  const second = (await shotNow()).clip!
+  expect(second).not.toBe(first)
+  const recipe = (await api<{ params: { recipe: { prompt_text: string; start_asset: string } } }>('GET', `/clips/${second}`)).params.recipe
+  expect(recipe.prompt_text).toBe('he leaves')
+  // ---- what stands before it was changed: this one waits, and says for what
+  await ways.locator('[data-way="keyframes"] button').click()
+  await form.getByLabel('in the whole clip', { exact: true }).fill('early light'); await form.getByLabel('in the whole clip', { exact: true }).blur()
+  await expect(card('picture_to_clip')).toHaveAttribute('data-state', 'stale', { timeout: 15_000 })
+  await card('picture_to_clip', 1).click()
+  await expect(step.getByRole('button', { name: 'Make this step' })).toBeDisabled()
+  await expect(step.getByRole('alert')).toContainText('From the keyframes comes before it and is older than its settings: make that one first')
+  await card('picture_to_clip').click()
+  await form.getByRole('button', { name: 'Make a clip' }).click()
+  await expect(ways.locator('[data-way="keyframes"] small')).toContainText('2 clips', { timeout: 30_000 })
+  await card('picture_to_clip', 1).click()
+  await expect(step.getByRole('button', { name: 'Make this step' })).toBeEnabled({ timeout: 15_000 })
+  // ---- taken out and back, a step and a line; a way does not go into a group, two steps do
+  await contextChoose(page, card('frame'), 'Take it out of the graph')
+  await expect(graph.locator('.d-node')).toHaveCount(3)
+  await page.locator('.toast', { hasText: 'One image of a clip is taken out' }).getByRole('button', { name: 'Undo' }).click()
+  await expect(graph.locator('.d-node')).toHaveCount(4)
+  await expect(graph.locator('.react-flow__edge')).toHaveCount(3)
+  await card('picture_to_clip').click({ button: 'right' })
+  await expect(menu.locator('.lbl', { hasText: 'Make a clip' })).toBeVisible()
+  await expect(menu.locator('.lbl', { hasText: 'Group…' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  const line = graph.locator('.react-flow__edge').last()
+  await line.click({ force: true })
+  await expect(graph.locator('.react-flow__edge.selected')).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  await expect(graph.locator('.react-flow__edge')).toHaveCount(2)
+  await page.locator('.toast', { hasText: 'The line is taken out' }).getByRole('button', { name: 'Undo' }).click()
+  await expect(graph.locator('.react-flow__edge')).toHaveCount(3)
+  await card('frame').click(); await card('picture_to_clip', 1).click({ modifiers: ['Shift'] })
+  await graph.getByRole('button', { name: 'Group…' }).click()
+  await page.locator('.modal.ask input').fill('what comes after'); await page.locator('.modal.ask button.primary').click()
+  await expect(graph.locator('.d-node')).toHaveCount(3)
+  await graph.locator('.d-node.group').dblclick()
+  await expect(card('frame')).toBeVisible()
+  await card('picture_to_clip').click()
+  await expect(step.getByRole('button', { name: 'Make this step' })).toBeEnabled({ timeout: 15_000 })
+  await graph.getByRole('button', { name: 'Out of the group' }).click()
+  await expect(graph.locator('.d-node.group')).toBeVisible()
+  // ---- every kind there is, by its name, with its settings, in the words of this version
+  const add = graph.getByRole('button', { name: 'Add a step ▾' })
+  await add.click(); await expect(menu.locator('button.item')).toHaveCount(12)
+  const names = (await menu.locator('button.item .lbl').allTextContents()).map((t) => t.replace(/ · a model runs$/, ''))
+  await page.keyboard.press('Escape')
+  const said = () => page.locator('[data-testid="step-form"], [data-testid="clip-form"], [data-testid="shot-graph"]').evaluateAll((roots) => [...new Set(roots.flatMap((r) => [r, ...r.querySelectorAll('*')]).filter((e) => !e.closest('.st-films button'))      // a film is named by its own words, which are the author's
+    .flatMap((e) => [...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? ''), ...['title', 'placeholder', 'aria-label'].map((a) => e.getAttribute(a) ?? '')]).map((t) => t.trim()).filter(Boolean))])
+  const old: string[] = []
+  for (const name of names) {
+    const picked = graph.locator('.d-node.picked'), was = await picked.getAttribute('data-id').catch(() => null) ?? '-', n = await graph.locator('.d-node').count()
+    await add.click(); await menu.locator('button.item').filter({ hasText: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }).first().click()
+    await expect(graph.locator('.d-node')).toHaveCount(n + 1)
+    await expect(picked).not.toHaveAttribute('data-id', was)
+    await expect(step.or(form)).toBeVisible()                                                                                // a film is a way to a clip: the form there is
+    await page.locator('aside.st-side').screenshot({ path: `node_modules/.e2e/w4f-side-${n}.png` })
+    old.push(...(await said()).filter((t) => retired(t).length).map((t) => `${name}: ${t} (${retired(t).join(', ')})`))
+  }
+  expect([...new Set(old)]).toEqual([])
+  await page.screenshot({ path: 'node_modules/.e2e/w4f-kinds.png' })
+  // ---- a double click plays a step's clip in the middle; one click brings the graph back
+  await ways.locator('[data-way="keyframes"] button').click()
+  await card('picture_to_clip').dblclick()
+  await expect(viewer).toHaveAttribute('data-clip', /.+/)
+  await expect(graph).toHaveCount(0)
+  await ways.getByRole('button', { name: 'Open as a graph' }).click()
+  await expect(graph).toBeVisible()
 })

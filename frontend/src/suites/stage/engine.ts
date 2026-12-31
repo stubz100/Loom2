@@ -898,7 +898,7 @@ export class StageEngine {
       let e = this.entries.get(o.id)
       if (!e || (was !== this.solidCast && o.kind === 'mannequin' && !!o.profile_id && !o.shadow_proxy) || e.doc.kind !== o.kind || e.doc.preset !== o.preset || e.doc.asset_id !== o.asset_id || JSON.stringify((e.doc as { body?: unknown }).body ?? null) !== JSON.stringify((o as { body?: unknown }).body ?? null)
         || (e.doc.detail ?? null) !== (o.detail ?? null) || (e.doc.shadow_proxy ?? null) !== (o.shadow_proxy ?? null) || (e.doc.floor_y ?? null) !== (o.floor_y ?? null)
-        || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)
+        || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null) || !!e.doc.walls_open !== !!o.walls_open
         || JSON.stringify(e.doc.surfaces ?? {}) !== JSON.stringify(o.surfaces ?? {})                        // PW2a: a block's faces
         || (e.doc.ground !== o.ground && JSON.stringify(e.doc.ground ?? null) !== JSON.stringify(o.ground ?? null)) || JSON.stringify(e.doc.sky ?? null) !== JSON.stringify(o.sky ?? null)   // PW4
         || (((o.kind === 'prop' && Object.keys(o.surfaces ?? {}).length > 0) || o.ground) && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
@@ -1032,7 +1032,7 @@ export class StageEngine {
       }
     } else if (o.sky) body = this.buildSky(o.sky)                                           // PW4 (D276): before the sets
     else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
-    else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
+    else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set, !!o.walls_open)   // CW6: a place's set
     else if (o.kind === 'set' && o.preset === 'built') body = new THREE.Group() as THREE.Object3D                      // PW3 (D275): a place of pieces alone — they stand beside it (pieces.ts)
     else if (o.kind === 'set') body = buildSet(o.preset ?? '', this.setMat)                         // the line-up's wall (RS8: the preset sets retired)
     else if (o.ground) body = this.buildGround(o)                                                   // PW4 (D276)
@@ -1531,8 +1531,9 @@ export class StageEngine {
     return fig ? fig.markers[HAND_MARKER[o.parent_joint]] ?? null : null
   }
   /** CW6 (04 §2): a built set — a plane a face, a baked face its texture unlit (the picture carries its light, as the relief's does). Each
-   *  face is drawn from inside only (its normal looks in): a camera outside sees into the set over the walls between, as into a doll's house. */
-  private buildPlaceSet(ps: NonNullable<StageObject['place_set']>): THREE.Object3D {
+   *  face is drawn from inside only (its normal looks in); its blocks' other sides are grey (K8c), so a camera outside sees solid walls — or,
+   *  with `open`, into the set over the walls between, as into a doll's house. */
+  private buildPlaceSet(ps: NonNullable<StageObject['place_set']>, open: boolean): THREE.Object3D {
     const tex = new Map(ps.faces.filter((f) => f.texture_asset_id && (f.filled || f.seen !== 0)).map((f) => [f.id, f.texture_asset_id!]))   // D300: a face with nothing on it is clay — its texture is clear, and was drawn black
     const grey = this.setMat.clone()
     grey.side = THREE.FrontSide
@@ -1546,7 +1547,7 @@ export class StageEngine {
       const t = this.picture(aid)
       t.colorSpace = THREE.SRGBColorSpace
       return new THREE.MeshBasicMaterial({ map: t, side: THREE.FrontSide })
-    })
+    }, open)
     return g
   }
   /** PW4 (D276): a 3D model of the Bin, parsed once for every engine (glbCache.ts) — each thing that shows it gets a clone sharing its
@@ -1791,8 +1792,8 @@ export class StageEngine {
     return this.working(async () => {
       this.sync(doc); await this.settled()
       const c = typeof cam === 'function' ? cam(this) : cam
-      const { blobs } = await this.sequenceNow([{ cam: c, doc }], w, h, 'colour', doc, undefined, null, look)
-      return { blob: blobs[0], seen: this.seenBy(c, w, h) }
+      const { blobs } = await this.sequenceNow([{ cam: c, doc, frame: look.frame ?? 0 }], w, h, look.shows === 'lines' ? 'sketch' : 'colour', doc, undefined, null, look)
+      return { blob: blobs[0], seen: look.shows === 'lines' ? [] : this.seenBy(c, w, h) }
     })
   }
   /** Who and what of the cast stands in a camera's picture, from left to right, and which side of a figure it sees. */
@@ -1871,8 +1872,8 @@ export class StageEngine {
         wholebody.push(wb)
         if (kind === 'proxymask') { blobs.push(await this.proxyMask(r, camera)); onProgress?.(i + 1, frames.length); continue }   // E23e: the proxies' silhouette
         if (kind === 'colour') {                                                     // T2: the clay in its own colours — the bodies' pictures on them, on the clay's light ground
-          const back = this.ownColours()
-          try { blobs.push(await this.shotWith(r, camera, null, look?.ground ?? 0xb8b8b8, false, env)) } finally { back() }
+          const back = this.ownColours(), lines = look?.shows === 'both' ? this.linesOver((doc as { sketch?: SketchLayer[] }).sketch ?? [], frame ?? 0, w, h) : null
+          try { blobs.push(await this.shotWith(r, camera, null, look?.ground ?? 0xb8b8b8, false, env)) } finally { back(); lines?.() }
           onProgress?.(i + 1, frames.length); continue
         }
         if (kind === 'beauty') {                                                     // D109: every object in its own material (a mesh prop textured), lit, on black
@@ -2067,6 +2068,17 @@ export class StageEngine {
       r.render(scene, camera)
       return toBlob(r.domElement)
     } finally { for (const c of [...scene.children]) disposeObject(c) }
+  }
+  /** 4e: the strokes that show at a frame over the picture that is drawn next, in their own colours; the undo takes them away. */
+  private linesOver(layers: readonly SketchLayer[], frame: number, w: number, h: number): () => void {
+    const g = new THREE.Group()
+    for (const { layer, key } of drawingAt(layers, frame)) for (const st of key.strokes) {
+      const line = this.lineOf(st.points, st.width, st.colour || layer.colour)
+      ;(line.material as LineMaterial).resolution.set(w, h)
+      g.add(line)
+    }
+    this.scene.add(g)
+    return () => { this.scene.remove(g); for (const c of [...g.children]) disposeObject(c) }
   }
   private shotWith(r: THREE.WebGLRenderer, camera: THREE.Camera, material: THREE.Material | null, bg: THREE.ColorRepresentation, showProxies = false, env: THREE.Texture | null = null): Promise<Blob> {
     this.scene.overrideMaterial = material; this.scene.background = new THREE.Color(bg)

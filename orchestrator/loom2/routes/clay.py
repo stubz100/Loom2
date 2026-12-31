@@ -3,6 +3,7 @@ arrangement's camera, or one member's clay from the side the author turned to); 
 from __future__ import annotations
 
 import asyncio
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ class ClayPictureBody(BaseModel):
     who: list[ClayWho] = Field(default_factory=list)
     ground: str = Field("#b8b8b8", pattern=r"^#[0-9a-fA-F]{6}$")
     behind: bool = False
+    shows: Literal["clay", "both", "lines"] = "clay"   # 4e: with what is drawn over it by hand, or that alone
     name: str = Field("", max_length=200)          # the arrangement or the member, for the Bin
 
 
@@ -44,7 +46,7 @@ async def clay_picture_keep(svc: Svc, body: ClayPictureBody):
         rec = cat.make_thumbs(cat.ingest_file(
             src, id=aid if have is None else new_id("ast"), kind="image", move=False, suite="stage", lineage_kind="clay-view", prompt_text=f"{body.name} · clay".strip(" ·"),
             origin=JobOrigin(suite="stage", surface="clay-picture", ref=body.taken.stage_id or body.taken.member),
-            params={"taken": body.taken.model_dump(exclude_none=True), "who": [w.model_dump() for w in body.who], "ground": body.ground, "behind": body.behind}))
+            params={"taken": body.taken.model_dump(exclude_none=True), "who": [w.model_dump() for w in body.who], "ground": body.ground, "behind": body.behind, **({"shows": body.shows} if body.shows != "clay" else {})}))
         page = st.group_id if st is not None and st.group_id in groups.groups else None
         if page:
             groups.move([("asset", rec.id)], page)

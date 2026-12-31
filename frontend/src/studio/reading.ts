@@ -130,6 +130,12 @@ export function arrange(read: PeopleRead, who: Chosen[], given: Given, framing: 
   }
 }
 
+/** Where each of these people stands in the picture, in words: told apart when nobody has a name. Nothing for one alone, or when a place is not known. */
+export function whereIn(read: PeopleRead, ns: number[]): Map<number, string> {
+  const at = ns.flatMap((n) => { const b = read.people[n]?.box; return b ? [{ n, x: (b[0] + b[2]) / 2 }] : [] }).sort((a, b) => a.x - b.x), last = at.length - 1
+  if (last < 1) return new Map()
+  return new Map(at.map(({ n }, i) => [n, i === 0 ? 'at the left' : i === last ? 'at the right' : last === 2 ? 'in the middle' : `${i + 1}${['', 'st', 'nd', 'rd'][i + 1] ?? 'th'} from the left`]))
+}
 /** Who each person of a reading is, as far as an outline tells: the member whose outline covers them best. `boxes`: member → outline, as parts of the picture. */
 export function whoIsWho(read: PeopleRead, boxes: { member: string; version: string; box: number[] }[]): Map<number, { member: string; version: string }> {
   const pairs = read.people.flatMap((p, n) => (p.box ? boxes.map((b) => ({ n, b, share: overlap(inside(p.box!), b.box) })) : [])).filter((x) => x.share > 0.3).sort((a, b) => b.share - a.share)

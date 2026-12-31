@@ -6,9 +6,11 @@ import { http, unwrap, type ApiError } from '../api/client'
 import type { components } from '../api/schema'
 import type { StageDoc } from '../api/types'
 import { useSession } from '../store/session'
-import { useStage } from '../suites/stage/stageStore'
+import { drawingAt } from '../suites/stage/sketch'
+import { sketchOf, useStage } from '../suites/stage/stageStore'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
-import { behind, onBeforeDrawing } from './clay'
+import { behind, clayNow, onBeforeDrawing, showOf } from './clay'
+import { clayOf, clayOpen } from './shotStore'
 import { setBand, sideNow, useStudio, type Side } from './studioStore'
 
 type S = components['schemas']
@@ -31,12 +33,15 @@ const path = () => useSession.getState().project?.path ?? ''
 /** The open keyframe, whose clay it is about. */
 export const openKeyframe = (): Keyframe | null => { const s = useStudio.getState(); return s.room === 'storyboard' && s.view === 'picture' ? keyframeOf(s.opened?.keyframe) : null }
 /** Its arrangement is the one in the 3D view. */
-export const inView = (): StageDoc | null => { const k = openKeyframe(), c = stage().current; return sideNow() !== 'picture' && k?.arrangement && c?.id === k.arrangement ? c : null }
+export const itsInView = (): StageDoc | null => { const k = openKeyframe(), c = stage().current; return sideNow() !== 'picture' && k?.arrangement && c?.id === k.arrangement ? c : null }
+
+/** The clay in the 3D view: the open keyframe's, or in the Shot room the shot's (D304). */
+export const inView = (): StageDoc | null => itsInView() ?? (clayOpen() ? clayOf() : null)
 
 // ---- the side that shows ----------------------------------------------------------------------------------------------------------------
 export function showSide(side: Side): void {
   useStudio.getState().set({ side, making: 'new', reframing: false, beginning: false })
-  if (side === 'both' && inView()) stage().setView('camera')                    // laid over what the camera sees
+  if (side === 'both' && itsInView()) stage().setView('camera')                    // laid over what the camera sees
 }
 
 // ---- the arrangement in the 3D view ------------------------------------------------------------------------------------------------------
@@ -89,7 +94,10 @@ export function letGo(): Promise<void> {
   holding = false; wanted = null
   return inLine(async () => { if (!holding) await stage().open(before?.project === path() ? before.id : null) })
 }
-onBeforeDrawing(async () => { if (stage().current?.purpose === 'keyframe') await stage().flush() })       // the clay behind a picture is drawn from what is saved
+/** What was open here is saved: from now on the server has it as it stands. A change of a moment ago still waits for its save, whether or not
+ *  the clay was closed by now — the shot said "its clay is in it" of a keyframe whose clay had just been changed. */
+export const left = (): Promise<void> => inLine(async () => { if (ours.has(stage().current?.id ?? '')) await stage().flush() })
+onBeforeDrawing(async () => { if (ours.has(stage().current?.id ?? '')) await stage().flush() })       // the clay behind a picture is drawn from what is saved
 
 // ---- the ways to begin -------------------------------------------------------------------------------------------------------------------
 /** The keyframe's first arrangement, or another one in its place: the old one is one Undo away. `asked` may have to be read first. */
@@ -126,14 +134,18 @@ export async function sceneAt(id: string, frame: number): Promise<S['FromScene']
 
 // ---- into a picture ------------------------------------------------------------------------------------------------------------------------
 /** The clay as its camera sees it behind the next picture: the form opens with every setting, and only *Make* starts anything. */
-export async function drawOver(): Promise<void> {
+export async function drawOver(shows?: 'lines'): Promise<void> {
   const d = inView()
   if (!d) return
   await stage().flush()
-  behind({ stage_id: d.id, camera_id: stage().activeCamera()?.id ?? d.active_camera ?? null, frame: 0 })
-  useStudio.getState().set({ beside: 'clay', making: 'new' })
+  const own = !!openKeyframe()
+  behind({ stage_id: d.id, camera_id: stage().activeCamera()?.id ?? d.active_camera ?? null, frame: own ? 0 : stage().frame })     // of a shot's clay the moment at the playhead
+  useStudio.getState().set({ beside: 'clay', making: 'new', ...(own ? {} : { room: 'storyboard', view: 'sketches', from: 'sketches', side: 'picture', drawer: false }) })
   setBand(true, 'clay')
+  showOf(shows ?? (clayNow()?.shows === 'lines' ? 'clay' : clayNow()?.shows ?? 'clay'))
 }
+/** Whether anything is drawn over the clay in view by hand, at the moment it shows. */
+export const drawnHere = (): boolean => { const d = inView(); return !!d && drawingAt(sketchOf(d), openKeyframe() ? 0 : stage().frame).some((x) => x.key.strokes.length > 0) }
 
 /** The part of the picture its framing shows, in per cent of the camera's picture: where the whole picture lies behind it. */
 export function framedBox(f: { x: number; y: number; width: number }, w: number, h: number, aspect: number): { left: number; top: number; width: number; height: number } {

@@ -20,7 +20,7 @@ import { Aperture, BookmarkPlus, Box, Dices, FlaskConical, Hand, MapPin, PersonS
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { MANNEQUIN_PRESETS } from './builders'
-import { keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
+import { history, keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
 import { groupIds, lanesOf, withLanes } from './lanes'
 import { keyframesOf, type Ease } from './anim'
 import { nextFinalStep, useFinals } from './finalShot'
@@ -30,6 +30,7 @@ import { placeBefore, profilesForMentions, useStory } from '../story/storyStore'
 import { useMakeFor } from '../../store/origin'
 import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
+import { plainly } from '../../frame/say'
 
 const hasStage = () => !!st().current
 /** D300: a keyframe's own arrangement does not move, and no pictures are rendered from it here: keys, clips and passes are a scene's. */
@@ -219,6 +220,9 @@ registerCommands([
   // CA1 (proto01_animate 01 step 5): the motion library
   { id: 'stage.motion.apply', scope: 'stage', label: 'Apply the clip at the playhead', icon: Play, hint: 'the picked library clip on the selected figure, as keys from the playhead (one undo step)', placement: ['panel', 'context'],
     when: () => sel()?.kind === 'mannequin' && !!useMotion.getState().picked && !useMotion.getState().applying, run: () => void useMotion.getState().apply() },
+  { id: 'stage.motion.applyHere', scope: 'stage', label: 'Apply the clip from the playhead', icon: ArrowDownToLine, hint: 'the picked one on the selected figure, from the frame the playhead stands on', placement: ['panel'],   // D304 (4d): the new version's second button
+    when: () => plainly() && sel()?.kind === 'mannequin' && !!useMotion.getState().picked && !useMotion.getState().applying,
+    run: () => { const p = useMotion.getState().picked!; void useMotion.getState().applyAt(sel()!.id, st().frame, p.file.id, p.name) } },
   { id: 'stage.motion.refresh', scope: 'stage', label: 'List the motion files again', icon: Redo2, placement: ['panel'], when: hasStage, run: () => void useMotion.getState().refresh() },
   // PW1 (D272): several things picked (Ctrl- or Shift-click) aligned on an axis or spread along it — their settings in Properties' Arrange
   { id: 'stage.arrange.align', scope: 'stage', label: 'Align', icon: AlignHorizontalJustifyCenter, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,
@@ -445,8 +449,8 @@ registerCommands([
     }) },
   { id: 'stage.object.standHere', scope: 'stage', label: 'Stand it here', icon: MapPin, placement: ['context'], hint: 'the selected thing moved to where you right-clicked on the floor',
     when: () => !!sel() && !sel()!.locked && !!st().menuAt, run: () => { const o = shown(), at = st().menuAt; if (o && at) st().setTransform(o.id, { ...o.transform, pos: [at[0], at[1], at[2]] }) } },   // review K59: its turn and scale as now
-  { id: 'stage.undo', scope: 'stage', label: 'Undo', icon: Undo2, keys: 'Ctrl+Z', placement: ['toolbar', 'context'], when: () => st().undo.length > 0, run: () => st().undoEdit() },
-  { id: 'stage.redo', scope: 'stage', label: 'Redo', icon: Redo2, keys: 'Ctrl+Shift+Z', placement: ['toolbar', 'context'], when: () => st().redo.length > 0, run: () => st().redoEdit() },
+  { id: 'stage.undo', scope: 'stage', label: 'Undo', icon: Undo2, keys: 'Ctrl+Z', placement: ['toolbar', 'context'], when: () => history.own?.can('back') ?? st().undo.length > 0, run: () => (history.own ? history.own.step('back') : st().undoEdit()) },
+  { id: 'stage.redo', scope: 'stage', label: 'Redo', icon: Redo2, keys: 'Ctrl+Shift+Z', placement: ['toolbar', 'context'], when: () => history.own?.can('on') ?? st().redo.length > 0, run: () => (history.own ? history.own.step('on') : st().redoEdit()) },
 ])
 
 export const addMenu = (): MenuItem => ({ label: 'Add', icon: Plus, items: [

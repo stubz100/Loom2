@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect } from 'react'
 import { create } from 'zustand'
 import { ApiError, http, unwrap } from '../../api/client'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
+import { say } from '../../frame/say'
 import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { freeId, GROUP, GROUP_IN, GROUP_OUT, levelOf, NEW_PORT } from './draftLayout'
@@ -27,7 +28,7 @@ export const hasRuns = (v: { recipe?: { steps?: { runs?: unknown[] }[] } | null 
 export interface DraftTarget { node?: string; edge?: { node: string; input: string }; at?: Pos; take?: number }
 
 export interface DraftState {
-  role: 'draft' | 'post'                        // K4b: the shot's draft, or its Post
+  role: 'draft' | 'post' | 'shot'                        // K4b: the shot's draft, or its Post
   reads: string[]                               // K4b: the graphs its From another graph nodes read (their updates refresh it)
   gid: string | null
   graph: Graph | null
@@ -38,11 +39,14 @@ export interface DraftState {
   chosen: string[]                              // K3c: the editor's selection at its level (ids at the level)
   target: DraftTarget | null                    // K3c: what a right-click is about
   error: string | null
+  noGroup: (ids: string[]) => string | null     // proto05 4f: why these steps of the level cannot be grouped
+  locked: string | null                         // proto05 4f: why this graph is not to be changed (a shot finished in today's loom2)
   load: (gid: string | null) => Promise<void>
   refresh: () => Promise<void>
   select: (id: string | null) => void
   run: () => Promise<void>
   stop: () => Promise<void>
+  idle: () => Promise<void>                       // proto05 4b: once the edits on their way have been taken
   newDraft: (starter?: Starter, quiet?: boolean, add?: boolean) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran); D260: `add` — beside the draft's nodes
   onGraphUpdated: (d: { id?: string; event?: string }) => void
   // K3c: the edits (true when the server took them)
@@ -92,10 +96,11 @@ export function readsOf(g: Graph | null): string[] {
   return [...out]
 }
 
-function makeGraphStore(role: 'draft' | 'post') {
+/** 'shot' (proto05 4b, D304): the graph of a shot made from keyframes, in the new version's Shot room (studio/clipStore.ts). */
+export function makeGraphStore(role: 'draft' | 'post' | 'shot', worded: (kinds: GraphKind[]) => GraphKind[] = (k) => k, noGroup: (g: Graph | null, flats: string[]) => string | null = () => null) {   // `worded`: the kinds as that version names and offers them; `noGroup`: why these cannot go into a group
   let timer: ReturnType<typeof setTimeout> | null = null
   let starting = false                                // JF2 (review J3): a second ▶ while the first is being asked for is the same click
-  const what = role === 'draft' ? 'Draft' : 'Post'
+  const what = role === 'draft' ? 'Draft' : role === 'post' ? 'Post' : 'The clip'
   // 2026-12-28 (KY6's rig): the edits take their turns — a width and a height typed one after the other were both made from the same revision,
   // and the one refused twice was lost. A run waits for them too: a value typed and ▶ pressed at once ran with the old one.
   let turn: Promise<unknown> = Promise.resolve()
@@ -104,11 +109,11 @@ function makeGraphStore(role: 'draft' | 'post') {
   /** The level's node (at the editor's level) in a copy being edited. */
   const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
   return {
-    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null, keyFrame: 0, keyTarget: null, library: [],
+    role, noGroup: (ids) => noGroup(get().graph, ids.map((id) => [...get().path, id].join('/'))), reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null, locked: null, keyFrame: 0, keyTarget: null, library: [],
     load: async (gid) => {
       if (gid === get().gid && get().graph) return
       set({ gid, graph: null, plan: null, selected: null, path: [], chosen: [], target: null, error: null })
-      if (!get().kinds.length) void unwrap(http.GET('/graphs/kinds')).then((kinds) => set({ kinds })).catch(() => undefined)
+      if (!get().kinds.length) void unwrap(http.GET('/graphs/kinds')).then((kinds) => set({ kinds: worded(kinds) })).catch(() => undefined)
       void get().loadLibrary()
       if (gid) await get().refresh()
     },
@@ -116,7 +121,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       const gid = get().gid
       if (!gid) return
       try {
-        const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid } } }))])
+        const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid }, query: role === 'shot' ? { apart: true } : {} } }))])
         if (get().gid !== gid) return                                            // the shot moved on meanwhile
         const now = get().graph
         if (now && now.revision > graph.revision) return                         // an edit was taken while this was read: its own read follows
@@ -148,6 +153,7 @@ function makeGraphStore(role: 'draft' | 'post') {
         await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh()
       } catch (e) { toast(`${what}: ${msg(e)}`) } finally { starting = false }
     },
+    idle: async () => { await turn },
     stop: async () => {
       const gid = get().gid
       if (gid) { await unwrap(http.POST('/graphs/{gid}/stop', { params: { path: { gid } } })).catch(() => undefined); await get().refresh() }
@@ -193,6 +199,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       // second read), and that shot's graph is neither edited nor replaced by this one
       const its = on ?? get().gid, level = where ?? get().path
       if (!its) return Promise.resolve(false)
+      if (get().locked) { toast(get().locked!); return Promise.resolve(false) }
       const here = () => get().gid === its
       return inTurn(async () => {
       // K6a (the K3c flake, three times): a run's save can move the graph between the author's read and the edit's PUT (409) — the edit is
@@ -264,7 +271,9 @@ function makeGraphStore(role: 'draft' | 'post') {
     pack: async (ids) => {
       const { gid, path } = get()
       if (!gid || !get().graph || !ids.length) return false
-      const name = await askText({ title: `Group ${ids.length} node${ids.length === 1 ? '' : 's'}`, placeholder: 'the group\'s name', initial: 'a group' })
+      const no = get().locked ?? get().noGroup(ids)
+      if (no) { toast(no); return false }
+      const name = await askText({ title: `Group ${ids.length} ${say('node', 'step')}${ids.length === 1 ? '' : 's'}`, placeholder: 'the group\'s name', initial: 'a group' })
       if (!name?.trim()) return false
       try {
         const g = await inTurn(async () => {
@@ -295,7 +304,8 @@ function makeGraphStore(role: 'draft' | 'post') {
       const mine = n.source ? get().library.find((x) => x.id === n.source!.library_id) : undefined   // a copy saves over its own item (the others are offered it)
       const name = await askText({ title: mine ? `Save “${mine.name}” to the Library again` : 'Save to the Library',
         text: mine ? 'The item becomes this group as it is now; every other copy of it shows that the Library has a newer one (Copy again takes it).'
-          : "The group as it is now — its nodes and their settings, none of this shot's takes. Dropped into another graph it is a copy that remembers it.",
+          : say("The group as it is now — its nodes and their settings, none of this shot's takes. Dropped into another graph it is a copy that remembers it.",
+            'The group as it is now, with its steps and their settings and nothing of what this shot made with them. In another shot it is a copy that knows where it comes from.'),
         placeholder: "the group's name", initial: mine?.name ?? (n.label || 'a group') })
       if (!name?.trim()) return false
       try {

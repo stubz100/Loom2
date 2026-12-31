@@ -14,15 +14,22 @@ import './studioCommands'
 import './castCommands'
 import './clayCommands'
 import './pickCommands'
-import './ownClayCommands'
+import { withWalls } from './ownClayCommands'
 import './memberClayCommands'
 import './runCommands'
+import { addToShotItems } from './shotCommands'
+import './clipCommands'
+import './shotClayCommands'
+import './stepCommands'
+import { pickStep, useShotGraph } from './clipStore'
+import { clayOpen, graphOpen, useShots } from './shotStore'
 import { picked, runItems } from './runs'
 import { KINDS } from './kinds'
 import { bandOpen, sideNow, useStudio } from './studioStore'
 import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
 import { useOwnClay } from './ownClay'
 import { useStage } from '../suites/stage/stageStore'
+import type { GraphMenus } from '../ui2/clay/draftMenus'
 import { useWall } from './wallStore'
 
 export interface Menu { id: string; label: string; items: () => MenuItem[] }
@@ -31,37 +38,56 @@ const S = () => useStudio.getState()
 /** What the new version calls a tool of the editor, where that is another word. */
 export const TOOL_NAMES: Partial<Record<string, string>> = { ai: 'Pick a thing' }
 
+/** What the graph's editor can do, in the order it stands in the menu (graphCommands.ts; the ones today's version alone has are not here). */
+const GRAPH = ['clay.draft.add', 'clay.draft.extend', '', 'clay.draft.group', 'clay.draft.open', 'clay.draft.up', 'clay.draft.toLibrary', 'clay.draft.copyAgain']
+const given = new Set<string>()
 /** The picture tools' commands were made for toolbars, so most say nothing when they cannot be used. In a menu bar each one does. */
 export function giveReasons(): void {
-  for (const c of allCommands()) if (c.scope === 'stage' && !c.why) c.why = () => (!S().on ? null : clayShows() ? 'not possible with what is picked now' : 'show a keyframe’s clay first')
+  for (const c of GRAPH.map((id) => command(id))) if (c && !given.has(c.id)) { given.add(c.id); const its = c.why; c.why = () => (!S().on ? its?.() ?? null : !graphOpen() ? 'show the graph of a shot first' : its?.() ?? 'not possible with what is picked now') }
+  for (const c of allCommands()) if (c.scope === 'stage' && !c.why) c.why = () => (!S().on ? null : clayShows() ? 'not possible with what is picked now' : 'show the clay of a keyframe or of a shot first')
   for (const c of allCommands()) if (c.scope === 'edit' && !c.why) c.why = () => (S().view === 'picture' ? 'not possible with what is picked now' : 'open a picture first')
 }
 
-// ---- a keyframe's own clay (D300): the 3D view's commands, loaded with the first clay that is shown, by the names the new version has for them
-const clayShows = (): boolean => sideNow() !== 'picture' && !!command('stage.tool.select')
+// ---- a keyframe's own clay (D300), and a shot's (D304): the 3D view's commands, loaded with the first clay that is shown, by the names the new version has for them
+const clayShows = (): boolean => (sideNow() !== 'picture' || clayOpen()) && !!command('stage.tool.select')
 export const CLAY_NAMES: Partial<Record<string, string>> = {
   'stage.tool.select': 'Pick', 'stage.tool.move': 'Move', 'stage.tool.rotate': 'Turn', 'stage.tool.scale': 'Size', 'stage.tool.draw': 'Draw over it by hand', 'stage.tool.erase': 'Rub out what was drawn', 'stage.snap': 'In steps',
   'stage.sketch.layer.add': 'Another layer to draw on', 'stage.add.prop.block': 'Block', 'stage.add.ground': 'Ground', 'stage.add.sky': 'Sky', 'stage.add.scatter': 'Many of one thing', 'stage.add.light': 'Light', 'stage.camera.add': 'Another camera',
   'stage.object.hide': 'Hide or show', 'stage.object.lock': 'Hold it, or let it be moved', 'stage.object.reset': 'Back to where it began', 'stage.object.standHere': 'Put what is picked here', 'stage.scatter.things': 'Strew them about',
   'stage.pose.mode': 'Pose somebody', 'stage.pose.save': 'Save the pose…', 'stage.view.camera': 'Through the camera', 'stage.view.free': 'Freely', 'stage.camera.setFromView': 'The camera goes where you look from', 'stage.guides': 'Thirds and middle',
+  'stage.tool.path': 'Draw the way somebody walks', 'stage.path.clear': 'Take the way out', 'stage.anim.keyCamera': 'Key the camera here', 'stage.anim.keyObject': 'Key what is picked here', 'stage.anim.removeKey': 'Take the keys at this frame out',
+  ...Object.fromEntries([25, 50, 75].map((n) => [`stage.anim.between.${n}`, `${n} % of the way`])), 'stage.timeline.curves': 'Curves in the place of the lanes', 'stage.motion.apply': 'Put the picked motion on them, after their last', 'stage.motion.applyHere': 'Put it on them from the playhead', 'stage.motion.refresh': 'Look for motion files again',
+  'stage.trail.picked': 'The joint that is picked', 'stage.trail.r_hand': 'The right hand', 'stage.trail.l_hand': 'The left hand', 'stage.trail.r_foot': 'The right foot', 'stage.trail.l_foot': 'The left foot', 'stage.trail.hips': 'The hips', 'stage.trail.head': 'The head', 'stage.trail.camera': 'The camera', 'stage.trail.hide': 'None',
   'stage.view.pip': 'Small picture of what it sees', 'stage.frameAll': 'Show everything', 'stage.frameSel': 'Show what is picked' }
+const TRAILS = ['picked', 'r_hand', 'l_hand', 'r_foot', 'l_foot', 'hips', 'head'], EASES = ['linear', 'ease', 'smooth', 'hold']
 const CLAY_ON: Partial<Record<string, () => boolean>> = { 'stage.view.camera': () => useStage.getState().view === 'camera', 'stage.view.free': () => useStage.getState().view === 'free', 'stage.guides': () => useStage.getState().guides,
-  'stage.view.pip': () => useStage.getState().pip, 'stage.snap': () => useStage.getState().snap, 'stage.pose.mode': () => useStage.getState().posing, 'studio.ownClay.steer': () => useOwnClay.getState().steer,
-  ...Object.fromEntries((['select', 'move', 'rotate', 'scale', 'draw', 'erase'] as const).map((t) => [`stage.tool.${t}`, () => useStage.getState().tool === t])) }
+  'stage.view.pip': () => useStage.getState().pip, 'stage.snap': () => useStage.getState().snap, 'stage.pose.mode': () => useStage.getState().posing, 'studio.ownClay.steer': () => useOwnClay.getState().steer, 'studio.ownClay.walls': () => !!withWalls()?.walls_open,
+  'stage.timeline.curves': () => useStage.getState().timelineView === 'curves', 'stage.trail.camera': () => useStage.getState().trail?.kind === 'camera',
+  ...Object.fromEntries(TRAILS.map((end) => [`stage.trail.${end}`, () => { const { trail: t, selected } = useStage.getState(); return t?.kind === 'figure' && t.id === selected && t.end === end }])), ...Object.fromEntries(EASES.map((x) => [`stage.anim.way.${x}`, () => clayKeys.way?.() === x])),
+  ...Object.fromEntries((['select', 'move', 'rotate', 'scale', 'path', 'draw', 'erase'] as const).map((t) => [`stage.tool.${t}`, () => useStage.getState().tool === t])) }
 const clay = (items: MenuItem[]): MenuItem[] => items.map((i) => ('cmd' in i ? { ...i, label: i.label ?? CLAY_NAMES[i.cmd], checked: i.checked ?? CLAY_ON[i.cmd]?.() } : 'items' in i ? { ...i, items: clay(i.items) } : i))
 /** What the clay's view gives the menus once it is loaded: whose hand can hold the thing picked. */
 export const clayHands: { items?: () => MenuItem[] } = {}
+/** How the key at the playhead is reached. */
+export const clayKeys: { way?: () => string | null } = {}
 /** The people of the picture whose pose the picked figure can take (readPeople.ts). */
 export const clayPoses: { items?: () => MenuItem[] } = {}
 const fromPicture = (): MenuItem[] => { const items = clayPoses.items?.() ?? []; return items.length ? [{ label: 'Pose from the picture', items }] : [] }
 const clayAdd = (): MenuItem[] => [...list(['stage.add.prop.block', 'stage.add.ground', 'stage.add.sky', 'stage.add.scatter', 'stage.add.light', 'stage.camera.add', '']), { label: 'The cast, pictures and 3D models…', run: () => useStudio.setState({ clayTab: 'add', beside: null }) }]
 const clayPose = (): MenuItem[] => [...fromPicture(), ...list(['stage.pose.mode', 'stage.pose.mirror', 'stage.pose.reset', 'stage.pose.save', 'stage.pose.saveForCharacter', '', 'stage.pose.pinFeet', 'stage.pose.pinHands', 'stage.pose.release', 'stage.pose.unpin', '', 'stage.pose.lookAtCamera', 'stage.pose.lookAway', 'stage.pose.finger.straighten'])]
+/** What a shot's clay has beside a keyframe's (D304): the keys at the playhead, how they are reached, trails, the lanes, ways to walk and motions. */
+const keyItems = (): MenuItem[] => [...list(['stage.anim.keyCamera', 'stage.anim.keyObject', 'stage.anim.removeKey', '']), { label: 'How it is reached', items: list(EASES.map((x) => `stage.anim.way.${x}`)) }, { label: 'One between two', items: list([25, 50, 75].map((n) => `stage.anim.between.${n}`)) },
+  { label: 'Trail', items: list([...TRAILS.map((x) => `stage.trail.${x}`), 'stage.trail.camera', '', 'stage.trail.hide']) }]
+const keysPart = (): MenuItem[] => (!clayOpen() || !clayShows() ? [{ label: 'They are here while the clay of a shot shows', disabled: true, run: () => {} }] : clay([...keyItems(), { label: 'Lanes', items: list(['stage.lanes.collapseAll', 'stage.lanes.expandAll', 'stage.lanes.showHidden', '', 'stage.timeline.curves']) }, sep,
+  ...list(['stage.tool.path', 'stage.path.clear', '']), { label: 'Motions…', run: () => useStudio.setState({ clayTab: 'motions', beside: null }) }, ...list(['stage.motion.apply', 'stage.motion.applyHere', 'stage.motion.refresh'])]))
+/** *Keys ▸* of what was clicked in the clay of a shot. */
+const keysHere = (): MenuItem[] => (clayOpen() ? usable(keyItems().map((i) => ('items' in i ? { ...i, items: usable(i.items) } : i)).filter((i) => !('items' in i) || i.items.length > 0)) : [])
 const clayPart = (): MenuItem[] => (!clayShows() ? [{ label: 'Its tools are here while the clay shows', disabled: true, run: () => {} }] : clay([
   { label: 'Add', items: clayAdd() }, { label: 'Tools', items: list(['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.snap', '', 'stage.tool.draw', 'stage.tool.erase', 'stage.sketch.layer.add']) },
   { label: 'What is picked', items: [...list(['stage.object.rename', 'stage.object.toSurface', 'stage.object.duplicate', 'stage.object.repeat', 'stage.object.hide', 'stage.object.lock', 'stage.object.reset', '', 'stage.arrange.align', 'stage.arrange.distribute', 'stage.scatter.things', '']), ...(clayHands.items?.() ?? []),
     ...list(['stage.object.letGo', 'stage.set.things', 'stage.ground.path', 'stage.place.apart', 'stage.place.back', '', 'studio.ownClay.member', 'stage.object.delete'])] },
   { label: 'Pose', items: clayPose() },
-  { label: 'Camera', items: list(['stage.view.camera', 'stage.view.free', 'studio.ownClay.steer', 'stage.camera.setFromView', 'stage.camera.middle', '', 'stage.camera.add', 'stage.camera.rename', 'stage.camera.delete', '', 'stage.guides', 'stage.view.pip']) }, sep,
+  { label: 'Camera', items: list(['stage.view.camera', 'stage.view.free', 'studio.ownClay.steer', 'stage.camera.setFromView', 'stage.camera.middle', '', 'stage.camera.add', 'stage.camera.rename', 'stage.camera.delete', '', 'stage.guides', 'stage.view.pip', 'studio.ownClay.walls']) }, sep,
   ...list(['stage.frameAll', 'stage.frameSel', '', 'stage.undo', 'stage.redo'])]))
 
 // ---- somebody's clay in the Cast (step 3d): the parts of the kind that is shown; of every kind while nobody is
@@ -86,7 +112,7 @@ export const MENUS: Menu[] = [
   { id: 'file', label: 'File', items: () => [{ cmd: 'global.project.new' }, { cmd: 'global.project.open' }, ...(recent().length ? [{ label: 'Recent projects', items: recent() }] : []), { cmd: 'global.project.notes' }, sep,
     { cmd: 'studio.bringIn' }, { cmd: 'studio.blank' }, sep, { cmd: 'edit.save' }, { cmd: 'studio.saveSketch' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'studio.print' }, sep,
     { cmd: 'global.settings' }, { cmd: 'global.refresh' }, { cmd: 'studio.today' }] },
-  { id: 'edit', label: 'Edit', items: () => list([...(clayShows() ? ['stage.undo', 'stage.redo'] : ['edit.undo', 'edit.redo']), '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
+  { id: 'edit', label: 'Edit', items: () => list([...(S().room === 'shot' ? ['studio.shot.undo', 'studio.shot.redo'] : clayShows() ? ['stage.undo', 'stage.redo'] : ['edit.undo', 'edit.redo']), '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
   { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.view', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }, sep,
     { label: 'Framing', items: [{ cmd: 'studio.framing.show', checked: S().framing }, { cmd: 'studio.framing.move', checked: S().reframing }, { cmd: 'studio.framing.inside' }, { cmd: 'studio.framing.around' }, { cmd: 'studio.framing.extend' }] },
     { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
@@ -117,9 +143,16 @@ export const MENUS: Menu[] = [
     { label: 'Clay', items: [{ cmd: 'studio.cast.clay', checked: useMemberClay.getState().on }, { cmd: 'studio.cast.pictures', checked: !useMemberClay.getState().on }, sep, ...memberParts()] },
     { label: 'A picture from the clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
     ...list(['studio.cast.today', '', 'studio.cast.remove'])] },
-  { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']), ...clayPart(),
-    ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer']) }, { cmd: 'studio.ownClay.member' }])] },
-  { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, { cmd: 'studio.info', checked: S().column === 'info' }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
+  { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', 'studio.ownClay.lines', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']), ...clayPart(),
+    ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer', 'studio.ownClay.walls']) }, { cmd: 'studio.ownClay.member' }])] },
+  { id: 'motion', label: 'Motion', items: () => [...list(['studio.shot.make', 'studio.shot.open', 'studio.shot.add']), ...(addToShotItems().length ? [{ label: 'Add to a shot', items: addToShotItems() }] : []), sep,
+    ...list(['studio.shot.rename', 'studio.shot.apart', '', 'studio.shot.picture', 'studio.shot.out', '', 'studio.shot.times', 'studio.shot.endHere', '', 'studio.shot.undo', 'studio.shot.redo']), sep,
+    { label: 'Ways to a clip', items: list(['studio.clip.fromKeyframes', 'studio.clip.fromClay', 'studio.clip.fromOne', 'studio.clip.fromCast', 'studio.clip.fromFilm', '', 'studio.clip.another', 'studio.clip.drawClay', 'studio.clip.remove']) }, { cmd: 'studio.clip.make' }, { label: 'The clip', items: list(['studio.clip.use', 'studio.clip.letGo', 'studio.clip.settings', '', 'studio.clip.keepFrame']) },
+    { label: 'In the middle', items: [...([['showKeyframes', 'keyframes'], ['showClay', 'clay'], ['showClip', 'clip']] as const).map(([c, l]) => ({ cmd: `studio.shot.${c}`, checked: !graphOpen() && useShots.getState().shows === l })), { cmd: 'studio.shot.showGraph', checked: graphOpen() }] },
+    { label: 'Its steps', items: list([...GRAPH, '', 'studio.step.make', 'studio.step.look', '', 'studio.step.unwire', 'studio.step.remove']) }, sep,
+    { label: 'Its clay', items: list(['studio.shot.clay.take', 'studio.shot.clay.takeAll', 'studio.shot.clay.open', '', 'studio.shot.clay.record', '', 'studio.shot.clay.begin', 'studio.shot.clay.away']) }, { label: 'Keys and motions', items: keysPart() }, sep,
+    { label: 'Play', items: list(['studio.shot.play', 'studio.shot.loop', '', 'studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end']) }] },
+  { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.shot', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, { cmd: 'studio.info', checked: S().column === 'info' }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
   { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models']) },
 ]
@@ -129,6 +162,8 @@ function looksPart(): MenuItem[] {
   return [...list(['studio.look.new', 'studio.look.copy', 'studio.look.board', 'studio.look.use', '']), { label: 'Add a picture', items: list(['studio.look.pictures.sketches', 'studio.look.pictures.board', 'studio.look.pictures.bin', 'studio.look.pictures.disk']) },
     ...list(['studio.look.pictures.remove', '', 'studio.look.pickOthers', 'studio.look.redo', 'studio.look.useNew', 'studio.look.useNew.all', '', 'studio.look.remove'])]
 }
+/** *Shot ▸* of the picked keyframes on the board. */
+const shotPart = (): MenuItem[] => usable([{ cmd: 'studio.shot.make' }, { cmd: 'studio.shot.open' }, ...addToShotItems().map((i) => ('label' in i ? { ...i, label: `Add to ${i.label}` } : i))])
 /** *Look ▸* of the picked keyframes: which one they have, and their pictures made again in it. */
 const keyframeLookPart = (): MenuItem[] => [...lookItems(act.keyframes), ...usable([sep, { cmd: 'studio.look.redo' }, { cmd: 'studio.look.useNew' }])]
 
@@ -136,9 +171,9 @@ const keyframeLookPart = (): MenuItem[] => [...lookItems(act.keyframes), ...usab
 export const LEFT_OUT: Record<string, string> = {
   'edit.ai.select': 'Pick a thing looks for the outline (Look for it), and says so on the picture',
   'edit.close': 'Back to where it was opened leaves the picture; its layers are kept',
-  'edit.saveForShot': 'a shot takes keyframes, in the Shot room (wave 4)',
+  'edit.saveForShot': 'a shot takes keyframes, in the Shot room',
   'edit.frames.putBack': 'today’s Frames bench; the Shot room gets its own (wave 5)',
-  'edit.shotKey.back': 'today’s Clay; the Shot room gets its own (wave 4)',
+  'edit.shotKey.back': 'today’s Clay: in the Shot room a keyframe’s picture opens by itself',
 }
 
 /** A right-click: what can be done now, and no more. */
@@ -150,9 +185,28 @@ const usable = (items: MenuItem[]): MenuItem[] => {
 export const runMenu = (): MenuItem[] => usable([{ cmd: 'studio.run.fill' }, { cmd: 'studio.run.look' }, sep, { cmd: 'studio.run.name' }, { cmd: 'studio.run.front', checked: !!picked()?.front }, sep, { cmd: 'studio.run.off' }, { cmd: 'studio.run.on' }, { cmd: 'studio.runs' }])
 export const sketchMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.keep' }, sep, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, { cmd: 'studio.angle' }, { cmd: 'studio.basis' }, sep,
   { label: 'Add to the cast', items: addItems() }, { label: 'Into a pile', items: piles() }, { label: 'About it', items: usable([{ cmd: 'studio.view' }, { cmd: 'studio.tag' }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }]) }, sep, { cmd: 'studio.trash' }])
-export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' },
-  { label: 'Size and chapter', items: usable([{ cmd: 'studio.size.small' }, { cmd: 'studio.size.normal' }, { cmd: 'studio.size.large' }, sep, { cmd: 'studio.chapter.start' }, { cmd: 'studio.chapter.rename' }, { cmd: 'studio.chapter.remove' }]) }, sep,
+export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, sep,
+  { label: 'Shot', items: shotPart() }, { label: 'Place, size and chapter', items: usable([{ cmd: 'studio.earlier' }, { cmd: 'studio.later' }, sep, { cmd: 'studio.size.small' }, { cmd: 'studio.size.normal' }, { cmd: 'studio.size.large' }, sep, { cmd: 'studio.chapter.start' }, { cmd: 'studio.chapter.rename' }, { cmd: 'studio.chapter.remove' }]) }, sep,
   { label: 'Who is in it', items: whoItems(act.keyframe()?.picture ?? null, act.keyframe()?.id ?? null) }, { label: 'Look', items: keyframeLookPart() }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.takeOff' }])
+/** What shows in the Shot room: a keyframe at its moment, on the timeline and in the middle. */
+export const shotKeyMenu = (): MenuItem[] => usable([{ cmd: 'studio.shot.picture' }, { cmd: 'studio.shot.out' }, sep, { cmd: 'studio.shot.endHere' }, { cmd: 'studio.shot.times' }, sep, { cmd: 'studio.shot.rename' }, { cmd: 'studio.shot.apart' }])
+/** The clip that is looked at: in the middle, on the timeline, among the clips made. */
+export const clipMenu = (): MenuItem[] => usable([{ cmd: 'studio.clip.use' }, { cmd: 'studio.clip.letGo' }, { cmd: 'studio.clip.settings' }, { cmd: 'studio.clip.keepFrame' }, sep, { cmd: 'studio.shot.showKeyframes' }, { cmd: 'studio.shot.showClip' }, sep, { cmd: 'studio.shot.rename' }])
+/** A way to a clip, in the column at the left. */
+export const wayMenu = (): MenuItem[] => usable([{ cmd: 'studio.clip.make' }, { cmd: 'studio.clip.another' }, sep, { cmd: 'studio.clip.remove' }])
+/** A step in the graph; a way to a clip is one of them. */
+export const stepMenu = (): MenuItem[] => usable([{ cmd: 'studio.step.make' }, { cmd: 'studio.clip.make' }, { cmd: 'studio.step.look' }, { cmd: 'studio.clip.another' }, { cmd: 'clay.draft.extend' }, sep,
+  { cmd: 'clay.draft.group' }, { cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }, sep, { cmd: 'studio.step.remove' }])
+/** A line between two steps. */
+export const lineMenu = (): MenuItem[] => usable([{ cmd: 'studio.step.unwire' }])
+/** The graph beside its steps. */
+export const graphMenu = (): MenuItem[] => usable([{ cmd: 'clay.draft.add' }, { cmd: 'clay.draft.group' }, { cmd: 'clay.draft.up' }, sep, { cmd: 'studio.shot.showKeyframes' }, { cmd: 'studio.shot.showClay' }, { cmd: 'studio.shot.showClip' }])
+/** What was clicked is picked first, so that the form at the right is about it as well. */
+export const graphMenus: GraphMenus = { node: () => { const t = useShotGraph.getState().target?.node ?? null; pickStep(t); if (t) useShotGraph.getState().setTarget({ node: t }); return stepMenu() }, edge: lineMenu, pane: graphMenu }
+/** The timeline beside its keyframes. */
+export const shotMenu = (): MenuItem[] => usable([{ cmd: 'studio.shot.endHere' }, { cmd: 'studio.shot.times' }, sep, { cmd: 'studio.shot.rename' }, { cmd: 'studio.shot.apart' }])
+/** A keyframe in the strip at the foot of the Shot room. */
+export const stripMenu = (): MenuItem[] => usable([{ cmd: 'studio.shot.make' }, { cmd: 'studio.shot.add' }, ...addToShotItems().map((i) => ('label' in i ? { ...i, label: `Add to ${i.label}` } : i)), sep, { cmd: 'studio.shot.picture' }, { cmd: 'studio.shot.out' }])
 /** In the open picture: what is picked first, then the picture's own, each group one entry. */
 export const pictureMenu = (): MenuItem[] => {
   const own = canvasMenu(true).filter((i) => !('label' in i && ['Document', 'Tool'].includes(i.label ?? '')))          // File and the column at the left have those
@@ -161,11 +215,11 @@ export const pictureMenu = (): MenuItem[] => {
     ...own.filter((i) => 'items' in i)])
 }
 const clayMore = (): MenuItem[] => usable([...list(['stage.object.hide', 'stage.object.lock', 'stage.frameSel', 'stage.object.repeat', 'stage.object.reset', 'stage.arrange.align', 'stage.arrange.distribute', '']), ...(clayHands.items?.() ?? []), ...list(['stage.object.letGo', 'stage.set.things'])])
-/** Somebody or something in a keyframe's clay, the floor there, and its camera. */
+/** Somebody or something in a keyframe's clay or a shot's, the floor there, and its camera. */
 export const clayThingMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.rename' }, { cmd: 'stage.pose.mode' }, ...fromPicture(), { cmd: 'stage.object.toSurface' }, { cmd: 'stage.object.duplicate' }, { cmd: 'studio.ownClay.cast' }, { cmd: 'studio.ownClay.basis' }, { cmd: 'studio.ownClay.member' },
-  { label: 'More', items: clayMore() }, sep, { cmd: 'stage.object.delete' }]))
-export const clayFloorMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.standHere' }, { label: 'Add', items: clayAdd() }, sep, { cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.frameAll' }, sep, { cmd: 'studio.ownClay.draw' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]))
-export const clayCameraMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.middle' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, { cmd: 'studio.ownClay.draw' }, sep, { cmd: 'stage.camera.delete' }]))
+  { label: 'Keys', items: keysHere() }, { label: 'More', items: clayMore() }, sep, { cmd: 'stage.object.delete' }].filter((i) => !('items' in i) || i.items!.length > 0)))
+export const clayFloorMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.standHere' }, { label: 'Add', items: clayAdd() }, sep, { cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.frameAll' }, { cmd: 'studio.ownClay.walls' }, sep, { cmd: 'studio.ownClay.draw' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]))
+export const clayCameraMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.view.camera' }, { cmd: 'studio.ownClay.steer' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.middle' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, { cmd: 'studio.ownClay.draw' }, { label: 'Keys', items: keysHere() }, sep, { cmd: 'stage.camera.delete' }].filter((i) => !('items' in i) || i.items!.length > 0)))
 export const pileMenu = (): MenuItem[] => usable([{ cmd: 'studio.pile.rename' }, { cmd: 'studio.pile.remove' }, { cmd: 'studio.pile.new' }])
 /** Somebody in the Cast's list. */
 export const memberMenu = (): MenuItem[] => usable([{ cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, sep, { cmd: 'studio.cast.clay' }, { cmd: 'studio.cast.today' }, sep, { cmd: 'studio.cast.remove' }])

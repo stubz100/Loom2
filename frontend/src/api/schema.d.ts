@@ -605,6 +605,169 @@ export interface paths {
         patch: operations["board_run_change_board_runs__rid__patch"];
         trace?: never;
     };
+    "/board/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shots Get */
+        get: operations["shots_get_board_shots_get"];
+        put?: never;
+        /**
+         * Shot Make
+         * @description A shot out of keyframes that stand side by side; each stands where the ones before it have held for their seconds.
+         */
+        post: operations["shot_make_board_shots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Shot Apart
+         * @description The shot goes; its keyframes stay on the board and its clips in the Bin. `shot` is what it was, so that an Undo can make it again.
+         */
+        delete: operations["shot_apart_board_shots__sid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Shot Change
+         * @description Its name; its keyframes with their moments, its length and rate.
+         */
+        patch: operations["shot_change_board_shots__sid__patch"];
+        trace?: never;
+    };
+    "/board/shots/{sid}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shot Add Keyframes */
+        post: operations["shot_add_keyframes_board_shots__sid__add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}/clay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shot Clay Give
+         * @description The shot without clay, or with the scene it had again.
+         */
+        put: operations["shot_clay_give_board_shots__sid__clay_put"];
+        /**
+         * Shot Clay Begin
+         * @description The shot's own scene: out of what the keyframes' clay gave, or empty. One it had stays in the project.
+         */
+        post: operations["shot_clay_begin_board_shots__sid__clay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}/clip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shot Clip
+         * @description Which of its clips the shot shows.
+         */
+        put: operations["shot_clip_board_shots__sid__clip_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shot Remove Keyframes */
+        post: operations["shot_remove_keyframes_board_shots__sid__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}/ways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Way
+         * @description A way to a clip, with settings to change. No model runs.
+         */
+        post: operations["shot_way_board_shots__sid__ways_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/shots/{sid}/ways/{node}/make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Way Make
+         * @description One clip, this way, with the settings it has now: a job in the queue. Asked for again before it is done, the next one waits.
+         */
+        post: operations["shot_way_make_board_shots__sid__ways__node__make_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/board/take-off": {
         parameters: {
             query?: never;
@@ -2930,7 +3093,8 @@ export interface paths {
         };
         /**
          * Graphs Plan
-         * @description Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why.
+         * @description Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why. `apart` (proto05 4f):
+         *     a node that is not finished waits by itself, with its reason, and the others are planned.
          */
         get: operations["graphs_plan_graphs__gid__plan_get"];
         put?: never;
@@ -8530,6 +8694,42 @@ export interface components {
             /** W */
             w: number | null;
         };
+        /**
+         * BoardShot
+         * @description A shot as the new version shows it: the version that is worked on, and what hangs on it.
+         */
+        BoardShot: {
+            /** Camera */
+            camera: string | null;
+            /** Clip */
+            clip: string | null;
+            /**
+             * Fixed
+             * @default false
+             */
+            fixed: boolean;
+            /** Graph */
+            graph: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            recorded: components["schemas"]["Animatic"] | null;
+            /** Revision */
+            revision: number;
+            /** Scene */
+            scene: string | null;
+            /** Scene Revision */
+            scene_revision: number | null;
+            /**
+             * Takes
+             * @default 0
+             */
+            takes: number;
+            time: components["schemas"]["ShotTime-Output"];
+            /** Version */
+            version: string;
+        };
         /** BoardView */
         BoardView: {
             /** Aspect */
@@ -9272,6 +9472,13 @@ export interface components {
              */
             sentence?: string | null;
             /**
+             * Shows
+             * @description Lines drawn over the clay by hand can go along, or stand alone as a sketch. A model that keeps to its pictures keeps a sketch's places best (Klein, measured); FLUX.2 dev drew people larger and nearer than sketched.
+             * @default clay
+             * @enum {string}
+             */
+            shows?: "clay" | "both" | "lines";
+            /**
              * Strength
              * @description Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.
              * @default 0.85
@@ -9377,6 +9584,12 @@ export interface components {
              * @default
              */
             name?: string;
+            /**
+             * Shows
+             * @default clay
+             * @enum {string}
+             */
+            shows?: "clay" | "both" | "lines";
             taken: components["schemas"]["ClayFrom"];
             /** Who */
             who?: components["schemas"]["ClayWho"][];
@@ -13200,6 +13413,82 @@ export interface components {
             freed: boolean;
         };
         /**
+         * FromKeyframes
+         * @description D304 (4d): the scene of a shot made out of the clay of its keyframes — how they are laid over each other (`auto`: by the place, else by
+         *     the people in both, else as they are), how everything goes from one to the next, and whether somebody who is not in all of them is there
+         *     throughout or only from the keyframe that has them until one that does not. `taken`: what each gave.
+         */
+        "FromKeyframes-Input": {
+            /**
+             * Ease
+             * @description How the camera and everybody go from one keyframe to the next. Each key can be changed later.
+             * @default smooth
+             * @enum {string}
+             */
+            ease?: "smooth" | "ease" | "linear" | "hold";
+            /**
+             * Line Up
+             * @description Each keyframe's clay has a floor of its own. They are turned and moved until what is in both stands in one place.
+             * @default auto
+             * @enum {string}
+             */
+            line_up?: "auto" | "place" | "people" | "as_is";
+            /**
+             * Others
+             * @description Somebody or something that not every keyframe has. A place, the ground, the sky and the lights are always there.
+             * @default while
+             * @enum {string}
+             */
+            others?: "while" | "throughout";
+            /** Taken */
+            taken?: components["schemas"]["Taken-Input"][];
+            /**
+             * Walls
+             * @description Laid into one place, the camera of a keyframe can stand outside its room, behind a wall. Left out, it looks into the room. The place has the same setting, for later.
+             * @default open
+             * @enum {string}
+             */
+            walls?: "open" | "whole";
+        };
+        /**
+         * FromKeyframes
+         * @description D304 (4d): the scene of a shot made out of the clay of its keyframes — how they are laid over each other (`auto`: by the place, else by
+         *     the people in both, else as they are), how everything goes from one to the next, and whether somebody who is not in all of them is there
+         *     throughout or only from the keyframe that has them until one that does not. `taken`: what each gave.
+         */
+        "FromKeyframes-Output": {
+            /**
+             * Ease
+             * @description How the camera and everybody go from one keyframe to the next. Each key can be changed later.
+             * @default smooth
+             * @enum {string}
+             */
+            ease: "smooth" | "ease" | "linear" | "hold";
+            /**
+             * Line Up
+             * @description Each keyframe's clay has a floor of its own. They are turned and moved until what is in both stands in one place.
+             * @default auto
+             * @enum {string}
+             */
+            line_up: "auto" | "place" | "people" | "as_is";
+            /**
+             * Others
+             * @description Somebody or something that not every keyframe has. A place, the ground, the sky and the lights are always there.
+             * @default while
+             * @enum {string}
+             */
+            others: "while" | "throughout";
+            /** Taken */
+            taken: components["schemas"]["Taken-Output"][];
+            /**
+             * Walls
+             * @description Laid into one place, the camera of a keyframe can stand outside its room, behind a wall. Left out, it looks into the room. The place has the same setting, for later.
+             * @default open
+             * @enum {string}
+             */
+            walls: "open" | "whole";
+        };
+        /**
          * FromPicture
          * @description The people of the picture in the poses that were read from it, and the camera it looks taken with. Things of the cast stand by their outline.
          */
@@ -13299,6 +13588,11 @@ export interface components {
              */
             fps_fixed?: boolean;
             /**
+             * Fps Told
+             * @default false
+             */
+            fps_told?: boolean;
+            /**
              * Frame Base
              * @default 1
              */
@@ -13340,6 +13634,13 @@ export interface components {
             sha: string;
         } & {
             [key: string]: unknown;
+        };
+        /** GiveClayBody */
+        GiveClayBody: {
+            /** Camera */
+            camera?: string | null;
+            /** Scene */
+            scene?: string | null;
         };
         /**
          * GradeStep
@@ -13564,8 +13865,12 @@ export interface components {
             cost?: {
                 [key: string]: unknown;
             } | null;
+            /** Fed */
+            fed?: string | null;
             /** Fingerprint */
             fingerprint: string;
+            /** Follows */
+            follows?: string[] | null;
             /** Gpu */
             gpu: boolean;
             /** Held */
@@ -13582,6 +13887,8 @@ export interface components {
             label?: string | null;
             /** Notes */
             notes?: string[] | null;
+            /** Now */
+            now?: string | null;
             /** Runs */
             runs?: {
                 [key: string]: unknown;
@@ -15729,6 +16036,12 @@ export interface components {
              */
             bind_refs?: boolean;
             /**
+             * Clay Drawn
+             * @default lines
+             * @enum {string}
+             */
+            clay_drawn?: "lines" | "outline";
+            /**
              * Refs Max
              * @default 0
              */
@@ -17338,6 +17651,28 @@ export interface components {
              * @default true
              */
             stage?: boolean;
+        };
+        /** MakeClipBody */
+        MakeClipBody: {
+            /** Seed */
+            seed?: number | null;
+        };
+        /** MakeShotBody */
+        MakeShotBody: {
+            /** Clip */
+            clip?: string | null;
+            /** Fps */
+            fps?: number | null;
+            /** Graph */
+            graph?: string | null;
+            /** Keyframes */
+            keyframes?: string[];
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            time?: components["schemas"]["ShotTime-Input"] | null;
         };
         /** Mask */
         Mask: {
@@ -19366,6 +19701,13 @@ export interface components {
                 [key: string]: number[];
             };
         };
+        /** PickClipBody */
+        PickClipBody: {
+            /** Node */
+            node: string;
+            /** Take */
+            take?: number | null;
+        };
         /** PictureCastView */
         PictureCastView: {
             counted: components["schemas"]["CountView"] | null;
@@ -21370,8 +21712,13 @@ export interface components {
         ReferenceClipCaps: {
             /** Confirmed */
             confirmed: boolean;
+            geometry: components["schemas"]["Geometry"];
+            /** Hint */
+            hint?: string | null;
             /** Label */
             label: string;
+            /** License */
+            license: string;
             /** Max */
             max: number;
             /** Missing */
@@ -21380,6 +21727,8 @@ export interface components {
             model_id: string;
             /** Short */
             short: string;
+            /** Size Mult */
+            size_mult: number;
         } & {
             [key: string]: unknown;
         };
@@ -23610,6 +23959,18 @@ export interface components {
             /** Items */
             items: components["schemas"]["ShotCard"][];
         };
+        /** ShotChanges */
+        ShotChanges: {
+            /** Name */
+            name?: string | null;
+            /** Revision */
+            revision?: number | null;
+            time?: components["schemas"]["ShotTime-Input"] | null;
+        };
+        /** ShotClayBody */
+        ShotClayBody: {
+            scene?: components["schemas"]["ShotScene"] | null;
+        };
         /** ShotCopied */
         ShotCopied: {
             /** Copied */
@@ -23877,6 +24238,35 @@ export interface components {
             /** Items */
             items: components["schemas"]["Shot"][];
         };
+        /** ShotMade */
+        ShotMade: {
+            shot: components["schemas"]["BoardShot"];
+            view: components["schemas"]["ShotsView"];
+        };
+        /**
+         * ShotMoment
+         * @description D304: a keyframe of the board standing at a frame of the shot; `strength`: how strongly a model holds it (None: its default).
+         */
+        "ShotMoment-Input": {
+            /** Frame */
+            frame: number;
+            /** Keyframe */
+            keyframe: string;
+            /** Strength */
+            strength?: number | null;
+        };
+        /**
+         * ShotMoment
+         * @description D304: a keyframe of the board standing at a frame of the shot; `strength`: how strongly a model holds it (None: its default).
+         */
+        "ShotMoment-Output": {
+            /** Frame */
+            frame: number;
+            /** Keyframe */
+            keyframe: string;
+            /** Strength */
+            strength: number | null;
+        };
         /**
          * ShotNodeCreate
          * @description U2 (D157, G12): a new Shot with its scene, stage and camera.
@@ -23960,6 +24350,25 @@ export interface components {
             template: string | null;
         };
         /**
+         * ShotScene
+         * @description What the scene begins with: everybody and everything of the keyframes' clay, their keys at the moments, and what each of them gave.
+         */
+        ShotScene: {
+            /** Active Camera */
+            active_camera: string;
+            /** Ambient */
+            ambient?: number | null;
+            /** Cameras */
+            cameras: components["schemas"]["StageCamera-Input"][];
+            from_keyframes?: components["schemas"]["FromKeyframes-Input"] | null;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: unknown;
+            };
+            /** Objects */
+            objects?: components["schemas"]["StageObject-Input"][];
+        };
+        /**
          * ShotSettings
          * @description RS4c: a version's kept forms — none of a part: the form's defaults (nothing kept yet).
          */
@@ -24032,6 +24441,38 @@ export interface components {
             revision: number;
         };
         /**
+         * ShotTime
+         * @description D304 (proto05 14): a shot made from keyframes — its rate, its length and the moment each keyframe stands at, in the order of the
+         *     frames. The first stands at 0; no two share a frame; none stands past the end.
+         */
+        "ShotTime-Input": {
+            /**
+             * Fps
+             * @default 24
+             */
+            fps?: number;
+            /** Frames */
+            frames: number;
+            /** Moments */
+            moments: components["schemas"]["ShotMoment-Input"][];
+        };
+        /**
+         * ShotTime
+         * @description D304 (proto05 14): a shot made from keyframes — its rate, its length and the moment each keyframe stands at, in the order of the
+         *     frames. The first stands at 0; no two share a frame; none stands past the end.
+         */
+        "ShotTime-Output": {
+            /**
+             * Fps
+             * @default 24
+             */
+            fps: number;
+            /** Frames */
+            frames: number;
+            /** Moments */
+            moments: components["schemas"]["ShotMoment-Output"][];
+        };
+        /**
          * ShotVersion
          * @description One version of a shot (loom R62): where it is made (a stage camera, or nothing — a clip from Animate), the frame and the one clip it
          *     owns, every take tried; `final` fixes the clip the Flow and the Episode bind (one per version, loom R166). `stage_revision` is the
@@ -24087,6 +24528,7 @@ export interface components {
             state: "open" | "final";
             /** Takes */
             takes: components["schemas"]["ShotTake"][];
+            time: components["schemas"]["ShotTime-Output"] | null;
             /**
              * Words
              * @default
@@ -24111,6 +24553,25 @@ export interface components {
         ShotsFromOut: {
             /** Items */
             items: components["schemas"]["FlowNode"][];
+        };
+        /**
+         * ShotsView
+         * @description D304: the shots made from keyframes, in the order of the board. `off`: keyframes that stand in one and were taken off the board,
+         *     with their pictures.
+         */
+        ShotsView: {
+            /** Clays */
+            clays: {
+                [key: string]: number;
+            };
+            /** Off */
+            off: components["schemas"]["Keyframe"][];
+            /** Pictures */
+            pictures: {
+                [key: string]: components["schemas"]["BoardPicture"];
+            };
+            /** Shots */
+            shots: components["schemas"]["BoardShot"][];
         };
         /** ShuttingDown */
         ShuttingDown: {
@@ -24465,9 +24926,10 @@ export interface components {
             ambient: number | null;
             bound: components["schemas"]["StageBound"] | null;
             /** Cameras */
-            cameras: components["schemas"]["StageCamera"][];
+            cameras: components["schemas"]["StageCamera-Output"][];
             /** Created At */
             created_at: string;
+            from_keyframes: components["schemas"]["FromKeyframes-Output"] | null;
             /** Group Id */
             group_id: string | null;
             /** Id */
@@ -24573,7 +25035,36 @@ export interface components {
             version: string;
         };
         /** StageCamera */
-        StageCamera: {
+        "StageCamera-Input": {
+            /**
+             * Focal Mm
+             * @default 35
+             */
+            focal_mm?: number;
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default Camera
+             */
+            name?: string;
+            /** Pos */
+            pos?: number[];
+            /**
+             * Roll
+             * @default 0
+             */
+            roll?: number;
+            /**
+             * Sensor Mm
+             * @default 36
+             */
+            sensor_mm?: number;
+            /** Target */
+            target?: number[];
+        };
+        /** StageCamera */
+        "StageCamera-Output": {
             /**
              * Focal Mm
              * @default 35
@@ -24840,6 +25331,11 @@ export interface components {
              * @default true
              */
             visible?: boolean;
+            /**
+             * Walls Open
+             * @default false
+             */
+            walls_open?: boolean;
         };
         /** StageObject */
         "StageObject-Output": {
@@ -24942,6 +25438,11 @@ export interface components {
              * @default true
              */
             visible: boolean;
+            /**
+             * Walls Open
+             * @default false
+             */
+            walls_open: boolean;
         };
         /** StageRange */
         StageRange: {
@@ -26029,6 +26530,8 @@ export interface components {
         "Take-Input": {
             /** At */
             at: string;
+            /** Fed */
+            fed?: string | null;
             /** Fingerprint */
             fingerprint: string;
             /** Job Ids */
@@ -26037,6 +26540,16 @@ export interface components {
             outputs: {
                 [key: string]: components["schemas"]["Value-Input"];
             };
+            /** Picks */
+            picks?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            /** Props */
+            props?: {
+                [key: string]: unknown;
+            } | null;
             /** Seconds */
             seconds?: number | null;
             /** Seed */
@@ -26051,6 +26564,8 @@ export interface components {
         "Take-Output": {
             /** At */
             at: string;
+            /** Fed */
+            fed: string | null;
             /** Fingerprint */
             fingerprint: string;
             /** Job Ids */
@@ -26059,6 +26574,16 @@ export interface components {
             outputs: {
                 [key: string]: components["schemas"]["Value-Output"];
             };
+            /** Picks */
+            picks: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            /** Props */
+            props: {
+                [key: string]: unknown;
+            } | null;
             /** Seconds */
             seconds: number | null;
             /** Seed */
@@ -26083,6 +26608,72 @@ export interface components {
             source?: "made" | "bin";
             /** Use */
             use?: boolean | null;
+        };
+        /**
+         * Taken
+         * @description D304 (4d): what one keyframe's clay gave the scene of its shot — as it was then, how it was laid over the rest (turned about the
+         *     upright, in degrees, then moved), and which of its things is which here.
+         */
+        "Taken-Input": {
+            /** Arrangement */
+            arrangement: string;
+            /** Keyframe */
+            keyframe: string;
+            /**
+             * Lined
+             * @default as_is
+             * @enum {string}
+             */
+            lined?: "same" | "place" | "people" | "as_is";
+            /** Move */
+            move?: number[];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision?: number;
+            /** Things */
+            things?: {
+                [key: string]: string;
+            };
+            /**
+             * Turn
+             * @default 0
+             */
+            turn?: number;
+        };
+        /**
+         * Taken
+         * @description D304 (4d): what one keyframe's clay gave the scene of its shot — as it was then, how it was laid over the rest (turned about the
+         *     upright, in degrees, then moved), and which of its things is which here.
+         */
+        "Taken-Output": {
+            /** Arrangement */
+            arrangement: string;
+            /** Keyframe */
+            keyframe: string;
+            /**
+             * Lined
+             * @default as_is
+             * @enum {string}
+             */
+            lined: "same" | "place" | "people" | "as_is";
+            /** Move */
+            move: number[];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Things */
+            things: {
+                [key: string]: string;
+            };
+            /**
+             * Turn
+             * @default 0
+             */
+            turn: number;
         };
         /** TeOption */
         TeOption: {
@@ -27403,6 +27994,28 @@ export interface components {
             next_cursor: string | null;
             /** Total */
             total: number | null;
+        };
+        /** WayBegun */
+        WayBegun: {
+            /** Node */
+            node: string;
+            shot: components["schemas"]["BoardShot"];
+            view: components["schemas"]["ShotsView"];
+        };
+        /** WayBody */
+        WayBody: {
+            /** Film */
+            film?: string | null;
+            /** Keyframe */
+            keyframe?: string | null;
+            /** Like */
+            like?: string | null;
+            /**
+             * Way
+             * @default keyframes
+             * @enum {string}
+             */
+            way?: "keyframes" | "clay" | "one" | "cast" | "film";
         };
         /**
          * WhereTheyStand
@@ -28879,6 +29492,371 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunMark"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shots_get_board_shots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsView"];
+                };
+            };
+        };
+    };
+    shot_make_board_shots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeShotBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_apart_board_shots__sid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_change_board_shots__sid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_add_keyframes_board_shots__sid__add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_clay_give_board_shots__sid__clay_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveClayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_clay_begin_board_shots__sid__clay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotClayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_clip_board_shots__sid__clip_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickClipBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_remove_keyframes_board_shots__sid__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_way_board_shots__sid__ways_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WayBegun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_way_make_board_shots__sid__ways__node__make_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                node: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeClipBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotMade"];
                 };
             };
             /** @description Validation Error */
@@ -33172,7 +34150,9 @@ export interface operations {
     };
     graphs_plan_graphs__gid__plan_get: {
         parameters: {
-            query?: never;
+            query?: {
+                apart?: boolean;
+            };
             header?: never;
             path: {
                 gid: string;

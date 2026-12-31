@@ -55,20 +55,21 @@ function InPlace() {
     {m && <div className="st-row"><select aria-label="which place" value={m.id} onChange={(e) => { setOf(e.target.value); setV(null) }}>{places.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       {vs.length > 1 && <select aria-label="its version" value={ver?.id} onChange={(e) => setV(e.target.value)}>{vs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>}</div>}</Way>
 }
-function FromToday() {
+/** One moment of a shot's clay (D304), or of a scene of today's Clay. */
+function FromMoment({ shot }: { shot: boolean }) {
   const all = useClay((s) => s.arrangements), [of, setOf] = useState<string | null>(null), [at, setAt] = useState<number | null>(null)
   useEffect(() => { void readArrangements() }, [])
-  const can = (all ?? []).filter((x) => !x.keyframe && x.cameras.length), a = can.find((x) => x.id === of) ?? can[0], n = Math.min(a?.last ?? 0, Math.max(a?.first ?? 0, at ?? a?.first ?? 0))
-  return <Way id="scene" title="From today’s Clay" help="One moment of an arrangement made there: everybody stands where they are then. The movement is not copied." no={a ? null : all ? 'nothing is arranged there yet' : 'reading …'} make={() => void begin(() => sceneAt(a!.id, n))}>
-    {a && <select aria-label="which arrangement" value={a.id} onChange={(e) => { setOf(e.target.value); setAt(null) }}>{can.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
-    {a && a.last > a.first && <div className="kv"><label htmlFor="st-way-at">Moment</label><span className="st-row"><input id="st-way-at" type="range" min={a.first} max={a.last} value={n} onChange={(e) => setAt(Number(e.target.value))} /><b>{n}</b></span></div>}</Way>
+  const can = (all ?? []).filter((x) => !x.keyframe && !!x.shot === shot && x.cameras.length), a = can.find((x) => x.id === of) ?? can[0], n = Math.min(a?.last ?? 0, Math.max(a?.first ?? 0, at ?? a?.first ?? 0))
+  return <Way id={shot ? 'shot' : 'scene'} title={shot ? 'A moment of a shot' : 'From today’s Clay'} help={shot ? 'Where everybody stands, and the camera, at one moment of a shot’s clay. The movement is not copied.' : 'One moment of an arrangement made there: everybody stands where they are then. The movement is not copied.'} no={a ? null : !all ? 'reading …' : shot ? 'no shot has clay yet' : 'nothing is arranged there yet'} make={() => void begin(() => sceneAt(a!.id, n))}>
+    {a && <select aria-label={shot ? 'which shot' : 'which arrangement'} value={a.id} onChange={(e) => { setOf(e.target.value); setAt(null) }}>{can.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
+    {a && a.last > a.first && <div className="kv"><label htmlFor={shot ? 'st-way-at-shot' : 'st-way-at'}>Moment</label><span className="st-row"><input id={shot ? 'st-way-at-shot' : 'st-way-at'} type="range" min={a.first} max={a.last} value={n} onChange={(e) => setAt(Number(e.target.value))} /><b>{n}</b></span></div>}</Way>
 }
 
 export function ClayWays({ k }: { k: Keyframe }) {
   return (
     <div className="st-begin" data-testid="clay-ways">
       <div className="st-row"><h2>{k.arrangement ? 'Another clay for this keyframe' : 'This keyframe has no clay yet'}</h2>{k.arrangement && <button type="button" onClick={() => useStudio.getState().set({ beginning: false })}>Keep the one there is</button>}</div>
-      <div className="st-begin-all"><ReadWay k={k} /><People k={k} /><Like k={k} /><InPlace /><FromToday />
+      <div className="st-begin-all"><ReadWay k={k} /><People k={k} /><Like k={k} /><InPlace /><FromMoment shot /><FromMoment shot={false} />
         <Way id="empty" title="Empty" help="A floor and a camera. Everything else comes from Add, at the right." make={() => void begin({ kind: 'empty' })} /></div>
     </div>)
 }

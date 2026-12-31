@@ -2,6 +2,7 @@
 // clip picked with its trim / speed / in-place, and *Apply at the playhead*. U5 (G8): the clip becomes a block on the selected figure's
 // track (blocks.ts evaluates it: retargeted onto its body's hip height, from where it stands at the playhead and facing its way).
 import { create } from 'zustand'
+import { motionly as w } from '../../../frame/say'
 import { useSession } from '../../../store/session'
 import type { StageDoc, StageObject } from '../../../api/types'
 import type { ApiError } from '../../../api/client'
@@ -67,7 +68,7 @@ export const useMotion = create<MotionState>((set, get) => ({
     if (!doc || !o || o.kind !== 'mannequin') return
     const f = get().files.find((x) => x.id === fileId), clips = f ? get().clips[f.id] : undefined
     const clip = Array.isArray(clips) ? clips.find((c) => c.name === clipName) : f && f.ext === 'fbx' ? singleClip(f) : undefined
-    if (!clip) { useSession.getState().toast('The clip is not in the library any more', 'error'); return }
+    if (!clip) { useSession.getState().toast(w('The clip is not in the library any more'), 'error'); return }
     await applyClip(get, set, o, doc, clip, Math.max(doc.range.start, Math.round(frame)))
   },
 }))
@@ -90,7 +91,7 @@ async function applyClip(get: Get, set: Set, o: StageObject, doc: StageDoc, clip
       const first = keys[0].frame, last = keys[keys.length - 1].frame
       st().addBlock(o.id, { ...block, length: last - first + 1 })
       const past = last > doc.range.end ? ` — past the shot's end (${doc.range.end}); the range stays` : ''
-      s.toast(`${clip.name} on ${o.name}: a clip from frame ${first} to ${last}${path ? ', along its path' : ''}${get().lock ? ', feet locked' : ''}${past}`, 'success')
-    } catch (e) { s.toast(`The clip was not applied: ${e instanceof Error ? e.message : String(e)}`, 'error') }
+      s.toast(`${clip.name} on ${o.name}: ${w('a clip')} from frame ${first} to ${last}${path ? ', along its path' : ''}${get().lock ? ', feet locked' : ''}${past}`, 'success')
+    } catch (e) { s.toast(`${w('The clip')} was not applied: ${e instanceof Error ? e.message : String(e)}`, 'error') }
     finally { set({ applying: false }) }
 }

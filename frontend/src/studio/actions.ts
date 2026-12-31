@@ -12,7 +12,8 @@ import { enterKind, isKind } from './kinds'
 import { lookAsMade, lookShown, savedWithGrade } from './looks'
 import type { Made } from './names'
 import { fieldsOf, madeNow } from './runs'
-import { homeNow, setBand, show, useStudio, type Kind, type ClayOf } from './studioStore'
+import { keyframeNow } from './shotStore'
+import { goHome, homeNow, setBand, show, useStudio, type Kind, type ClayOf } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
 const st = () => useStudio.getState()
@@ -38,14 +39,18 @@ export function amongHere(): string[] {
   return board.map((k) => k.picture)
 }
 export const picture = (): string | null => pictures().at(-1) ?? null
-/** The keyframe a command acts on: the open one or the picked one. */
-export const keyframe = (): Keyframe | null => (st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : st().view === 'cast' ? keyframeOf(useCast.getState().tiles.at(-1)) : null)
-export const keyframes = (): string[] => (st().view === 'board' ? useBoard.getState().picked : st().view === 'cast' ? useCast.getState().tiles : keyframe() ? [keyframe()!.id] : [])
+/** The keyframe a command acts on: the open one or the picked one; in the Shot room the one at the playhead. */
+export const keyframe = (): Keyframe | null => (st().room === 'shot' ? keyframeNow() : st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : st().view === 'cast' ? keyframeOf(useCast.getState().tiles.at(-1)) : null)
+export const keyframes = (): string[] => (st().room === 'shot' ? (keyframe() ? [keyframe()!.id] : []) : st().view === 'board' ? useBoard.getState().picked : st().view === 'cast' ? useCast.getState().tiles : keyframe() ? [keyframe()!.id] : [])
 const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
 
 // ---- the making panel ------------------------------------------------------------------------------------------------------------------
-/** The band open, and the caret in its words. */
-export const toWords = (): void => { setBand(true); requestAnimationFrame(() => (document.getElementById('st-words') as HTMLTextAreaElement | null)?.focus()) }
+/** The band open, and the caret in its words: after them when the field is new (a browser begins before them) or something was just added at their `end`, else where it was left. */
+export const toWords = (end = false): void => {
+  const field = () => document.getElementById('st-words') as HTMLTextAreaElement | null, there = !!field()
+  setBand(true)
+  requestAnimationFrame(() => { const f = field(); if (!f) return; f.focus(); if (end || !there) f.setSelectionRange(f.value.length, f.value.length) })
+}
 
 /** Which of these there is still room for among the ones it has; what is left out is said. */
 export function withRoom(had: string[], ids: string[], max: number): string[] {
@@ -163,7 +168,7 @@ export async function openPicture(id: string, kf: string | null = null, basisOf:
       if (d && (d.meta?.last_flatten_asset ?? id) === id) { navigate({ suite: 'edit' }); await ed.openDocument(d.id); return }
     }
     await ed.openFromAsset(id)
-  } catch (e) { failed('Not opened', e); show(st().from) }
+  } catch (e) { failed('Not opened', e); goHome(st().from) }
 }
 /** From the large look: a picture of the board or the Cast opens as what it is there, any other as a sketch. */
 export function editLooked(id: string): void {
@@ -173,8 +178,8 @@ export function editLooked(id: string): void {
   const k = keys.find((x) => x?.picture === id), basis = !!own?.v.basis.some((b) => b.asset_id === id)
   void openPicture(id, basis && c.pick === id ? null : k?.id ?? null, basis && (c.pick === id || !k) ? { member: own!.m.id, version: own!.v.id } : null)
 }
-/** Back to the board or the Sketches; the picture stays as it was left. */
-export function backFromPicture(): void { const s = st(); show(s.from); s.set({ opened: null }) }
+/** Back to where it was opened; the picture stays as it was left. */
+export function backFromPicture(): void { const s = st(); goHome(s.from); s.set({ opened: null }) }
 
 /** The picture before or after the open one, where it was opened from. */
 export function neighbour(d: 1 | -1): (() => void) | null {

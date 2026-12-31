@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import real from '../../../orchestrator/tests/fixtures/people_read.json'
 import { DEFAULT_BODY } from '../suites/stage/body'
 import { mannequin, type Joint } from '../suites/stage/builders'
-import { arrange, heightOf, lines, poseAsRead, sizeOf, small, tiltOf, whoIsWho, type Chosen, type PeopleRead } from './reading'
+import { arrange, heightOf, lines, poseAsRead, sizeOf, small, tiltOf, whereIn, whoIsWho, type Chosen, type PeopleRead } from './reading'
 
 const kept = real as unknown as PeopleRead & { pointing: PeopleRead['people'] }
 const pointing = { ...kept, people: kept.pointing }
@@ -100,5 +100,19 @@ describe('who they are', () => {
   it('is drawn over them', () => {
     const [x0, y0, x1, y1] = kept.people[1].box!
     for (const [x, y] of lines(kept, 1, 16 / 9).flat()) { expect(x).toBeGreaterThan(x0 - 0.02); expect(x).toBeLessThan(x1 + 0.02); expect(y).toBeGreaterThan(y0 - 0.02); expect(y).toBeLessThan(y1 + 0.02) }
+  })
+})
+
+describe('where they stand, in words', () => {
+  const at = (...xs: (number | null)[]) => ({ ...kept, people: xs.map((x) => ({ ...kept.people[0], box: x == null ? null : [x, 0.2, x + 0.1, 0.9] })) }) as PeopleRead
+  it('goes from the left to the right, whatever the order they were read in', () => {
+    expect([...whereIn(at(0.7, 0.1), [0, 1])].sort()).toEqual([[0, 'at the right'], [1, 'at the left']])
+    expect(whereIn(at(0.7, 0.1, 0.4), [0, 1, 2]).get(2)).toBe('in the middle')
+    expect([...whereIn(at(0.1, 0.3, 0.5, 0.7), [0, 1, 2, 3]).values()]).toEqual(['at the left', '2nd from the left', '3rd from the left', 'at the right'])
+  })
+  it('says nothing of one alone, nor of somebody left out', () => {
+    expect(whereIn(at(0.7), [0]).size).toBe(0)
+    expect(whereIn(at(0.7, 0.1), [0]).size).toBe(0)
+    expect(whereIn(at(0.7, null), [0, 1]).size).toBe(0)
   })
 })

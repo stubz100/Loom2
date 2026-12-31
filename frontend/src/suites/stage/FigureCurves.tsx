@@ -11,11 +11,11 @@ import { channelsOf, keyChannel, readChannel, type Channel } from './figureChann
 import { WAYS } from './stageCommands'
 import { st, useStage } from './stageStore'
 
-const LABEL_W = 150, BAND = 56, PAD = 8, HANDLE_PX = 30
+const BAND = 56, PAD = 8, HANDLE_PX = 30
 type Drag = { kind: 'key'; ch: Channel; from: number; frame: number; value: number } | { kind: 'tan'; ch: Channel; frame: number; side: 'in' | 'out'; py: number }
 const flows = (k: ObjectKey | undefined) => !!k && (k.ease === 'smooth' || k.ease === 'linear')
 
-export function FigureCurves({ doc, span, frame, focus, w }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null; w: number }) {
+export function FigureCurves({ doc, span, frame, focus, w, gutter }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null; w: number; gutter: number }) {
   const joint = useStage((s) => s.selectedJoint)
   const o = focus ? doc.objects.find((x) => x.id === focus) : undefined
   const keys = useMemo(() => (o ? (keyframesOf(doc).objects[o.id] ?? []).filter((k) => !k.correction) : []), [doc, o])
@@ -32,15 +32,15 @@ export function FigureCurves({ doc, span, frame, focus, w }: { doc: StageDoc; sp
       return { ch, label, frames, vals, lo: lo0 - pad, hi: hi0 + pad }
     })
   }, [doc, o, keys, joint, a, b])
-  return o && bands.length ? <Bands raw={o} keys={keys} bands={bands} span={span} frame={frame} w={w} /> : null
+  return o && bands.length ? <Bands raw={o} keys={keys} bands={bands} span={span} frame={frame} w={w} gutter={gutter} /> : null
 }
 
 type BandData = { ch: Channel; label: string; frames: number[]; vals: number[]; lo: number; hi: number }
-function Bands({ raw, keys, bands, span, frame, w }: { raw: StageObject; keys: ObjectKey[]; bands: BandData[]; span: readonly [number, number]; frame: number; w: number }) {
+function Bands({ raw, keys, bands, span, frame, w, gutter }: { raw: StageObject; keys: ObjectKey[]; bands: BandData[]; span: readonly [number, number]; frame: number; w: number; gutter: number }) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [a, b] = span
-  const x = (f: number) => LABEL_W + ((f - a) / Math.max(1, b - a)) * w
-  const fOf = (px: number) => Math.round(Math.min(b, Math.max(a, a + ((px - LABEL_W) / w) * (b - a))))
+  const x = (f: number) => gutter + ((f - a) / Math.max(1, b - a)) * w
+  const fOf = (px: number) => Math.round(Math.min(b, Math.max(a, a + ((px - gutter) / w) * (b - a))))
   const y = (band: { lo: number; hi: number }, v: number, i: number) => i * BAND + PAD + (1 - (v - band.lo) / (band.hi - band.lo)) * (BAND - 2 * PAD)
   const vOf = (band: { lo: number; hi: number }, py: number, i: number) => band.lo + (1 - (py - i * BAND - PAD) / (BAND - 2 * PAD)) * (band.hi - band.lo)
   const framesPerHandle = (HANDLE_PX * Math.max(1, b - a)) / Math.max(1, w)
@@ -82,7 +82,7 @@ function Bands({ raw, keys, bands, span, frame, w }: { raw: StageObject; keys: O
     return () => { window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish) }
   })
   return (
-    <svg width={LABEL_W + w} height={bands.length * BAND} data-testid="figure-curves" data-drag={drag?.kind ?? ''} onPointerMove={(e) => {
+    <svg width={gutter + w} height={bands.length * BAND} data-testid="figure-curves" data-drag={drag?.kind ?? ''} onPointerMove={(e) => {
       if (!drag) return
       const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(), i = bandIndex(drag.ch)
       if (drag.kind === 'key') setDrag({ ...drag, frame: fOf(e.clientX - r.left), value: vOf(bands[i], e.clientY - r.top, i) })
@@ -90,7 +90,7 @@ function Bands({ raw, keys, bands, span, frame, w }: { raw: StageObject; keys: O
     }}>
       {bands.map((band, i) => (
         <g key={band.ch} data-band={band.ch}>
-          <rect x={0} y={i * BAND} width={LABEL_W + w} height={BAND} className="curves-band" />
+          <rect x={0} y={i * BAND} width={gutter + w} height={BAND} className="curves-band" />
           <text x={8} y={i * BAND + 22} className="curves-name">{raw.name}</text>
           <text x={8} y={i * BAND + 38} className="curves-label">{band.label}</text>
           <polyline className="curves-line" fill="none" points={band.frames.map((f, j) => `${x(f)},${y(band, band.vals[j], i)}`).join(' ')} />

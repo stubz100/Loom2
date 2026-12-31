@@ -17,6 +17,8 @@ export interface TLMarker { frame: number; glyph: string; title: string; classNa
 export interface TLRow {
   id: string; label: ReactNode; title?: string; selected?: boolean; className?: string; data?: Record<string, string>
   bars?: TLBar[]; keys?: TLKey[]; markers?: TLMarker[]
+  /** D304: what the row draws itself, in the track's own width (a shot's keyframes with their pictures). */
+  content?: ReactNode
   onSelect?: (e?: ReactMouseEvent) => void; onMenu?: (e: ReactMouseEvent) => void   // RS4b: the click, so a row can tell which bar it hit
   /** C1 (D181, P11): a key set on this row's thing at the playhead — the diamond at the label's end (ArtCraft's row-end diamond). */
   onKey?: () => void; keyTitle?: string
@@ -132,6 +134,7 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
       {children}
       {rows.map((r) => {
         const inner = <>
+            {r.content}
             {r.bars?.map((b) => {
               const [f, t] = shown(r.id, b)
               return (

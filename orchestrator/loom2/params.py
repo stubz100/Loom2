@@ -152,6 +152,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .look_redo import LookRedo
     from .redo import CastFind, CastRedo
     from .panorama import PanoStand
+    from .stages import FromKeyframes
     from .recipes import Clay, CountHow, PanoDepth, PanoRun, ReadHow
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
             "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None),
@@ -160,7 +161,8 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
             "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
             "look_redo": (LookRedo, None),                            # D295 (2g): keyframes made again in their look
-            "clay": (Clay, ("way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
+            "clay": (Clay, ("shows", "way", "sentence", "say_pictures", "strength", "ground", "behind")), "count": (CountHow, None),   # D295 (2f): the clay behind a picture; its people counted
+            "shot_clay": (FromKeyframes, ("line_up", "ease", "others", "walls")),   # D304 (4d): the clay of a shot out of its keyframes'
             "read": (ReadHow, None),                                  # D300 (3b): the people of a picture read as bodies
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes

@@ -1,6 +1,7 @@
 // D278 (KY6): Picture to clip's model — picked from the video models this build offers, not typed — and which of the clip's settings that model
 // does not use, read from its capabilities (its spec), so the Inspector keeps them apart from the ones that change the clip (T8, D269).
 import type { I2vModelCaps } from '../../api/types'
+import { say } from '../../frame/say'
 import { byOrder } from '../../store/modelCaps'
 
 export interface ModelChoice { id: string; label: string; hint: string | null; off: boolean }
@@ -9,8 +10,8 @@ export interface ModelChoice { id: string; label: string; hint: string | null; o
 export function modelChoices(models: Record<string, I2vModelCaps> | null | undefined, holds: boolean): ModelChoice[] {
   return byOrder(models).map(([id, m]) => {
     const off = holds && !m.recipes.beats
-    const rest = m.label.includes(' · ') ? ` · ${m.label.split(' · ').slice(1).join(' · ')}` : ''
-    return { id, hint: m.hint ?? null, off, label: `${m.short}${rest}${off ? ' — holds no keys' : ''}${m.health === 'missing' ? ' — not fetched' : ''}` }
+    const rest = m.label.includes(' · ') ? ` · ${say(m.label.split(' · ').slice(1).join(' · '))}` : ''
+    return { id, hint: m.hint ? say(m.hint) : null, off, label: `${m.short}${rest}${off ? ' — holds no keys' : ''}${m.health === 'missing' ? ' — not fetched' : ''}` }
   })
 }
 

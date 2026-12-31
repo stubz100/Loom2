@@ -7,7 +7,7 @@ import { ApiError, http, unwrap } from '../../api/client'
 import { isI2VPreview, type Asset, type Clip, type ClipReadyData, type ClipUpdatedData, type I2VPreview, type I2VRecipe, type JobOrigin } from '../../api/types'
 import { byOrder, resolveModel } from '../../store/modelCaps'
 import { FOR_SHOT, forLabel, originFor, useMakeFor } from '../../store/origin'
-import { useSession } from '../../store/session'
+import { messages, useSession } from '../../store/session'
 import { DEV_HOOKS } from '../../devHooks'
 import { registerTransport } from './transport'
 import { navigate } from '../../frame/router'
@@ -354,6 +354,7 @@ export const useAnimate = create<AnimateState>()(
           set({ clips: r.items })
           const s = useSession.getState()
           const o = d.origin ?? null
+          if (messages.plain && o?.surface === 'graph') return               // the new version's Shot room shows it, or says so itself (studio/clipStore.ts)
           const from = o?.ref ?? null
           const cur = get().current
           const onScreen = s.ui.suite === 'animate' && (!o || (o.suite === 'animate' && (from === cur || (followed?.from === from && followed.to === cur))))

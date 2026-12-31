@@ -50,6 +50,19 @@ def test_the_sentence_names_who_stands_where_only_when_it_is_asked_to():
     assert clay_picture.told(Clay(sentence="Just this.", who=who)) == "Just this." and clay_picture.told(Clay(sentence="")) == ""
 
 
+def test_what_is_drawn_over_it_by_hand_has_a_sentence_of_its_own():
+    """4e (D304): the lines with the clay, or alone; the author's own sentence stands whatever is shown, and painted over nothing is said."""
+    assert clay_picture.told(Clay(shows="lines")) == CLAY_SENTENCES["lines"] and clay_picture.told(Clay(shows="both")) == CLAY_SENTENCES["both"]
+    assert len(set(CLAY_SENTENCES.values())) == len(CLAY_SENTENCES) and "draw no lines" in CLAY_SENTENCES["lines"] and "draw no lines" in CLAY_SENTENCES["both"]
+    # what is drawn is called what the model needs it called: by its record, and only where the clay is shown with it
+    named = lambda mid, **kw: clay_picture.told(Clay(**kw), None, registry.get(mid))  # noqa: E731
+    dev_, klein = "flux2-dev-fp8mixed", "klein-9b"
+    assert named(dev_, shows="both") == CLAY_SENTENCES["both_outline"] and "line" not in CLAY_SENTENCES["both_outline"].replace("outline", "")
+    assert named(klein, shows="both") == CLAY_SENTENCES["both"] and named(dev_, shows="lines") == named(klein, shows="lines") == CLAY_SENTENCES["lines"]
+    assert named(dev_) == CLAY_SENTENCES["guide"] and named(dev_, shows="both", sentence="Mine.") == "Mine."
+    assert clay_picture.told(Clay(shows="lines", sentence="Just this.")) == "Just this." and clay_picture.told(Clay(shows="lines", way="over")) == ""
+
+
 def test_a_guide_is_the_first_picture_the_model_is_shown(rig):
     p, basis, _, _ = cast_of(rig)
     group = ok(rig.get(f"/story/profiles/{p['id']}"))["versions"][0]["group_id"]
@@ -177,6 +190,12 @@ def test_the_same_clay_picture_is_kept_once(rig):
     c = ok(rig.post("/clay/pictures", json=body))
     assert c["id"] != a["id"] and c["sha256"] == a["sha256"]
     assert rig.post("/clay/pictures", json={**body, "blob": "0" * 64}).status_code == 422
+
+
+def test_a_sketch_says_that_it_is_one(rig):
+    r = ok(rig.post("/clay/pictures", json={"blob": blob(rig), "taken": {"stage_id": "stg_y"}, "shows": "lines", "name": "Sketch"}))
+    assert r["params"].get("shows") == "lines" or r["params"]["taken"]["stage_id"] == "stg_x"           # the very same picture is kept once
+    assert rig.post("/clay/pictures", json={"blob": blob(rig), "taken": {}, "shows": "pencil"}).status_code == 422
 
 
 # ---- the people counted ----------------------------------------------------------------------------------------------------------------------------

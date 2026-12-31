@@ -26,6 +26,20 @@ from pathlib import Path
 from typing import Callable
 
 MANIFEST = [
+    # ---- T6 (D305, .docs/proto05/15): Qwen-Image-2.1, one 7B model for making and editing, with its fast LoRA, its control model and three camera / story LoRAs.
+    #      Qwen Research licence, read 2026-12-31: "for research or evaluation purposes only", no country excluded, silent on the pictures made with it.
+    dict(spike="t6", repo="Comfy-Org/Qwen-Image-2.1", file="vae/qwen_image_2.1_vae_bf16.safetensors", dest="vae", license="qwen-research (non-commercial; full only)"),
+    dict(spike="t6", repo="Comfy-Org/Qwen-Image-2.1", file="text_encoders/qwen3vl_8b_int8_convrot.safetensors", dest="text_encoders", license="apache-2.0 (Qwen3-VL-8B, Comfy-Org repack)"),
+    dict(spike="t6", repo="Comfy-Org/Qwen-Image-2.1", file="diffusion_models/qwen_image_2.1_bf16.safetensors", dest="diffusion_models", license="qwen-research (non-commercial; full only)"),
+    dict(spike="t6", repo="Comfy-Org/Qwen-Image-2.1", file="loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", dest="loras", license="qwen-research (non-commercial; full only)"),
+    dict(spike="t6", repo="Comfy-Org/Qwen-Image-2.1", file="model_patches/qwen_image_2.1_fun_controlnet_union_bf16.safetensors", dest="model_patches", license="qwen-research (non-commercial; full only)"),
+    dict(spike="t6", repo="akhaliq/Qwen-Image-2.1-Multiple-Angles-LoRA", file="checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2_000001500.safetensors",
+         dest="loras", rename="qwen_image_2.1_multiple_angles_v2.safetensors", license="apache-2.0 (a LoRA for Qwen-Image-2.1, itself non-commercial)"),
+    dict(spike="t6", repo="lilylilith/QI_2.1_AnyAngle", file="QI2.1_AnyAngle.safetensors", dest="loras", rename="qwen_image_2.1_any_angle.safetensors", license="apache-2.0 (a LoRA for Qwen-Image-2.1, itself non-commercial)"),
+    dict(spike="t6", repo="akhaliq/Qwen-Image-2.1-Next-Scene-LoRA", file="next_scene_step2500.safetensors", dest="loras", rename="qwen_image_2.1_next_scene.safetensors", license="apache-2.0 (a LoRA for Qwen-Image-2.1, itself non-commercial)"),
+    # ---- T7 (D305): Qwen-Image-Layered in its larger version; its encoder, Qwen2.5-VL 7B, is here for the edit model. The smaller one (20.5 GB) only if this is too slow.
+    dict(spike="t7", repo="Comfy-Org/Qwen-Image-Layered_ComfyUI", file="split_files/vae/qwen_image_layered_vae.safetensors", dest="vae", license="apache-2.0"),
+    dict(spike="t7", repo="Comfy-Org/Qwen-Image-Layered_ComfyUI", file="split_files/diffusion_models/qwen_image_layered_bf16.safetensors", dest="diffusion_models", license="apache-2.0"),
     # ---- T1 (proto05 wave 3): the figures of a finished picture read into poses, by core ComfyUI's SAM 3D Body nodes. Both files are tried: one of
     #      them is reported not to work in a later ComfyUI (Comfy-Org/ComfyUI issue 16494). SAM License (2025-11-19): worldwide, no earnings limit, EEA users with Meta
     #      Ireland, as SAM 3 here; its body model MHR is Apache 2.0. Read 2026-12-30.

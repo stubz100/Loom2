@@ -39,7 +39,7 @@ More than one way to a result is the design, not an accident (D259, D260).
 ### An entity ready for Clay
 
 - **A character:** a sheet of words → a hero picture and references → an A-pose picture → a 3D shell with a fitted skeleton. Poses and
-  animations come from the library, from recording with the mouse, or from the author's own files.
+  animations come from the library, from poses set by hand, or from the author's own files.
 - **A prop:** a picture → a 3D model, or a model file brought in. Slower and truer in shape: four pictures, one a side — from the Bin, from
   *Make* or a quarter turn of the side beside it — cut out and framed alike, then built as one model (D282).
 - **A place:** a picture → a set built to match it, or several 3D pieces put together in Clay and kept as one place (D275),
@@ -92,7 +92,7 @@ package for DaVinci Resolve. Sound has tracks with gain, effects (VST3), width, 
 ## The new version, beside today's
 
 *New version* in the top bar opens it on the same project; *File › Back to today's loom2* leads back (D288). It will have three rooms, **Storyboard · Shot · Episode**, with the
-Bin beside them; the Storyboard is built, the other two lead to today's places.
+Bin beside them; the Storyboard is built, the Shot room is being built, the Episode leads to today's place.
 
 - **Sketches**: every picture of the project in its own shape, newest first, in piles if wanted. Nothing is asked of a picture. Files are brought in by a command or dropped from the Explorer.
 - **Board**: the few that are kept, as **keyframes** in the order of the story, in chapters and three sizes. Each has what happens, its lines, how long it holds, notes, and a **framing**: the
@@ -122,6 +122,13 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **Making**: a band at the foot. Folded, it is a selector: *Picture, Place, Character, Prop*. Open, it has three columns of one height that scroll by themselves: the prompt; the model with its sampling, the size and how many; and everything else in parts
   that fold (basis pictures above a small Bin, the look, the clay behind it). Each of the four keeps its own words, basis pictures, shape and settings. The camera, the light and the style are fields of the *Tree* prompt. `@` in the words names
   somebody of the cast: a row at the basis pictures shows the version and which of theirs go along, each can be left out. When the pictures are too many for the card, the band says so and offers to read them smaller.
+- **The Shot room** (D304): keyframes that stand side by side on the board are made into a shot. Each stands at its moment on a timeline and is moved there with the mouse or by its seconds; the shot has a length and a rate, and is played with each keyframe held for its time. The board and the shot do not change each other by themselves.
+  *From the keyframes* is the first way to a clip: each keyframe is held at its moment, as strongly as wanted, and the model makes what happens between them, with words for the whole clip and for the time after each keyframe, on any of the models that hold pictures. Every clip stays among the shot's *takes* with the settings it was made with; one can be picked for the shot, and one made before a keyframe was changed says so.
+  *From one keyframe* begins with one and can end on another picture, or make a camera move on the model that has them; *From pictures of the cast* holds no keyframe and is given pictures of who is in it; *A film of one's own* needs no model. A frame of a clip can be kept as a picture.
+  The shot can have a clay that moves: one scene as long as the shot, begun out of its keyframes' clay or empty. What each keyframe's clay has stands at its moment as keys, somebody who is in several is one figure, and everything goes from one to the next. Keys, curves, motions, ways to walk, posing and the camera are worked on under the same timeline, with one Undo for the clay and the times. A keyframe's clay changed later is said and taken in again by a click. A moment of it can stand behind a new picture, and it can be recorded as a film.
+  *From the clay's movement* makes a clip that follows the depth or the poses of that clay, with every keyframe held at its moment, as strongly as wanted, or only the first. Lines drawn over the clay by hand can stand behind a new picture too, alone or with the clay.
+  *Open as a graph* shows the shot's ways as the steps they are made of. Steps can be added, joined, made one at a time and taken out again: a clip can begin with one image of another, or go on from its end.
+- **Walls seen from behind** can be left out of a place in a clay, so that a camera outside looks into the room.
 - **Info** (D303): a tab at the right on the Sketches, the board, in the Cast and in an open picture says how the picked picture or 3D model was made: its words as they were typed and as the model got them, the model, the seed, the size, the pictures it was made from
   and who they show, its look, the clay behind it, and in one fold every other setting with the value that ran. What loom2 did not make says where it came from. The words and the seed can be copied, a picture it was made from gone to and back, and *More like this* fills the band.
 - **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and its *Info*; or in a window of its own.

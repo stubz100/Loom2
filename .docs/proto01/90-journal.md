@@ -21654,3 +21654,59 @@ The author opened the Cast of their project for the first time: "a list of input
 **Found, not mended**, in [05-open](../current/05-open.md): after *Make a picture with …* the cursor stands before the name, so the words land in front of it.
 
 **The complete run** (09:46 to 09:58), clean at the first try: server 1448, unit 1351 and 4 skipped, browser 201 of 201, both builds, the CSP check, lint, the settings, exposure, model, agents and version checks, the API contract.
+
+## 2026-12-31 14:37 — The cursor after *Make a picture with …*, and wave 4 up to the clay that moves (D304, steps 4a to 4d)
+
+**The cursor** stands after the name now, with a space, so the words go on where one would write them.
+
+**Wave 4** as planned in [proto05/14](../proto05/14-the-shot.md); what building it settled is written there in §1, the results from the card in §4.
+
+- **4a**: keyframes that stand side by side on the board are made into a shot; the Shot room with its viewer, its timeline and the board at the foot.
+- **4b**: *From the keyframes* on three models. Passed on all of them, two seeds each.
+- **4c**: *From one keyframe*, with an end picture or a camera move, *From pictures of the cast*, *A film of one's own*, *Keep this frame*. Four clips on the card, passed, with one flaw: on the Camera model the old man turns see-through in the last second. Ten clips in all, 101 to 297 s each, 8.8 to 10.3 GB, one job at a time, no fault.
+- **4d**: the clay of a shot, out of its keyframes' clay or empty, with keys, curves, motions, paths, posing and the camera under the same timeline, and recorded as a film. No model ran.
+
+**What the look at real pictures showed** (the bookshop, three keyframes with clay), all mended:
+
+1. The first moment was plain grey. Keyframe 3's clay has no place, and laid into the others' room its camera stands 2.9 m back, behind a wall. Since K8c a wall is a whole block and its outside is grey. *Walls seen from behind* can be left out now, of any place in a clay; a shot's clay begins that way.
+2. The curves stood beside the frames of the times above them, by up to 34 pixels.
+3. Two ways to a clip read the same in the list; *Info* named a clip's model by its number and not its name; words that end without a stop ran into the first line that follows (*calm natural movement First, the old man …*), in today's version too.
+4. H3's line about strengths showed although none was set.
+
+**What the tests showed**, all mended: two quick Undos lost the second one while the server moved the keys; one Ctrl+Z went back two steps, because the room and the clay both answered; a menu entry of mine said *here* of a motion that goes after the last one; and **the shot said that a keyframe's clay is in it when it had been changed less than 0.3 s before the room was entered**, because it asked before the change was saved. That one passed three times and failed the fourth.
+
+**Two mistakes of mine.** A new file took the name of a committed one, `clayParts.tsx`, and overwrote it; it was put back as it was and the new one is `BesideClay.tsx`. And the study said that loom2 can record a movement by mouse. It never could; the pages are corrected.
+
+The complete run is still to come, after the next steps.
+
+## 2026-12-31 16:30 — proto05 wave 4: clips that follow the clay, pictures from lines drawn by hand, a shot as a graph (4e–4g, T5)
+
+The author's word of this morning (*commence with wave 4*), carried on from the entry above. What was settled is in [proto05/14](../proto05/14-the-shot.md) §1, every number in §4.
+
+- **4e**: *From the clay's movement*: a clip on the depth or the poses of a shot's clay, with every keyframe held at its moment or only the first; and *A picture from what is drawn*, the lines alone or with the clay.
+- **4f**: *Open as a graph*: a shot's ways as the steps they are made of, in the words of the new version; steps added, joined, made one at a time, grouped and taken out. An unfinished step waits by itself; before, one of them stopped the whole graph.
+- **4g**: the way once on the card, from T5's clips and those of 4b.
+
+**On the card**, one job at a time, no fault:
+
+- **T5, six clips on LTX-2.3** (140 to 188 s, 8.5 to 9.6 GB). The clay carries the movement by itself. Both keyframes are reached when both are held fully, **but then the mark is missed**: he is doubled for about a second in one shot, two rooms lie over each other for half a second in the other. With the second keyframe held by half, or the first alone, never. No setting was chosen because of it.
+- **A clip that begins with the last image of another** (134 s, 9.3 GB): no seam to be seen (1.9 against 2.4 from image to image).
+- **A kitchen drawn with the mouse**: window, woman, table and lamp where they were drawn, on FLUX.2 dev (110 s) and Klein (38 s), no line left over.
+- **A cat drawn into the clay**: right on Klein; FLUX.2 dev scribbled pencil lines round everybody, in 3 of 3. Its sentence said *lines … draw no lines*. One that speaks of *an outline* leaves none in 3 of 3 on FLUX.2 dev, and the outline itself in 3 of 3 on Klein. I had made it the default for all before Klein was tried with it, and took that back: the model's record now says which it needs.
+
+**What looking at it showed**, mended: pictures of a card covering its last words, two cards looking picked at once, *Make this step* offered with nothing to begin from, a free text field for the model, and words of today's version on the cards, at a group's openings and in the models' own texts.
+
+**Not mended, in [05](../current/05-open.md)**: a layered shot of today's version does not say it is older after a change of posing keys alone; the drawing tool's bar lies over a corner of the picture.
+
+## 2026-12-31 17:14 — wave 4's complete run clean; the Qwen picture models taken up (D305); F: cleaned of old trial copies
+
+**The complete run for wave 4** (16:49 to 17:03, alone on the machine): server 1490, unit 1417 passed and 4 skipped of 1421, browser 208 of 208, no failure; build, lint, both audits, the literals, the agents' and version checks, CSP (0 hits) and the API contract clean.
+The run before it (16:31) had three failures, each with its cause noted: eleven new addresses missing from the route list; a test that compared `{node:path}` with `{node}`; a words check that read a film's name, which is the author's own words, left by another scenario. The last was proven by running the two scenarios together: with the old check the second fails, with the mended one both pass.
+
+**D305, the Qwen picture models** (the author's word, 2026-12-31): Qwen-Image-2.1 joins the picture models for every task it can do, and Qwen-Image-Layered is tried in its larger version. Read so far: the engine at v0.39.0 and the pinned LanPaint support all of it; 2.1 has its own control model (depth, pose, lines, and painting inside a mask) and LoRAs for speed, for the camera and for the next picture of a story; its licence is for research and evaluation only. The trials T6 and T7 with their marks are in `.docs/proto05/15-the-qwen-family.md`; the script is `engine/spikes/t6_qwen21.py` (99 jobs, checked without the card). The weights are being fetched.
+
+**F: cleaned** (the author: "can we clean up and delete stuff we don't use anymore? Like old spikes, or models"; "Project copies can go, or move back to the projects directory if they are crucial"): 121.6 → 160.8 GB free while a download ran.
+- Of 2 TB in use, loom2 has about 960 GB: its models 755, its own folder 177 before this, the Hugging Face cache 28. The rest is mostly music libraries.
+- **Two copies were the last ones** and went back to `F:/loom2-projects`: the author's first *stubz001* (made 2026-12-11, with char01, the bookshop and the petrol pump; now *stubz001 (earlier)*, from the trial T2, so with that trial's pictures in it) and *Followed* (from E73, 2026-11-19).
+- Deleted: 46 surplus project copies of finished trials and 90 folders of single images the engine had left behind. Kept: every trial's clips, sheets and scores, the starting points of the acceptance scripts (`a1`, `e36`, `e38`, `e35d_crane`, `e35d_orbit`), and `w4`, `w5`, `ps5`, `pick`.
+- No model was deleted; a list is with the author.

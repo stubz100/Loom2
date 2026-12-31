@@ -158,7 +158,7 @@ function ModelTab() {
           {(p.split != null || p.cfg_low != null || p.lora_high != null || p.lora_low != null) && <button type="button" className="link" onClick={() => an().set({ split: null, cfg_low: null, lora_high: null, lora_low: null })}>back to the preset's</button>}
         </div>
       </>}
-      {cur?.lora_slots && <VideoLoraSlots modelId={p.model_id} />}
+      {cur?.lora_slots && <VideoLoraSlots modelId={p.model_id} loras={p.loras ?? []} set={(loras) => an().set({ loras })} />}
       {Object.values(cur?.preset_params ?? {}).some((x) => x.shift != null) && <>{/* D193: only where the graph has a shift (Wan); LTX's scheduler and H3 take none */}
         <DeclLabel kind="i2v" k="shift" />
         <div className="row"><input type="number" min={0.5} max={12} step={0.5} placeholder={pp?.shift != null ? String(pp.shift) : 'scheduler'} value={p.shift ?? ''} onChange={(e) => an().set({ shift: e.target.value === '' ? null : Number(e.target.value) })} /></div>

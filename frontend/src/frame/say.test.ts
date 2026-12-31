@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { messages } from '../store/session'
 import { retired } from '../studio/words'
-import { inNewWords, plainly, say } from './say'
+import { inNewWords, motionly, plainly, say } from './say'
 
 afterEach(() => { messages.plain = false })
 describe('a form both versions show', () => {
@@ -22,6 +22,12 @@ describe('a form both versions show', () => {
       expect(inNewWords(was)).toBe(now)
       expect(retired(inNewWords(was))).toEqual([])
     }
+  })
+  it('what somebody walks or waves with is a motion there, a clip is what a model makes (D304)', () => {
+    const was = ['Drop a clip on the figure', 'Save it as an animation…', 'a motion clip, slowed', 'no clips yet']
+    expect(was.map(motionly)).toEqual(was)
+    messages.plain = true
+    expect(was.map(motionly).filter((t) => /clip|animation/i.test(t) || !/motion/.test(t))).toEqual([])
   })
   it('does not touch a word that only looks like one', () => expect(inNewWords('eggshells, preferences and scenery')).toBe('eggshells, preferences and scenery'))
 })

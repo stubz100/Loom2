@@ -1,8 +1,8 @@
 // proto05 wave 1 (03 §2.2): the board — the kept pictures in the order of the story, laid out like a comic, each showing its framing. And
 // the strip: the same board, one row, under an open picture.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { api } from '../api/client'
-import { runCommand } from '../frame/commands'
+import { runCommand, type MenuItem } from '../frame/commands'
 import { showMenu } from '../frame/ContextMenu'
 import { assetIds, beginDrag, onlyAssets, useDropTarget, type DragPayload } from '../frame/drag'
 import { Eye } from '../frame/PictureViewer'
@@ -13,10 +13,11 @@ import { boardCells, type BoardSize } from './layout'
 import { CountNote } from './CountForm'
 import { boardPicture, useLooks, type Look } from './looks'
 import { keyframeMenu } from './menus'
+import { goToShot, useShots, within } from './shotStore'
 import { useStudio } from './studioStore'
 
 /** What the film sees of a keyframe's picture, with the grade of its look over it (`look`: of this one). */
-export function Framed({ k, view, size = 512, look }: { k: Keyframe; view: BoardView; size?: 256 | 512 | 1024; look?: Look }) {
+export function Framed({ k, view, size = 512, look }: { k: Keyframe; view: BoardView; size?: 0 | 256 | 512 | 1024; look?: Look }) {
   const p = view.pictures[k.picture], looks = useLooks((s) => s.view), grade = useStudio((s) => s.grade)
   if (!p || p.state === 'gone') return <span className="st-gone">its picture is gone</span>
   return <><img src={boardPicture(k, size, looks, grade, look)} alt="" draggable={false} style={{ position: 'absolute', ...framedStyle(k.framing, p.w ?? 16, p.h ?? 9, view.aspect) }} />
@@ -32,7 +33,16 @@ export const editKey = (k: Keyframe) => (id: string): void => void openPicture(i
 /** The same for a new picture beside the keyframe's: that one is a sketch still, also where the keyframe shows it already. */
 export const editNew = (fresh: string, k: Keyframe) => (id: string): void => { if (id === fresh) void openPicture(id); else editKey(k)(id) }
 
-function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: number; view: BoardView; style?: CSSProperties; picked: boolean; main: boolean; size: 256 | 512 | 1024 }) {
+/** The shot a keyframe stands in: a line over it, as long as its neighbours belong to the same one, and the name where the line begins. */
+function ShotMark({ id }: { id: string }) {
+  useShots((s) => s.view)
+  const s = within()[id]
+  if (!s) return null
+  return <span className={`st-in-shot${s.first ? ' first' : ''}${s.last ? ' last' : ''}`} data-shot={s.id} data-nth={s.nth % 5}>{s.first && <button type="button" title={`Open ${s.name}`} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); goToShot(s.id, id) }}>{s.name}</button>}</span>
+}
+
+/** `click`, `menu`: what the Shot room does with one instead. */
+export function Tile({ k, n, view, style, picked, main, size, click, menu }: { k: Keyframe; n: number; view: BoardView; style?: CSSProperties; picked: boolean; main: boolean; size: 256 | 512 | 1024; click?: (e: MouseEvent) => void; menu?: () => MenuItem[] }) {
   const el = useRef<HTMLDivElement | null>(null)
   const after = (x: number) => { const r = el.current!.getBoundingClientRect(); return x > r.left + r.width / 2 }
   const { ref, over } = useDropTarget((p) => onlyAssets(p), (p, at) => {
@@ -42,12 +52,12 @@ function Tile({ k, n, view, style, picked, main, size }: { k: Keyframe; n: numbe
   const pick = useBoard.getState().pick
   return (
     <div ref={(e) => { el.current = e; ref(e) }} className={`st-tile${picked ? ' picked' : ''}${main ? ' main' : ''}${over ? ' over' : ''}`} style={style} data-id={k.id} role="option" aria-selected={picked} title={k.happens || undefined}
-      onClick={(e) => pick(k.id, e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one')} onDoubleClick={() => void openPicture(k.picture, k.id)}
-      onContextMenu={(e) => { if (useStudio.getState().view === 'picture') { e.preventDefault(); return } if (!useBoard.getState().picked.includes(k.id)) pick(k.id); showMenu(e, keyframeMenu()) }}
+      onClick={click ?? ((e) => pick(k.id, e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one'))} onDoubleClick={() => void openPicture(k.picture, k.id)}
+      onContextMenu={(e) => { if (menu) { if (!useBoard.getState().picked.includes(k.id)) pick(k.id); showMenu(e, menu()); return } if (useStudio.getState().view === 'picture') { e.preventDefault(); return } if (!useBoard.getState().picked.includes(k.id)) pick(k.id); showMenu(e, keyframeMenu()) }}
       onPointerDown={(e) => beginDrag(e, () => { const v = useBoard.getState(), ids = v.picked.includes(k.id) ? v.picked : [k.id]
         return { items: ids.map((id) => ({ kind: 'asset' as const, media: 'image' as const, id: v.view!.keyframes.find((x) => x.id === id)!.picture, keyframe: id })), from: 'board', thumb: api.thumbUrl(k.picture, 256) } })}>
       <Framed k={k} view={view} size={size} />
-      <span className="st-number">{n}</span><CountNote picture={k.picture} /><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} edit={editKey(k)} />
+      <ShotMark id={k.id} /><span className="st-number">{n}</span><CountNote picture={k.picture} /><Eye id={k.picture} among={() => useBoard.getState().view?.keyframes.map((x) => x.picture) ?? []} edit={editKey(k)} />
     </div>
   )
 }

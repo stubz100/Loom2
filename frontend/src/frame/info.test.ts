@@ -7,6 +7,7 @@ import { asText, fieldWords, infoOf, took } from './info'
 const d = (key: string, label: string, kind = 'number', more: object = {}) => ({ key, label, kind, role: 'setting', ...more })
 const caps = {
   models: { dev: { label: 'FLUX.2 dev · JSON', te_options: [{ id: 'mis', label: 'Mistral' }] } },
+  i2v: { models: { 'h3-x': { short: 'H3', label: 'H3 · clips' } } },
   mesh: { model_id: 'pix', models: [{ id: 'pix', label: 'Pixal3D · image → mesh', short: 'Pixal3D' }] },
   params: {
     t2i: [d('model_id', 'model', 'model'), d('prompt_text', 'words', 'text'), d('negative', 'negative', 'text'), d('width', 'width'), d('steps', 'steps', 'number', { help: 'how many' }), d('guidance', 'guidance'), d('sampler', 'sampler', 'choice', { options: [{ value: 'euler', label: 'Euler' }] }),
@@ -33,6 +34,7 @@ describe('how a picture was made', () => {
   })
   it('has the model by its name, the seed to copy, the size and the time it took', () => {
     expect([row(i.rows, 'model'), row(i.rows, 'seed'), row(i.rows, 'size'), row(i.rows, 'took'), row(i.rows, 'tags')]).toEqual(['FLUX.2 dev', '77', '1280 × 720', '3 min 20 s', 'night'])
+    expect(row(infoOf(asset({ kind: 'clip', model_id: 'h3-x' }), caps).rows, 'model')).toBe('H3')                              // a clip's model stands in another list
     expect(i.rows.find((r) => r.key === 'seed')?.copy).toBe('77')
     expect([took(4.24), took(42), took(60), took(125)]).toEqual(['4.2 s', '42 s', '1 min', '2 min 5 s'])
   })

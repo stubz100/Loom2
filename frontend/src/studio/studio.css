@@ -63,7 +63,7 @@
 .st-chapter h3.none { color: var(--fg3); font-weight: 400; }
 .st-chapter:first-child h3 { margin-top: 0; }
 .st-cells { position: relative; }
-.st-tile { position: relative; overflow: hidden; background: #000; }
+.st-tile { position: relative; overflow: hidden; background: #000; user-select: none; }
 .st-tile.over { box-shadow: inset 0 0 0 3px var(--accent); }
 .st-gone { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; background: #0008; font-size: 12px; }
 .st-off { margin-top: 24px; color: var(--fg2); }
@@ -301,6 +301,7 @@
 .st-clay-own .st-col { margin-top: 0; }
 .st-count { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; min-height: 0; font-size: 12px; border: none; border-radius: 3px; background: #000c; color: #ffc766; z-index: 1; }
 .st-over .st-count { position: static; background: none; border: 1px solid var(--line2); color: var(--warn, #ffc766); }
+.st-strip .st-count { gap: 0; padding: 2px; font-size: 0; }                                /* a small picture has room for the sign only; it says the rest when pointed at */
 .st-drawer { position: absolute; right: 0; top: 0; bottom: 0; width: min(720px, 70vw); background: var(--bg0, var(--bg1)); border-left: 1px solid var(--line2); box-shadow: -8px 0 24px var(--shadow); z-index: 20; display: flex; }
 .st-drawer > * { flex: 1; min-width: 0; }
 .st-drawer-shut { position: absolute; right: 6px; top: 6px; z-index: 2; flex: none; }
@@ -493,3 +494,146 @@
 .st-cast-pic.over { outline: 2px solid var(--accent); outline-offset: 2px; }
 .st-lies-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 .st-lies-row img { width: 96px; height: 54px; object-fit: contain; display: block; background: var(--bg3); border-radius: 3px; }
+
+/* ---- the Shot room (wave 4, D304) ---- */
+.st-viewer { flex: 1; min-height: 120px; container-type: size; display: grid; place-items: center; background: var(--canvas-bg); overflow: hidden; }
+.st-seen { position: relative; overflow: hidden; background: #000; width: min(100cqw, calc(100cqh * var(--aspect))); aspect-ratio: var(--aspect); }
+.st-chip { font-size: 12px; color: var(--fg2); border: 1px solid var(--line2); border-radius: 10px; padding: 1px 9px; }
+.st-shot-name { padding: 0 2px; min-height: 0; }
+.st-transport { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 10px; border-top: 1px solid var(--line); background: var(--bg1); }
+.st-transport .spacer { flex: 1; }
+.st-clock { margin: 0 10px; font-variant-numeric: tabular-nums; color: var(--fg2); }
+.st-clock b { color: var(--fg); display: inline-block; min-width: 38px; text-align: right; }
+.st-frame { color: var(--fg2); font-size: 12px; }
+.st-frame input { width: 58px; }
+.st-timeline { flex: none; max-height: 40vh; border-top: 1px solid var(--line); }
+.st-timeline .tl-ruler .handle.in { display: none; }                                       /* a shot begins with its first keyframe */
+.st-row-keyframes .tl-track { height: 44px; background: var(--bg2); }
+.st-moment { position: absolute; top: 2px; bottom: 2px; display: flex; gap: 6px; align-items: center; overflow: hidden; box-sizing: border-box; border: 1px solid var(--line2); border-left: 2px solid var(--fg3); border-radius: 3px; background: var(--bg3); cursor: ew-resize; touch-action: none; }
+.st-moment.first { cursor: pointer; }
+.st-moment.now { border-color: var(--accent); }
+.st-moment.held { opacity: .85; z-index: 2; }
+.st-moment-picture { position: relative; height: 100%; flex: none; overflow: hidden; background: #000; pointer-events: none; }
+.st-moment-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--fg2); }
+.st-moment-name b { color: var(--fg); }
+.st-moments { display: grid; gap: 4px; }
+.st-moments > div { display: grid; grid-template-columns: 62px 18px 1fr auto; align-items: center; gap: 6px; padding: 2px; border: 1px solid transparent; border-radius: 3px; font-size: 12px; }
+.st-moments > div.now { border-color: var(--accent); }
+.st-moments > div > button { position: relative; overflow: hidden; padding: 0; border: none; background: #000; min-height: 0; }
+.st-moments input[type=number] { width: 62px; }
+/* a shot's clips (4b): the ways at the left, the form and the clips made at the right, the film on the timeline */
+.st-clip-ways { width: 164px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg1); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.st-clip-ways h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--fg2); }
+.st-way { display: grid; gap: 4px; }
+.st-way > button { display: grid; gap: 1px; text-align: left; padding: 5px 8px; }
+.st-way > .cmd-btn { display: flex; align-items: center; gap: 6px; line-height: 1.25; padding-block: 4px; }
+.st-way > button.active { border-color: var(--accent); }
+.st-way b { font-size: 12px; font-weight: 600; }
+.st-way small { color: var(--fg3); }
+.st-clip-form fieldset { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.st-clip-form fieldset > label { color: var(--fg2); margin-top: 8px; font-size: 12px; }
+.st-clip-form input[type=range] { flex: 1; min-width: 40px; }
+.st-clip-form #st-clip-seed { width: 130px; }
+.st-between { display: grid; gap: 6px; }
+.st-between > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 8px; align-items: start; }
+.st-between-pic { position: relative; grid-row: span 2; }
+.st-between-pic img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; background: #000; }
+.st-between-pic b { position: absolute; left: 3px; top: 2px; padding: 0 5px; border-radius: 3px; font-size: 11px; background: rgba(0, 0, 0, .6); color: #fff; }
+/* 4c: what a clip begins with and ends on, the pictures of the cast, a film */
+.st-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+.st-picks > button, .st-pick-pic { position: relative; padding: 0; min-height: 0; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid transparent; border-radius: 4px; background: var(--bg3); }
+.st-picks > button.active, .st-pick-pic.active { border-color: var(--accent); }
+.st-picks img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-picks b { position: absolute; left: 3px; top: 2px; padding: 0 5px; border-radius: 3px; font-size: 11px; background: rgba(0, 0, 0, .6); color: #fff; }
+.st-ends { display: grid; gap: 5px; justify-items: start; }
+.st-ends .st-picks { width: 100%; }
+.st-ends .st-small-bin { width: 100%; }
+.st-ends.over, .st-from.over, .st-film-part.over { outline: 1px dashed var(--accent); outline-offset: 3px; }
+.st-clip-form .st-small-bin [role=tree] { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.st-from { display: grid; gap: 6px; }
+.st-from > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: start; }
+.st-from .st-ref img { width: 74px; height: auto; max-width: none; aspect-ratio: 1; object-fit: cover; }
+.st-from-what { display: grid; gap: 3px; min-width: 0; }
+.st-from-what .st-row { gap: 2px; }
+.st-from-what .st-row b { margin-right: auto; font-size: 12px; }
+.st-from-what button { min-height: 0; padding: 2px 4px; }
+.st-from-what button.active { color: var(--accent); }
+.st-from-what input { width: 100%; box-sizing: border-box; }
+.st-film-part { display: flex; flex-direction: column; gap: 4px; }
+.st-film-part > label { color: var(--fg2); margin-top: 8px; font-size: 12px; }
+.st-film-part > label.chk { color: var(--fg); margin-top: 4px; }
+.st-film-its { width: 100%; max-height: 220px; background: #000; border-radius: 3px; }
+.st-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; max-height: 260px; overflow-y: auto; }
+.st-films > button { position: relative; padding: 0; min-height: 0; border: 2px solid transparent; border-radius: 4px; overflow: hidden; background: var(--bg3); }
+.st-films > button.active { border-color: var(--accent); }
+.st-films > button.quiet { grid-column: 1 / -1; }
+.st-films img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.st-films small { position: absolute; right: 3px; bottom: 2px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, .6); color: #fff; }
+.st-clip-form .st-row > input[type=number] { width: 84px; }
+.st-clip-form #st-clip-rate { width: 116px; }
+.st-clip-form fieldset > p { margin: 0; }
+.st-clip-loras { grid-column: 1 / -1; display: grid; gap: 4px; }
+.st-held { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg2); }
+.st-held button { min-height: 0; padding: 1px 3px; }
+.st-clip-do { margin-top: 6px; gap: 8px; }
+.st-going progress { flex: 1; min-width: 60px; }
+.st-takes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.st-takes button { position: relative; display: grid; gap: 2px; padding: 0 0 3px; overflow: hidden; text-align: left; min-height: 0; }
+.st-takes button.active { border-color: var(--accent); }
+.st-takes img, .st-takes button > span { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--bg3); }
+.st-takes button.older img { opacity: .55; }
+.st-takes small { padding: 0 6px; color: var(--fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-its-clip, .st-old { position: absolute; top: 4px; display: flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 3px; font-style: normal; font-size: 11px; background: rgba(0, 0, 0, .65); color: #fff; }
+.st-its-clip { left: 4px; }
+.st-old { right: 4px; color: var(--warn, #ffc766); }
+.st-film { width: 100%; height: 100%; display: block; object-fit: contain; }
+.st-row-clip .tl-track { height: 44px; background: var(--bg2); }
+/* the clay of a shot (4d): its lanes on the shot’s timeline, what the shot’s tab says of it, the ways to begin it */
+.st-row-clay .tl-track { height: 20px; }
+.st-clay-row > .cmd-btn:last-child { flex: none; }
+.st-lens input[type=number] { width: 60px; }
+.st-transport { flex-wrap: wrap; }
+.st-transport .st-bar { align-self: stretch; margin: 2px 6px; border-left: 1px solid var(--line2); }
+.st-curves { flex: none; height: 190px; overflow: hidden; border-top: 1px solid var(--line); }
+.st-moments .st-moment-clay { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.st-moment-clay .st-facts { flex: 1; min-width: 0; }
+.st-moment-clay.changed .st-facts, .st-moment-clay.out .st-facts { color: var(--warn, var(--fg)); }
+.st-moment-clay button { padding: 1px 6px; min-height: 0; display: inline-flex; align-items: center; gap: 4px; }
+.st-shot-clay { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.st-shot-clay > label { color: var(--fg2); font-size: 12px; }
+.st-shot-clay progress { width: 160px; }
+.st-clay-film { width: 100%; background: #000; border-radius: 4px; }
+.st-begin-of { display: grid; gap: 3px; justify-items: start; }
+.st-begin-of .st-tile:disabled { opacity: .45; }
+.st-two > .st-empty { flex: 1; }
+.st-strip-film { position: absolute; left: 0; top: 2px; bottom: 2px; overflow: hidden; display: flex; box-sizing: border-box; border: 1px solid var(--line2); border-radius: 3px; background: #000; cursor: pointer; }
+.st-strip-film img { height: 100%; flex: none; object-fit: cover; pointer-events: none; }
+.st-strip-film.older { opacity: .55; }
+.st-strip-film .st-moment-name { position: absolute; left: 4px; bottom: 2px; display: flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 3px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 11px; }
+.st-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--line); background: var(--bg1); }
+.st-foot .st-strip { flex: 1; min-width: 0; border-top: none; }
+.st-foot-do { flex: none; display: grid; gap: 4px; padding: 0 10px; }
+.st-noshot { flex: 1; }
+/* which keyframes stand in one shot: a line over them, the shot's name where it begins */
+.st-in-shot { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--shot, #4f86c6); z-index: 1; }
+.st-in-shot[data-nth='1'] { --shot: #7ba84a; }
+.st-in-shot[data-nth='2'] { --shot: #a368b8; }
+.st-in-shot[data-nth='3'] { --shot: #d08a3e; }
+.st-in-shot[data-nth='4'] { --shot: #4fa8a0; }
+.st-in-shot button { position: absolute; left: 30px; top: 0; max-width: calc(100% - 34px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; min-height: 0; font-size: 11px; line-height: 17px; color: #fff; background: color-mix(in srgb, var(--shot, #4f86c6) 80%, #000); border: none; border-radius: 0 0 3px 3px; }
+.st-strip .st-in-shot button { left: 24px; }
+/* 4f: the shot's steps as a graph in the middle, and what is set in one of them at the right */
+.st-graph { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.st-graph .d-editor { flex: 1; border-top: none; }
+.st-graph .d-node { width: 200px; }
+.st-graph .react-flow__edge { cursor: pointer; }
+.st-step fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+.st-step .d-insp { overflow: visible; border: none; }
+.st-step input:not([type]) { background: var(--bg2); color: var(--fg); border: 1px solid var(--line2); border-radius: var(--radius); padding: 5px 8px; }
+.st-step .d-num input[type=number] { width: 96px; flex: none; }
+.st-step .d-insp-head { padding: 0 0 6px; }
+.st-step .d-insp-sec { padding: 8px 0; }
+.st-step .d-insp-h { text-transform: none; }
+.st-step .d-own { grid-column: 1 / -1; }
+.st-step-pic { display: grid; gap: 6px; }
+.st-step-pic > img { width: 100%; max-height: 200px; object-fit: contain; background: #000; border-radius: 4px; }

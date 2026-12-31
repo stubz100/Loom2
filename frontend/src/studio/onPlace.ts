@@ -7,7 +7,7 @@ import { useStage } from '../suites/stage/stageStore'
 import type { CastFrom } from '../suites/story/placeCast'
 import { memberOf } from './castStore'
 import { framingHeight, wholeFraming } from './framing'
-import { inView, openKeyframe } from './ownClay'
+import { itsInView, openKeyframe } from './ownClay'
 import { useStudio } from './studioStore'
 
 /** `other`: a picture instead of the keyframe's own; `open`: the form is unfolded. */
@@ -16,7 +16,7 @@ const stage = () => useStage.getState()
 const isPlace = (o: StageObject | null | undefined): o is StageObject => !!o && o.kind === 'set' && memberOf(o.profile_id)?.cls === 'place'
 /** The place picked in the keyframe's clay, else the only one that stands there. */
 export function placeHere(): StageObject | null {
-  const d = inView(), o = d && stage().object(stage().selected), all = d?.objects.filter(isPlace) ?? []
+  const d = itsInView(), o = d && stage().object(stage().selected), all = d?.objects.filter(isPlace) ?? []
   return isPlace(o) ? o : all.length === 1 ? all[0] : null
 }
 /** *Cast a picture on it…*: the place is picked and its form stands open; nothing is cast yet. */
@@ -29,7 +29,7 @@ export function askCast(): void {
 }
 /** What is cast now: the keyframe's picture, the part its framing shows — another one as the board would frame it — from the arrangement's camera. */
 export async function castFrom(o: StageObject): Promise<CastFrom | null> {
-  const k = openKeyframe(), doc = inView(), other = useOnPlace.getState().other, picture = other ?? k?.picture
+  const k = openKeyframe(), doc = itsInView(), other = useOnPlace.getState().other, picture = other ?? k?.picture
   if (!k || !doc || !picture) return null
   const [a, cast] = await Promise.all([unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: picture } } })), unwrap(http.GET('/cast/pictures/{aid}', { params: { path: { aid: picture } } }))])
   const { w, h } = a, aspect = doc.size.w / doc.size.h

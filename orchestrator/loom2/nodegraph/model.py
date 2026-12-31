@@ -44,6 +44,9 @@ class Take(BaseModel):
     job_ids: list[str] = Field(default_factory=list)
     seed: int | None = None
     vram_peak_gb: float | None = None
+    props: dict[str, Any] | None = None          # proto05 4b (D304): the settings it was made with, as the node had them (none: made before this was kept)
+    fed: str | None = None                       # … and what it read, without its settings: other words make another clip, another picture above makes this one an older one
+    picks: dict[str, dict[str, Any]] | None = None   # … and which keyframe or picture stood at its start and its end (4c): input → kind and settings
 
 
 class NodeKey(BaseModel):

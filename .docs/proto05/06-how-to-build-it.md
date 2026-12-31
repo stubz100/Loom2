@@ -112,6 +112,9 @@ What the wave is done *with* is still the author's: a coat changed, and six keyf
 **Wave 3 was asked for the same day** and built in six steps, 3a to 3f, by 2026-12-31 ([12](12-the-clay.md)): a keyframe's own clay, *Read from the picture*, the basis pictures that fit a side, the clay of the cast made in the Cast, a picture cast on its place,
 and the whole way once on the card. What the author found on the way changed the band and the way into editing (D298, D299, D301, D302; [13](13-runs-and-names.md)).
 
+**Wave 4 was asked for on 2026-12-31** and is built in seven steps, 4a to 4g ([14](14-the-shot.md)): the shot out of keyframes with its timeline, the ways to a clip without clay, the clay that moves, clips that follow it, *Open as a graph*, and the way once on the card. T5 passed in half: both keyframes are reached,
+but with the clay and both pictures held fully somebody was doubled for about a second; held by half, or the first alone, never (14 §4).
+
 **The author's own six keyframes still matter most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes, whichever wave is being built then.
 

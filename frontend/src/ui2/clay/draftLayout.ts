@@ -2,13 +2,14 @@
 // their kept places or in columns by depth; each node's sockets and their types (a kind's, a group's ports, a group's own input and output);
 // a group's state the worst of its nodes'; which wires may be drawn (a type feeds the types it can: a clip is also frames).
 import { MARKS } from '../../frame/marks'
+import { say } from '../../frame/say'
 import type { Edge, Node } from '@xyflow/react'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
 
 export const STATE_LABEL: Record<string, string> = Object.fromEntries((['done', 'stale', 'owed', 'running', 'waits'] as const).map((k) => [k, MARKS[k].word]))   // WF18: frame/marks.ts
 const RANK: Record<string, number> = { done: 0, stale: 1, owed: 2, waits: 3, running: 4 }
 export const GROUP = 'group', GROUP_IN = 'group_input', GROUP_OUT = 'group_output'
-const STRUCTURE_LABEL: Record<string, string> = { [GROUP]: 'Group', [GROUP_IN]: 'Group input', [GROUP_OUT]: 'Group output' }
+const STRUCTURE_LABEL = (kind: string): string | undefined => (kind === GROUP ? 'Group' : kind === GROUP_IN ? say('Group input', 'What comes in') : kind === GROUP_OUT ? say('Group output', 'What goes out') : undefined)
 
 /** What an output of a type can feed (orchestrator/loom2/nodegraph/model.py FEEDS). */
 export const FEEDS: Record<string, string[]> = { frames: ['frames'], picture: ['picture'], clip: ['clip', 'frames'], mask: ['mask'] }
@@ -18,7 +19,7 @@ export const wireOk = (have: string | undefined, want: string | undefined) => ha
 /** A group input's or output's free socket: a wire drawn from or to it makes a new port. */
 export const NEW_PORT = '+'
 
-export const kindLabel = (kinds: GraphKind[], kind: string) => STRUCTURE_LABEL[kind] ?? kinds.find((k) => k.name === kind)?.label ?? kind.replace(/_/g, ' ')
+export const kindLabel = (kinds: GraphKind[], kind: string) => STRUCTURE_LABEL(kind) ?? kinds.find((k) => k.name === kind)?.label ?? kind.replace(/_/g, ' ')
 
 /** The nodes of the level at `path` (group ids from the top) — the record's own list. */
 export function levelOf(graph: Graph, path: readonly string[]): GraphNode[] {
@@ -54,7 +55,7 @@ export type CardData = { n: GraphNode; flat: string; label: string; state: strin
 export type CardT = Node<CardData, 'draft'>
 
 /** One level of the record as cards — at their kept places, else in columns by depth — and its wires; `picked` is a flat id. */
-export function layoutDraft(graph: Graph, plan: GraphPlan, kinds: GraphKind[], picked: string | null, path: readonly string[] = []): { nodes: CardT[]; edges: Edge[] } {
+export function layoutDraft(graph: Graph, plan: GraphPlan, kinds: GraphKind[], picked: string | null, path: readonly string[] = [], apart: readonly [number, number] = [240, 130]): { nodes: CardT[]; edges: Edge[] } {
   const top = levelOf(graph, path)
   const prefix = path.length ? `${path.join('/')}/` : ''
   const byId = new Map(top.map((n) => [n.id, n]))
@@ -86,7 +87,7 @@ export function layoutDraft(graph: Graph, plan: GraphPlan, kinds: GraphKind[], p
     const d = dep(n), row = col.get(d) ?? 0
     col.set(d, row + 1)
     const flat = prefix + n.id
-    const at = n.at && n.at.length === 2 ? { x: n.at[0], y: n.at[1] } : { x: d * 240, y: row * 130 }
+    const at = n.at && n.at.length === 2 ? { x: n.at[0], y: n.at[1] } : { x: d * apart[0], y: row * apart[1] }
     return { id: n.id, type: 'draft', position: at,
       data: { n, flat, label: n.label ?? kindLabel(kinds, n.kind), state: stateOf(n.id), ins: s.ins.map(([k]) => k), outs: s.outs.map(([k]) => k), types,
         picked: picked === flat || !!picked?.startsWith(`${flat}/`), held: n.picked != null && n.picked < n.takes.length } }

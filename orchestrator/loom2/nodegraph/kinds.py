@@ -59,6 +59,8 @@ class NodeKind:
     dry: Callable[..., Outputs] | None = None    # K2c: (ctx, props, inputs) → the outputs as they will be — no file made, no job queued
     placeholders: Callable[..., dict[str, Any]] = lambda p, i: {}   # K2c: GPU — the assets `prepare` would make, for an estimate
     told: Callable[..., dict[str, Any]] | None = None   # D278 (KY6): (props, recipe) → what the plan says of the run — `runs` and `notes`; raises what the model refuses
+    says: Callable[..., dict[str, Any]] | None = None   # proto05 4c: as `told`, from (ctx, props, inputs): what only the project knows (a film's length)
+    settle: Callable[..., tuple[Any, dict[str, Value]]] | None = None   # proto05 4b: (props, inputs) → both as the node runs them, once its inputs are known (a clip as long as its shot)
     perform: Callable[..., tuple[Outputs, Info]] | None = None   # K3e: GPU of several jobs — (ctx, props, inputs, here) → outputs; `recipe` then lists them
     offered: bool = True                         # FB6: in the editor's Add menu (a Frames bench node is placed by the bench's Write back, not by hand)
 
@@ -304,7 +306,10 @@ class ClipFromDepthProps(_Props):
     seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
     gap_words: list[str] = Field(default_factory=list, max_length=24, description="What happens between each picture and the next, one line a gap — joined in "
                                  "order after the clip's words (D245, as Picture to clip's).", json_schema_extra=decl("words for each gap"))
-    added_later: ClassVar[frozenset[str]] = frozenset({"gap_words"})      # KY3: a draft made before keeps its takes
+    hold: Literal["all", "first"] = Field("all", description="Which of the pictures it holds: each at its moment, or only the one it begins with and from there on the sequence alone.",
+                                          json_schema_extra=decl("pictures held", choices={"all": ("each at its moment", None), "first": ("only the first", None)}))
+    steps: int | None = Field(None, ge=1, le=60, json_schema_extra=decl(same_as="i2v.steps"))
+    added_later: ClassVar[frozenset[str]] = frozenset({"gap_words", "hold", "steps"})      # KY3: a draft made before keeps its takes
 
 
 def guided_spec(model_id: str | None, variant: str):
@@ -343,7 +348,7 @@ def _keys(inputs: dict[str, Value]) -> list[tuple[int, Value]]:
 
 
 KEYS_INPUTS = ("keys", "more_keys")                                 # D250 (KY4): the sources of held pictures a clip node takes
-KEY_RANK = {"shot": 0, "sketch": 1}                                 # a shot key wins a frame two sources share
+KEY_RANK = {"shot": 0, "board": 0, "sketch": 1}                                 # a shot key wins a frame two sources share
 
 
 def held_keys(inputs: dict[str, Value]) -> tuple[dict[int, str], list[str]]:
@@ -440,6 +445,227 @@ def _shot_keys(ctx: Ctx, p: ShotKeysProps, inputs: dict[str, Value], here: Path)
     return {"out": Value(type="keys", meta={**meta, "keys": rows, "notes": notes})}, {}
 
 
+class KeyframesProps(_Props):
+    """proto05 4b (D304): no settings — the node reads the keyframes of the shot whose graph this is, each at its moment."""
+
+
+def _keyframe_rows(ctx: Ctx, here: Path | None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Each keyframe of the shot at its frame: its picture, the part of it the film shows, how strongly it is held; and the shot's length and rate."""
+    from ..storyboard import BoardStore
+    from ..workspace import Workspace
+    try:
+        shot, v = _graph_shot(ctx, here)
+    except ValueError:
+        shot = v = None
+    if v is None or v.time is None:
+        raise ValueError("Keyframes reads a shot made from keyframes: this graph belongs to none")
+    board, rows = BoardStore(Workspace(ctx.root)), []
+    for m in v.time.moments:
+        try:
+            k = board.keyframe(m.keyframe)
+        except KeyError:
+            raise ValueError(f"the keyframe at {m.frame / v.time.fps:.2f} s is gone") from None
+        f = k.framing
+        rows.append({"frame": m.frame, "keyframe": k.id, "picture": k.picture, "framing": [round(f.x, 5), round(f.y, 5), round(f.width, 5), f.bars], "strength": m.strength})
+    return rows, {"shot_id": shot.id, "time": {"frames": v.time.frames, "fps": v.time.fps}}
+
+
+FRAMING_WIDE = 1920                                 # a framing is cut at the picture's own pixels, up to this width; the engine brings it to the clip's size
+
+
+def _framing_cut(rec: dict[str, Any], row: dict[str, Any], aspect: float) -> tuple[Any, tuple[int, int]] | None:
+    """The framing and the size it is cut at; None: it is the whole picture, which is then given as it is."""
+    from ..storyboard import Framing, framing_box
+    x, y, width, bars = row["framing"]
+    f, w, h = Framing(x=x, y=y, width=width, bars=bars), int(rec.get("w") or 0), int(rec.get("h") or 0)
+    if not w or not h:
+        raise ValueError(f"the size of the picture {row['picture']} is not known")
+    l, t, r, b = framing_box(f, w, h, aspect)
+    if abs(l) <= 1 and abs(t) <= 1 and abs(r - w) <= 1 and abs(b - h) <= 1:
+        return None
+    cw = max(256, min(FRAMING_WIDE, int((r - l) // 2 * 2)))
+    return f, (cw, max(2, round(cw / aspect / 2) * 2))
+
+
+class _Cuts:
+    """What a keyframe's framing shows, as a picture of its own (the picture itself is never cut). A cut made once is used again:
+    `graphs/<id>/framed.json`. `dry`: nothing is made, a stand-in is named."""
+
+    def __init__(self, ctx: Ctx, here: Path, dry: bool) -> None:
+        from ..fsio import read_json
+        from ..storyboard import format_aspect
+        from ..workspace import Workspace
+        if ctx.backend is None:
+            raise ValueError("a keyframe's picture is read through the project")
+        self.ctx, self.here, self.dry, self.aspect = ctx, here, dry, format_aspect(Workspace(ctx.root))
+        self.book = ctx.root / "graphs" / (_graph_of(ctx, here) or "none") / "framed.json"
+        self.had: dict[str, str] = {} if dry or not self.book.is_file() else read_json(self.book)
+        self.kept = dict(self.had)
+
+    def of(self, r: dict[str, Any]) -> str:
+        from ..storyboard import framed
+        try:
+            rec = self.ctx.backend.asset_record(r["picture"])
+        except KeyError:
+            raise ValueError(f"the picture of the keyframe at frame {r['frame']} is gone") from None
+        cut = _framing_cut(rec, r, self.aspect)
+        if cut is None:
+            return r["picture"]
+        if self.dry:
+            return PLAN_ASSET
+        f, size = cut
+        key = json.dumps([r["picture"], r["framing"], size])
+        aid = self.had.get(key) or ""
+        try:
+            gone = not aid or bool(self.ctx.backend.asset_record(aid).get("trashed_at"))
+        except KeyError:
+            gone = True
+        if gone:
+            self.here.mkdir(parents=True, exist_ok=True)
+            file = self.here / f"keyframe_{r['frame']:05d}.png"
+            with Image.open(self.ctx.backend.asset_path(r["picture"])) as im:
+                framed(im, f, size).save(file)
+            aid = self.kept[key] = self.ctx.backend.import_file(file)["id"]
+        return aid
+
+    def keep(self) -> None:
+        from ..fsio import atomic_write_json
+        if self.kept != self.had:
+            atomic_write_json(self.book, self.kept)
+
+
+def _keyframes(ctx: Ctx, p: KeyframesProps, inputs: dict[str, Value], here: Path, dry: bool = False) -> tuple[Outputs, Info]:
+    """The pictures a clip holds: each keyframe's framing at its moment."""
+    rows, meta = _keyframe_rows(ctx, here)
+    cuts = _Cuts(ctx, here, dry)
+    out = [{"frame": r["frame"], "asset_id": cuts.of(r), "source": "board", "picture": "keyframe", "keyframe": r["keyframe"], "strength": r["strength"]} for r in rows]
+    cuts.keep()
+    return {"out": Value(type="keys", meta={**meta, "keys": out, "notes": []})}, {}
+
+
+def _keyframes_salt(ctx: Ctx, p: KeyframesProps) -> str:
+    """The keyframes as they stand: another picture, framing, moment, strength, length or rate, and a clip was made before it."""
+    try:
+        rows, meta = _keyframe_rows(ctx, None)
+    except (ValueError, OSError):
+        return "keyframes:none"
+    return "keyframes:" + hashlib.sha256(json.dumps([meta["time"], rows], sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+class ShotTimeProps(_Props):
+    """proto05 4c (D304): no settings — the length and the rate of the shot whose graph this is, for a clip that reads none of its keyframes."""
+
+
+def _shot_time(ctx: Ctx, here: Path | None) -> tuple[Any, dict[str, Any]]:
+    try:
+        shot, v = _graph_shot(ctx, here)
+    except ValueError:
+        shot = v = None
+    if v is None or v.time is None:
+        raise ValueError("this reads a shot made from keyframes: this graph belongs to none")
+    return v, {"shot_id": shot.id, "time": {"frames": v.time.frames, "fps": v.time.fps}}
+
+
+def _shot_time_node(ctx: Ctx, p: ShotTimeProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    return {"out": Value(type="keys", meta={**_shot_time(ctx, here)[1], "keys": [], "notes": []})}, {}
+
+
+def _shot_time_salt(ctx: Ctx, p: ShotTimeProps) -> str:
+    try:
+        t = _shot_time(ctx, None)[1]["time"]
+    except (ValueError, OSError):
+        return "shot_time:none"
+    return f"shot_time:{t['frames']}@{t['fps']}"
+
+
+class KeyframeProps(_Props):
+    keyframe: str = Field("", description="Which keyframe of the board; blank: the shot's first.", json_schema_extra=decl("keyframe"))
+
+
+def _one_keyframe(ctx: Ctx, p: KeyframeProps, here: Path | None) -> tuple[dict[str, Any], dict[str, Any]]:
+    from ..storyboard import BoardStore
+    from ..workspace import Workspace
+    v, meta = _shot_time(ctx, here)
+    kid = p.keyframe or v.time.moments[0].keyframe
+    try:
+        k = BoardStore(Workspace(ctx.root)).keyframe(kid)
+    except KeyError:
+        raise ValueError("this keyframe is gone: pick another one") from None
+    f = k.framing
+    return {"frame": next((m.frame for m in v.time.moments if m.keyframe == kid), 0), "keyframe": k.id, "picture": k.picture,
+            "framing": [round(f.x, 5), round(f.y, 5), round(f.width, 5), f.bars]}, meta
+
+
+def _keyframe(ctx: Ctx, p: KeyframeProps, inputs: dict[str, Value], here: Path, dry: bool = False) -> tuple[Outputs, Info]:
+    """One keyframe, as it is framed, and the time of the shot it is used in."""
+    row, meta = _one_keyframe(ctx, p, here)
+    cuts = _Cuts(ctx, here, dry)
+    aid = cuts.of(row)
+    cuts.keep()
+    return {"out": Value(type="picture", asset_id=aid, meta={**meta, "keyframe": row["keyframe"]})}, {}
+
+
+def _keyframe_salt(ctx: Ctx, p: KeyframeProps) -> str:
+    try:
+        row, meta = _one_keyframe(ctx, p, None)
+    except (ValueError, OSError):
+        return "keyframe:none"
+    return "keyframe:" + hashlib.sha256(json.dumps([meta["time"], row["picture"], row["framing"]], sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+CLIP_MOST = 257                                     # the longest clip that may be asked for (I2V.frames)
+
+
+def shot_length(time: dict[str, Any], spec: Any, asked: int | None = None) -> tuple[int, int]:
+    """How many frames, and at which rate, a clip as long as a shot has on a model: made up to the model's next length, so nothing of the
+    shot is left without a picture. The rate is the model's where that is fixed; what was asked for; the shot's, on a model that is told it
+    (halved above 48); else the one the model was made for — a faster one there would only hurry what moves."""
+    frames, fps, geo = int(time["frames"]), int(time["fps"]), spec.geometry
+    own = fps if fps <= 48 else round(fps / 2)
+    rate = geo.fps if geo.fps and geo.fps_fixed else asked or (own if geo.fps_told or not geo.fps else geo.fps)
+    step, base = geo.frame_step or 1, geo.frame_base
+    want = max(9, round(frames * rate / fps))
+    most = base + (CLIP_MOST - base) // step * step
+    if want > most:
+        raise ValueError(f"the shot is {frames / fps:.1f} s long, and {spec.short or spec.label} makes up to {most / rate:.1f} s at once: shorten it, or make two shots of it")
+    return base + -(-(want - base) // step) * step, int(rate)
+
+
+def _time_in(inputs: dict[str, Value]) -> dict[str, Any] | None:
+    """The length and the rate of the shot whose keyframes feed this clip."""
+    return next((v.meta["time"] for n in ("start", *KEYS_INPUTS) if (v := inputs.get(n)) is not None and v.meta.get("time")), None)
+
+
+def _as_the_shot(p: Any, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value]]:
+    """proto05 4b: a clip whose pictures bring a shot's time (Keyframes, Keyframe) is as long as that shot; the moments follow its rate.
+    The node's own frames rest, and its fps too, unless it was set."""
+    from ..models import registry
+    time = _time_in(inputs)
+    spec = registry.get(p.model_id) if p.model_id else next((s for s in registry.video_specs() if s.recipes.guide_lora), None)
+    if time is None or spec is None:
+        return p, inputs
+    run, rate = shot_length(time, spec, p.fps if "fps" in p.model_fields_set else None)
+    k = rate / int(time["fps"])
+
+    def moved(v: Value) -> Value:
+        if not v.meta.get("time"):
+            return v
+        return v.model_copy(update={"meta": {**v.meta, "keys": [{**e, "frame": min(run - 1, round(int(e["frame"]) * k))} for e in v.meta.get("keys") or []]}})
+    return p.model_copy(update={"frames": run, "fps": rate}), {n: moved(v) if n in KEYS_INPUTS else v for n, v in inputs.items()}
+
+
+def _along_the_shot(p: ClipFromDepthProps, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value]]:
+    """proto05 4e: as `_as_the_shot`; with only the first picture held, the later ones rest."""
+    q, ins = _as_the_shot(p, inputs)
+    if p.hold == "all":
+        return q, ins
+    begins = "start" not in ins                                             # nothing else to begin with: the one on the first frame
+
+    def first(v: Value) -> Value:
+        return v.model_copy(update={"meta": {**v.meta, "keys": [e for e in v.meta.get("keys") or [] if begins and int(e["frame"]) == 0]}})
+    return q, {n: first(v) if n in KEYS_INPUTS else v for n, v in ins.items() if not n.startswith("key:")}
+
+
 class SketchKeysProps(_Props):
     """D250 (KY4b): the sketch layer whose keys it reads (its id in the shot's scene)."""
     layer: str = Field("", description="The sketch layer whose keys the clip holds — each key's drawing through the shot's camera, at its frame.",
@@ -511,19 +737,59 @@ def _scene_sequence_entry(ctx: Ctx, p: SceneSequenceProps, here: Path | None) ->
     st = StageStore(Workspace(ctx.root)).get(v.stage_id) if v.stage_id else None
     if st is None or not v.camera_id:
         raise ValueError("the shot has no scene and camera to read a sequence from")
-    entry = next((e for e in st.passes if e.get("camera_id") == v.camera_id), None) or {}
+    cam = _seen_through(v, st)
+    entry = next((e for e in st.passes if e.get("camera_id") == cam), None) or {}
     g = (entry.get("guides") or {}).get(p.sequence)
     changed: list[str] = []
     if g and g.get("stamps"):
-        now = stage_stamps(st, v.camera_id)
         was = g["stamps"]
+        now = stage_stamps(st, cam, every="every" in was)
         changed = sorted({k for k in set(now) | set(was) if now.get(k) != was.get(k)})
-    names = {f"object:{o.id}": o.name for o in st.objects}
-    return g, [names.get(c, c) for c in changed], {"stage_id": v.stage_id, "camera_id": v.camera_id, "shot_id": shot.id}
+    names = {f"{part}:{o.id}": o.name for o in st.objects for part in ("object", "keys")}
+    return g, sorted({names.get(c, c) for c in changed}), {"stage_id": v.stage_id, "camera_id": cam, "shot_id": shot.id}
+
+
+def _seen_through(v: Any, st: Any) -> str:
+    """The camera a shot is seen through: the one it names; of a shot made from keyframes the one its clay is seen through now, as in the
+    Shot room and in the film recorded of it (4e)."""
+    return st.active_camera if v.time is not None and any(c.id == st.active_camera for c in st.cameras) else v.camera_id
+
+
+def _timed(ctx: Ctx, here: Path | None) -> tuple[Any, Any] | None:
+    """proto05 4e: the shot made from keyframes whose graph this is, with the scene of its clay; None: another shot, or one without clay."""
+    from ..stages import StageStore
+    from ..workspace import Workspace
+    try:
+        _, v = _graph_shot(ctx, here)
+    except ValueError:
+        return None
+    st = StageStore(Workspace(ctx.root)).get(v.stage_id) if v.time is not None and v.stage_id and v.camera_id else None
+    return (v, st) if st is not None else None
+
+
+NOT_DRAWN = "the clay's movement is not drawn as this clip runs: draw it first"
+
+
+def drawing_owed(entry: dict[str, Any] | None, changed: list[str], frames: int, fps: int, size: tuple[int, int]) -> str | None:
+    """proto05 4e: why the clay has to be drawn before a clip of `frames` at `fps` can follow it; None: it is drawn as it is."""
+    if not entry:
+        return "never"
+    if changed or not entry.get("stamps"):
+        return "changed"
+    s = entry.get("size") or {}
+    return None if int(entry.get("frames") or 0) == frames and int(entry.get("fps") or 0) == fps and (int(s.get("w") or 0), int(s.get("h") or 0)) == size else "length"
+
+
+def _drawing_size(spec: Any, st: Any) -> tuple[int, int]:
+    """One size whatever the clip's own is: the model's small one, in the shape of the scene. The guide is read at half the clip's size, so
+    a larger clip gains nothing from a larger drawing."""
+    return guided_size(int(st.size["w"]), int(st.size["h"]), (spec.geometry.size or [1024, 576])[1], spec.recipes.guide_size_mult or spec.geometry.size_mult)
 
 
 def _scene_sequence(ctx: Ctx, p: SceneSequenceProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
     g, changed, meta = _scene_sequence_entry(ctx, p, here)
+    if _timed(ctx, here) and (not g or changed):
+        raise ValueError(NOT_DRAWN)
     if not g:
         raise ValueError(f"the scene has no {p.sequence} sequence for the shot's camera — render it in Clay (Render the stale renders it first)")
     if changed:
@@ -535,8 +801,26 @@ def _scene_sequence(ctx: Ctx, p: SceneSequenceProps, inputs: dict[str, Value], h
                                                                      "notes": [] if g.get("stamps") else ["rendered before its blocking was kept with it — cannot tell whether it is current"]})}, {}
 
 
+def _dry_sequence(ctx: Ctx, p: SceneSequenceProps, inputs: dict[str, Value]) -> Outputs:
+    """What the plan knows of it. proto05 4e: a shot's clay that is not drawn yet, or changed since, still says how long it is — the clip
+    after it can then say what it will run, and the page draws the clay for it."""
+    try:
+        return _scene_sequence(ctx, p, inputs, ctx.root)[0]
+    except ValueError as e:
+        t = _timed(ctx, None)
+        if t is None:
+            raise
+        v, st = t
+        return {"out": Value(type="frames", meta={"stage_id": v.stage_id, "camera_id": _seen_through(v, st), "pass": f"{p.sequence}-sequence", "frames": v.time.frames, "rate": v.time.fps,
+                                                  "size": [int(st.size["w"]), int(st.size["h"])], "owed": str(e), "notes": []})}
+
+
 def _scene_sequence_salt(ctx: Ctx, p: SceneSequenceProps) -> str:
-    """D250 (KY4c): the sequence as rendered and the blocking now — a camera, set, figure or thing changed makes the clip stale."""
+    """D250 (KY4c): the sequence as rendered and the blocking now — a camera, set, figure or thing changed makes the clip stale. proto05 4e:
+    of a shot's clay only the blocking counts: drawn once more, at another length, it shows the same."""
+    if (t := _timed(ctx, None)) is not None:
+        from ..shot_graph import stage_stamps
+        return "clay:" + hashlib.sha256(json.dumps(stage_stamps(t[1], _seen_through(*t), every=True), sort_keys=True).encode("utf-8")).hexdigest()[:16]
     try:
         g, changed, _ = _scene_sequence_entry(ctx, p, None)
     except (ValueError, OSError):
@@ -558,7 +842,11 @@ def _shot_keys_salt(ctx: Ctx, p: ShotKeysProps) -> str:
 def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
     from ..finals import plate_path_guide
     guide = inputs["guide"]
-    if guide.asset_id and not guide.paths:                            # K3a: the scene's sequence as rendered (One pass: the client's depth sequence)
+    if (drawn := _drawn(ctx, p, inputs, here)) is not None:           # proto05 4e: the shot's clay as it is drawn now, never an earlier drawing
+        gid, owed = drawn["asset"], drawn["owed"]
+        if owed:
+            raise ValueError(NOT_DRAWN)
+    elif guide.asset_id and not guide.paths:                          # K3a: the scene's sequence as rendered (One pass: the client's depth sequence)
         gid = guide.asset_id
     else:
         _, w, h, frames, fps = _clip_geometry(p, guide, ctx.variant)
@@ -572,11 +860,36 @@ def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], her
             "strengths": {f: s for f, s in held_strengths(inputs, held).items() if f > 0}}
 
 
+def _drawn(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path | None) -> dict[str, Any] | None:
+    """proto05 4e: the shot's clay behind this clip — the drawing it has, why it needs another one, and how that is to be drawn: as many
+    images as the clip has, at its rate. None: the guide is something else."""
+    guide, t = inputs["guide"], _timed(ctx, here)
+    if t is None or _time_in(inputs) is None or guide.meta.get("stage_id") != t[0].stage_id or not str(guide.meta.get("pass") or "").endswith("-sequence"):
+        return None
+    kind = str(guide.meta["pass"]).removesuffix("-sequence")
+    entry, changed, _ = _scene_sequence_entry(ctx, SceneSequenceProps(sequence=kind), here)
+    spec, _, _, frames, fps = _clip_geometry(p, guide, ctx.variant)
+    w, h = _drawing_size(spec, t[1])
+    return {"asset": (entry or {}).get("asset_id"), "owed": drawing_owed(entry, changed, frames, fps, (w, h)), "kind": kind, "frames": frames, "fps": fps, "width": w, "height": h}
+
+
+def _along_says(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value]) -> dict[str, Any]:
+    """proto05 4e: what a clip along a shot's clay runs at, and the drawing it needs. Of a clip that follows anything else nothing is said."""
+    drawn = _drawn(ctx, p, inputs, None)
+    if drawn is None:
+        return {}
+    r = clip_from_depth_recipe(p, inputs, {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f in held_keys(inputs)[0] if f > 0}}, ctx.variant)
+    said = clip_told(p.model_copy(update={"width": r["width"], "height": r["height"]}), r)
+    return {"runs": {**said["runs"], "drawn": drawn}, "notes": said["notes"]}
+
+
 def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     spec, w, h, frames, fps = _clip_geometry(p, inputs["guide"], variant)
     r: dict[str, Any] = {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": join_gap_words(p.prompt, p.gap_words), "frames": frames,
                          "fps": fps, "width": w, "height": h, "preset": p.preset, "seeds": [p.seed],
-                         "guide": {"asset_id": prepared["guide"], "kind": "depth", "strength": p.strength}}
+                         "guide": {"asset_id": prepared["guide"], "kind": "pose" if str(inputs["guide"].meta.get("pass") or "").startswith("pose") else "depth", "strength": p.strength}}
+    if p.steps:
+        r["steps"] = p.steps
     n = seq_len(inputs["guide"])
     keys = [(f, a) for f, a in sorted(prepared["keys"].items()) if 0 < f < n]
     if keys:
@@ -1058,7 +1371,8 @@ GAP_WORDS_MAX = 24
 
 def join_gap_words(prompt: str, words: list[str]) -> str:
     """D245 (WG1, E86's W1): the clip's words followed by each gap's line in order — "First, …", "Then, …", the last of three or more
-    "Finally, …"; an empty gap adds nothing, no line at all leaves the words as they were."""
+    "Finally, …"; an empty gap adds nothing, no line at all leaves the words as they were. Words that end without a stop get one, or they
+    would run into the first line ("calm natural movement First, …")."""
     lines = [w.strip().rstrip(".").strip() for w in words if w and w.strip()]
     if not lines:
         return prompt
@@ -1067,6 +1381,8 @@ def join_gap_words(prompt: str, words: list[str]) -> str:
         lead = "First" if i == 0 else "Finally" if i == len(lines) - 1 and len(lines) > 2 else "Then"
         said.append(f"{lead}, {w[0].lower()}{w[1:]}." if len(lines) > 1 else f"{w[0].upper()}{w[1:]}.")
     base = (prompt or "").strip()
+    if base and base[-1].isalnum():
+        base += "."
     return f"{base} {' '.join(said)}".strip()
 
 
@@ -1108,6 +1424,9 @@ def clip_told(p: Any, r: dict[str, Any]) -> dict[str, Any]:
     if rec.beats and not spec.recipes.beats:
         holds = ", ".join(s.short or s.label for s in sorted(registry.video_specs(), key=lambda s: s.order) if s.recipes.beats)
         raise ValueError(f"{name} holds no pictures at frames — pick a model that does ({holds})")
+    if rec.end_asset and not (spec.recipes.flf or spec.recipes.beats):                # proto05 4c: said before the press
+        ends = ", ".join(s.short or s.label for s in sorted(registry.video_specs(), key=lambda s: s.order) if s.recipes.flf or s.recipes.beats)
+        raise ValueError(f"{name} does not end on a picture — pick a model that does ({ends})")
     ep = i2v_params(rec)
     notes = []
     if ep["frames"] != p.frames:
@@ -1673,6 +1992,65 @@ def _dry_references(ctx: Ctx, p: ClipFromReferencesProps, inputs: dict[str, Valu
     return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * runs["frames"], meta={"rate": runs["fps"], "size": [runs["width"], runs["height"]]})}
 
 
+def _references_as_the_shot(p: ClipFromReferencesProps, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value]]:
+    """proto05 4c: as long as the shot, where one is wired."""
+    from ..models import registry
+    time = inputs["shot"].meta.get("time") if "shot" in inputs else None
+    spec = next(iter(registry.reference_specs()), None)
+    if time is None or spec is None:
+        return p, inputs
+    return p.model_copy(update={"frames": shot_length(time, spec)[0]}), inputs
+
+
+class FilmProps(_Props):
+    """proto05 4c (D304): a film of the Bin as this shot's clip (D287's reader). The processor's work."""
+    asset_id: str = Field("", description="The film, brought into the project.", json_schema_extra=decl("film"))
+    start_s: float = Field(0.0, ge=0.0, le=36000.0, json_schema_extra=decl(same_as="film_clip.start_s"))
+    whole: bool = Field(False, description="All of it from there on, however long it is; else as much as the shot is long.", json_schema_extra=decl("to its end"))
+    fps: int | None = Field(None, ge=1, le=60, description="The clip's rate; blank: the shot's. The film's speed stays.", json_schema_extra=decl("rate", step=1, unit="fps"))
+    size: Literal["own", "fill", "fit"] = Field("own", json_schema_extra=decl(same_as="film_clip.size"))
+    w: int = Field(1920, ge=64, le=4096, json_schema_extra=decl(same_as="film_clip.w"))
+    h: int = Field(1080, ge=64, le=4096, json_schema_extra=decl(same_as="film_clip.h"))
+    sound: bool = Field(True, json_schema_extra=decl(same_as="film_clip.sound"))
+
+
+def film_recipe(p: FilmProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    if not p.asset_id:
+        raise ValueError("pick a film first")
+    time = (inputs["shot"].meta.get("time") if "shot" in inputs else None) or {"frames": 120, "fps": 24}
+    long = int(time["frames"]) / int(time["fps"])
+    return {"kind": "film_clip", "asset_id": p.asset_id, "start_s": p.start_s, "end_s": 0.0 if p.whole else round(p.start_s + long, 4), "fps": p.fps or min(60, int(time["fps"])),
+            "size": p.size, "w": p.w, "h": p.h, "sound": p.sound}
+
+
+def _film_runs(ctx: Ctx, p: FilmProps, inputs: dict[str, Value]) -> tuple[dict[str, Any], list[str]]:
+    """What the clip will be, from what is known of the film."""
+    from ..film_clip import frame_count, frame_size
+    from ..recipes import FilmClip
+    r = FilmClip.model_validate(film_recipe(p, inputs, {}))
+    rec, _ = _asset_record(ctx, p.asset_id)
+    if rec.get("kind") != "video":
+        raise ValueError("this is not a film")
+    long = rec.get("duration_s") or (rec["frames"] / rec["fps"] if rec.get("frames") and rec.get("fps") else None)
+    if long is not None and r.start_s >= long:
+        raise ValueError(f"the film is {long:.1f} s long: it cannot begin at {r.start_s:g} s")
+    asked = round((r.end_s - r.start_s) * r.fps) if r.end_s else None
+    n = frame_count(r, long) or asked or r.fps
+    w, h = frame_size((int(rec.get("w") or p.w), int(rec.get("h") or p.h)), r)
+    notes = [f"the film ends before the shot does: {n / r.fps:.1f} s of it from there on"] if asked is not None and n < asked - 1 else []
+    return {"model": "", "width": w, "height": h, "frames": n, "fps": r.fps, "seconds": round(n / r.fps, 2), "steps": None}, notes
+
+
+def _dry_film(ctx: Ctx, p: FilmProps, inputs: dict[str, Value]) -> Outputs:
+    r, _ = _film_runs(ctx, p, inputs)
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * r["frames"], meta={"rate": r["fps"], "size": [r["width"], r["height"]]})}
+
+
+def _film_says(ctx: Ctx, p: FilmProps, inputs: dict[str, Value]) -> dict[str, Any]:
+    runs, notes = _film_runs(ctx, p, inputs)
+    return {"runs": runs, "notes": notes}
+
+
 class ExtendProps(_Props):
     prompt_text: str = Field("", description="What happens next; blank: the clip's own words.", json_schema_extra=decl("words"))
 
@@ -1735,18 +2113,26 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
              dry=lambda ctx, p, inputs: {"out": Value(type="frames", meta=dict(inputs["frames"].meta))}, offered=False),   # FB6
     NodeKind("picture_to_clip", "Picture to clip", {"start": "picture", "end": "picture", "keys": "keys", "more_keys": "keys"}, {"out": "clip"}, PictureToClipProps, gpu=True,
              optional=frozenset({"start", "end", "keys", "more_keys"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
-             dry=_dry_to_clip, told=clip_told, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
+             dry=_dry_to_clip, told=clip_told, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}},
+             settle=_as_the_shot),
+    NodeKind("keyframes", "Keyframes", {}, {"out": "keys"}, KeyframesProps, salt=_keyframes_salt, make=_keyframes,   # proto05 4b (D304)
+             dry=lambda ctx, p, i: _keyframes(ctx, p, i, ctx.root, dry=True)[0]),
+    NodeKind("keyframe", "Keyframe", {}, {"out": "picture"}, KeyframeProps, salt=_keyframe_salt, make=_keyframe,   # proto05 4c (D304)
+             dry=lambda ctx, p, i: _keyframe(ctx, p, i, ctx.root, dry=True)[0]),
+    NodeKind("shot_time", "The shot's length", {}, {"out": "keys"}, ShotTimeProps, salt=_shot_time_salt, make=_shot_time_node, dry=_cheap(_shot_time_node)),
+    NodeKind("film", "A film of one's own", {"shot": "keys"}, {"out": "clip"}, FilmProps, gpu=True, optional=frozenset({"shot"}), prepare=lambda *a: {},
+             recipe=film_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_film, says=_film_says),
     NodeKind("shot_keys", "Shot keys", {}, {"out": "keys"}, ShotKeysProps, salt=_shot_keys_salt, make=_shot_keys, dry=_cheap(_shot_keys)),   # D250 (KY4a)
     NodeKind("sketch_keys", "Sketch keys", {}, {"out": "keys"}, SketchKeysProps, salt=_sketch_keys_salt, make=_sketch_keys, dry=_cheap(_sketch_keys)),   # D250 (KY4b)
     NodeKind("scene_sequence", "Scene sequence", {}, {"out": "frames"}, SceneSequenceProps, salt=_scene_sequence_salt, make=_scene_sequence,
-             dry=_cheap(_scene_sequence)),   # D250 (KY4c)
+             dry=_dry_sequence),   # D250 (KY4c)
     NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass, dry=_cheap(_scene_pass)),
     NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame, dry=_cheap(_frame)),
     NodeKind("redraw", "Redraw", {"picture": "picture", **{k: "picture" for k in OTHER_PASSES}}, {"out": "picture"}, RedrawProps, gpu=True,
              optional=frozenset(OTHER_PASSES),
              prepare=_redraw_prepare, recipe=redraw_recipe, land=_redraw_land, dry=_dry_redraw, placeholders=lambda p, i: {"picture": PLAN_ASSET}),
     NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames", "keys": "keys", "more_keys": "keys"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
-             optional=frozenset({"start", "keys", "more_keys"}), keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip,
+             optional=frozenset({"start", "keys", "more_keys"}), keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip, settle=_along_the_shot, says=_along_says,
              placeholders=lambda p, i: {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
     NodeKind("animate_figure", "Animate figure", {"reference": "picture", "guide": "frames"}, {"out": "frames", "window": "frames"}, AnimateFigureProps, gpu=True,
              prepare=_figure_prepare, recipe=animate_figure_recipes, perform=_figure_perform, dry=_dry_figure,
@@ -1768,7 +2154,8 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("speaking", "Speaking (experimental)", {"start": "picture"}, {"out": "clip"}, SpeakingProps, gpu=True, salt=_speaking_salt,   # D263
              prepare=_speaking_prepare, recipe=speaking_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_speaking,
              placeholders=lambda p, i: {"start": PLAN_ASSET, "audio": PLAN_ASSET, "secs": None}),
-    NodeKind("clip_from_references", "Clip from references", {}, {"out": "clip"}, ClipFromReferencesProps, gpu=True, prepare=_references_prepare,   # KY7 (D278)
+    NodeKind("clip_from_references", "Clip from references", {"shot": "keys"}, {"out": "clip"}, ClipFromReferencesProps, gpu=True, prepare=_references_prepare,   # KY7 (D278)
+             optional=frozenset({"shot"}), settle=_references_as_the_shot,
              recipe=clip_from_references_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_references, told=references_told),
     NodeKind("extend", "Extend a clip (experimental)", {"clip": "clip"}, {"out": "clip"}, ExtendProps, gpu=True,   # D263
              prepare=_extend_prepare, recipe=extend_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_extend, placeholders=_extend_placeholders),

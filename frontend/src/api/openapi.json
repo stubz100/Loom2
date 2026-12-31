@@ -3050,6 +3050,122 @@
         "title": "BoardPicture",
         "type": "object"
       },
+      "BoardShot": {
+        "description": "A shot as the new version shows it: the version that is worked on, and what hangs on it.",
+        "properties": {
+          "camera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "clip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip"
+          },
+          "fixed": {
+            "default": false,
+            "title": "Fixed",
+            "type": "boolean"
+          },
+          "graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "recorded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Animatic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "scene_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Revision"
+          },
+          "takes": {
+            "default": 0,
+            "title": "Takes",
+            "type": "integer"
+          },
+          "time": {
+            "$ref": "#/components/schemas/ShotTime-Output"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "revision",
+          "time",
+          "fixed",
+          "graph",
+          "scene",
+          "camera",
+          "scene_revision",
+          "recorded",
+          "clip",
+          "takes"
+        ],
+        "title": "BoardShot",
+        "type": "object"
+      },
       "BoardView": {
         "properties": {
           "aspect": {
@@ -4757,6 +4873,37 @@
             },
             "title": "Sentence"
           },
+          "shows": {
+            "default": "clay",
+            "description": "Lines drawn over the clay by hand can go along, or stand alone as a sketch. A model that keeps to its pictures keeps a sketch's places best (Klein, measured); FLUX.2 dev drew people larger and nearer than sketched.",
+            "enum": [
+              "clay",
+              "both",
+              "lines"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "without the lines drawn over it",
+                  "label": "the clay",
+                  "value": "clay"
+                },
+                {
+                  "hint": "what is drawn over it by hand shows what else is there",
+                  "label": "the clay and the lines",
+                  "value": "both"
+                },
+                {
+                  "hint": "what is drawn by hand alone, black on white",
+                  "label": "only the lines",
+                  "value": "lines"
+                }
+              ],
+              "label": "what of it"
+            },
+            "title": "Shows",
+            "type": "string"
+          },
           "strength": {
             "default": 0.85,
             "description": "Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.",
@@ -5054,6 +5201,16 @@
             "default": "",
             "maxLength": 200,
             "title": "Name",
+            "type": "string"
+          },
+          "shows": {
+            "default": "clay",
+            "enum": [
+              "clay",
+              "both",
+              "lines"
+            ],
+            "title": "Shows",
             "type": "string"
           },
           "taken": {
@@ -14590,6 +14747,279 @@
         "title": "Freed",
         "type": "object"
       },
+      "FromKeyframes-Input": {
+        "description": "D304 (4d): the scene of a shot made out of the clay of its keyframes — how they are laid over each other (`auto`: by the place, else by\nthe people in both, else as they are), how everything goes from one to the next, and whether somebody who is not in all of them is there\nthroughout or only from the keyframe that has them until one that does not. `taken`: what each gave.",
+        "properties": {
+          "ease": {
+            "default": "smooth",
+            "description": "How the camera and everybody go from one keyframe to the next. Each key can be changed later.",
+            "enum": [
+              "smooth",
+              "ease",
+              "linear",
+              "hold"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "through the keyframes without a stop",
+                  "label": "smooth",
+                  "value": "smooth"
+                },
+                {
+                  "hint": "slowly out of one and into the next",
+                  "label": "eased",
+                  "value": "ease"
+                },
+                {
+                  "hint": "at one speed",
+                  "label": "straight",
+                  "value": "linear"
+                },
+                {
+                  "hint": "each stays until the next one, then it jumps",
+                  "label": "held",
+                  "value": "hold"
+                }
+              ],
+              "label": "from one to the next"
+            },
+            "title": "Ease",
+            "type": "string"
+          },
+          "line_up": {
+            "default": "auto",
+            "description": "Each keyframe's clay has a floor of its own. They are turned and moved until what is in both stands in one place.",
+            "enum": [
+              "auto",
+              "place",
+              "people",
+              "as_is"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the place when it is in both, else the people who are in both, else as they are",
+                  "label": "what fits",
+                  "value": "auto"
+                },
+                {
+                  "label": "the place",
+                  "value": "place"
+                },
+                {
+                  "label": "the people in both",
+                  "value": "people"
+                },
+                {
+                  "label": "nothing, as they are",
+                  "value": "as_is"
+                }
+              ],
+              "label": "laid over each other by"
+            },
+            "title": "Line Up",
+            "type": "string"
+          },
+          "others": {
+            "default": "while",
+            "description": "Somebody or something that not every keyframe has. A place, the ground, the sky and the lights are always there.",
+            "enum": [
+              "while",
+              "throughout"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "is there while a keyframe has them",
+                  "value": "while"
+                },
+                {
+                  "label": "is there throughout",
+                  "value": "throughout"
+                }
+              ],
+              "label": "who is not in all of them"
+            },
+            "title": "Others",
+            "type": "string"
+          },
+          "taken": {
+            "items": {
+              "$ref": "#/components/schemas/Taken-Input"
+            },
+            "maxItems": 64,
+            "title": "Taken",
+            "type": "array"
+          },
+          "walls": {
+            "default": "open",
+            "description": "Laid into one place, the camera of a keyframe can stand outside its room, behind a wall. Left out, it looks into the room. The place has the same setting, for later.",
+            "enum": [
+              "open",
+              "whole"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "are left out",
+                  "value": "open"
+                },
+                {
+                  "hint": "grey on their outside",
+                  "label": "are there",
+                  "value": "whole"
+                }
+              ],
+              "label": "walls seen from behind"
+            },
+            "title": "Walls",
+            "type": "string"
+          }
+        },
+        "title": "FromKeyframes",
+        "type": "object"
+      },
+      "FromKeyframes-Output": {
+        "description": "D304 (4d): the scene of a shot made out of the clay of its keyframes — how they are laid over each other (`auto`: by the place, else by\nthe people in both, else as they are), how everything goes from one to the next, and whether somebody who is not in all of them is there\nthroughout or only from the keyframe that has them until one that does not. `taken`: what each gave.",
+        "properties": {
+          "ease": {
+            "default": "smooth",
+            "description": "How the camera and everybody go from one keyframe to the next. Each key can be changed later.",
+            "enum": [
+              "smooth",
+              "ease",
+              "linear",
+              "hold"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "through the keyframes without a stop",
+                  "label": "smooth",
+                  "value": "smooth"
+                },
+                {
+                  "hint": "slowly out of one and into the next",
+                  "label": "eased",
+                  "value": "ease"
+                },
+                {
+                  "hint": "at one speed",
+                  "label": "straight",
+                  "value": "linear"
+                },
+                {
+                  "hint": "each stays until the next one, then it jumps",
+                  "label": "held",
+                  "value": "hold"
+                }
+              ],
+              "label": "from one to the next"
+            },
+            "title": "Ease",
+            "type": "string"
+          },
+          "line_up": {
+            "default": "auto",
+            "description": "Each keyframe's clay has a floor of its own. They are turned and moved until what is in both stands in one place.",
+            "enum": [
+              "auto",
+              "place",
+              "people",
+              "as_is"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the place when it is in both, else the people who are in both, else as they are",
+                  "label": "what fits",
+                  "value": "auto"
+                },
+                {
+                  "label": "the place",
+                  "value": "place"
+                },
+                {
+                  "label": "the people in both",
+                  "value": "people"
+                },
+                {
+                  "label": "nothing, as they are",
+                  "value": "as_is"
+                }
+              ],
+              "label": "laid over each other by"
+            },
+            "title": "Line Up",
+            "type": "string"
+          },
+          "others": {
+            "default": "while",
+            "description": "Somebody or something that not every keyframe has. A place, the ground, the sky and the lights are always there.",
+            "enum": [
+              "while",
+              "throughout"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "is there while a keyframe has them",
+                  "value": "while"
+                },
+                {
+                  "label": "is there throughout",
+                  "value": "throughout"
+                }
+              ],
+              "label": "who is not in all of them"
+            },
+            "title": "Others",
+            "type": "string"
+          },
+          "taken": {
+            "items": {
+              "$ref": "#/components/schemas/Taken-Output"
+            },
+            "maxItems": 64,
+            "title": "Taken",
+            "type": "array"
+          },
+          "walls": {
+            "default": "open",
+            "description": "Laid into one place, the camera of a keyframe can stand outside its room, behind a wall. Left out, it looks into the room. The place has the same setting, for later.",
+            "enum": [
+              "open",
+              "whole"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "are left out",
+                  "value": "open"
+                },
+                {
+                  "hint": "grey on their outside",
+                  "label": "are there",
+                  "value": "whole"
+                }
+              ],
+              "label": "walls seen from behind"
+            },
+            "title": "Walls",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_up",
+          "ease",
+          "others",
+          "walls",
+          "taken"
+        ],
+        "title": "FromKeyframes",
+        "type": "object"
+      },
       "FromPicture": {
         "description": "The people of the picture in the poses that were read from it, and the camera it looks taken with. Things of the cast stand by their outline.",
         "properties": {
@@ -14862,6 +15292,11 @@
             "title": "Fps Fixed",
             "type": "boolean"
           },
+          "fps_told": {
+            "default": false,
+            "title": "Fps Told",
+            "type": "boolean"
+          },
           "frame_base": {
             "default": 1,
             "title": "Frame Base",
@@ -14970,6 +15405,34 @@
           "dirty"
         ],
         "title": "GitInfo",
+        "type": "object"
+      },
+      "GiveClayBody": {
+        "properties": {
+          "camera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          }
+        },
+        "title": "GiveClayBody",
         "type": "object"
       },
       "GradeStep-Input": {
@@ -15500,9 +15963,34 @@
             ],
             "title": "Cost"
           },
+          "fed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fed"
+          },
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follows"
           },
           "gpu": {
             "title": "Gpu",
@@ -15569,6 +16057,17 @@
               }
             ],
             "title": "Notes"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
           },
           "runs": {
             "anyOf": [
@@ -20584,6 +21083,15 @@
             "title": "Bind Refs",
             "type": "boolean"
           },
+          "clay_drawn": {
+            "default": "lines",
+            "enum": [
+              "lines",
+              "outline"
+            ],
+            "title": "Clay Drawn",
+            "type": "string"
+          },
           "refs_max": {
             "default": 0,
             "title": "Refs Max",
@@ -24700,6 +25208,91 @@
           "items"
         ],
         "title": "MakeBody",
+        "type": "object"
+      },
+      "MakeClipBody": {
+        "properties": {
+          "seed": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 9007199254740992.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "title": "MakeClipBody",
+        "type": "object"
+      },
+      "MakeShotBody": {
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 8.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "graph": {
+            "anyOf": [
+              {
+                "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph"
+          },
+          "keyframes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotTime-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "MakeShotBody",
         "type": "object"
       },
       "Mask": {
@@ -29691,6 +30284,32 @@
           "now"
         ],
         "title": "PersonRead",
+        "type": "object"
+      },
+      "PickClipBody": {
+        "properties": {
+          "node": {
+            "maxLength": 80,
+            "title": "Node",
+            "type": "string"
+          },
+          "take": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take"
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "title": "PickClipBody",
         "type": "object"
       },
       "PictureCastView": {
@@ -35074,8 +35693,26 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "geometry": {
+            "$ref": "#/components/schemas/Geometry"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
           "label": {
             "title": "Label",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
             "type": "string"
           },
           "max": {
@@ -35096,6 +35733,10 @@
           "short": {
             "title": "Short",
             "type": "string"
+          },
+          "size_mult": {
+            "title": "Size Mult",
+            "type": "integer"
           }
         },
         "required": [
@@ -35104,7 +35745,10 @@
           "short",
           "max",
           "confirmed",
-          "missing"
+          "missing",
+          "geometry",
+          "size_mult",
+          "license"
         ],
         "title": "ReferenceClipCaps",
         "type": "object"
@@ -40328,6 +40972,61 @@
         "title": "ShotCards",
         "type": "object"
       },
+      "ShotChanges": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotTime-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ShotChanges",
+        "type": "object"
+      },
+      "ShotClayBody": {
+        "properties": {
+          "scene": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotScene"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ShotClayBody",
+        "type": "object"
+      },
       "ShotCopied": {
         "properties": {
           "copied": {
@@ -40981,6 +41680,89 @@
         "title": "ShotList",
         "type": "object"
       },
+      "ShotMade": {
+        "properties": {
+          "shot": {
+            "$ref": "#/components/schemas/BoardShot"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ShotsView"
+          }
+        },
+        "required": [
+          "view",
+          "shot"
+        ],
+        "title": "ShotMade",
+        "type": "object"
+      },
+      "ShotMoment-Input": {
+        "description": "D304: a keyframe of the board standing at a frame of the shot; `strength`: how strongly a model holds it (None: its default).",
+        "properties": {
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          }
+        },
+        "required": [
+          "keyframe",
+          "frame"
+        ],
+        "title": "ShotMoment",
+        "type": "object"
+      },
+      "ShotMoment-Output": {
+        "description": "D304: a keyframe of the board standing at a frame of the shot; `strength`: how strongly a model holds it (None: its default).",
+        "properties": {
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          }
+        },
+        "required": [
+          "keyframe",
+          "frame",
+          "strength"
+        ],
+        "title": "ShotMoment",
+        "type": "object"
+      },
       "ShotNodeCreate": {
         "description": "U2 (D157, G12): a new Shot with its scene, stage and camera.",
         "properties": {
@@ -41161,6 +41943,66 @@
           "steps"
         ],
         "title": "ShotRecipe",
+        "type": "object"
+      },
+      "ShotScene": {
+        "description": "What the scene begins with: everybody and everything of the keyframes' clay, their keys at the moments, and what each of them gave.",
+        "properties": {
+          "active_camera": {
+            "title": "Active Camera",
+            "type": "string"
+          },
+          "ambient": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambient"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/StageCamera-Input"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Cameras",
+            "type": "array"
+          },
+          "from_keyframes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromKeyframes-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyframes": {
+            "additionalProperties": true,
+            "title": "Keyframes",
+            "type": "object"
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Input"
+            },
+            "maxItems": 2000,
+            "title": "Objects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cameras",
+          "active_camera"
+        ],
+        "title": "ShotScene",
         "type": "object"
       },
       "ShotSettings": {
@@ -41344,6 +42186,73 @@
           "revision"
         ],
         "title": "ShotTemplateList",
+        "type": "object"
+      },
+      "ShotTime-Input": {
+        "description": "D304 (proto05 14): a shot made from keyframes — its rate, its length and the moment each keyframe stands at, in the order of the\nframes. The first stands at 0; no two share a frame; none stands past the end.",
+        "properties": {
+          "fps": {
+            "default": 24,
+            "maximum": 60.0,
+            "minimum": 8.0,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "frames": {
+            "maximum": 36000.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/ShotMoment-Input"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Moments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frames",
+          "moments"
+        ],
+        "title": "ShotTime",
+        "type": "object"
+      },
+      "ShotTime-Output": {
+        "description": "D304 (proto05 14): a shot made from keyframes — its rate, its length and the moment each keyframe stands at, in the order of the\nframes. The first stands at 0; no two share a frame; none stands past the end.",
+        "properties": {
+          "fps": {
+            "default": 24,
+            "maximum": 60.0,
+            "minimum": 8.0,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "frames": {
+            "maximum": 36000.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/ShotMoment-Output"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Moments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fps",
+          "frames",
+          "moments"
+        ],
+        "title": "ShotTime",
         "type": "object"
       },
       "ShotVersion": {
@@ -41579,6 +42488,16 @@
             "title": "Takes",
             "type": "array"
           },
+          "time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotTime-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "words": {
             "default": "",
             "maxLength": 2000,
@@ -41609,7 +42528,8 @@
           "draft_graph_id",
           "post_graph_id",
           "keys",
-          "key_seed"
+          "key_seed",
+          "time"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -41659,6 +42579,47 @@
           "items"
         ],
         "title": "ShotsFromOut",
+        "type": "object"
+      },
+      "ShotsView": {
+        "description": "D304: the shots made from keyframes, in the order of the board. `off`: keyframes that stand in one and were taken off the board,\nwith their pictures.",
+        "properties": {
+          "clays": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Clays",
+            "type": "object"
+          },
+          "off": {
+            "items": {
+              "$ref": "#/components/schemas/Keyframe"
+            },
+            "title": "Off",
+            "type": "array"
+          },
+          "pictures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoardPicture"
+            },
+            "title": "Pictures",
+            "type": "object"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/BoardShot"
+            },
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "off",
+          "pictures",
+          "clays"
+        ],
+        "title": "ShotsView",
         "type": "object"
       },
       "ShuttingDown": {
@@ -42358,7 +43319,7 @@
           },
           "cameras": {
             "items": {
-              "$ref": "#/components/schemas/StageCamera"
+              "$ref": "#/components/schemas/StageCamera-Output"
             },
             "title": "Cameras",
             "type": "array"
@@ -42366,6 +43327,16 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "from_keyframes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromKeyframes-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "group_id": {
             "anyOf": [
@@ -42498,6 +43469,7 @@
           "sketch",
           "view_layers",
           "lanes",
+          "from_keyframes",
           "group_id",
           "revision",
           "created_at",
@@ -42642,7 +43614,54 @@
         "title": "StageBound",
         "type": "object"
       },
-      "StageCamera": {
+      "StageCamera-Input": {
+        "properties": {
+          "focal_mm": {
+            "default": 35.0,
+            "title": "Focal Mm",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "Camera",
+            "title": "Name",
+            "type": "string"
+          },
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "roll": {
+            "default": 0.0,
+            "title": "Roll",
+            "type": "number"
+          },
+          "sensor_mm": {
+            "default": 36.0,
+            "title": "Sensor Mm",
+            "type": "number"
+          },
+          "target": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Target",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "StageCamera",
+        "type": "object"
+      },
+      "StageCamera-Output": {
         "properties": {
           "focal_mm": {
             "default": 35.0,
@@ -43467,6 +44486,11 @@
             "default": true,
             "title": "Visible",
             "type": "boolean"
+          },
+          "walls_open": {
+            "default": false,
+            "title": "Walls Open",
+            "type": "boolean"
           }
         },
         "required": [
@@ -43868,6 +44892,11 @@
             "default": true,
             "title": "Visible",
             "type": "boolean"
+          },
+          "walls_open": {
+            "default": false,
+            "title": "Walls Open",
+            "type": "boolean"
           }
         },
         "required": [
@@ -43901,6 +44930,7 @@
           "things_document_id",
           "height_m",
           "place_set",
+          "walls_open",
           "view_layer",
           "scatter",
           "repeat",
@@ -46593,6 +47623,17 @@
             "title": "At",
             "type": "string"
           },
+          "fed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fed"
+          },
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
@@ -46610,6 +47651,33 @@
             },
             "title": "Outputs",
             "type": "object"
+          },
+          "picks": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picks"
+          },
+          "props": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Props"
           },
           "seconds": {
             "anyOf": [
@@ -46661,6 +47729,17 @@
             "title": "At",
             "type": "string"
           },
+          "fed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fed"
+          },
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
@@ -46678,6 +47757,33 @@
             },
             "title": "Outputs",
             "type": "object"
+          },
+          "picks": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picks"
+          },
+          "props": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Props"
           },
           "seconds": {
             "anyOf": [
@@ -46720,7 +47826,10 @@
           "seconds",
           "job_ids",
           "seed",
-          "vram_peak_gb"
+          "vram_peak_gb",
+          "props",
+          "fed",
+          "picks"
         ],
         "title": "Take",
         "type": "object"
@@ -46765,6 +47874,123 @@
           "id"
         ],
         "title": "TakeBody",
+        "type": "object"
+      },
+      "Taken-Input": {
+        "description": "D304 (4d): what one keyframe's clay gave the scene of its shot — as it was then, how it was laid over the rest (turned about the\nupright, in degrees, then moved), and which of its things is which here.",
+        "properties": {
+          "arrangement": {
+            "title": "Arrangement",
+            "type": "string"
+          },
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "lined": {
+            "default": "as_is",
+            "enum": [
+              "same",
+              "place",
+              "people",
+              "as_is"
+            ],
+            "title": "Lined",
+            "type": "string"
+          },
+          "move": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Move",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "things": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Things",
+            "type": "object"
+          },
+          "turn": {
+            "default": 0.0,
+            "title": "Turn",
+            "type": "number"
+          }
+        },
+        "required": [
+          "keyframe",
+          "arrangement"
+        ],
+        "title": "Taken",
+        "type": "object"
+      },
+      "Taken-Output": {
+        "description": "D304 (4d): what one keyframe's clay gave the scene of its shot — as it was then, how it was laid over the rest (turned about the\nupright, in degrees, then moved), and which of its things is which here.",
+        "properties": {
+          "arrangement": {
+            "title": "Arrangement",
+            "type": "string"
+          },
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "lined": {
+            "default": "as_is",
+            "enum": [
+              "same",
+              "place",
+              "people",
+              "as_is"
+            ],
+            "title": "Lined",
+            "type": "string"
+          },
+          "move": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Move",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "things": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Things",
+            "type": "object"
+          },
+          "turn": {
+            "default": 0.0,
+            "title": "Turn",
+            "type": "number"
+          }
+        },
+        "required": [
+          "keyframe",
+          "arrangement",
+          "revision",
+          "lined",
+          "turn",
+          "move",
+          "things"
+        ],
+        "title": "Taken",
         "type": "object"
       },
       "TeOption": {
@@ -49821,6 +51047,81 @@
           "total"
         ],
         "title": "WallPage",
+        "type": "object"
+      },
+      "WayBegun": {
+        "properties": {
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "shot": {
+            "$ref": "#/components/schemas/BoardShot"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ShotsView"
+          }
+        },
+        "required": [
+          "view",
+          "shot",
+          "node"
+        ],
+        "title": "WayBegun",
+        "type": "object"
+      },
+      "WayBody": {
+        "properties": {
+          "film": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Film"
+          },
+          "keyframe": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyframe"
+          },
+          "like": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Like"
+          },
+          "way": {
+            "default": "keyframes",
+            "enum": [
+              "keyframes",
+              "clay",
+              "one",
+              "cast",
+              "film"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "title": "WayBody",
         "type": "object"
       },
       "WhereTheyStand": {
@@ -53154,6 +54455,537 @@
           }
         },
         "summary": "Board Run Change",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots": {
+      "get": {
+        "operationId": "shots_get_board_shots_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shots Get",
+        "tags": [
+          "board"
+        ]
+      },
+      "post": {
+        "description": "A shot out of keyframes that stand side by side; each stands where the ones before it have held for their seconds.",
+        "operationId": "shot_make_board_shots_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeShotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Make",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}": {
+      "delete": {
+        "description": "The shot goes; its keyframes stay on the board and its clips in the Bin. `shot` is what it was, so that an Undo can make it again.",
+        "operationId": "shot_apart_board_shots__sid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Apart",
+        "tags": [
+          "board"
+        ]
+      },
+      "patch": {
+        "description": "Its name; its keyframes with their moments, its length and rate.",
+        "operationId": "shot_change_board_shots__sid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Change",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/add": {
+      "post": {
+        "operationId": "shot_add_keyframes_board_shots__sid__add_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Add Keyframes",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/clay": {
+      "post": {
+        "description": "The shot's own scene: out of what the keyframes' clay gave, or empty. One it had stays in the project.",
+        "operationId": "shot_clay_begin_board_shots__sid__clay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotClayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Clay Begin",
+        "tags": [
+          "board"
+        ]
+      },
+      "put": {
+        "description": "The shot without clay, or with the scene it had again.",
+        "operationId": "shot_clay_give_board_shots__sid__clay_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveClayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Clay Give",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/clip": {
+      "put": {
+        "description": "Which of its clips the shot shows.",
+        "operationId": "shot_clip_board_shots__sid__clip_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickClipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Clip",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/remove": {
+      "post": {
+        "operationId": "shot_remove_keyframes_board_shots__sid__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Remove Keyframes",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/ways": {
+      "post": {
+        "description": "A way to a clip, with settings to change. No model runs.",
+        "operationId": "shot_way_board_shots__sid__ways_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WayBegun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Way",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/shots/{sid}/ways/{node}/make": {
+      "post": {
+        "description": "One clip, this way, with the settings it has now: a job in the queue. Asked for again before it is done, the next one waits.",
+        "operationId": "shot_way_make_board_shots__sid__ways__node__make_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "node",
+            "required": true,
+            "schema": {
+              "title": "Node",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeClipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Way Make",
         "tags": [
           "board"
         ]
@@ -59628,7 +61460,7 @@
     },
     "/graphs/{gid}/plan": {
       "get": {
-        "description": "Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why.",
+        "description": "Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why. `apart` (proto05 4f):\na node that is not finished waits by itself, with its reason, and the others are planned.",
         "operationId": "graphs_plan_graphs__gid__plan_get",
         "parameters": [
           {
@@ -59638,6 +61470,16 @@
             "schema": {
               "title": "Gid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "apart",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Apart",
+              "type": "boolean"
             }
           }
         ],

@@ -11,7 +11,7 @@ const WORDS: [RegExp, string][] = [
   [/\bwhat the Fill takes\b/g, 'what is painted'], [/\bworth a Fill from\b/g, 'worth painting from'], [/\bshare to fill keeps its bake\b/g, 'share to paint keeps what was cast on it'], [/\bA face filled in part: its fill's tone\b/g, 'A face painted in part: its tone'], [/\bfilled (at|is|whole)\b/g, 'painted $1'],
   [/\bThe bake: a face's\b/g, "A face's"], [/\blarge texture to Fill\b/g, 'large texture to paint'], [/\bBake again ▶ uses it\b/g, 'Casting the picture again uses it'], [/\bThe bake's texture pixel\b/g, 'The texture pixel'], [/\bthe bake texel is 0\b/g, 'the pixel above is 0'], [/^the bake$/g, "the faces' texture"],
   [/\bsource as reference\b/g, 'look at the source too'], [/; E38 read [^)]*/g, ''], [/\bE-W1 measured (\d+)/g, '$1 was measured'], [/, [DEW]\d{2,3}[a-z]?(?=[):;,])/g, ''], [/\([DEW]\d{2,3}[a-z]?: /g, '('],
-  [/ [▶▸](?=[ .,;:)]|$)/g, ''], [/\bpoints to try\b/g, 'points to look for'], [/\bstill gets\b/g, 'gets'],
+  [/ [▶▸](?=[ .,;:)]|$)/g, ''], [/\bpoints to try\b/g, 'points to look for'], [/\bto the draft\b/g, 'to a clip'], [/\bhero, with sound\b/g, 'with sound'], [/\bstill gets\b/g, 'gets'],
   [/ ?\((?:(?:proto\w+ \d+ [^)]*)|(?:[A-Z]{1,2}\d+\w*(?:, [A-Z]{1,2}\d+\w*)*))\)/g, ''],                // where it was decided: (D231), (E84)
   [/ \(Shell › (\w+)\)/g, ' (Surface › $1)'], [/\bThe Shell bench\b/g, 'This view'], [/\b[Tt]he Shell bench\b/g, 'this view'], [/\bAnimate › Clay\b/g, 'this view'], [/\bWorld's animation reference\b/g, 'Standing pictures'],
   [/\banimation reference('s)?\b/g, 'standing picture$1'], [/\bone of the reference set's pictures\b/g, 'one of their pictures'], [/\breference set\b/g, 'pictures'], [/\breferences\b/g, 'pictures'], [/\bReferences\b/g, 'Pictures'], [/\breference('s)?\b/g, 'picture$1'], [/\bReference\b/g, 'Picture'], [/\bclean feather\b/g, "a thing's edge"],
@@ -21,5 +21,7 @@ const WORDS: [RegExp, string][] = [
 /** A text of today's loom2 in the new version's words. */
 export const inNewWords = (today: string): string => WORDS.reduce((t, [was, now]) => t.replace(was, now), today)
 export const say = (today: string, plain?: string): string => (messages.plain ? plain ?? inNewWords(today) : today)
+/** In the new version a *clip* is what a model makes, and what somebody walks or waves with is a *motion* (D304). */
+export const motionly = (today: string): string => (messages.plain ? inNewWords(today.replace(/\ban animation\b/g, 'a motion').replace(/\bmotion clip\b/g, 'motion').replace(/\b(clip|animation) blocks?\b/g, 'motion').replace(/\b(clip|animation)(s?)\b/g, 'motion$2').replace(/\b(Clip|Animation)(s?)\b/g, 'Motion$2')) : today)
 /** The new version is on the screen: what is not its business is left out. */
 export const plainly = (): boolean => messages.plain

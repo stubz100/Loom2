@@ -884,6 +884,38 @@ class ShotKey(BaseModel):
 
 
 SHOT_KEYS_MAX = 64
+SHOT_FRAMES_MAX = 36_000                           # D304: ten minutes at 60 — a bound for a slip of the hand, not a length to aim at
+
+
+class ShotMoment(BaseModel):
+    """D304: a keyframe of the board standing at a frame of the shot; `strength`: how strongly a model holds it (None: its default)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    keyframe: str
+    frame: int = Field(..., ge=0)
+    strength: float | None = Field(None, ge=0.1, le=1.0)
+
+
+class ShotTime(BaseModel):
+    """D304 (proto05 14): a shot made from keyframes — its rate, its length and the moment each keyframe stands at, in the order of the
+    frames. The first stands at 0; no two share a frame; none stands past the end."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    fps: int = Field(24, ge=8, le=60)
+    frames: int = Field(..., ge=1, le=SHOT_FRAMES_MAX)
+    moments: list[ShotMoment] = Field(..., min_length=1, max_length=SHOT_KEYS_MAX)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> "ShotTime":
+        self.moments = sorted(self.moments, key=lambda m: m.frame)
+        at = [m.frame for m in self.moments]
+        if at[0] != 0:
+            raise ValueError("the shot begins with its first keyframe")
+        if len(set(at)) != len(at):
+            raise ValueError("two keyframes stand at the same moment")
+        if at[-1] >= self.frames:
+            raise ValueError("a keyframe stands past the end of the shot")
+        if len({m.keyframe for m in self.moments}) != len(at):
+            raise ValueError("a keyframe stands once in a shot")
+        return self
 
 
 class ShotVersion(BaseModel):
@@ -914,6 +946,7 @@ class ShotVersion(BaseModel):
     post_graph_id: str | None = None              # K4b (D210, D204; proto03 14): the version's Post — a graph reading the draft's output (one way)
     keys: list[ShotKey] = Field(default_factory=list, max_length=SHOT_KEYS_MAX)   # D246 (KY1): the shot's keys, in frame order — one per frame
     key_seed: int | None = Field(None, ge=1, le=2**31 - 1)   # D248: the seed every key of the shot is drawn with (None: none drawn yet)
+    time: ShotTime | None = None                  # D304: made from keyframes of the board, each at its moment (board_shots.py); None: a shot of today's version
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -991,7 +1024,7 @@ def copy_scene(ws: Any, stage_id: str, name: str) -> Any:
 # JF3 (review J6): the fields copy_scene carries over — every Stage field but the record's own (id, name, revision, timestamps), what is
 # rendered from it (passes) and where it is filed (group_id, purpose, bound); `size` goes through create(). tests/test_graph_fixes_jf3.py
 # fails on a Stage field in neither list.
-SCENE_COPIED = ("objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "ambient", "sketch", "view_layers", "lanes")
+SCENE_COPIED = ("objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "ambient", "sketch", "view_layers", "lanes", "from_keyframes")
 SCENE_NOT_COPIED = ("schema_version", "id", "name", "size", "revision", "created_at", "updated_at", "passes", "group_id", "purpose", "bound")
 
 
@@ -1172,7 +1205,7 @@ class ShotPart(BaseModel):
         if len(self.versions) != 1:
             return False
         v = self.versions[0]
-        return v.state == "open" and not (v.stage_id or v.frame_asset_id or v.clip_id or v.takes or (v.recipe and any(s.runs for s in v.recipe.steps)))
+        return v.state == "open" and not (v.stage_id or v.frame_asset_id or v.clip_id or v.takes or v.time or (v.recipe and any(s.runs for s in v.recipe.steps)))
 
 
 class NodeRecord(FlowNode):
@@ -1818,7 +1851,7 @@ class _ShotMixin:
             return r.as_shot()
 
     def create_shot(self, name: str, *, stage_id: str | None = None, camera_id: str | None = None, stage_revision: int | None = None,
-                    clip_id: str | None = None, frame_asset_id: str | None = None, source: str = "made") -> Shot:
+                    clip_id: str | None = None, frame_asset_id: str | None = None, source: str = "made", time: ShotTime | None = None) -> Shot:
         """A shot made elsewhere (*New shot from this camera…*, *Make a shot from this clip…*): version 1 pointing at a stage camera and / or
         holding a clip or a frame (each given one is also its first take). RC2a: it is a Shot node outside the routes, beside the graph."""
         name = name.strip()
@@ -1832,7 +1865,7 @@ class _ShotMixin:
         if stage_id and camera_id:
             camera_id, rev = self._own_camera(stage_id, camera_id, None)
             stage_revision = rev if rev is not None else stage_revision
-        v = ShotVersion(id="v1", stage_id=stage_id, camera_id=camera_id, stage_revision=stage_revision if stage_id else None, frame_asset_id=frame_asset_id, clip_id=clip_id, takes=takes)
+        v = ShotVersion(id="v1", stage_id=stage_id, camera_id=camera_id, stage_revision=stage_revision if stage_id else None, frame_asset_id=frame_asset_id, clip_id=clip_id, takes=takes, time=time)
         part = ShotPart(versions=[v])
         check_shot(Shot(id=part.id, name=name, current="v1", versions=[v]))
         r = self._new_bare_node(name, part)                      # type: ignore[attr-defined]
@@ -1945,6 +1978,18 @@ class _ShotMixin:
             cur = v.settings.model_dump() if v.settings else {}
             merged = ShotSettings.model_validate({**cur, **{k: getattr(checked, k).model_dump() if getattr(checked, k) is not None else None for k in parts}})
             nv = v.model_copy(update={"settings": None if merged == ShotSettings() else merged})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
+
+    def set_shot_time(self, sid: str, vid: str, time: ShotTime, revision: int | None = None) -> Shot:
+        """D304: the open version's keyframes, their moments, its length and rate (409 when the shot moved on)."""
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            if revision is not None and revision != part.revision:
+                raise StaleShot(f"the shot is at revision {part.revision}, the change is based on {revision} — reload it first")
+            v = part.version(vid)
+            if v.state != "open":
+                raise ValueError(f"version {vid} is final — a new version takes it further")
+            nv = v.model_copy(update={"time": time})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
         return self._change_part(sid, apply)
 
@@ -2068,7 +2113,8 @@ class _ShotMixin:
                             clip_id=src.clip_id, derived_from=src.id, recipe=src.recipe.model_copy(deep=True) if src.recipe else None,   # RC0: the plan and its history carry over
                             range=dict(src.range) if src.range else None, words=src.words, method=src.method,   # K: the shot's own range, words and method …
                             stage_stamps=dict(src.stage_stamps) if src.stage_stamps else None, stamps_revision=src.stamps_revision,   # … and D178's stamps (no false stale)
-                            settings=src.settings.model_copy(deep=True) if src.settings else None)   # RS4c: and the forms it was made with
+                            settings=src.settings.model_copy(deep=True) if src.settings else None,   # RS4c: and the forms it was made with
+                            time=src.time.model_copy(deep=True) if src.time else None)   # D304: and its keyframes with their moments
             return part.model_copy(update={"versions": [*part.versions, v], "current": v.id})
         return self._change_part(sid, apply)
 

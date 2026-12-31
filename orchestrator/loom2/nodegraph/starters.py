@@ -424,6 +424,13 @@ def key_picture(k: Any) -> str | None:
     return k.picture or (k.passes.get("sketch") if k.source == "sketch" else None) or k.passes.get("clay")
 
 
+def holding_pictures(variant: str) -> list[Any]:
+    """The video models of this build that hold pictures at their frames, the default first; one behind a licence to confirm last (D278)."""
+    from ..models import registry
+    return sorted((s for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, variant)),
+                  key=lambda s: (bool(registry.unconfirmed(s, None)), s.order))
+
+
 def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict[str, Any] | None, depth: bool) -> list[Node]:
     """KY3 (D246, D241): *From keys* — the shot's keys (D250: one live *Shot keys* node, read as they are when the graph runs) into the clip:
     the first key its start (it must sit on the range's first frame: the clip's frame 0), each later one held at its frame counted from the
@@ -457,8 +464,7 @@ def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict
                         inputs={**ins, "guide": Ref(node="depth_sequence")}, at=[520.0, 0.0]))
         return out
     # by their order, a model behind a licence confirmation last (D278: H3 is picked on the node, never the default)
-    held = sorted((s for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, ctx.variant)),
-                  key=lambda s: (bool(registry.unconfirmed(s, None)), s.order))
+    held = holding_pictures(ctx.variant)
     if not held:
         raise ValueError("no video model in this build holds pictures at frames")
     model = kept.get("model_id") if any(s.id == kept.get("model_id") for s in held) else held[0].id

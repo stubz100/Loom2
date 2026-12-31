@@ -145,6 +145,9 @@ export function handleKeyFor(scope: Scope, e: KeyboardEvent, only?: (c: Command)
   return false
 }
 
+/** Whether a key would run something of that scope now (D304: while a clay shows, what it answers is its own, not the room's as well). */
+export const answersTo = (scope: Scope, e: KeyboardEvent): boolean => commandsFor(scope).some((c) => !!(c.keys || c.alt) && matchesCommand(e, c) && isEnabled(c))
+
 /** Compact shortcut text for tooltips and menus. */
 export function keyLabel(keys?: string): string {
   if (!keys) return ''

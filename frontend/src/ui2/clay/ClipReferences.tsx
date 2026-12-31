@@ -11,6 +11,7 @@ import { showMenu } from '../../frame/ContextMenu'
 import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { refDrop } from '../../frame/dropRules'
 import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { useSession } from '../../store/session'
 import { askPicture } from '../../suites/stage/surfacePick'
 import { profilesForMentions, useStory } from '../../suites/story/storyStore'
@@ -75,7 +76,7 @@ export function ClipReferences({ d, node, flat }: { d: ParamCaps; node: GraphNod
       {!clip.pictures.length && <div className="d-ref-none">Drop pictures here</div>}
       <span className="d-ref-add">
         <button type="button" className="cmd-btn" disabled={full} title={full ? `it reads ${max} pictures at most` : "a picture picked in the Bin below"} onClick={() => askPicture('A picture the clip is made from', (id) => add([{ asset_id: id, name: '' }]), 'the clip shows what it shows')}><FolderOpen size={16} /><span>From the Bin…</span></button>
-        <MenuButton label="From World" icon={Globe} items={fromWorld} text />
+        <MenuButton label={say('From World', 'From the cast')} icon={Globe} items={fromWorld} text />
       </span>
     </div>
   </>

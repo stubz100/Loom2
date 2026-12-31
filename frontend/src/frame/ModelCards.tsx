@@ -3,6 +3,7 @@
 // The candidates come from /capabilities (D65: no model id in code; modelCardItems.ts builds them); the surface lists the models that run
 // its job, the measured default first, and keeps the pick as its own state. T8: what the card says is what the job runs.
 import type { ModelCardItem } from './modelCardItems'
+import { say } from './say'
 import './modelCards.css'
 
 export function ModelCards({ items, value, onPick, label = 'model', testId, time }: { items: ModelCardItem[]; value: string | null | undefined; onPick: (id: string) => void; label?: string; testId?: string; time?: boolean }) {
@@ -15,7 +16,7 @@ export function ModelCards({ items, value, onPick, label = 'model', testId, time
         return (
           <button key={m.id} type="button" className={`model-card${active ? ' active' : ''}${m.off ? ' off' : ''}`} disabled={!!m.off} aria-pressed={active} data-model={m.id}
             onClick={() => !m.off && onPick(m.id)}
-            title={[m.hint, m.license, m.health, secs, m.distilled ? 'distilled' : '', m.off ? m.offWhy ?? 'not available in this build' : ''].filter(Boolean).join(' · ')}>
+            title={[m.hint && say(m.hint), m.license, m.health, secs, m.distilled ? 'distilled' : '', m.off ? m.offWhy ?? 'not available in this build' : ''].filter(Boolean).join(' · ')}>
             <span>{m.label}</span><i className={`dot ${m.health === 'missing' ? 'warn' : 'ok'}`} />
             {time && secs ? <small className="secs">{secs}</small> : null}
           </button>

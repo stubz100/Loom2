@@ -10,11 +10,12 @@ import { paramOf } from '../frame/params'
 import { useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import type { ClayWho } from '../suites/stage/clayPicture'
+import { useStage } from '../suites/stage/stageStore'
 import { itsWords } from './actions'
 import { useBoard } from './boardStore'
 import { inOrder, showsWords, useCast, type Basis, type Member, type MemberVersion } from './castStore'
 import { startWith } from './castActions'
-import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, setClay, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
+import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, linesIn, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, sentenceOf, setClay, showOf, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
 import { Head } from './RedoForm'
 import { seenWords } from './sides'
 import { show } from './studioStore'
@@ -57,7 +58,8 @@ function Which({ c }: { c: Clay | null }) {
     <select id="st-clay-which" value={now} onChange={(e) => pick(e.target.value)}>
       <option value="">none</option>
       {!!all?.some((a) => a.keyframe) && <optgroup label="A keyframe’s own">{all.filter((a) => a.keyframe).map((a) => <option key={a.id} value={`a:${a.id}`}>{a.name}</option>)}</optgroup>}
-      {!!all?.some((a) => !a.keyframe) && <optgroup label="From today’s Clay">{all.filter((a) => !a.keyframe).map((a) => <option key={a.id} value={`a:${a.id}`} disabled={!a.cameras.length}>{a.name}{a.cameras.length ? '' : ' (no camera)'}</option>)}</optgroup>}
+      {!!all?.some((a) => a.shot) && <optgroup label="A shot’s">{all.filter((a) => a.shot).map((a) => <option key={a.id} value={`a:${a.id}`} disabled={!a.cameras.length}>{a.name}</option>)}</optgroup>}
+      {!!all?.some((a) => !a.keyframe && !a.shot) && <optgroup label="From today’s Clay">{all.filter((a) => !a.keyframe && !a.shot).map((a) => <option key={a.id} value={`a:${a.id}`} disabled={!a.cameras.length}>{a.name}{a.cameras.length ? '' : ' (no camera)'}</option>)}</optgroup>}
       {own.length > 0 && <optgroup label="One of the cast alone">{own.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.name}</option>)}</optgroup>}
       {now.startsWith('a:') && all && !all.some((a) => `a:${a.id}` === now) && <option value={now}>an arrangement that is gone</option>}
     </select>
@@ -118,23 +120,27 @@ const label = (params: ParamCaps[] | undefined, k: string) => { const q = paramO
 export function ClayForm({ close }: { close: () => void }) {
   const p = useGenerate((g) => g.panel), told = useGenerate((g) => g.preview?.clay?.told), caps = useSession((s) => s.capabilities), params = caps?.params?.clay
   useClay((s) => s.mine); useCast((s) => s.view)
+  useClay((s) => s.arrangements); useStage(() => linesIn(clayNow()))                                // a line drawn over the clay in view shows here at once
   useEffect(() => { void readArrangements() }, [])
-  const c = clayNow(p), now = { ...claySettings(), ...c }, sentence = caps?.clay_sentences?.[now.way ?? 'guide'] ?? ''
-  const ways = paramOf(params, 'way')?.options as { value: string; label: string; hint?: string }[] | undefined, no = cannot(now.way, p)
+  const c = clayNow(p), now = { ...claySettings(), ...c }, sentence = caps?.clay_sentences?.[sentenceOf(now, p)] ?? ''
+  type Option = { value: string; label: string; hint?: string }
+  const ways = paramOf(params, 'way')?.options as Option[] | undefined, no = cannot(now.way, p), drawn = linesIn(c), shows = now.shows ?? 'clay'
   if (!params) return null
   return (
     <div className="st-redo" data-testid="clay-form">
       <Head title="Clay behind the picture" close={close} />
       <Which c={c} />
       {c && <From c={c} />}
-      {c && <InIt c={c} />}
+      {(drawn || shows !== 'clay') && !c?.asset_id && <><label>{label(params, 'shows')}</label>
+        <div className="segmented" role="group" aria-label="what of the clay goes behind it">{(paramOf(params, 'shows')?.options as Option[] | undefined)?.map((q) => <button key={q.value} type="button" className={shows === q.value ? 'active' : ''} aria-pressed={shows === q.value} disabled={!drawn && q.value !== 'clay'} title={q.hint} onClick={() => showOf(q.value as Clay['shows'])}>{q.label}</button>)}</div></>}
+      {c && (shows === 'lines' ? <p className="st-facts" data-testid="clay-who">A sketch by hand: who is in it is what the words say.</p> : <InIt c={c} />)}
       <label>{label(params, 'way')}</label>
       <div className="segmented" role="group" aria-label="how the clay is given">{(['guide', 'over'] as const).map((w) => { const why = cannot(w, p), q = ways?.find((x) => x.value === w)
         return <button key={w} type="button" className={now.way === w ? 'active' : ''} aria-pressed={now.way === w} disabled={!!why && now.way !== w} title={why ?? q?.hint} onClick={() => setClay({ way: w, sentence: null, say_pictures: null })}>{q?.label ?? w}</button> })}</div>
       {no && <p className="st-facts" role="alert">{no}. Pick another model in the bar.</p>}
       {now.way === 'over' && <><label htmlFor="st-clay-strength">{label(params, 'strength')}</label><div className="st-row"><input id="st-clay-strength" type="range" min={0.05} max={1} step={0.01} value={now.strength ?? 0.85} onChange={(e) => setClay({ strength: Number(e.target.value) })} /><b>{(now.strength ?? 0.85).toFixed(2)}</b></div></>}
       <label htmlFor="st-clay-sentence">{label(params, 'sentence')}</label>
-      <textarea id="st-clay-sentence" rows={now.way === 'guide' ? 7 : 3} key={`${now.way}/${now.sentence}`} defaultValue={now.sentence ?? sentence} maxLength={2000} onBlur={(e) => { const v = e.target.value; if (v !== (now.sentence ?? sentence)) setClay({ sentence: v === sentence ? null : v }) }} />
+      <textarea id="st-clay-sentence" rows={now.way === 'guide' ? 7 : 3} key={`${sentenceOf(now, p)}/${now.sentence}`} defaultValue={now.sentence ?? sentence} maxLength={2000} onBlur={(e) => { const v = e.target.value; if (v !== (now.sentence ?? sentence)) setClay({ sentence: v === sentence ? null : v }) }} />
       {now.sentence != null && <button type="button" className="quiet st-add" title={sentence} onClick={() => setClay({ sentence: null })}>back to the default</button>}
       {c && told !== undefined && <details className="st-as-sent" open><summary>As the model gets it</summary><p className="st-words">{told || '(nothing about the clay)'}</p></details>}
       <label className="chk"><input type="checkbox" checked={saysPictures(now)} onChange={(e) => setClay({ say_pictures: e.target.checked === saysPictures({ way: now.way }) ? null : e.target.checked })} /> {label(params, 'say_pictures')}</label>

@@ -6,7 +6,8 @@ import { vfovFor } from './vfov'
 
 export type Box = { min: number[]; max: number[] }
 /** What stands behind the clay: a plain colour, and with `behind` the arrangement's own background over it. */
-export interface ClayLook { ground: string; behind: boolean }
+/** `shows` (4e): without the lines drawn over the clay by hand, with them, or they alone, black on white; those that hold at `frame`. */
+export interface ClayLook { ground: string; behind: boolean; shows?: 'clay' | 'both' | 'lines' | null; frame?: number }
 export type Turned = components['schemas']['ClayWho']['turned']
 /** Somebody or something in the picture, by the arrangement's own id. */
 export interface Seen { id: string; turned: Turned; turn?: number; tilt?: number }

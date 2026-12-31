@@ -11,10 +11,12 @@ import { useSession } from '../store/session'
 import { panelModelOf, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { FRONT, REACH, showsOf, type Around } from '../suites/stage/around'
 import type { Drawn } from '../suites/stage/clayPicture'
+import { drawingAt, type SketchLayer } from '../suites/stage/sketch'
 import { useStage } from '../suites/stage/stageStore'
 import { useStory } from '../suites/story/storyStore'
 import { basisWith, memberOf, plain, shown, useCast, versionOf, type Basis, type Member, type MemberVersion } from './castStore'
 import { useBoard } from './boardStore'
+import { useShots } from './shotStore'
 import { leaveOutOnly, namesIn } from './names'
 import { hasSide, others, outFor, showsFrom, type Side } from './sides'
 import { setBand, useStudio } from './studioStore'
@@ -25,11 +27,11 @@ export type ClayFrom = S['ClayFrom']
 /** What the author sets about it; the rest of the record is which clay, and who is in it. */
 export type ClaySettings = Required<Pick<Clay, 'way' | 'sentence' | 'say_pictures' | 'strength' | 'ground' | 'behind'>>
 /** `keyframe`: its number on the board, of a keyframe's own (D300); 0: one of today's Clay. */
-export interface Arrangement { id: string; name: string; keyframe: number; cameras: { id: string; name: string }[]; camera: string | null; first: number; last: number; members: string[] }
+export interface Arrangement { id: string; name: string; keyframe: number; shot?: boolean; cameras: { id: string; name: string }[]; camera: string | null; first: number; last: number; members: string[]; sketch?: SketchLayer[] }
 
 interface ClayState {
   mine: Partial<ClaySettings>                              // what the author set, for the next clay too; the rest is as declared
-  arrangements: Arrangement[] | null                       // the keyframes' own in the board's order, then today's scenes, newest first; null: not read yet
+  arrangements: Arrangement[] | null                       // the keyframes' own in the board's order, then those of the shots, then today's scenes, newest first; null: not read yet
   picture: { url: string; of: string; bare?: number | null } | null   // the drawing in the form and the bar, what it is a drawing of, and how much of it is plain grey (3f)
   drawing: boolean
   error: string | null
@@ -62,7 +64,7 @@ export function openClay(): void {
 /** This clay goes behind the next picture; what is said and set stays. */
 export function behind(taken: ClayFrom): void {
   const was = clayNow()
-  put({ ...claySettings(), ...(was ? { way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, ground: was.ground, behind: was.behind } : {}), asset_id: null, taken, who: was && sameClay(was.taken, taken) ? was.who : [] })
+  put({ ...claySettings(), ...(was ? { way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, ground: was.ground, behind: was.behind } : {}), ...(was?.shows && sameClay(was.taken, taken) ? { shows: was.shows } : {}), asset_id: null, taken, who: was && sameClay(was.taken, taken) ? was.who : [] })
 }
 const sameClay = (a: ClayFrom | null | undefined, b: ClayFrom) => !!a && (a.stage_id ?? null) === (b.stage_id ?? null) && (a.member ?? null) === (b.member ?? null)
 export function noClay(): void { put(null); useClay.setState({ picture: null, error: null }) }
@@ -75,6 +77,20 @@ export function setClay(s: Partial<ClaySettings>): void {
   const c = clayNow()
   if (c) put({ ...c, ...s, ...('ground' in s || 'behind' in s ? { asset_id: null } : {}) })                    // another ground is another picture
 }
+/** 4e: with the lines drawn over it by hand, without them, or they alone; another picture, and another sentence speaks of it. */
+export function showOf(shows: Clay['shows']): void { const c = clayNow(); if (c && (c.shows ?? 'clay') !== shows) put({ ...c, shows, sentence: null, asset_id: null }) }
+/** Which of the declared sentences speaks of it (`clay_picture.sentence_of`); some models need what is drawn over it called an outline. */
+export function sentenceOf(c: Pick<Clay, 'way' | 'shows'>, p: Panel = useGenerate.getState().panel): string {
+  const key = (c.way ?? 'guide') === 'guide' && c.shows && c.shows !== 'clay' ? c.shows : c.way ?? 'guide', caps = useSession.getState().capabilities
+  return key === 'both' && caps?.models[panelModelOf(p, caps)]?.inputs.clay_drawn === 'outline' ? 'both_outline' : key
+}
+/** Whether anything is drawn over it by hand at the frame it is taken at; of the clay that is open, as it stands now. */
+export function linesIn(c: Clay | null): boolean {
+  const id = c?.taken?.stage_id, open = useStage.getState().current
+  if (!id) return false
+  const layers = open?.id === id ? (open as { sketch?: SketchLayer[] }).sketch : useClay.getState().arrangements?.find((a) => a.id === id)?.sketch
+  return drawingAt(layers ?? [], c.taken?.frame ?? 0).some((x) => x.key.strokes.length > 0)
+}
 export function takeFrom(t: Partial<ClayFrom>): void { const c = clayNow(); if (c?.taken) put({ ...c, asset_id: null, taken: { ...c.taken, ...t } }) }
 /** Not the picture an earlier one was made with: the clay as it stands now. */
 export function drawAgain(): void { const c = clayNow(); if (c) put({ ...c, asset_id: null }) }
@@ -85,10 +101,10 @@ export const moves = (d: Pick<StageDoc, 'keyframes' | 'tracks'>): boolean => som
 export async function readArrangements(): Promise<void> {
   try {
     const read = async (purpose?: 'keyframe') => (await unwrap(http.GET('/stages', { params: { query: purpose ? { purpose } : {} } }))).items as unknown as StageDoc[]
-    const [today, own] = await Promise.all([read(), read('keyframe')]), of = new Map((useBoard.getState().view?.keyframes ?? []).map((k, i) => [k.arrangement, i + 1]))
-    const all = [...own.filter((d) => of.has(d.id)).sort((a, b) => of.get(a.id)! - of.get(b.id)!), ...today.sort((a, b) => b.updated_at.localeCompare(a.updated_at))]
-    useClay.setState({ arrangements: all.map((d) => ({ id: d.id, name: of.has(d.id) ? `Keyframe ${of.get(d.id)}` : d.name, keyframe: of.get(d.id) ?? 0, camera: d.active_camera ?? null,
-      cameras: d.cameras.map((c) => ({ id: c.id, name: c.name })), first: d.range?.start ?? 0, last: moves(d) ? d.range?.end ?? 0 : d.range?.start ?? 0, members: d.objects.map((o) => o.profile_id).filter((x): x is string => !!x) })) })
+    const [today, own] = await Promise.all([read(), read('keyframe')]), of = new Map((useBoard.getState().view?.keyframes ?? []).map((k, i) => [k.arrangement, i + 1])), shots = new Map((useShots.getState().view?.shots ?? []).map((b) => [b.scene, b.name]))
+    const all = [...own.filter((d) => of.has(d.id)).sort((a, b) => of.get(a.id)! - of.get(b.id)!), ...today.sort((a, b) => Number(shots.has(b.id)) - Number(shots.has(a.id)) || b.updated_at.localeCompare(a.updated_at))]
+    useClay.setState({ arrangements: all.map((d) => ({ id: d.id, name: of.has(d.id) ? `Keyframe ${of.get(d.id)}` : shots.get(d.id) ?? d.name, keyframe: of.get(d.id) ?? 0, ...(shots.has(d.id) ? { shot: true } : {}), camera: d.active_camera ?? null,
+      cameras: d.cameras.map((c) => ({ id: c.id, name: c.name })), first: d.range?.start ?? 0, last: moves(d) ? d.range?.end ?? 0 : d.range?.start ?? 0, members: d.objects.map((o) => o.profile_id).filter((x): x is string => !!x), sketch: (d as { sketch?: SketchLayer[] }).sketch ?? [] })) })
   } catch (e) { useClay.setState({ error: says(e), arrangements: [] }) }
 }
 /** An arrangement by its own camera, at its first frame. */
@@ -97,7 +113,7 @@ export const hasClay = (m: Member | null | undefined, v: MemberVersion | null | 
 
 // ---- the picture --------------------------------------------------------------------------------------------------------------------------
 /** What a drawing is of: another key, another drawing. */
-export const drawingOf = (p: Panel): string => { const c = clayNow(p); return c?.taken ? JSON.stringify([c.taken.stage_id, c.taken.camera_id, c.taken.frame, c.taken.member, c.taken.version, c.taken.view, c.ground, c.behind, (p.width / p.height).toFixed(3)]) : '' }
+export const drawingOf = (p: Panel): string => { const c = clayNow(p); return c?.taken ? JSON.stringify([c.taken.stage_id, c.taken.camera_id, c.taken.frame, c.taken.member, c.taken.version, c.taken.view, c.ground, c.behind, c.shows ?? 'clay', (p.width / p.height).toFixed(3)]) : '' }
 let asks = 0
 /** A small drawing for the form and the bar, and who is in it; an older one that comes late is not taken. */
 export async function look(): Promise<void> {
@@ -106,7 +122,7 @@ export async function look(): Promise<void> {
   useClay.setState({ drawing: true, error: null })
   try {
     await first?.()
-    const f = Math.min(1, 640 / Math.max(p.width, p.height)), d = await (await draws()).drawClay(c.taken, Math.round(p.width * f), Math.round(p.height * f), { ground: c.ground!, behind: !!c.behind })
+    const f = Math.min(1, 640 / Math.max(p.width, p.height)), d = await (await draws()).drawClay(c.taken, Math.round(p.width * f), Math.round(p.height * f), { ground: c.ground!, behind: !!c.behind, shows: c.shows })
     if (n !== asks) return
     show(d, of)
     const now = clayNow()
@@ -127,7 +143,7 @@ export async function clayForRun(size: { width: number; height: number }): Promi
   if (!c.taken) { toast('Pick a clay first, or take it away', 'info'); return false }
   try {
     await first?.()
-    const m = await draws(), at = { ground: c.ground!, behind: !!c.behind }, d = await m.drawClay(c.taken, size.width, size.height, at), a = await m.keepClay(d, c.taken, at)
+    const m = await draws(), at = { ground: c.ground!, behind: !!c.behind, shows: c.shows }, d = await m.drawClay(c.taken, size.width, size.height, at), a = await m.keepClay(d, c.taken, at)
     return { clay: { ...c, asset_id: a.id, who: d.who, taken: { ...c.taken, revision: d.revision } } }
   } catch (e) { toast(`The clay was not drawn: ${says(e)}`, 'error'); return false }
 }

@@ -5,7 +5,8 @@
 // K8c (D215, proto03 18 §4.1): a set is blocks — each part a box (a floor slab, a wall, a row of fronts, a backdrop panel) whose side facing
 // the space is the face, with the face's id and its frame to the millimetre (so every bake, Fill and material carries over). The kinds lay
 // them (`blocksOf`) until a set keeps its own (`PlaceSetDoc.blocks`, K8d); a block is drawn whole, its other sides the set's grey, so a
-// camera outside sees solid walls instead of a doll's house.
+// camera outside sees solid walls instead of a doll's house. D304 (4d): a doll's house again where the place says so (`open`): what closes the
+// space — walls, ceiling, fronts, backdrop — is drawn by its face alone, which is seen from inside only; the ground and the kerbs stay whole.
 import * as THREE from 'three'
 
 export type SetKind = 'room' | 'street' | 'corridor' | 'ground'
@@ -133,7 +134,8 @@ export function drawnPast(ps: PlaceSetDoc, f: Face): [number, number, number, nu
 /** The set drawn: a plane mesh per face (its own UVs 0..1 across the face; W55: past its frame where drawnPast says, the UVs running on
  *  past 0..1 so a texture's edge is carried on), named by the face (`userData.face`). K8c: each block whole — its other sides planes of the
  *  set's grey (`userData.block`, `userData.side`), a pavement's kerb and near end its texture folded down (D209, `userData.kerb`). */
-export function placeSet(ps: PlaceSetDoc, mat: THREE.Material, textured?: (id: string) => THREE.Material | null): THREE.Group {
+const CLOSES = new Set(['wall', 'ceiling', 'facade', 'end', 'backdrop'])
+export function placeSet(ps: PlaceSetDoc, mat: THREE.Material, textured?: (id: string) => THREE.Material | null, open = false): THREE.Group {
   const g = new THREE.Group()
   for (const b of setBlocks(ps)) {
     const f = sideFrame(b, b.inner)
@@ -142,7 +144,7 @@ export function placeSet(ps: PlaceSetDoc, mat: THREE.Material, textured?: (id: s
     m.userData.face = f.id
     g.add(m)
     const kerb = b.part === 'pavement' ? (b.pos[0] < 0 ? ['px', 'pz'] : ['nx', 'pz']) : []                // drawn as the pavement folded down
-    for (const side of SIDES) {
+    if (!open || !CLOSES.has(b.part)) for (const side of SIDES) {
       if (side === b.inner || kerb.includes(side)) continue
       const o = planeOf(sideFrame(b, side), mat, [0, 0, 0, 0])
       o.userData.block = b.id

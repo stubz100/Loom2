@@ -12,9 +12,11 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import arrangement, look
+from .. import arrangement, board_ways, look
 from ..catalogue import AssetQuery, AssetRecord
-from ..story import StoryStore
+from ..board_clay import ShotScene
+from ..board_shots import BoardShot, BoardShots
+from ..story import ShotTime, StaleShot, StoryStore
 from ..runs import Kind as RunKind, Run, RunChanges, RunMade, RunMark, RunStore
 from ..storyboard import Board, BoardPrint, BoardSize, BoardStore, Chapter, Keyframe, StaleBoard, format_aspect, pdf_bytes, print_pages
 from .deps import Svc, attachment
@@ -105,6 +107,37 @@ class RunList(BaseModel):
     thrown: int                                    # how many are not listed because all their pictures lie in the Trash
 
 
+class ShotsView(BaseModel):
+    """D304: the shots made from keyframes, in the order of the board. `off`: keyframes that stand in one and were taken off the board,
+    with their pictures."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    shots: list[BoardShot]
+    off: list[Keyframe]
+    pictures: dict[str, BoardPicture]
+    clays: dict[str, int] = Field(default_factory=dict)      # 4d: where the clay of the keyframes stands (its revision), for the shots that have clay of their own
+
+
+class ShotMade(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    view: ShotsView
+    shot: BoardShot                                # the one that was made, changed or taken apart
+
+
+class MakeShotBody(BaseModel):
+    keyframes: list[str] = Field(default_factory=list, max_length=64)
+    name: str = Field("", max_length=200)
+    fps: int | None = Field(None, ge=8, le=60)     # None: the project's
+    time: ShotTime | None = None                   # the moments as they were (Undo); None: from the seconds each keyframe holds
+    graph: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # its ways to a clip and the clip it showed, as they were (Undo)
+    clip: str | None = None
+
+
+class ShotChanges(BaseModel):
+    name: str | None = Field(None, max_length=200)
+    time: ShotTime | None = None
+    revision: int | None = None
+
+
 class PrintBody(BoardPrint):
     ids: list[str] | None = None                   # only these keyframes; None: the whole board
     as_pages: bool = False                         # PNG pages in a ZIP instead of one PDF
@@ -120,12 +153,37 @@ def _view(svc) -> BoardView:
     st = BoardStore(ws)
     b = st.board()
     kfs = [st.keyframe(k) for k in b.order]
+    return BoardView(board=b, keyframes=kfs, pictures=_shown(cat, kfs), aspect=format_aspect(ws))
+
+
+def _shown(cat, kfs: list[Keyframe]) -> dict[str, BoardPicture]:
     recs = {r.id: r for r in cat.get_many(list({k.picture for k in kfs}))}
     pics = {}
     for k in kfs:
         r = recs.get(k.picture)
         pics[k.picture] = BoardPicture(w=r.w, h=r.h, has_document=r.has_document, state="trashed" if r.trashed_at else "here") if r else BoardPicture(state="gone")
-    return BoardView(board=b, keyframes=kfs, pictures=pics, aspect=format_aspect(ws))
+    return pics
+
+
+def _shots(svc) -> BoardShots:
+    ws, _, _ = svc.require_project()
+    return BoardShots(ws)
+
+
+def _shots_view(svc) -> ShotsView:
+    _, cat, _ = svc.require_project()
+    st = _shots(svc)
+    items, on, off, clays = st.list(), set(st.board.board().order), [], {}
+    for kid in (m.keyframe for b in items for m in b.time.moments if m.keyframe not in on):
+        try:
+            off.append(st.board.keyframe(kid))
+        except KeyError:
+            continue                                                       # its file is gone: the shot shows an empty place there
+    here = {k.id: k for k in (*st.board.keyframes(), *off)}
+    for kid in {m.keyframe for b in items if b.scene for m in b.time.moments} & set(here):
+        if (a := here[kid].arrangement) and (r := st.stages.revision(a)) is not None:
+            clays[a] = r
+    return ShotsView(shots=items, off=off, pictures=_shown(cat, off), clays=clays)
 
 
 def _changed(svc, kind: str, rid: str, revision: int) -> None:
@@ -137,7 +195,7 @@ async def _do(fn, *a, **kw):
         return await asyncio.to_thread(fn, *a, **kw)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0])) from e
-    except StaleBoard as e:
+    except (StaleBoard, StaleShot) as e:
         raise HTTPException(409, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
@@ -320,3 +378,130 @@ async def keyframe_put_back(svc: Svc, kid: str, body: PutBackBody):
     b, _ = await _do(_store(svc).put_back, kid, body.after, body.first)
     _changed(svc, "board", "board", b.revision)
     return await _do(_view, svc)
+
+
+# ---- D304: shots made from keyframes ----------------------------------------------------------------------------------------------------
+
+async def _shot_done(svc, fn, *a, deleted: bool = False, flow: bool = False, **kw) -> ShotMade:
+    b = await _do(fn, *a, **kw)
+    svc.hub.broadcast("story.changed", {"kind": "shot", "id": b.id, "revision": 0 if deleted else b.revision, **({"deleted": True} if deleted else {})})
+    if b.scene and not deleted:
+        svc.hub.broadcast("stage.updated", {"id": b.scene, "revision": b.scene_revision or 0})
+    if flow:                                                               # its node came or went
+        _changed(svc, "flow", "flow", 0)
+    return ShotMade(view=await _do(_shots_view, svc), shot=b)
+
+
+@router.get("/board/shots", response_model=ShotsView)
+async def shots_get(svc: Svc):
+    svc.require_project()
+    return await _do(_shots_view, svc)
+
+
+@router.post("/board/shots", response_model=ShotMade)
+async def shot_make(svc: Svc, body: MakeShotBody):
+    """A shot out of keyframes that stand side by side; each stands where the ones before it have held for their seconds."""
+    if not body.keyframes and body.time is None:
+        raise HTTPException(422, "pick the keyframes it is made from")
+    return await _shot_done(svc, _shots(svc).make, body.keyframes, body.name, body.fps, body.time, body.graph, body.clip, flow=True)
+
+
+@router.patch("/board/shots/{sid}", response_model=ShotMade)
+async def shot_change(svc: Svc, sid: str, body: ShotChanges):
+    """Its name; its keyframes with their moments, its length and rate."""
+    return await _shot_done(svc, _shots(svc).change, sid, name=body.name, time=body.time, revision=body.revision, flow=body.name is not None)
+
+
+@router.post("/board/shots/{sid}/add", response_model=ShotMade)
+async def shot_add_keyframes(svc: Svc, sid: str, body: IdsBody):
+    return await _shot_done(svc, _shots(svc).add, sid, body.ids)
+
+
+@router.post("/board/shots/{sid}/remove", response_model=ShotMade)
+async def shot_remove_keyframes(svc: Svc, sid: str, body: IdsBody):
+    return await _shot_done(svc, _shots(svc).remove, sid, body.ids)
+
+
+@router.delete("/board/shots/{sid}", response_model=ShotMade)
+async def shot_apart(svc: Svc, sid: str):
+    """The shot goes; its keyframes stay on the board and its clips in the Bin. `shot` is what it was, so that an Undo can make it again."""
+    return await _shot_done(svc, _shots(svc).apart, sid, deleted=True, flow=True)
+
+
+# ---- D304, step 4d: its clay ----------------------------------------------------------------------------------------------------------------
+
+class ShotClayBody(BaseModel):
+    scene: ShotScene | None = None                                         # None: an empty floor with a camera
+
+
+class GiveClayBody(BaseModel):
+    scene: str | None = None                                               # None: without clay
+    camera: str | None = None
+
+
+@router.post("/board/shots/{sid}/clay", response_model=ShotMade)
+async def shot_clay_begin(svc: Svc, sid: str, body: ShotClayBody):
+    """The shot's own scene: out of what the keyframes' clay gave, or empty. One it had stays in the project."""
+    return await _shot_done(svc, _shots(svc).begin_clay, sid, body.scene)
+
+
+@router.put("/board/shots/{sid}/clay", response_model=ShotMade)
+async def shot_clay_give(svc: Svc, sid: str, body: GiveClayBody):
+    """The shot without clay, or with the scene it had again."""
+    return await _shot_done(svc, _shots(svc).give_clay, sid, body.scene, body.camera)
+
+
+# ---- D304, step 4b: the ways to a clip of a shot -----------------------------------------------------------------------------------------
+
+class WayBody(BaseModel):
+    way: board_ways.Way = "keyframes"
+    like: str | None = Field(None, max_length=80)  # one more of this one, with its settings
+    keyframe: str | None = Field(None, max_length=80)   # *From one keyframe*: which; None: the first
+    film: str | None = Field(None, max_length=80)  # *A film of one's own*: the film in the Bin
+
+
+class WayBegun(ShotMade):
+    node: str                                      # the way's node in the shot's graph
+
+
+class MakeClipBody(BaseModel):
+    seed: int | None = Field(None, ge=0, lt=2**53)  # put on the way first; None: the one it has
+
+
+class PickClipBody(BaseModel):
+    node: str = Field(..., max_length=80)
+    take: int | None = Field(None, ge=0)           # None: let go, the newest one is the shot's again
+
+
+@router.post("/board/shots/{sid}/ways", response_model=WayBegun)
+async def shot_way(svc: Svc, sid: str, body: WayBody):
+    """A way to a clip, with settings to change. No model runs."""
+    ws, cat, q = svc.require_project()
+    pictures = await _do(board_ways.cast_pictures, ws, cat, q.groups, sid) if body.way == "cast" and body.like is None else None
+    b, node = await _do(board_ways.begin, ws, sid, body.way, svc.app.settings.variant, body.like, body.keyframe, body.film, pictures)
+    svc.hub.broadcast("graph.updated", {"id": b.graph, "event": "edited"})
+    done = await _shot_done(svc, _shots(svc).get, sid)
+    return WayBegun(view=done.view, shot=done.shot, node=node)
+
+
+@router.post("/board/shots/{sid}/ways/{node:path}/make", response_model=ShotMade)
+async def shot_way_make(svc: Svc, sid: str, node: str, body: MakeClipBody):
+    """One clip, this way, with the settings it has now: a job in the queue. Asked for again before it is done, the next one waits."""
+    from .graphs import make_one
+    ws, _, _ = svc.require_project()
+    g = await _do(board_ways.ready, ws, sid, node, body.seed)
+
+    def landed(take) -> None:
+        if b := board_ways.landed(ws, g.id, node, take):
+            svc.hub.broadcast("story.changed", {"kind": "shot", "id": b.id, "revision": b.revision})
+    make_one(svc, g, node, landed)
+    return ShotMade(view=await _do(_shots_view, svc), shot=await _do(_shots(svc).get, sid))
+
+
+@router.put("/board/shots/{sid}/clip", response_model=ShotMade)
+async def shot_clip(svc: Svc, sid: str, body: PickClipBody):
+    """Which of its clips the shot shows."""
+    ws, _, _ = svc.require_project()
+    done = await _shot_done(svc, board_ways.pick, ws, sid, body.node, body.take)
+    svc.hub.broadcast("graph.updated", {"id": done.shot.graph, "event": "edited"})
+    return done

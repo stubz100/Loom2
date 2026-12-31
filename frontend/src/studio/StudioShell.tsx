@@ -1,11 +1,11 @@
 // proto05 (D288–D292): the new version's window — a menu bar, the rooms with the Bin beside them, one thing in the middle, the making bar at
-// the foot. Wave 1 has the Storyboard; the Shot and the Episode say what will be there and lead to where the work is done today.
+// the foot. The Storyboard and the Shot are here; the Episode says what will be there and leads to where the work is done today.
 import { lazy, Suspense, useEffect } from 'react'
 import { AngleSheet } from '../suites/generate/AngleTab'
 import { AskDialog } from '../frame/AskDialog'
 import { Banner } from '../frame/Banner'
 import { CommandSearch } from '../frame/CommandSearch'
-import { handleKeyFor, runCommand } from '../frame/commands'
+import { answersTo, handleKeyFor, runCommand } from '../frame/commands'
 import { CommandButton } from '../frame/CommandButton'
 import { ContextMenuHost } from '../frame/ContextMenu'
 import { Dock } from '../frame/Dock'
@@ -47,20 +47,25 @@ import { enter, homeNow, sideNow, useStudio, type Room } from './studioStore'
 import { Wall } from './Wall'
 import { followWall, useWall } from './wallStore'
 import { followRuns } from './runs'
+import { inView } from './ownClay'
+import { clayOpen, followShots, forgetShots, shotOf, useShots } from './shotStore'
 import './studioCommands'
 import './castCommands'
 import './clayCommands'
 import './ownClayCommands'
 import './memberClayCommands'
 import './lookCommands'
+import './shotCommands'
+import './shotClayCommands'
+import { followClips, forgetClips } from './clipStore'
 import '../frame/frame.css'
 import '../ui2/shell.css'
 import '../ui2/world/world.css'
 import './studio.css'
 
-const PictureView = lazy(() => import('./PictureView'))
+const PictureView = lazy(() => import('./PictureView')), Shot = lazy(() => import('./Shot'))
 const ROOMS: [Room, string][] = [['storyboard', 'Storyboard'], ['shot', 'Shot'], ['episode', 'Episode'], ['bin', 'Bin']]
-const today = (layer: 'clay' | 'episode') => { useStudio.setState({ on: false }); useLayer.getState().setLayer(layer) }
+const today = (layer: 'episode') => { useStudio.setState({ on: false }); useLayer.getState().setLayer(layer) }
 
 function Storyboard() {
   const view = useStudio((s) => s.view), form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), grade = useStudio((s) => s.grade), graded = useLooks((s) => someGrade(s.view)), beside = useStudio((s) => s.beside)
@@ -80,10 +85,10 @@ function Storyboard() {
   )
 }
 
-function Later({ room }: { room: 'shot' | 'episode' }) {
-  return <div className="st-later"><h2>{room === 'shot' ? 'Shot' : 'Episode'}</h2>
-    <p>{room === 'shot' ? 'Here keyframes will get motion, sound and finishing, on one timeline.' : 'Here the shots will be cut into the film, along the board.'} It is not built yet.</p>
-    <button onClick={() => today(room === 'shot' ? 'clay' : 'episode')}>Go on in today’s loom2</button></div>
+function Later() {
+  return <div className="st-later"><h2>Episode</h2>
+    <p>Here the shots will be cut into the film, along the board. It is not built yet.</p>
+    <button onClick={() => today('episode')}>Go on in today’s loom2</button></div>
 }
 
 /** Opening a project sends today's loom2 to a place of its own (session.ts); the new version opens on the Sketches instead. */
@@ -97,7 +102,7 @@ function follow(p: Place): void {
   if (!useSession.getState().project?.open || performance.now() < landing) return
   if (p.suite === 'edit') { if (s.view !== 'picture' || s.room !== 'storyboard') s.set({ room: 'storyboard', view: 'picture', from: homeNow(), opened: null, drawer: false }) }
   else if (p.suite === 'catalogue') enter('bin')
-  else if (p.suite === 'generate') s.set({ room: 'storyboard', view: s.view === 'picture' ? s.from : s.view })
+  else if (p.suite === 'generate') s.set({ room: 'storyboard', view: s.view !== 'picture' ? s.view : s.from === 'shot' ? 'sketches' : s.from })
   else if (p.suite !== 'models') useSession.getState().toast('That is in today’s loom2', 'info', { label: 'Go there', run: () => { s.set({ on: false }); requestAnimationFrame(() => void import('../frame/router').then((m) => m.navigate(p))) } })
 }
 
@@ -105,7 +110,7 @@ export function StudioShell() {
   const ui = useSession((s) => s.ui), project = useSession((s) => s.project), init = useSession((s) => s.init)
   const settingsOpen = useSession((s) => s.settingsOpen), projectDialog = useSession((s) => s.projectDialog), helpOpen = useSession((s) => s.helpOpen)
   const running = useSession(selectRunningJob), counts = useSession((s) => s.queue?.counts)
-  const room = useStudio((s) => s.room), view = useStudio((s) => s.view), drawer = useStudio((s) => s.drawer), side = useStudio(sideNow)
+  const room = useStudio((s) => s.room), view = useStudio((s) => s.view), drawer = useStudio((s) => s.drawer), side = useStudio(sideNow), inClay = useShots((s) => clayOpen(shotOf(s.id, s.view), s)) && room === 'shot'
   useKeyboardMap()
   useEffect(() => { void init() }, [init])
   useEffect(() => onNavigate(follow), [])
@@ -116,25 +121,27 @@ export function StudioShell() {
   useEffect(() => {                                                       // a project opens on its Sketches
     if (shown !== path) {
       if (shown) useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, side: 'picture', beginning: false })
-      shown = path
+      shown = path; forgetShots(); forgetClips()
       useBoard.setState({ view: null, off: [], error: null }); useCast.setState({ view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, onLook: null }); useMemberClay.setState({ on: false, part: {}, asking: null }); useLooks.setState({ view: null, error: null }); useLookRedo.setState({ look: null, plan: null, error: null }); useCounts.setState({ counts: {} }); useWall.setState({ items: [], cursor: null, total: null, read: false, pile: null, piles: [], home: null, search: '', picked: [] })
     }
     if (!path) return
     landing = performance.now() + 1500
-    void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void useLooks.getState().load(); void loadCounts(); void useWall.getState().reload(); void useWall.getState().loadPiles()
-    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo(), e = followCounts(), f = followLooks(), g = followRuns()
-    return () => { a(); b(); c(); d(); e(); f(); g() }
+    void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void useLooks.getState().load(); void loadCounts(); void useWall.getState().reload(); void useWall.getState().loadPiles(); void useShots.getState().load()
+    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo(), e = followCounts(), f = followLooks(), g = followRuns(), h = followShots(), i = followClips()
+    return () => { a(); b(); c(); d(); e(); f(); g(); h(); i() }
   }, [path])
-  // whose keys are live: the Bin's while it shows, the picture's tools while one is open, else only the new version's own
+  // whose keys are live: the Bin's while it shows, the picture's tools while one is open, those of a clay while it shows, else only the new version's own
   useEffect(() => {
     if (room === 'bin' || drawer) useLayer.getState().setLayer('bin')
-    else { useLayer.setState({ layer: 'edit' }); if (room !== 'storyboard' || view !== 'picture') quiet(); else settleSuite({ suite: side === 'picture' ? 'edit' : 'stage' }) }
-  }, [room, view, drawer, side])
+    else { useLayer.setState({ layer: 'edit' }); if (inClay) settleSuite({ suite: 'stage' }); else if (room !== 'storyboard' || view !== 'picture') quiet(); else settleSuite({ suite: side === 'picture' ? 'edit' : 'stage' }) }
+  }, [room, view, drawer, side, inClay])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState()
-      if (e.defaultPrevented || s.room !== 'storyboard' || s.drawer || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable], .modal, .ctx-menu')) return
+      if (e.defaultPrevented || (s.room !== 'storyboard' && s.room !== 'shot') || s.drawer || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable], .modal, .ctx-menu')) return
       if (e.key === 'Enter' && (e.target as HTMLElement | null)?.closest?.('button, summary')) return
+      if (clayOpen() && (e.key === 'Delete' || e.key === 'Enter')) return                                          // in the clay of a shot these would take a keyframe out, or make a clip, unseen
+      if (inView() && answersTo('stage', e)) return                                                                // the clay's own keys answer it: once, not twice
       if (handleKeyFor('studio', e)) { e.preventDefault(); e.stopPropagation() }
     }
     window.addEventListener('keydown', down)
@@ -154,7 +161,7 @@ export function StudioShell() {
       <Banner />
       <main className="st-main" aria-label={ROOMS.find(([r]) => r === room)![1]}>
         {!project?.open ? <div className="st-later"><h2>No project is open</h2><p><button onClick={() => runCommand('global.project.new')}>New project…</button> <button onClick={() => runCommand('global.project.open')}>Open a project…</button></p></div>
-          : <ErrorBoundary key={room} label={room}>{room === 'storyboard' ? <Storyboard /> : room === 'bin' ? <BinLayer /> : <Later room={room} />}
+          : <ErrorBoundary key={room} label={room}>{room === 'storyboard' ? <Storyboard /> : room === 'bin' ? <BinLayer /> : room === 'shot' ? <Suspense fallback={<div className="st-empty">Opening…</div>}><Shot /></Suspense> : <Later />}
             {drawer && room !== 'bin' && <aside className="st-drawer" aria-label="the Bin"><button className="quiet st-drawer-shut" onClick={() => runCommand('studio.drawer')} aria-label="close the Bin">✕</button><BinLayer /></aside>}</ErrorBoundary>}
       </main>
       <Dock /><Toasts /><ContextMenuHost />

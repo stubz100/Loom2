@@ -9,7 +9,7 @@ import { styleFor } from '../suites/story/storyStore'
 import { useBoard, type BoardView, type Keyframe } from './boardStore'
 import { shown, useCast, type CastView } from './castStore'
 import { asked, lookRedoSettings, madeAgain, newestOf, passOver, setLookRedo, takeRedone, useLookRedo } from './lookRedo'
-import { asLayers, boardPicture, giveLook, leavePart, lookAsMade, lookFromHere, lookItems, madeWith, nextLook, NONE, notIn, ofKeyframe, picturesWith, sameLook, savedWithGrade, setGraded, showLook, someGrade, takeLook, useLooks, withWords, type Look, type LooksView } from './looks'
+import { asLayers, boardPicture, giveLook, intoLook, leavePart, lookAsMade, lookFromHere, lookItems, madeWith, nextLook, NONE, notIn, ofKeyframe, picturesWith, sameLook, savedWithGrade, setGraded, showLook, someGrade, takeLook, useLooks, withWords, type Look, type LooksView } from './looks'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
@@ -124,6 +124,17 @@ describe('a look', () => {
     expect(picturesWith(['a', 'b', 'c'], ['a'], 'b', true)).toEqual(['b', 'a', 'c'])
     const now = ['a', 'b']
     expect(picturesWith(now, ['a'])).toBe(now); expect(picturesWith(now, ['a'], 'a')).toBe(now)
+  })
+  it('two quick clicks put both in: the second starts from what the first has made of them', async () => {
+    let has = ['x', 'y']
+    const now = () => ({ ...view(), looks: [{ ...rain, pictures: has.map((asset_id) => ({ asset_id, w: 4, h: 3, state: 'here' })) }, ink] })
+    vi.stubGlobal('fetch', async (r: Request) => {
+      if (r.method === 'PATCH') { const b = JSON.parse(await r.text()); await new Promise((ok) => setTimeout(ok, 5)); has = b.pictures }
+      return new Response(JSON.stringify(now()), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    await Promise.all([intoLook(['c'], 's1'), intoLook(['d'], 's1')])
+    expect(has).toEqual(['x', 'y', 'c', 'd'])
+    expect(useLooks.getState().view!.looks[0].pictures.map((p) => p.asset_id)).toEqual(has)
   })
   it('stands in the Cast instead of somebody, and goes when somebody is picked', () => {
     showLook('s1')

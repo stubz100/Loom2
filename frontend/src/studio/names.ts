@@ -26,9 +26,17 @@ export function namesIn(text: string, all: Member[] = members()): Member[] {
   return out
 }
 
+// ---- what the model is told for a name (D302) ----------------------------------------------------------------------------------------------
+/** A model that paints pictures may paint a name as lettering: a place is pointed at in its picture instead. `{pictures}`: "image 3". */
+export const POINTED: Record<Member['cls'], string> = { place: 'the place in {pictures}', prop: 'the thing in {pictures}', character: 'the person in {pictures}' }
+/** Where nothing was chosen yet; `called: null` is a choice: the name. */
+const told = (m: Member): Pick<MentionRef, 'called' | 'colours'> => ({ called: m.cls === 'place' ? POINTED.place : null, colours: 'words' })
+/** … as it reads on the screen, before the picture has its number. */
+export const saysCalled = (called: string): string => called.replace('{pictures}', 'its picture')
+
 const refOf = (m: Member, version?: string | null): MentionRef | null => {
   const v = versionOf(m, version) ?? versionOf(m)
-  return v && { group_id: v.group, name: m.name, profile_id: m.id, ...(v.id !== m.current ? { version: v.id } : {}) }
+  return v && { ...told(m), group_id: v.group, name: m.name, profile_id: m.id, ...(v.id !== m.current ? { version: v.id } : {}) }
 }
 /** The names the words carry, each with what was chosen for it; somebody new to them comes in the version `asked` for, else the one their
  *  name means. What is not of the cast (a group of today's loom2) stays as it is. */
@@ -36,7 +44,7 @@ export function namedAs(text: string, had: MentionRef[], all: Member[], asked: R
   const cast = new Set(all.map((m) => m.id))
   return [...had.filter((r) => !r.profile_id || !cast.has(r.profile_id)), ...namesIn(text, all).map((m) => {
     const r = had.find((x) => x.profile_id === m.id), v = versionOf(m, r?.version)
-    return r && v ? { ...r, name: m.name, group_id: v.group } : refOf(m, asked[m.id])
+    return r && v ? { ...told(m), ...r, name: m.name, group_id: v.group } : refOf(m, asked[m.id])
   }).filter((r): r is MentionRef => !!r)]
 }
 /** Words with names in them, and what was chosen for each name. `all`: every text the names are found in, where that is more than this field's (the Tree). */
@@ -89,6 +97,9 @@ export const leaveOut = (member: string, id: string, out: boolean, bar = MAKING)
   const rest = (r.without ?? []).filter((x) => x !== id), without = out ? [...rest, id] : rest
   return { ...bare(r), ...(r.version ? { version: r.version } : {}), ...(without.length ? { without } : {}) }
 })
+/** What the model is told for their name in this picture, and how it is told their colours. */
+export const calledAs = (member: string, called: string | null, bar = MAKING): void => change(bar, member, (r) => ({ ...r, called }))
+export const coloursAs = (member: string, colours: 'codes' | 'words', bar = MAKING): void => change(bar, member, (r) => ({ ...r, colours }))
 /** All that is left out of this picture of theirs, at once. */
 export const leaveOutOnly = (member: string, without: string[], bar = MAKING): void => change(bar, member, (r) => ({ ...bare(r), ...(r.version ? { version: r.version } : {}), ...(without.length ? { without } : {}) }))
 /** Another version of them in this picture; a picture both versions have stays left out. */
@@ -100,13 +111,14 @@ export const inVersion = (member: string, vid: string, bar = MAKING): void => ch
 })
 /** Only the name stays in the words, as a word: nobody comes along. */
 export const bareName = (r: MentionRef, bar = MAKING): void => { if (bar === MAKING) useGenerate.getState().removeMention(r.group_id); else bar.write(bar.text().split(`@${r.name}`).join(r.name)) }
-/** A picture's words in the bar again: its people in the version, and without the pictures, it was made with. */
-export function asMade(had: MentionRef[], made: { profile_id?: string | null; version?: string | null; without?: string[] }[] | undefined, all: Member[] = members()): MentionRef[] {
+export interface Made { profile_id?: string | null; version?: string | null; without?: string[]; called?: string | null; colours?: string }
+/** A picture's words in the bar again: its people in the version, without the pictures, and called what it was made with. */
+export function asMade(had: MentionRef[], made: Made[] | undefined, all: Member[] = members()): MentionRef[] {
   return had.map((r) => {
     const w = made?.find((x) => x.profile_id && x.profile_id === r.profile_id), m = all.find((x) => x.id === r.profile_id), v = versionOf(m, w?.version)
     if (!w || !m || !v) return r
     const without = (w.without ?? []).filter((x) => v.basis.some((b) => b.asset_id === x))
-    return { ...bare(r), group_id: v.group, ...(v.id !== m.current ? { version: v.id } : {}), ...(without.length ? { without } : {}) }
+    return { ...bare(r), called: w.called ?? null, colours: w.colours === 'words' ? 'words' : 'codes', group_id: v.group, ...(v.id !== m.current ? { version: v.id } : {}), ...(without.length ? { without } : {}) }
   })
 }
 /** Why a picture does not go, or what a click on it does. */

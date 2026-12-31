@@ -4229,6 +4229,46 @@
         "title": "CastFind",
         "type": "object"
       },
+      "CastPicture": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "box": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "CastPicture",
+        "type": "object"
+      },
       "CastReadiness": {
         "properties": {
           "profile_id": {
@@ -25039,6 +25079,28 @@
             "title": "Asset Ids",
             "type": "array"
           },
+          "called": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Called"
+          },
+          "colours": {
+            "default": "codes",
+            "enum": [
+              "codes",
+              "words"
+            ],
+            "title": "Colours",
+            "type": "string"
+          },
           "composed": {
             "anyOf": [
               {
@@ -29788,6 +29850,84 @@
           "h"
         ],
         "title": "PixelsPut",
+        "type": "object"
+      },
+      "PlaceBake": {
+        "properties": {
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceBakeFace"
+            },
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Faces",
+            "type": "array"
+          },
+          "source_asset_id": {
+            "title": "Source Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_asset_id",
+          "faces"
+        ],
+        "title": "PlaceBake",
+        "type": "object"
+      },
+      "PlaceBakeFace": {
+        "properties": {
+          "face": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Face",
+            "type": "string"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece"
+          },
+          "texel_m": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Texel M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "face",
+          "image",
+          "texel_m"
+        ],
+        "title": "PlaceBakeFace",
+        "type": "object"
+      },
+      "PlaceBaked": {
+        "properties": {
+          "pictures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pictures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pictures"
+        ],
+        "title": "PlaceBaked",
         "type": "object"
       },
       "PlacePano": {
@@ -35602,6 +35742,134 @@
         "title": "Restored",
         "type": "object"
       },
+      "Run": {
+        "description": "One of the row.",
+        "properties": {
+          "front": {
+            "default": false,
+            "title": "Front",
+            "type": "boolean"
+          },
+          "h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "picture",
+              "place",
+              "character",
+              "prop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "off": {
+            "default": false,
+            "title": "Off",
+            "type": "boolean"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "pictures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pictures",
+            "type": "array"
+          },
+          "thrown": {
+            "default": 0,
+            "title": "Thrown",
+            "type": "integer"
+          },
+          "w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W"
+          },
+          "words": {
+            "default": "",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "front",
+          "off",
+          "picture",
+          "pictures",
+          "thrown",
+          "last",
+          "words",
+          "model_id",
+          "w",
+          "h",
+          "made_at"
+        ],
+        "title": "Run",
+        "type": "object"
+      },
       "RunBody": {
         "properties": {
           "from_batch": {
@@ -35647,6 +35915,172 @@
           }
         },
         "title": "RunBody",
+        "type": "object"
+      },
+      "RunChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "front": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "off": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off"
+          }
+        },
+        "title": "RunChanges",
+        "type": "object"
+      },
+      "RunList": {
+        "properties": {
+          "off": {
+            "title": "Off",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "thrown": {
+            "title": "Thrown",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "total",
+          "off",
+          "thrown"
+        ],
+        "title": "RunList",
+        "type": "object"
+      },
+      "RunMade": {
+        "description": "All a run needs to stand in the fields again.",
+        "properties": {
+          "count": {
+            "default": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "picture",
+              "place",
+              "character",
+              "prop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "prompt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Text"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "title": "Recipe",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "recipe",
+          "prompt_text",
+          "count",
+          "made_at"
+        ],
+        "title": "RunMade",
+        "type": "object"
+      },
+      "RunMark": {
+        "description": "What the author did with a run.",
+        "properties": {
+          "front": {
+            "default": false,
+            "title": "Front",
+            "type": "boolean"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunMade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "off_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off At"
+          }
+        },
+        "required": [
+          "name",
+          "front",
+          "off_at",
+          "made"
+        ],
+        "title": "RunMark",
         "type": "object"
       },
       "RunQueued": {
@@ -44314,6 +44748,16 @@
             "title": "Tile M",
             "type": "array"
           },
+          "under": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Surface-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "words": {
             "default": "",
             "maxLength": 1000,
@@ -44458,6 +44902,16 @@
             "title": "Tile M",
             "type": "array"
           },
+          "under": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Surface-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "words": {
             "default": "",
             "maxLength": 1000,
@@ -44480,7 +44934,8 @@
           "layout",
           "model_asset_id",
           "words",
-          "paint_job_id"
+          "paint_job_id",
+          "under"
         ],
         "title": "Surface",
         "type": "object"
@@ -44584,6 +45039,11 @@
           "camera": {
             "$ref": "#/components/schemas/SourceCamera-Input"
           },
+          "in_place": {
+            "default": false,
+            "title": "In Place",
+            "type": "boolean"
+          },
           "reach": {
             "default": "seen",
             "enum": [
@@ -44627,6 +45087,11 @@
           "camera": {
             "$ref": "#/components/schemas/SourceCamera-Output"
           },
+          "in_place": {
+            "default": false,
+            "title": "In Place",
+            "type": "boolean"
+          },
           "reach": {
             "default": "seen",
             "enum": [
@@ -44647,7 +45112,8 @@
           "camera",
           "reach",
           "angle_deg",
-          "behind"
+          "behind",
+          "in_place"
         ],
         "title": "SurfaceCast",
         "type": "object"
@@ -52515,6 +52981,179 @@
           }
         },
         "summary": "Board Print",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/runs": {
+      "get": {
+        "description": "D302: every press of *Make* for one kind, those in front first, then the newest. `thrown`: also those whose pictures all lie in the\nTrash; `off`: the ones taken off the row instead.",
+        "operationId": "board_runs_board_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "picture",
+                "place",
+                "character",
+                "prop"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thrown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Thrown",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "off",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Off",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Runs",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/runs/{rid}": {
+      "get": {
+        "description": "What stood in the fields when it was made.",
+        "operationId": "board_run_board_runs__rid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Run",
+        "tags": [
+          "board"
+        ]
+      },
+      "patch": {
+        "description": "Its name, whether it stands in front, whether it is taken off the row. Its pictures stay as they are.",
+        "operationId": "board_run_change_board_runs__rid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunMark"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Run Change",
         "tags": [
           "board"
         ]
@@ -65501,6 +66140,68 @@
         ]
       }
     },
+    "/story/profiles/{pid}/versions/{vid}/cast-picture": {
+      "post": {
+        "description": "D300 (3e): a picture as it is cast on a place: the part a framing shows, clear where somebody stands who is not to be painted on the\nplace. Its colours stay under the clear parts, so no dark edge comes with them.",
+        "operationId": "place_cast_picture_story_profiles__pid__versions__vid__cast_picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CastPicture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place Cast Picture",
+        "tags": [
+          "story"
+        ]
+      }
+    },
     "/story/profiles/{pid}/versions/{vid}/fit-settings": {
       "put": {
         "description": "D232 (proto01_rig 02 §11): the version's body-fit settings kept without a run — the next fit and every refit run with them.",
@@ -67576,6 +68277,68 @@
           }
         },
         "summary": "Sides Frame",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/surface-bake": {
+      "post": {
+        "description": "D300 (3e): a picture cast from a camera onto a place's own set and its pieces, baked in the browser (stage/shapeBake.ts): each face's\npicture is kept with the place's version. The page then writes the surfaces with the set and the pieces. No job.",
+        "operationId": "place_surface_bake_story_profiles__pid__versions__vid__surface_bake_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceBake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceBaked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place Surface Bake",
         "tags": [
           "story"
         ]

@@ -1689,7 +1689,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
     }
     host.addEventListener('wheel', onWheel, { passive: false })
     viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which); viewport.drawnModel = (id) => engine.drawnModel(id)
-    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.settled = () => engine.settled(); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
+    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeView = () => engine.freeView(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.settled = () => engine.settled(); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
     viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
     if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240

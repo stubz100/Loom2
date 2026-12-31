@@ -11,6 +11,8 @@ import { useSession } from '../store/session'
 import { panelModelOf, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { FRONT, REACH, showsOf, type Around } from '../suites/stage/around'
 import type { Drawn } from '../suites/stage/clayPicture'
+import { useStage } from '../suites/stage/stageStore'
+import { useStory } from '../suites/story/storyStore'
 import { basisWith, memberOf, plain, shown, useCast, versionOf, type Basis, type Member, type MemberVersion } from './castStore'
 import { useBoard } from './boardStore'
 import { leaveOutOnly, namesIn } from './names'
@@ -28,7 +30,7 @@ export interface Arrangement { id: string; name: string; keyframe: number; camer
 interface ClayState {
   mine: Partial<ClaySettings>                              // what the author set, for the next clay too; the rest is as declared
   arrangements: Arrangement[] | null                       // the keyframes' own in the board's order, then today's scenes, newest first; null: not read yet
-  picture: { url: string; of: string } | null              // the drawing in the form and the bar, and what it is a drawing of
+  picture: { url: string; of: string; bare?: number | null } | null   // the drawing in the form and the bar, what it is a drawing of, and how much of it is plain grey (3f)
   drawing: boolean
   error: string | null
   turned: Record<string, Around>                           // in the Cast: how each member's clay was turned, by member/version
@@ -113,7 +115,7 @@ export async function look(): Promise<void> {
 }
 function show(d: Drawn, of: string): void {
   const old = useClay.getState().picture?.url
-  useClay.setState({ picture: { url: URL.createObjectURL(d.blob), of } })
+  useClay.setState({ picture: { url: URL.createObjectURL(d.blob), of, bare: d.bare } })
   if (old) setTimeout(() => URL.revokeObjectURL(old), 1000)
 }
 /** At *Make*: the clay drawn at the size of the new picture and kept, as this run needs it. Nothing when there is no clay, or an earlier one is used again;
@@ -182,10 +184,10 @@ export function memberBehind(): void {
   useStudio.getState().set({ beside: 'clay', making: 'new' }); setBand(true, 'clay')
 }
 /** Their clay from there as a picture of their basis. True: it is one more. */
-async function intoBasis(c: { m: Member; v: MemberVersion }, view: Around, shows: string, size = { width: 832, height: 1024 }): Promise<boolean> {
+async function intoBasis(c: { m: Member; v: MemberVersion }, view: Around | Record<string, number>, shows: string, size = { width: 832, height: 1024 }, stands: StageDoc | null = null): Promise<boolean> {
   const s = claySettings(), from: ClayFrom = { member: c.m.id, version: c.v.id, view: { ...view } }
   try {
-    const m = await draws(), at = { ground: s.ground!, behind: s.behind! }, a = await m.keepClay(await m.drawClay(from, size.width, size.height, at), from, at)
+    const m = await draws(), at = { ground: s.ground!, behind: s.behind! }, a = await m.keepClay(await m.drawClay(from, size.width, size.height, at, stands), from, at)
     const v = versionOf(memberOf(c.m.id), c.v.id)
     if (!v) return false
     if (v.basis.some((b) => b.asset_id === a.id)) { toast('It is in the basis already', 'info'); return false }
@@ -201,8 +203,54 @@ export async function memberIntoBasis(): Promise<void> {
 }
 /** The side they are seen from, taken from their own clay just as the camera sees it; the Cast shows their clay turned that way too. */
 export async function sideIntoBasis(x: Turned): Promise<void> {
-  const had = x.v.basis.map(plain), chosen = x.v.chosen
+  const had = x.v.basis, chosen = x.v.chosen
   if (!hasClay(x.m, x.v) || x.v.final || !(await intoBasis(x, x.view, showsFrom[x.side]))) return
   useClay.setState({ turned: { ...useClay.getState().turned, [`${x.m.id}/${x.v.id}`]: x.view } })
-  toast(`One more basis picture of ${x.m.name}`, 'success', { label: 'Undo', run: () => void useCast.getState().setBasis(x.m.id, x.v.id, chosen ? had : null) })
+  oneMore(x, had, chosen)
+}
+
+// ---- a basis picture as a camera sees them (step 3e) ----------------------------------------------------------------------------------------------
+/** A picture of about a megapixel, of this shape. */
+export function sizeFor(aspect: number): { width: number; height: number } {
+  const w = Math.sqrt(1_048_576 * aspect), to = (n: number) => Math.max(256, Math.round(n / 16) * 16)
+  return { width: to(w), height: to(w / aspect) }
+}
+const oneMore = (c: { m: Member; v: MemberVersion }, had: Basis[], chosen: boolean) => toast(`One more basis picture of ${c.m.name}`, 'success', { label: 'Undo', run: () => void useCast.getState().setBasis(c.m.id, c.v.id, chosen ? had.map(plain) : null) })
+/** From where a camera stands, as one looks at a thing: how far round from its front, how far above its middle. */
+export function roundFrom(pos: number[], target: number[]): Around {
+  const [x, y, z] = [0, 1, 2].map((i) => pos[i] - target[i]), whole = (r: number) => Math.round((r * 180) / Math.PI) + 0
+  return { ...FRONT, turn: whole(Math.atan2(x, z)), tilt: whole(Math.atan2(y, Math.hypot(x, z))) }
+}
+/** The Cast's 3D view as it is looked at now, of the member alone: a picture of their basis with the view's own shape. */
+export async function viewIntoBasis(): Promise<void> {
+  const [m, { viewport }] = await Promise.all([draws(), import('../suites/stage/stageCommands')]), c = shown(), at = viewport.freeView?.(), doc = useStage.getState().current
+  if (!c || !at || !doc || c.v.final) return
+  const objects = doc.objects.filter((o) => o.profile_id === c.m.id), had = c.v.basis, chosen = c.v.chosen
+  if (objects.length && await intoBasis(c, m.cameraView({ ...at, roll: 0, focal_mm: at.mm, sensor_mm: 36 }), c.m.cls === 'place' ? '' : showsOf(roundFrom(at.pos, at.target)) ?? '', sizeFor(at.aspect), { ...doc, objects })) oneMore(c, had, chosen)
+}
+/** Somebody or something of an arrangement as its camera sees them, alone, into their basis: a place from where the camera stands in it, anybody
+ *  else whole and from that side. */
+export async function cameraIntoBasis(member: string, version: string | null, at: ClayFrom): Promise<void> {
+  try {
+    await first?.()
+    const d = await draws(), doc = at.stage_id ? await d.arrangement(at.stage_id) : null, o = doc?.objects.find((x) => x.profile_id === member), cam = doc && d.cameraOf(doc, at.camera_id ?? null)
+    const m = memberOf(member), v = versionOf(m, version ?? o?.version)
+    if (!doc || !o || !cam || !m || !v) { toast('It does not stand in this clay any more', 'info'); return }
+    if (v.final) { toast(`The look of this version of ${m.name} is fixed: its basis stays as it is`, 'info'); return }
+    const mine = d.cameraIn(cam, o), had = v.basis, chosen = v.chosen, c = { m, v }
+    if (m.cls === 'place') {
+      if (!mine) { toast(`${m.name} is stretched here: give it one size in every direction first`, 'info'); return }
+      if (await intoBasis(c, d.cameraView(mine), '', sizeFor(doc.size.w / doc.size.h))) oneMore(c, had, chosen)
+      return
+    }
+    const seen = m.cls === 'character' ? (await d.drawClay(at, 320, Math.round((320 * doc.size.h) / doc.size.w), { ground: '#b8b8b8', behind: false })).who.find((w) => w.profile_id === member) : null
+    const high = useStory.getState().profiles.find((p) => p.id === member)?.versions.find((x) => x.id === v.id)?.height_m ?? 1
+    const view: Around = seen?.turn != null ? { ...FRONT, turn: seen.turn, tilt: seen.tilt ?? FRONT.tilt } : roundFrom(mine?.pos ?? cam.pos, mine ? [0, high / 2, 0] : cam.target)
+    if (await intoBasis(c, view, showsOf(view) ?? '')) oneMore(c, had, chosen)
+  } catch (e) { toast(`Not taken: ${says(e)}`, 'error') }
+}
+/** The places and props the words name that stand in the arrangement behind the picture: each can have a basis picture from there. */
+export const standThere = (p: Panel, all: Member[], arrangements = useClay.getState().arrangements): { m: Member; v: MemberVersion }[] => {
+  const t = clayNow(p)?.taken, a = t?.stage_id ? arrangements?.find((x) => x.id === t.stage_id) : null
+  return !a ? [] : (p.mentions ?? []).flatMap((r) => { const m = all.find((x) => x.id === r.profile_id), v = versionOf(m, r.version); return m && v && m.cls !== 'character' && a.members.includes(m.id) && hasClay(m, v) ? [{ m, v }] : [] })
 }

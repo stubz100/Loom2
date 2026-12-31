@@ -14,6 +14,7 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Sketch** | a picture that is not on the board. Made fast, many of them, most never used. It owes nothing: no name, no home | a rough drawing only: a finished picture is a sketch too, until it is kept |
 | **Keyframe** | a picture **kept for the story**. It has a place on the board, a framing, what happens, its lines, and how long it holds | a mark on an animation track: that is a *key* |
 | **Keep** / **Take off** | a sketch becomes a keyframe / goes back to being a sketch. Nothing is lost either way | |
+| **Run** | one press of *Make*, or several with the same fields: words, basis pictures, model and settings. Kept as a small picture beside the selector; a click brings the fields back | the pictures it made |
 | **Framing** | the part of a keyframe's picture that the film shows, always in the project's format (16:9). Moved and sized by hand | the picture itself, which keeps its own shape |
 | **Board** | the keyframes in the order of the story | |
 | **Chapter** | a named run of keyframes on the board | |

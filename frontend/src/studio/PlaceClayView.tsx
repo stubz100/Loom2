@@ -22,6 +22,7 @@ import { autoBake, fillSet, saveSet, setCamera, setStatus, unseenShare, useSetBu
 import { SetFitForm, SetPaintForm, SetRack, SetWords } from '../suites/story/SetRunForms'
 import { changeSky } from '../suites/story/skyPiece'
 import { setBusyFor } from '../suites/story/storyStore'
+import { CastList } from './CastOn'
 import { useCast, type Member, type MemberVersion } from './castStore'
 import { Fold, Going, In3D, PickFrom, SlotRow } from './clayParts'
 import { openSlot, roundStands, SLOTS, take, useMemberClay, type Clayed, type PartId, type SlotId } from './memberClay'
@@ -106,6 +107,7 @@ function SetSide({ p, v }: Of) {
       {ps && <Fold id="paint" label={from ? 'What the picture does not show' : 'Paint its faces'} note={from && missing ? `${missing} %` : null} open={!from} help={`${from ? 'Behind things, and beside the edges of the picture. It' : 'Every face'} is painted by itself, as what is written beside it.`}>
         <SetModel ps={ps} onEdit={edit} /><SetPaintForm p={p} v={v}><CommandButton id="studio.member.set.paint" className="primary" text label="Paint it" /></SetPaintForm>
         {ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} paint={paint} menu={(f) => memberFaceMenu(paint(f))} />}<SetWords p={p} v={v} /></Fold>}
+      {(ps || !!v.pieces?.length) && <CastList p={p} v={v} />}
       {ps && <SetSurfaces ps={ps} onEdit={edit} name={p.name} />}
       {ps ? <Fold id="more" label="Blocks, pieces, things that move" open={!!ps.blocks}><BlockRows ps={ps} onEdit={edit} />{pieces}<ThingRows pid={p.id} vid={v.id} ps={ps} />
         {ps.things.length > 0 && <Fold id="models" label="How their 3D models are made"><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></Fold>}</Fold> : pieces}

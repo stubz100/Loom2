@@ -12,6 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..catalogue import AssetRecord
 from ..fsio import new_id, utc_now
 from ..origin import JobOrigin
 from ..models import registry
@@ -1010,6 +1011,118 @@ async def profile_set_bake(svc: Svc, pid: str, vid: str, body: SetBake):
         raise HTTPException(422, str(e))
     _changed(svc, p)
     return p.model_dump()
+
+
+class CastPicture(BaseModel):
+    asset_id: str
+    box: list[float] | None = Field(None, min_length=4, max_length=4)   # left, top, width, height as shares of the picture (past its edges: clear); None: all of it
+    holes: str | None = None                       # what is left out: a grey PNG over the box (a blob's sha256), white where nothing is cast
+
+
+class PlaceBakeFace(BaseModel):
+    piece: str | None = Field(None, max_length=80)  # one of the place's pieces; None: a face of its own set
+    face: str = Field(min_length=1, max_length=80)
+    image: str                                     # the face straight on with the picture cast on it (a blob's sha256, PNG)
+    texel_m: float = Field(gt=0.0, le=1.0)
+
+
+class PlaceBake(BaseModel):
+    source_asset_id: str                           # the picture that was cast
+    faces: list[PlaceBakeFace] = Field(min_length=1, max_length=400)
+
+
+class PlaceBaked(BaseModel):
+    pictures: list[str]                            # the baked pictures, in the order asked
+
+
+CAST_SIDE = 4096                                   # a cast picture's longer side at most
+
+
+@router.post("/story/profiles/{pid}/versions/{vid}/cast-picture", response_model=AssetRecord)
+async def place_cast_picture(svc: Svc, pid: str, vid: str, body: CastPicture):
+    """D300 (3e): a picture as it is cast on a place: the part a framing shows, clear where somebody stands who is not to be painted on the
+    place. Its colours stay under the clear parts, so no dark edge comes with them."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    from ..bins import home_now
+    from .finals import _blob
+    ws, cat, _ = svc.require_project()
+    await _place(svc, pid, vid)
+    a = cat.get(body.asset_id)
+    if a is None or a.kind != "image":
+        raise HTTPException(422, f"{body.asset_id!r} is no picture of this project")
+    holes = _blob(ws, body.holes) if body.holes else None
+
+    def work() -> Any:
+        with Image.open(cat.abs_path(a)) as im:
+            src = im.convert("RGBA")
+        if body.box is not None:
+            x, y, w, h = body.box
+            if not (w > 0 and h > 0) or not all(np.isfinite(body.box)):
+                raise ValueError("the part of the picture has a width and a height")
+            k = min(1.0, CAST_SIDE / max(w * src.width, h * src.height))
+            size = (max(1, round(w * src.width * k)), max(1, round(h * src.height * k)))
+            src = src.transform(size, Image.Transform.AFFINE, (w * src.width / size[0], 0, x * src.width, 0, h * src.height / size[1], y * src.height), Image.Resampling.BICUBIC,
+                                fillcolor=(0, 0, 0, 0))
+        px = np.array(src)
+        if holes is not None:
+            with Image.open(holes) as m:
+                out = np.asarray(m.convert("L").resize(src.size, Image.Resampling.BILINEAR))
+            px[..., 3] = np.minimum(px[..., 3], np.where(out >= 128, 0, 255))
+        if not px[..., 3].any():
+            raise ValueError("nothing of the picture is left to cast")
+        buf = io.BytesIO()
+        Image.fromarray(px, "RGBA").save(buf, "PNG")
+        path = ws.temp_dir / "casts" / f"{new_id('cast')}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(buf.getvalue())
+        rec = cat.make_thumbs(cat.ingest_file(path, kind="image", move=True, suite="story", lineage_kind="surface-bake", parents=[a.id],
+                                              params={"profile_id": pid, "version": vid, "box": body.box, "left_out": holes is not None},
+                                              origin=JobOrigin(suite="story", surface="place_cast", ref=pid, payload={"version": vid})))
+        home_now(getattr(svc, "groups", None), ws, rec)
+        return rec
+    try:
+        rec = await asyncio.to_thread(work)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    svc.hub.broadcast("asset.created", rec.model_dump())
+    return rec
+
+
+@router.post("/story/profiles/{pid}/versions/{vid}/surface-bake", response_model=PlaceBaked)
+async def place_surface_bake(svc: Svc, pid: str, vid: str, body: PlaceBake):
+    """D300 (3e): a picture cast from a camera onto a place's own set and its pieces, baked in the browser (stage/shapeBake.ts): each face's
+    picture is kept with the place's version. The page then writes the surfaces with the set and the pieces. No job."""
+    from ..bins import home_now
+    from .finals import _blob
+    ws, cat, _ = svc.require_project()
+    p, v = await _place(svc, pid, vid)
+    if cat.get(body.source_asset_id) is None:
+        raise HTTPException(422, f"{body.source_asset_id!r} is no picture of this project")
+    pieces = {x.id: x.name for x in v.pieces}
+    if wrong := sorted({f.piece for f in body.faces if f.piece is not None and f.piece not in pieces}):
+        raise HTTPException(422, f"{p.name} has no piece {', '.join(wrong)}")
+    if v.place_set is None and any(f.piece is None for f in body.faces):
+        raise HTTPException(422, f"{p.name} has no set to cast a picture on")
+    files = [(f, _blob(ws, f.image)) for f in body.faces]
+
+    def work() -> list[Any]:
+        out = []
+        for f, path in files:
+            rec = cat.make_thumbs(cat.ingest_file(path, kind="image", move=False, suite="story", lineage_kind="surface-bake", parents=[body.source_asset_id],
+                                                  params={"profile_id": pid, "version": vid, "piece": f.piece, "face": f.face, "texel_m": f.texel_m},
+                                                  origin=JobOrigin(suite="story", surface="surface_bake", ref=pid, payload={"version": vid, "piece": f.piece}),
+                                                  prompt_text=f"{pieces[f.piece] if f.piece else p.name} · {f.face}"))
+            home_now(getattr(svc, "groups", None), ws, rec)
+            out.append(rec)
+        return out
+    made = await asyncio.to_thread(work)
+    for rec in made:
+        svc.hub.broadcast("asset.created", rec.model_dump())
+    return PlaceBaked(pictures=[r.id for r in made])
 
 
 class SetFillBody(BaseModel):

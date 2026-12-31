@@ -44,8 +44,8 @@ describe('what a cast surface holds (D283)', () => {
   const camera = { pos: [0, 1, 3], target: [0, 0, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }
   const s: Surface = { ...SURFACE_START, kind: 'projected', asset_id: 'bake', source_asset_id: 'pic', camera, texel_m: 0.012 }
   it('names its casts — one from before them reaches all its frame covers', () => {
-    expect(castsOf(s)).toEqual([{ source_asset_id: 'pic', camera, reach: 'all', angle_deg: 90, behind: [] }])
-    expect(castsOf({ ...s, casts: [{ source_asset_id: 'a', camera, reach: 'seen', angle_deg: 80, behind: ['x'] }] })[0].source_asset_id).toBe('a')
+    expect(castsOf(s)).toEqual([{ source_asset_id: 'pic', camera, reach: 'all', angle_deg: 90, behind: [], in_place: false }])
+    expect(castsOf({ ...s, casts: [{ source_asset_id: 'a', camera, reach: 'seen', angle_deg: 80, behind: ['x'], in_place: false }] })[0].source_asset_id).toBe('a')
     expect(surfaceLine({ ...s, casts: [...castsOf(s), ...castsOf(s)] })).toBe('cast from a camera · 2 casts · 1.2 cm a texel')
   })
   it('is shown on the model it was baked for, no other', () => {

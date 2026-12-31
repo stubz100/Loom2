@@ -20,10 +20,11 @@ import { kindWord, libraryItems, PosesTab, SelectionInspector, useStageLoad, Vie
 import { useStage } from '../suites/stage/stageStore'
 import { profilesForMentions, useStory } from '../suites/story/storyStore'
 import { Beside } from './Beside'
+import { CastOn } from './CastOn'
 import { BoardStrip } from './Board'
 import { keyframeOf, useBoard, type Keyframe } from './boardStore'
 import { memberPicture } from './castActions'
-import { inOrder, useCast, versionOf } from './castStore'
+import { inOrder, memberOf, useCast, versionOf } from './castStore'
 import { clayNow, hasClay, look as drawAgain } from './clay'
 import { ClayWays } from './ClayWays'
 import { Side } from './KeyframePanel'
@@ -93,7 +94,8 @@ function Tools() {
 function Picked() {
   const o = useStage((s) => s.object(s.selected)), cam = useStage((s) => s.selectedCamera)
   if (!o && !cam) return <div className="st-panel st-none">Pick somebody or something in the clay.</div>
-  return <div className="st-clay-props"><SelectionInspector />{o?.kind === 'mannequin' && <><div className="st-col"><MenuButton label="Pose from the picture" icon={PersonStanding} text items={poseItems} /></div><PosesTab /></>}{o?.profile_id && <div className="st-col"><CommandButton id="studio.ownClay.member" text /></div>}</div>
+  const place = o?.kind === 'set' && memberOf(o.profile_id)?.cls === 'place'
+  return <div className="st-clay-props">{place && <CastOn key={o.id} o={o} />}<SelectionInspector />{o?.kind === 'mannequin' && <><div className="st-col"><MenuButton label="Pose from the picture" icon={PersonStanding} text items={poseItems} /></div><PosesTab /></>}{o?.profile_id && <div className="st-col"><CommandButton id="studio.ownClay.member" text /></div>}</div>
 }
 function Thing({ o, on, also }: { o: StageObject; on: boolean; also: boolean }) {
   const rename = () => void askText({ title: 'Rename', initial: o.name, okLabel: 'Rename' }).then((n) => { if (n?.trim()) stage().updateObject(o.id, { name: n.trim() }) })

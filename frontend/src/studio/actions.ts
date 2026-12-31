@@ -3,13 +3,15 @@
 import { api, http, unwrap, type ApiError } from '../api/client'
 import type { Asset, Job, JobOrigin } from '../api/types'
 import { settleSuite, navigate } from '../frame/router'
-import { maxRefsOf, useGenerate, type Panel, type RefSlot } from '../suites/generate/generateStore'
+import { maxRefsOf, panelFromRecipe, useGenerate, type Panel, type RefSlot } from '../suites/generate/generateStore'
 import { askConfirm, askText, useSession } from '../store/session'
 import { isTauri, pickFiles } from '../shell/tauri'
 import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
 import { memberOf, plain, shown, tilesHere, useCast, versionOf } from './castStore'
 import { enterKind, isKind } from './kinds'
 import { lookAsMade, lookShown, savedWithGrade } from './looks'
+import type { Made } from './names'
+import { fieldsOf, madeNow } from './runs'
 import { homeNow, setBand, show, useStudio, type Kind, type ClayOf } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
@@ -72,20 +74,24 @@ async function madeAs(a: Asset): Promise<Kind> {
   if (!a.job_id) return 'picture'
   try { const k = ((await unwrap(http.GET('/jobs/{job_id}', { params: { path: { job_id: a.job_id } } }))) as Job).origin?.payload?.making; return isKind(k) ? k : 'picture' } catch { return 'picture' }
 }
+/** The fields as they were when a recipe was made: words, names, basis pictures, model, settings, shape, look and clay. */
+export async function bringBack(r: object, kind: Kind, sent?: string | null): Promise<void> {
+  enterKind(kind)
+  const recipe = r as { seeds?: number[]; mentions?: Made[] }, first = recipe.seeds?.[0] ?? 0, second = recipe.seeds?.[1], { asMade } = await import('./names')
+  useGenerate.getState().set({ ...panelFromRecipe(r as Record<string, unknown>), seed_mode: !first ? 'random' : second === first + 1 ? 'increment' : 'fixed', ...(first ? { seed: first } : {}) })
+  if (st().view !== 'picture') quiet()
+  const p = useGenerate.getState().panel
+  useGenerate.getState().set({ mentions: asMade(p.mentions ?? [], recipe.mentions) })
+  lookAsMade(p)
+  const linked = !!p.tree.scene_link || !!p.tree.subjects?.some((s) => s.profile_id || s.holds)              // cards of today's loom2: their words, as they were sent
+  if (p.prompt_mode === 'tree' && linked) useGenerate.getState().set({ prompt_mode: 'text', text: sent ?? p.text })
+}
 /** Its words, model and shape in the bar again, as what it was made; a picture without them (brought in, painted) becomes the basis instead. */
 export async function moreLikeThis(id: string): Promise<void> {
   try {
     const a = await assetOf(id), r = (a.params as { recipe?: { kind?: string } } | null)?.recipe, g = useGenerate.getState()
-    if (r?.kind === 't2i') {
-      enterKind(await madeAs(a))
-      g.loadFromAsset(a, false)
-      if (st().view !== 'picture') quiet()
-      const p = useGenerate.getState().panel, { asMade } = await import('./names')
-      g.set({ mentions: asMade(p.mentions ?? [], (r as { mentions?: { profile_id?: string | null; version?: string | null; without?: string[] }[] }).mentions) })
-      lookAsMade(p)
-      const linked = !!p.tree.scene_link || !!p.tree.subjects?.some((s) => s.profile_id || s.holds)          // cards of today's loom2: their words, as they were sent
-      if (p.prompt_mode === 'tree' && linked) useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
-    } else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
+    if (r?.kind === 't2i') await bringBack(r, await madeAs(a), a.prompt_text)
+    else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
     toWords()
   } catch (e) { failed('Not read', e) }
 }
@@ -95,6 +101,18 @@ export async function itsWords(id: string): Promise<void> {
   try {
     if ((((await assetOf(id)).params ?? {}) as { recipe?: { kind?: string } }).recipe?.kind !== 't2i') { toast('Its picture was not made from words here', 'info'); return }
     await moreLikeThis(id); g.set({ clay })
+  } catch (e) { failed('Not read', e) }
+}
+const SEEDED: (keyof Panel)[] = ['model_id', 'width', 'height', 'tier', 'steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'turbo', 'turbo_strength', 'loras', 'base_shift', 'max_shift', 'weight_dtype']
+/** D302: a place as its picture has it — made with that picture's seed, model, shape and sampling, it stays where it is there (the trial: 3 of 3).
+ *  One seed is one picture, so one is made. Words, names and basis pictures stay as they are. */
+export async function asItsPicture(name: string, id: string): Promise<void> {
+  try {
+    const a = await assetOf(id), r = (a.params as { recipe?: Record<string, unknown> } | null)?.recipe, g = useGenerate.getState()
+    if (r?.kind !== 't2i' || !a.seed) { toast(`The picture of ${name} was not made from words here, so it has no seed to use`, 'info'); return }
+    const was = g.panel, back: (keyof Panel)[] = [...SEEDED, 'seed_mode', 'seed', 'count'], of = panelFromRecipe(r)
+    g.set({ ...Object.fromEntries(SEEDED.filter((k) => k in of).map((k) => [k, of[k]])), seed_mode: 'fixed', seed: a.seed, count: 1 })
+    toast(`The seed, model and shape of ${name}’s picture`, 'success', { label: 'Undo', run: () => useGenerate.getState().set(Object.fromEntries(back.map((k) => [k, was[k]]))) })
   } catch (e) { failed('Not read', e) }
 }
 /** The picture as the only basis, in its shape, and the words empty for what should be different. */
@@ -120,7 +138,10 @@ export async function make(): Promise<Job[] | null> {
   if (drawing) return null
   let clay: Partial<Panel> | null | false = null
   if (p.clay) { drawing = true; try { clay = await (await import('./clay')).clayForRun({ width: g.preview?.width ?? p.width, height: g.preview?.height ?? p.height }) } finally { drawing = false } }
-  return clay === false ? null : g.generate(false, origin, { whole: true, text: n === 1 ? 'The picture is being made' : `${n} pictures are being made` }, { ...p, ...clay })
+  if (clay === false) return null
+  const fields = fieldsOf(p), jobs = await g.generate(false, origin, { whole: true, text: n === 1 ? 'The picture is being made' : `${n} pictures are being made` }, { ...p, ...clay })
+  madeNow(jobs, fields)
+  return jobs
 }
 
 // ---- the open picture -------------------------------------------------------------------------------------------------------------------

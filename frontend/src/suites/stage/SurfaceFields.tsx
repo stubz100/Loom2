@@ -20,8 +20,8 @@ export function SurfaceEditor({ value, onChange, pickLabel, testId }: { value: S
         <select data-surf="kind" value={s?.kind ?? 'clay'} onChange={(e) => {
           const k = e.target.value
           if (k === 'clay') onChange(null)
-          else if (k === 'colour') onChange({ ...(s ?? SURFACE_START), kind: 'colour' })
-          else if (s?.asset_id) onChange({ ...s, kind: 'picture' })
+          else if (k === 'colour') onChange({ ...(s ?? SURFACE_START), kind: 'colour', under: null })
+          else if (s?.asset_id) onChange({ ...s, kind: 'picture', under: null })
           else pick()                                                                 // a picture needs one: the Bin's pick
         }}>
           <option value="clay">clay (nothing)</option><option value="colour">a colour</option><option value="picture">a picture, tiled</option>

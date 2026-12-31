@@ -20,7 +20,7 @@ import { takes } from './names'
 
 const READ: [number, string][] = [[512, 'at 512 px'], [768, 'at 768 px'], [1024, 'at 1024 px'], [0, 'at their own size']]
 /** Whose basis pictures these are: how many the model takes, and what can be done with them. */
-export interface Holder { refs: { asset_id: string; note?: string | null }[]; model: string; max: number; px: number; add: (ids: string[]) => void; out: (id: string) => void; clear: () => void; move: (from: number, to: number) => void; read: (px: number) => void }
+export interface Holder { refs: { asset_id: string; note?: string | null }[]; model: string; max: number; px: number; add: (ids: string[]) => void; out: (id: string) => void; clear: () => void; move: (from: number, to: number) => void; read: (px: number) => void; says?: string }
 const Held = createContext<Holder | null>(null)
 const useHeld = () => useContext(Held)!
 
@@ -44,7 +44,7 @@ export function homesHere(homes: BinNode[]): BinNode[] {
   return [...flat.filter((h) => h.path.endsWith('/sketches')), ...flat.filter((h) => !h.path.endsWith('/sketches'))].filter((h) => h.total > 0)
 }
 function Home({ n, depth }: { n: BinNode; depth: number }) {
-  const open = useBinPanel((s) => !!s.open[n.id]), things = useBinPanel((s) => s.items[n.id]), { refs, add, out } = useHeld(), into = new Set(refs.map((r) => r.asset_id))
+  const open = useBinPanel((s) => !!s.open[n.id]), things = useBinPanel((s) => s.items[n.id]), { refs, add, out, says = 'Use as a basis' } = useHeld(), into = new Set(refs.map((r) => r.asset_id))
   const pics = (things?.list ?? []).filter(pictureOf), ids = pics.map((x) => x.asset.id)
   if (!n.total) return null
   return <div role="treeitem" aria-expanded={open} data-path={n.path}>
@@ -52,7 +52,7 @@ function Home({ n, depth }: { n: BinNode; depth: number }) {
     {open && <>{n.children.map((k) => <Home key={k.id} n={k} depth={depth + 1} />)}
       {(pics.length > 0 || things?.next) && <div className="st-home-pics" style={{ marginLeft: depth * 12 + 14 }}>
         {pics.map((it) => { const id = it.asset.id, on = into.has(id)
-          return <span key={id} className={`st-bin-one${on ? ' on' : ''}`}><button type="button" aria-pressed={on} data-id={id} title={`${on ? 'Take it out' : 'Use as a basis'}${it.asset.prompt_text ? ` — ${it.asset.prompt_text.slice(0, 160)}` : ''}`} onClick={() => { if (on) out(id); else add([id]) }}
+          return <span key={id} className={`st-bin-one${on ? ' on' : ''}`}><button type="button" aria-pressed={on} data-id={id} title={`${on ? 'Take it out' : says}${it.asset.prompt_text ? ` — ${it.asset.prompt_text.slice(0, 160)}` : ''}`} onClick={() => { if (on) out(id); else add([id]) }}
             onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id, media: 'image' }], from: 'bin', thumb: api.thumbUrl(id, 256) }))}><img src={api.thumbUrl(id, 256)} alt="" loading="lazy" draggable={false} /></button><Eye id={id} among={ids} /></span> })}
         {things?.next && <button type="button" className="quiet" onClick={() => void useBinPanel.getState().load(n.id, true)}>more</button>}</div>}</>}
   </div>
@@ -67,6 +67,12 @@ function SmallBin() {
     <input type="search" value={q} placeholder="find in the Bin" aria-label="find in the Bin by name" onChange={(e) => setQ(e.target.value)} />
     <div role="tree" aria-label="the Bin">{shown.map((n) => <Home key={n.id} n={n} depth={0} />)}{!shown.length && <span className="st-facts">{q ? 'Nothing of that name.' : 'No pictures yet.'}</span>}</div>
   </div>
+}
+
+/** One picture out of the Bin: a click takes it, the same click again takes none. */
+export function PickOne({ now, says, onPick }: { now: string | null; says: string; onPick: (id: string | null) => void }) {
+  const none = () => undefined
+  return <Held.Provider value={{ refs: now ? [{ asset_id: now }] : [], model: '', max: 1, px: 0, add: (ids) => onPick(ids[0]), out: () => onPick(null), clear: () => onPick(null), move: none, read: none, says }}><SmallBin /></Held.Provider>
 }
 
 /** `named`: somebody comes along by their name, so the size counts without a picture chosen here. */

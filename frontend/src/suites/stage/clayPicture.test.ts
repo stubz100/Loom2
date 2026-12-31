@@ -1,0 +1,36 @@
+// 3f (D300): how much of a clay picture is plain grey, which a model can paint just as it is.
+import { describe, expect, it } from 'vitest'
+import type { StageObject } from '../../api/types'
+import { pictured, plainGrey } from './clayPicture'
+
+const W = 40, H = 20
+/** A picture of `W` by `H`, its colour asked for each pixel. */
+const picture = (at: (x: number, y: number) => number[]) => Uint8ClampedArray.from(Array.from({ length: W * H }, (_, i) => [...at(i % W, Math.floor(i / W)), 255]).flat())
+const wood = (x: number, y: number) => [90 + ((x * 7 + y * 13) % 40), 60 + ((x * 5 + y * 3) % 30), 40 + ((x + y * 11) % 20)]
+
+describe('plain grey in a clay picture', () => {
+  it('counts the clay no picture lies on', () => {
+    expect(plainGrey(picture(() => [154, 154, 154]), W, H)).toBe(1)
+    expect(plainGrey(picture(wood), W, H)).toBe(0)
+    expect(plainGrey(picture((x, y) => (x < 10 ? [154, 154, 154] : wood(x, y))), W, H)).toBeCloseTo(0.25, 1)
+  })
+  it('counts the ground behind it too, whatever grey it has', () => expect(plainGrey(picture(() => [184, 184, 184]), W, H)).toBe(1))
+  it('leaves a black coat, white paper, a coloured wall and a grey that has a texture alone', () => {
+    for (const c of [[4, 4, 4], [250, 250, 250], [150, 158, 146]]) expect(plainGrey(picture(() => c), W, H)).toBe(0)
+    expect(plainGrey(picture((x, y) => { const g = 130 + ((x * 7 + y * 13) % 40); return [g, g, g] }), W, H)).toBe(0)
+  })
+})
+
+describe('whether a picture lies on something of an arrangement', () => {
+  const on = { wall_back: { kind: 'projected' } }, is = (o: object) => pictured(o as StageObject)
+  it('is so for a face of the place’s own set, for a piece of it, for a block, and for a set built from a picture', () => {
+    expect(is({ place_set: { surfaces: on } })).toBe(true)
+    expect(is({ place_set: { surfaces: {} }, pieces: [{ surfaces: { top: { kind: 'projected' } } }] })).toBe(true)
+    expect(is({ surfaces: { all: { kind: 'projected' } } })).toBe(true)
+    expect(is({ place_set: { surfaces: {}, sources: [{ asset_id: 'ast_1' }] } })).toBe(true)
+  })
+  it('is not for bare clay or a face that has a colour', () => {
+    expect(is({})).toBe(false)
+    expect(is({ place_set: { surfaces: { floor: { kind: 'colour' } }, sources: [] }, pieces: [{ surfaces: {} }] })).toBe(false)
+  })
+})

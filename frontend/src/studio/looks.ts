@@ -86,7 +86,7 @@ export const useLooks = create<LooksState>()((set, get) => {
     },
     change: async (what, fn) => {
       await get().flush()
-      try { const v = await inLine(fn); asks++; take(v); return true } catch (e) { tell(what, e); await get().load(); return false }
+      try { await inLine(async () => { const v = await fn(); asks++; take(v) }); return true } catch (e) { tell(what, e); await get().load(); return false }
     },
   }
 })
@@ -188,7 +188,8 @@ export async function forBoard(id: string | null): Promise<void> {
   if (await put(id)) toast(id ? `${lookOf(id)?.name} is the board’s look now` : 'The board has no look now', 'info', { label: 'Undo', run: () => void put(was) })
 }
 
-const setPictures = (l: Look, pictures: string[]) => useLooks.getState().change('Its pictures were not changed', () => unwrap(http.PATCH('/looks/{sid}', { params: { path: { sid: l.id } }, body: { pictures, propose_sentence: false } })))
+/** What its pictures become is worked out when its turn comes, from those it has by then: two quick clicks put two pictures in. */
+const setPictures = (l: Look, next: (now: string[]) => string[]) => useLooks.getState().change('Its pictures were not changed', () => unwrap(http.PATCH('/looks/{sid}', { params: { path: { sid: l.id } }, body: { pictures: next((lookOf(l.id) ?? l).pictures.map((p) => p.asset_id)), propose_sentence: false } })))
 /** Pictures put in before one of them (`at`), after it, or at the end; one that is in it moves there. */
 export function picturesWith(now: string[], ids: string[], at: string | null = null, after = false): string[] {
   if (at !== null && ids.includes(at)) return now
@@ -201,18 +202,18 @@ export async function intoLook(ids: string[], id = lookShown()?.id ?? null, at: 
   if (!l || !ids.length) return
   const now = l.pictures.map((p) => p.asset_id), next = picturesWith(now, ids, at, after)
   if (next.join() === now.join()) { if (at === null) toast('It is in the look already', 'info'); return }
-  if (await setPictures(l, next) && useStudio.getState().view !== 'cast') toast(`${ids.length === 1 ? 'It is' : 'They are'} in ${l.name}`, 'success', { label: 'Show', run: () => showLook(l.id) })
+  if (await setPictures(l, (have) => picturesWith(have, ids, at, after)) && useStudio.getState().view !== 'cast') toast(`${ids.length === 1 ? 'It is' : 'They are'} in ${l.name}`, 'success', { label: 'Show', run: () => showLook(l.id) })
 }
 export async function outOfLook(id: string): Promise<void> {
   const l = lookShown(), now = l?.pictures.map((p) => p.asset_id) ?? []
   if (!l || !now.includes(id)) return
-  if (await setPictures(l, now.filter((x) => x !== id))) toast('Out of the look — the picture is kept', 'info', { label: 'Undo', run: () => void setPictures(l, now) })
+  if (await setPictures(l, (have) => have.filter((x) => x !== id))) toast('Out of the look — the picture is kept', 'info', { label: 'Undo', run: () => void setPictures(l, () => now) })
 }
 export function shiftPicture(d: 1 | -1): void {
-  const l = lookShown(), now = l?.pictures.map((p) => p.asset_id) ?? [], i = now.indexOf(useCast.getState().pick ?? ''), to = i + d
-  if (!l || i < 0 || to < 0 || to >= now.length) return
-  const next = [...now]; next.splice(to, 0, ...next.splice(i, 1))
-  void setPictures(l, next)
+  const l = lookShown(), id = useCast.getState().pick ?? '', now = l?.pictures.map((p) => p.asset_id) ?? []
+  const moved = (have: string[]) => { const i = have.indexOf(id), to = i + d, next = [...have]; if (i >= 0 && to >= 0 && to < have.length) next.splice(to, 0, ...next.splice(i, 1)); return next }
+  if (!l || moved(now).join() === now.join()) return
+  void setPictures(l, moved)
 }
 /** Files from the disk, brought into the project and into the look. */
 export async function lookFromDisk(): Promise<void> {

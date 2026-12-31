@@ -14,7 +14,7 @@ import { itsWords } from './actions'
 import { useBoard } from './boardStore'
 import { inOrder, showsWords, useCast, type Basis, type Member, type MemberVersion } from './castStore'
 import { startWith } from './castActions'
-import { aroundFrom, behind, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, setClay, sideIntoBasis, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
+import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, hasClay, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, setClay, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
 import { Head } from './RedoForm'
 import { seenWords } from './sides'
 import { show } from './studioStore'
@@ -96,18 +96,21 @@ function Away({ x }: { x: Turned }) {
       {k > 0 && <button type="button" title={shown(x.go)} aria-label={`leave ${n}’s other sides out`} onClick={() => onlyTheir(x)}>Leave {k === 1 ? 'it' : 'them'} out</button>}
       {!k && x.out.length > 0 && <button type="button" title={shown(x.out)} aria-label={`take ${n}’s other sides along`} onClick={() => onlyTheir(x, true)}>Take {x.out.length === 1 ? 'it' : 'them'} along</button>}
       {x.lacks && (clay ? <button type="button" title={`${n}’s clay as this camera sees it goes into the basis`} aria-label={`take one from ${n}’s clay`} onClick={() => void sideIntoBasis(x)}>Take one from the clay</button>
-        : <button type="button" title={x.v.final ? 'this version is final: its basis stays as it is' : 'there is no clay to take it from; add a picture there'} onClick={() => { useCast.getState().show(x.m.id, x.v.id); show('cast') }}>Show in the Cast</button>)}</div>
+        : <button type="button" title={x.v.final ? 'the look of this version is fixed: its basis stays as it is' : 'there is no clay to take it from; add a picture there'} onClick={() => { useCast.getState().show(x.m.id, x.v.id); show('cast') }}>Show in the Cast</button>)}</div>
   </div>
 }
 /** Who is in it, and what the words do not say about them yet: said, with a click that puts it right. */
 function InIt({ c }: { c: Clay }) {
   const p = useGenerate((g) => g.panel), all = useCast((s) => s.view?.members) ?? []
-  const missing = notNamed(p, all), away = seenFrom(p, all)
+  const missing = notNamed(p, all), away = seenFrom(p, all), there = standThere(p, all, useClay((s) => s.arrangements)), bare = useClay((s) => (s.picture?.of === drawingOf(p) ? s.picture.bare : null)) ?? 0
   return <>
     <label>In it, from left to right</label>
     <p className="st-words" data-testid="clay-who">{c.who?.length ? list(c.who) : 'nobody'}</p>
     {missing.map((m) => <div key={m.id} className="st-row st-older"><span>The words do not name {m.name}.</span><button type="button" onClick={() => startWith(m, c.taken?.member === m.id ? c.taken.version ?? null : null)}>Name {m.name}</button></div>)}
     {away.map((x) => <Away key={x.m.id} x={x} />)}
+    {there.map(({ m, v }) => <div key={m.id} className="st-away" data-member={m.name}><p className="st-facts">{m.name}: {v.basis.length === 1 ? 'one basis picture' : `${v.basis.length || 'no'} basis pictures`}{m.cls === 'place' && <> <Help text="A model takes over the camera of a place’s picture, whatever the clay shows. Take one from this camera and leave the others out of this picture, over the basis pictures: then it is the same place, seen from here." /></>}</p>
+      <div className="st-row"><button type="button" disabled={v.final} title={v.final ? 'the look of this version is fixed: its basis stays as it is' : `${m.name} alone, ${m.cls === 'place' ? 'from where this camera stands in it' : 'whole, from the side this camera sees'}, goes into the basis`} aria-label={`take one of ${m.name} from this camera`} onClick={() => void cameraIntoBasis(m.id, v.id, c.taken!)}>Take one from this camera</button></div></div>)}
+    {bare >= 0.01 && <p className="st-older" data-testid="clay-bare">About {Math.round(bare * 100)} % of it is plain grey: no picture lies there yet. <Help text="A model can paint that grey just as it is. Take one of the place from this camera and open it, pick the grey with the wand, paint it with Inpaint, and cast that picture on the place. Every keyframe has it from then on." /></p>}
   </>
 }
 

@@ -15,10 +15,13 @@ export const FACE_NAME: Record<'all' | BlockFace, string> = { all: 'all its face
 export const baked = (s: Surface): boolean => s.kind === 'projected' || s.kind === 'painted'
 
 /** What a new surface starts as — then every value the author's. */
-export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], layout: 'own', model_asset_id: null }
+export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], layout: 'own', model_asset_id: null, under: null }
 export const pictureSurface = (assetId: string, prev?: Surface | null): Surface =>
   ({ ...SURFACE_START, ...(prev ?? {}), kind: 'picture', asset_id: assetId, colour: prev?.kind === 'picture' ? prev.colour : '#ffffff',
-    source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], ...(prev && baked(prev) ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's or a paint's record goes
+    source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], under: null, ...(prev && baked(prev) ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's or a paint's record goes
+
+/** D300 (3e): what a cast laid on this lies over — what the first cast of a projected surface was laid on, else the surface itself. */
+export const underOf = (s: Surface | null | undefined): Surface | null => (!s ? null : s.kind === 'projected' ? s.under ?? null : s.asset_id || s.kind === 'colour' ? { ...s, under: null, paint_job_id: null } : null)
 
 /** D283: the cast a 3D model shows — while it is the model the cast was baked for. */
 export const castShown = (o: Pick<StageObject, 'kind' | 'asset_id' | 'surfaces'>): Surface | null => {
@@ -61,7 +64,7 @@ export function surfaceMaterial(s: Surface, w: number, h: number, load: (assetId
     const t = baked(s) ? { repeat: [1, 1], offset: [0, 0], rotation: 0 } : tiling(s, w, h)   // PW2b: a bake covers its face once
     const tex = load(s.asset_id)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.wrapS = tex.wrapT = baked(s) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping   // D300: past an open ground's edge a bake's last colours go on, as the set's own do
     tex.repeat.set(t.repeat[0], t.repeat[1])
     tex.offset.set(t.offset[0], t.offset[1])
     tex.center.set(0.5, 0.5)

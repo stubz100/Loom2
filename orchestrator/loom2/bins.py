@@ -493,7 +493,7 @@ def pictures_of(o: Any) -> set[str]:
     if o.ground is not None:
         out.add(o.ground.from_asset_id)
         faces += [x.surface for x in o.ground.paths]
-    out |= {y for s in faces for y in (s.asset_id, s.source_asset_id, *(c.source_asset_id for c in s.casts))}
+    out |= {y for s in faces for y in s.pictures()}
     for x in [*(o.scatter.things if o.scatter is not None else []), *o.pieces]:
         out |= pictures_of(x)
     return {x for x in out if x}
@@ -513,7 +513,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
                      *[(role, x) for x, role in side_roles(v)],                                                                         # D282
                      *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
-                     *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])],   # PW2a
+                     *[("set_surface", x) for x in ({y for s in v.place_set.surfaces.values() for y in s.pictures()} if v.place_set is not None else ())],   # PW2a, D300: casts too
                      *([("panorama", v.pano.picture_asset_id), ("panorama", v.pano.relief_asset_id), ("panorama", v.pano.photo_asset_id), ("sky", v.pano.sky_asset_id)] if v.pano is not None else []),   # D279
                      *[("piece", x) for o in v.pieces for x in pictures_of(o)]]   # PW3
             for role, x in named:
@@ -549,7 +549,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                 role = "plane" if o.kind == "plane" else "model" if o.kind == "mesh" else o.kind
             elif getattr(o, "plate_asset_id", None) == aid:
                 role = "plate"
-            elif any(aid in (s.asset_id, s.source_asset_id, *(c.source_asset_id for c in s.casts)) for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b, D283: a face, or a picture cast on it
+            elif any(aid in s.pictures() for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b, D283: a face, or a picture cast on it
                 role = "surface"
             elif aid in pictures_of(o):                                        # PW4: a sky, a ground's heights or path, a scattered thing
                 role = "sky" if o.sky is not None else "ground" if o.ground is not None else "piece" if o.scatter is None else "scatter"

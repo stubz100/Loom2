@@ -21,7 +21,7 @@ import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from '
 import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
 import { groundGeometry, isGround, pathGeometry, type SkySpec } from './ground'
 import { inScene, lineThrough, type P } from './points'
-import { onPatches, triangles } from './shapeParts'
+import { onPatches, triangles, worldGeometry } from './shapeParts'
 import { BOX_FACES, boxFaceSize, castShown, surfaceMaterial, surfaceOf, type Surface } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
@@ -313,6 +313,10 @@ export class StageEngine {
   freePose(): { pos: number[]; target: number[] } {
     const p = this.free.position, t = this.orbit.target
     return { pos: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)], target: [+t.x.toFixed(3), +t.y.toFixed(3), +t.z.toFixed(3)] }
+  }
+  /** D300 (3e): the free view as a camera whose picture has the view's own shape: exactly what is in view. */
+  freeView(): { pos: number[]; target: number[]; mm: number; aspect: number } {
+    return { ...this.freePose(), mm: +(36 / this.free.aspect / (2 * Math.tan(rad(this.free.fov) / 2))).toFixed(3), aspect: this.free.aspect }
   }
   /** Move the free view onto a camera (Look through, then edit from there). */
   freeToCamera(cam: StageCamera): void {
@@ -1647,6 +1651,24 @@ export class StageEngine {
     e.holder.updateWorldMatrix(true, true)
     const back = e.holder.matrixWorld.clone().invert(), out: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] = []
     model.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) out.push({ mesh: m, matrix: back.clone().multiply(m.matrixWorld) }) })
+    return out
+  }
+  /** D300 (3e): a document stood up, and what is read from it before anything else is. */
+  standing<T>(doc: StageDoc, read: () => Promise<T> | T): Promise<T> { return this.working(async () => { this.sync(doc); await this.settled(); return read() }) }
+  /** D300 (3e): what stands solid in the scene as it is drawn now, in the world — what may hide a part from a camera at `from`. A set's planes
+   *  are drawn from one side, so those that turn away hide nothing; a sky, a picture behind a relief and the shadows' copies never do. */
+  solidsFrom(from: number[]): THREE.BufferGeometry[] {
+    this.scene.updateMatrixWorld(true)
+    const at = new THREE.Vector3(...from as [number, number, number]), out: THREE.BufferGeometry[] = []
+    for (const e of this.entries.values()) {
+      if (!e.doc.visible || e.doc.sky || !['set', 'prop', 'mesh', 'plane'].includes(e.doc.kind)) continue
+      e.body.traverse((x) => {
+        const m = x as THREE.Mesh, u = m.userData
+        if (!m.isMesh || !m.visible || u.catcher || u.backdrop) return
+        if (u.face || u.block) { const n = new THREE.Vector3(0, 0, 1).transformDirection(m.matrixWorld); if (n.dot(at.clone().sub(m.getWorldPosition(new THREE.Vector3()))) <= 0) return }
+        out.push(worldGeometry(m, m.matrixWorld))
+      })
+    }
     return out
   }
   /** PW2a: the block face (or a built set's face) under the pointer — for a picture dropped on it; null over anything else. */

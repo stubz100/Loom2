@@ -3,11 +3,11 @@ import type { Capabilities } from '../api/types'
 import { useSession } from '../store/session'
 import { DEFAULT_PANEL, panelFromRecipe, recipeFromPanel, useGenerate, type Panel } from '../suites/generate/generateStore'
 import { useCast, type CastView, type Member } from './castStore'
-import { behind, cannot, clayForRun, clayNow, drawAgain, drawingOf, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, sideIntoBasis, sideways, takeFrom, turnClay, seenFrom, useClay } from './clay'
+import { behind, cameraIntoBasis, cannot, clayForRun, clayNow, drawAgain, drawingOf, inHand, memberBehind, moves, nearer, noClay, notNamed, ofArrangement, onlyTheir, saysPictures, setClay, roundFrom, sideIntoBasis, sideways, sizeFor, standThere, takeFrom, turnClay, seenFrom, useClay } from './clay'
 import { followWords } from './names'
 import { useStudio } from './studioStore'
 
-const drawn = vi.hoisted(() => ({ drawClay: vi.fn(), keepClay: vi.fn() }))
+const drawn = vi.hoisted(() => ({ drawClay: vi.fn(), keepClay: vi.fn(), arrangement: vi.fn(), cameraOf: vi.fn(), cameraIn: vi.fn(), cameraView: vi.fn((c: { pos: number[] }) => ({ x: c.pos[0], mm: 35 })) }))
 vi.mock('../suites/stage/clayPicture', () => drawn)
 
 const pic = (asset_id: string, shows: string) => ({ asset_id, shows, cut_from: null, w: 10, h: 10, state: 'here', copy_of_basis: false })
@@ -145,5 +145,45 @@ describe('one member’s clay', () => {
   it('is not there for somebody without clay', () => {
     useCast.setState({ member: 'm2' }); useStudio.setState({ view: 'cast' }); useClay.setState({ open: true })
     expect(inHand()).toBeNull(); memberBehind(); expect(clayNow()).toBeNull()
+  })
+})
+
+describe('a basis picture as a camera sees them', () => {
+  const yard = { id: 'p1', name: 'Yard', cls: 'place', current: 'v1', versions: [{ id: 'v1', label: 'first', group: 'g3', final: false, chosen: true, clay: null, has_set: true, basis: [pic('y', '')] }] } as unknown as Member
+  const cup = { id: 'p2', name: 'Cup', cls: 'prop', current: 'v1', versions: [{ id: 'v1', label: 'first', group: 'g4', final: true, chosen: true, clay: 'mesh2', has_set: false, basis: [] }] } as unknown as Member
+  const camera = { id: 'c1', name: 'Camera', pos: [0, 1.6, 6], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }
+  const doc = { id: 'st1', size: { w: 1280, h: 720 }, objects: [{ id: 's', profile_id: 'p1', version: 'v1' }, { id: 'f', profile_id: 'm1', version: 'v1' }, { id: 'c', profile_id: 'p2', version: 'v1' }], cameras: [camera] }
+  let sent: { asset_id: string; shows: string }[] | null = null
+  beforeEach(() => {
+    sent = null
+    useCast.setState({ view: { members: [...all, yard, cup], keyframes: [] } as unknown as CastView, setBasis: async (_m, _v, b) => { sent = b as never; return true } })
+    drawn.arrangement.mockResolvedValue(doc); drawn.cameraOf.mockReturnValue(camera); drawn.cameraIn.mockReturnValue({ ...camera, pos: [2, 1.6, 1] }); drawn.keepClay.mockResolvedValue({ id: 'new' })
+    drawn.drawClay.mockResolvedValue({ blob: new Blob(['x']), who: [{ name: 'Mara', profile_id: 'm1', turned: 'behind', turn: 170, tilt: 8 }], name: 'x', revision: 3 })
+  })
+  it('takes a place from where the camera stands in it, in the shape of the picture', async () => {
+    await cameraIntoBasis('p1', 'v1', from)
+    expect(drawn.drawClay).toHaveBeenCalledExactlyOnceWith({ member: 'p1', version: 'v1', view: { x: 2, mm: 35 } }, 1360, 768, { ground: '#b8b8b8', behind: false }, null)
+    expect(sent).toEqual([{ asset_id: 'y', shows: '', cut_from: null }, { asset_id: 'new', shows: '', cut_from: null }])
+    expect(useSession.getState().toasts.at(-1)).toMatchObject({ text: 'One more basis picture of Yard' })
+  })
+  it('takes anybody else whole, from the side it sees', async () => {
+    await cameraIntoBasis('m1', 'v1', from)
+    expect(drawn.drawClay.mock.calls.at(-1)!.slice(0, 3)).toEqual([{ member: 'm1', version: 'v1', view: { turn: 170, tilt: 8, reach: 1 } }, 832, 1024])
+    expect(sent!.at(-1)).toEqual({ asset_id: 'new', shows: 'back', cut_from: null })
+  })
+  it('leaves a version alone whose look is fixed, and says so', async () => {
+    await cameraIntoBasis('p2', 'v1', from)
+    expect(sent).toBeNull(); expect(useSession.getState().toasts.at(-1)!.text).toContain('is fixed')
+  })
+  it('is offered for the places and props that are named and stand there', () => {
+    behind(from)
+    useGenerate.getState().set({ mentions: ['m1', 'p1', 'p2'].map((profile_id) => ({ profile_id, name: profile_id })) as never })
+    const a = { id: 'st1', name: 'Keyframe 1', keyframe: 1, cameras: [], camera: null, first: 0, last: 0, members: ['m1', 'p1'] }
+    expect(standThere(now(), [...all, yard, cup], [a]).map((x) => x.m.name)).toEqual(['Yard'])
+    expect(standThere(now(), [...all, yard, cup], [])).toEqual([])
+  })
+  it('knows the side and the size', () => {
+    expect(roundFrom([3, 1, 0], [0, 1, 0])).toEqual({ turn: 90, tilt: 0, reach: 1 }); expect(roundFrom([0, 4, -4], [0, 0, 0])).toEqual({ turn: 180, tilt: 45, reach: 1 })
+    expect(sizeFor(1)).toEqual({ width: 1024, height: 1024 }); expect(sizeFor(16 / 9)).toEqual({ width: 1360, height: 768 })
   })
 })

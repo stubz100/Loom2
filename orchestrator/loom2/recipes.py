@@ -97,6 +97,8 @@ class Mention(BaseModel):
     scene: bool = False                           # D93 (C6): a Cast place linked to the Tree's scene — its sheet (+ `shot.note`) is the scene's text
     held_by: int | None = Field(None, ge=0)       # D93 (C6): a Cast prop held by that subject card ("holding <the prop's clause>"), bound to it
     without: list[str] = Field(default_factory=list)   # D295: pictures of its basis left out of this one (the making bar's ×)
+    called: str | None = Field(None, max_length=200)   # D302: what the model is told instead of the name ("the place in {pictures}"); None: the name
+    colours: Literal["codes", "words"] = "codes"       # D302: the colours of its sheet as #2F7192 or as "steel blue"
     sheet: str | None = None                      # D295: the version's words as they were when it was resolved (stamped) — *made with an older one* reads them
     in_words: bool = False                        # D295 (2f): `sheet` is said once, in the author's words after the name, and its pictures are only named (stamped)
     figure: str | None = None                     # D93 (C8): a Stage figure (its object id) bound to this character — StageShot's figures, left to right
@@ -153,7 +155,7 @@ class ClayFrom(BaseModel):
     revision: int | None = None                   # the arrangement's, as it was then
     member: str | None = None
     version: str | None = None
-    view: dict[str, float] | None = None          # turn, tilt, reach: how the member was turned
+    view: dict[str, float] | None = None          # turn, tilt, reach: how the member was turned — or, D300 (3e), a camera in their own space: x, y, z, to_x, to_y, to_z, roll, mm
 
 
 class Clay(BaseModel):

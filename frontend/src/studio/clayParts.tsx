@@ -80,7 +80,7 @@ export function In3D({ m, v, clay, poses = false, lead, from }: { m: Member; v: 
       {poses ? <><CommandButton id="stage.pose.mode" active={posing} text label={posing ? 'Done' : 'Pose'} /><CommandButton id="stage.pose.mirror" /><CommandButton id="stage.undo" /><CommandButton id="stage.redo" /></>
         : scale && <><label className="chk"><input type="checkbox" checked={scale.visible !== false} onChange={(e) => stage().updateObject(scale.id, { visible: e.target.checked })} /> {m.cls === 'place' ? 'somebody in it,' : 'somebody beside it,'}</label>
           <NumField label="how tall somebody beside it is, in metres" min={0.3} max={3} step={0.05} digits={2} value={(scale.body?.height_m as number | undefined) ?? 1.75} onCommit={(h) => { if (scale.body) stage().updateObject(scale.id, { body: { ...scale.body, height_m: Math.max(0.3, Math.min(3, h)) } }) }} /> m</>}
-      <span className="spacer" />{m.cls === 'place' && <CommandButton id="studio.member.view.inside" text />}<CommandButton id="stage.frameAll" text label="Show everything" />
+      <span className="spacer" />{!poses && <CommandButton id="studio.member.view.basis" text label="Into the basis" />}{m.cls === 'place' && <CommandButton id="studio.member.view.inside" text />}<CommandButton id="stage.frameAll" text label="Show everything" />
     </div>
     <div className="st-stage st-clay stage-look" data-testid="member-3d"><Viewport key={poses ? 'poses' : 'look'} look={!poses} own={poses ? POSE : LOOK} /></div>
   </>

@@ -74,6 +74,8 @@ must answer cleanly when it is absent; `/capabilities.content_aware.available` t
    stops the load instead of restructuring the album).
 2. **Durability.** After an unclean shutdown the queue loads paused with running jobs re-queued (`retry_count += 1`); non-resumable jobs
    fail. Never mark a job done before its outputs are moved into the project and the manifest is written.
+   A stop can be lost: the network library takes one for its own when a time limit runs out in the same instant. After a question to the
+   engine that may answer "nobody there", and before waiting again, call `obey_stop()` (`loom2/engine/client.py`; `check_cancel` does).
 3. **Async discipline (D37).** FastAPI handlers run on the event loop; SQLite and file work belongs in `await asyncio.to_thread(...)`.
    The catalogue (one connection behind an `RLock`, `check_same_thread=False`), the group store, `StoryStore` and `FinalStore` (V34: every
    read-modify-write of a final under one lock, `add_job` appends a job as the layer is now) lock themselves; **`JobQueue` is not

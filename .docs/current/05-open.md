@@ -1,25 +1,26 @@
 # 05 · What is open
 
-As of 2026-12-30, after wave 2 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-31, after wave 3 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
-**Storyboard first** (D288–D301): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D302): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
 **Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
 Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
 And a look's picture brings its place along with its light, so the look's words do the work (D297).
 
 **The author's first own project in it** (2026-12-30) changed how pictures are made: the bar at the foot is a band with a selector and three columns (D298), and a picture can be looked at large (D299).
-Their second look at it, the same evening: the way into editing, the tool column and the empty boxes are mended (D301). Three more points wait for their word on the proposals: every run kept as a small picture beside the selector, which brings all its
-fields back; a place that changes from picture to picture (its name is painted as a sign, because it goes into the words; a small trial on the card would compare four ways); and the count of people out of the band, into the menus only.
+Their second look at it, the same evening: the way into editing, the tool column and the empty boxes are mended (D301). Every run is kept as a small picture beside the selector, a place's name is no longer painted as a sign, *with its picture's seed* keeps a
+place as it is, and the count of people is in the menus only (D302, [13](../proto05/13-runs-and-names.md)).
 
-**Wave 3, the clay**, is under way (D300, [12](../proto05/12-the-clay.md)). Built: a keyframe's own arrangement with its ways to begin (3a), *Read from the picture* (3b), the basis pictures that fit the side somebody is seen from (3c), and the clay of the cast made in the Cast (3d).
-Next, in this order: a keyframe's picture cast onto its place's set (3e), and the whole way once on the card, with its marks (3f).
+**Wave 3, the clay**, is built (2026-12-31, D300, [12](../proto05/12-the-clay.md)): a keyframe's own arrangement, *Read from the picture*, the basis pictures that fit the side somebody is seen from, the clay of the cast made in the Cast, a picture cast on its place, and the whole way once on the card.
+
+**Next: wave 4, the Shot room, moving** ([06](../proto05/06-how-to-build-it.md)): one timeline; first *From the keyframes* without any clay, then the clay's movement; *Open as a graph*; T5. It starts at the author's word.
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
-The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). Not tried
-yet, and worth a small trial before one way is made the default: the same with the place as a clay set.
+The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). With the
+place as a clay set as well, a shop stayed the same from behind and from above in 6 of 6 (3f, [12 §5](../proto05/12-the-clay.md)). The author has not judged that sheet yet.
 
 T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in one window ([06 §3](../proto05/06-how-to-build-it.md)).
 
@@ -44,12 +45,18 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **A second press on *Add layer ▾* opens its menu again** instead of closing it (Post, today's version). *Attach a line…* beside it did the same and was repaired on 2026-12-30; this one was left as it is.
 - **A drag round the place's picture is lost when a new picture lands under it** (World ▸ Place ▸ Clay ▸ All round, today's version): the strip is built anew for the new picture and forgets the drag that is under way. Found on 2026-12-30 by a browser scenario that dragged 40 ms after the picture came; one drags again and it works. Not mended.
 - **A close-up with the clay as a guide** still showed the same man twice (keyframe 5; painted over it was right). The trial had already seen that a guide steps back from a close picture.
-- **A lead on somebody standing there twice.** With all their basis pictures, two people seen from the side stood there a second time in 2 of 3 pictures, from behind, much as a basis picture shows them; with those pictures left out in none of 6 (3c, [12 §5](../proto05/12-the-clay.md)). Few pictures, one arrangement; 3f tries both ways again.
+- **A lead on somebody standing there twice.** With all their basis pictures, two people seen from the side stood there a second time in 2 of 3 pictures, from behind, much as a basis picture shows them; with those pictures left out in none of 6 (3c, [12 §5](../proto05/12-the-clay.md)), and in none of the 21 of 3f, all with only what fits. The way with all of them was not run again.
 - **A model's arms can be longer than its skeleton's** (Walter's are): the skeleton is read from a flat picture, and arms reaching forward look short in it. The clay is bound where the arms really are; the skeleton itself was left as it is.
 - **Words from a look's pictures.** The words bring the look, and today the author writes them. loom2 has a small model that rewrites a prompt from a picture (*Enhance words*, D201); whether it can write down the light and the colours of a look's pictures was not looked at. Proposed, not built.
 - **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.
 - **The large look at a picture everywhere.** The small icon is on the pictures of the Storyboard room and its Cast. The Bin, today's World, Shots and Post do not have it yet; the author wants it there later (D299).
 - **Saving a picture shows its file's number** (*a new version in the Bin (ast_…)*), in both versions. It says nothing to a person; left as it is.
+- **What should not be in it does nothing with FLUX.2 dev**, in both versions. The field is open for it, but the model runs without that part at the guidance it is used with, so the words are dropped without a word about it. Either the field says so for such a model, or it is closed. Found 2026-12-30, not mended.
+- **Change it with words could keep the rest where it was.** Made with the seed the picture itself was made with, everything the words do not speak of stays in its place (13 §3, 12 §5). Today that seed has to be typed in. Proposed: *with this picture's seed* beside the words, as a place has it now.
+- **Remove paints somebody else** where a large person stood close to the camera (*Remove* with Klein, twice, with tight and with loose outlines). The way round it is the line above.
+- **The grey of a place, picked in one click.** The form says how much of what the camera sees has no picture. Closing it is five steps by hand: take the view, open it, the wand, *Inpaint*, cast it. The view could open with its grey already picked. Proposed, not built.
+- **The Cast says that the faces of a set laid out of blocks are blank** although pictures lie on them: the line comes from today's version and counts only pictures the set was built from. Not mended.
+- **"nothing running" breaks into two lines** in the top bar when the window is about 1180 px wide.
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 

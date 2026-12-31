@@ -227,7 +227,7 @@ export function SetSurfaces({ ps, onEdit, name }: { ps: PlaceSet; onEdit: (edit:
 
 const BLOCK_PART: Record<string, string> = { floor: 'floor', ceiling: 'ceiling', wall: 'wall', road: 'road', pavement: 'pavement', facade: 'fronts', end: 'far end', backdrop: 'backdrop' }
 /** A face's (and its block's) name: the kind's own (back wall, left fronts), else its part and number (wall 2, fronts 3 — K8d). */
-const faceLabel = (id: string): string => PART_LABEL[id] ?? (/_(\d+)$/.test(id) && !id.startsWith('backdrop_') ? `${BLOCK_PART[id.split('_')[0]] ?? id.split('_')[0]} ${id.split('_').pop()}` : PART_LABEL[id.replace(/_\d+$/, '')] ?? id)
+export const faceLabel = (id: string): string => PART_LABEL[id] ?? (/_(\d+)$/.test(id) && !id.startsWith('backdrop_') ? `${BLOCK_PART[id.split('_')[0]] ?? id.split('_')[0]} ${id.split('_').pop()}` : PART_LABEL[id.replace(/_\d+$/, '')] ?? id)
 const blockLabel = (b: SetBlock): string => faceLabel(b.id)
 /** K8d (D215, proto03 18 §4.2): the set's blocks — each one's place, size and turn as fields (metres, degrees); the first edit writes the
  *  set's own blocks. Added from the head (a wall, a slab, a row of fronts), removed from a row's right-click; *Lay from the kind again*

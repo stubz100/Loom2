@@ -10,7 +10,7 @@ import { bandOpen, setBand, useStudio } from './studioStore'
 const g = () => useGenerate.getState(), p = () => g().panel, st = () => useStudio.getState()
 const empty: Tree = structuredClone(DEFAULT_PANEL.tree)
 beforeEach(() => {
-  useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, count: false, change: true } })
+  useStudio.setState({ room: 'storyboard', view: 'sketches', from: 'sketches', kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, change: true } })
   vi.spyOn(g(), 'refreshPreview').mockResolvedValue(undefined as never)                                             // there is no server here to ask what would run
   enterKind('picture'); g().set(structuredClone(DEFAULT_PANEL))                                                   // the picture's own panel anew; the others are kept as each left them
 })

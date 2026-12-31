@@ -1,4 +1,4 @@
-// proto05 wave 2, step 2f (D295): the form of *Count the people…*, its switch among the settings of the making, and the note on a picture
+// proto05 wave 2, step 2f (D295): the form of *Count the people…*, its switch for every new picture, and the note on a picture
 // that shows more people than its words name (counts.ts).
 import { Users } from 'lucide-react'
 import { showMenu } from '../frame/ContextMenu'
@@ -40,11 +40,6 @@ export function CountForm({ close }: { close: () => void }) {
 function Switch() {
   const on = useGenerate((g) => !!g.panel.count_after)
   return <label className="chk"><input type="checkbox" checked={on} onChange={(e) => countAfter(e.target.checked)} /> count them in every new picture</label>
-}
-/** … the same among the settings of the making. */
-export function CountSection() {
-  const on = useGenerate((g) => !!g.panel.count_after)
-  return <><div className="st-row"><Switch /><Help text={WHY} /></div>{on && <How />}</>
 }
 
 /** On a picture: more people than its words name. A click says what can be done. */

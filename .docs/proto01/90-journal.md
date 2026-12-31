@@ -21603,3 +21603,38 @@ Next: 3e, a keyframe's picture cast onto its place's set.
 **Complete runs**, alone on the machine. The first: one of 197 browser scenarios failed, "a prop's clay is made in the Cast". Cause: the scenario looked for the button *Choose* after a picture had been chosen, when it says *Another*; it had passed before only when it clicked faster than the page refreshed. Mended in the scenario, noted with `tests_fast.py failures`. The second, on the final code, clean: server 1425, unit 1305 passed and 4 skipped, browser 197 of 197; build, lint, CSP, settings, exposure, model literals, versions and the API contract too. No model ran.
 
 Next, as approved by the author: every making kept as a small picture beside the selector, a place's name out of the words, the count of the people out of the band, a small trial on the card, then 3e.
+
+## 2026-12-31 02:52 — Runs, names in the words, and wave 3 finished: a picture cast on its place, and the whole way on the card (D302, D300)
+
+**Asked for** (the author, 2026-12-30): every run of *Make* kept as an icon beside the selector that fills the fields again; what *Counting the people* is for; places that look slightly different in every picture ("Maybe if we use the Place's seed to create the image?"). To the proposals: "Yes, please commence as per your recommendation". Then: "Once you finished with wave 3, journal commit and push, then turn off the computer".
+
+**D302, built** ([proto05/13](../proto05/13-runs-and-names.md)):
+
+- *Runs*: one small picture for every press of *Make* with other fields, for each of the four kinds, read from the recipes the pictures carry, so those from before are there too. A click fills the fields; a run can be named, kept in front or taken off the row. The line *n settings changed* is gone.
+- *What the model is told for a name*: the name, *the place in image 3*, or words of one's own; colours as words or as codes. A place begins without its name.
+- *Counting the people* is in the menus only.
+- *With its picture's seed*, beside a place in the words: the seed, model, shape and sampling its picture was made with.
+
+**The trial on places** (2026-12-30 23:42 to 2026-12-31 00:30, FLUX.2 dev, a copy of the author's project, 14 pictures, one job at a time, no fault). Lettering in 6 of 6 before, in 0 of 13 with any of the new ways. The place held: 1 of 6 before, 0 of 6 told by its picture, **3 of 3 with its picture's seed**, 4 of 4 painted into its picture (four to six times the time). I had written before the trial that a seed could not hold a place: that was wrong, the author's idea was right, and the seed became a button.
+
+**3e, built** ([proto05/12 §5](../proto05/12-the-clay.md)): *Cast a picture on it* for a place in a keyframe's clay, without whoever stands in the picture; it is kept with the place, listed in the Cast, taken off again or made again. A place, a prop or a person as any camera sees them goes into their basis in one click.
+
+**3f, the whole way on the card** (2026-12-31 00:42 to 01:52, `scripts/w5_shop_rig.py`, FLUX.2 dev, 1280 × 720, one job at a time, no fault): one bookshop, two keyframes, from behind and from above, 21 pictures and 3 fills.
+
+- Without the room in the clay none of three pictures was seen from above: the model takes over the camera of the place's basis picture.
+- With the room, 6 of 6 show the same shop from the clay's camera. But where no picture lay on it yet, 3 of 6 had the plain grey painted in. None of my marks asked for that; a mark was added and dated. Words did not help.
+- With the grey painted by *Inpaint* and cast on the room: all four marks 6 of 6.
+- So the form of the clay says how much of what the camera sees is plain grey, and its help says what to do.
+- *Remove* painted two other people where the two had stood (tried twice); the picture as its own basis with its own seed gave the empty shop.
+
+**Mistakes of mine, mended**: keyframe 4's words still had the wooden floor of the trial's shop (six pictures asked for again before the first was made); the new line about the grey looked for casts on pieces only and stayed silent for a place's own walls, found by the browser scenario; class names used twice; two words the new version has retired. A cast ended a hair inside its picture and left a ragged line along the frame of its own camera: it reaches one step further now, in today's version too.
+
+**A real fault behind a hanging test, mended**: closing loom2 could hang for good. The queue is stopped by one message to its task; in the first complete run (02:04) that message was swallowed while the engine was being asked for, and the queue went back to waiting for the next job. The network library does that when a time limit of its own runs out in the same instant: 2 of 158 stops around that instant were lost, in the very state the failed run had kept. Which of its limits it was in that run is not proven (about 1,460 other tries lost none). The stop stays counted on the task, so loom2 looks there itself now, after each question to the engine and before each wait (`obey_stop`); two tests force the case and fail without it. The other failure of that run was the list of addresses, five new ones not entered.
+
+**A second one, found by the next complete run (02:28), mended**: two pictures clicked into a look quickly one after the other, and only the second was in it. Each click sent the look's whole list, worked out before the click ahead of it was through. It is worked out in its turn now; a unit test holds it. The cast's basis pictures never had this. That run's other two failures were mine, from the repair above: it asked for the running task on a worker's thread, where there is none, and a path in the agents' notes was short of its folder.
+
+**Found, not mended**, in [05-open](../current/05-open.md): *What should not be in it* does nothing with FLUX.2 dev; *Remove* paints somebody else where a large person stood; "nothing running" breaks into two lines at about 1180 px; the Cast calls faces blank that have a picture cast on them.
+
+**The complete run**, third (02:41 to 02:52), clean: server 1448, unit 1339 and 4 skipped, browser 200 of 200, both builds, the CSP check, lint, the settings, exposure, model, agents and version checks, the API contract. The first (02:04) had two failures and the second (02:28) two and a path; their causes are above and noted with the kept failures.
+
+Wave 3 is built. Next is wave 4, the Shot room, moving, at the author's word.

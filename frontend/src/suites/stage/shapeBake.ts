@@ -19,7 +19,7 @@ const BASE = 'uniform sampler2D map; uniform float hasMap; uniform mat3 mapMatri
 // a cast's texel: alpha 1 (what is under it is 0.75, a hole 0.25, no triangle 0)
 const CAST = 'uniform sampler2D plate; uniform sampler2D depth; uniform mat4 projVP; uniform vec3 projPos; uniform float reach; uniform float minCos; uniform float pxRad; uniform float hole; varying vec3 vWorld; varying vec3 vNormal; ' +
   'float hid(vec2 q, float at) { vec4 n = texture2D(depth, q); return n.g > 0.5 && at > n.r ? 1.0 : 0.0; } ' +
-  'void main() { vec4 c = projVP * vec4(vWorld, 1.0); if (c.w <= 0.0) discard; vec2 p = c.xy / c.w * 0.5 + 0.5, dx = dFdx(p), dy = dFdy(p); if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) discard; ' +
+  'void main() { vec4 c = projVP * vec4(vWorld, 1.0); if (c.w <= 0.0) discard; vec2 p = c.xy / c.w * 0.5 + 0.5, dx = dFdx(p), dy = dFdy(p), rim = abs(dx) + abs(dy); if (p.x < -rim.x || p.x > 1.0 + rim.x || p.y < -rim.y || p.y > 1.0 + rim.y) discard; p = clamp(p, 0.0, 1.0); ' +   // one texel past the frame: seen from its own camera a cast leaves no ragged line along it
   'if (reach < 1.5) { vec3 d = projPos - vWorld; float l = length(d), f = dot(normalize(vNormal), d / l); if (f <= minCos) discard; ' +
   'if (reach < 0.5) { float t = sqrt(max(0.0, 1.0 - f * f)) / max(f, 0.05), at = c.w - (0.003 * c.w + 0.004 + 3.0 * c.w * pxRad * t); ' +
   'if (min(min(hid(p, at), min(hid(p + dx, at), hid(p - dx, at))), min(hid(p + dy, at), hid(p - dy, at))) > 0.5) discard; } } ' +   // hidden with the texels beside it: no hairline of what was there along an edge

@@ -46,6 +46,7 @@ import { PrintSheet } from './PrintSheet'
 import { enter, homeNow, sideNow, useStudio, type Room } from './studioStore'
 import { Wall } from './Wall'
 import { followWall, useWall } from './wallStore'
+import { followRuns } from './runs'
 import './studioCommands'
 import './castCommands'
 import './clayCommands'
@@ -121,8 +122,8 @@ export function StudioShell() {
     if (!path) return
     landing = performance.now() + 1500
     void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void useLooks.getState().load(); void loadCounts(); void useWall.getState().reload(); void useWall.getState().loadPiles()
-    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo(), e = followCounts(), f = followLooks()
-    return () => { a(); b(); c(); d(); e(); f() }
+    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo(), e = followCounts(), f = followLooks(), g = followRuns()
+    return () => { a(); b(); c(); d(); e(); f(); g() }
   }, [path])
   // whose keys are live: the Bin's while it shows, the picture's tools while one is open, else only the new version's own
   useEffect(() => {

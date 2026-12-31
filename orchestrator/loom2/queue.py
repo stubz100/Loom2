@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .catalogue import Catalogue
 from .config import AppState
-from .engine.client import EngineError
+from .engine.client import EngineError, obey_stop
 from .engine.follow import EngineFollower, GpuFault, gpu_fault
 from .engine.finishers import finisher_for, run_cpu
 from .engine.graphs import CompileError, estimate_vram_gb, painted_like, recipe_te_id, recipe_weights, ref_load
@@ -726,6 +726,7 @@ class JobQueue:
 
     async def _run_loop(self) -> None:
         while True:
+            obey_stop()                                 # a stop lost inside a job must not end in a wait nobody ends: loom2 would hang while closing
             try:
                 job = None if self.paused else self._next()
                 if job is None:
@@ -860,6 +861,7 @@ class JobQueue:
 
     def check_cancel(self, job: JobRecord) -> None:
         """B5: a cancel that arrived while the job was preparing ends it here."""
+        obey_stop()
         if job.id in self._cancel_requested:
             raise JobCancelled(job.id)
 
@@ -974,6 +976,7 @@ class JobQueue:
                 if await self.engine.ensure_running(want):                  # D100: this model wants another headroom — the engine was restarted
                     job.log_tail.append(f"engine restarted with --vram-headroom {self.engine.headroom_gb:g} GB for this model (D100)")
             except (RuntimeError, OSError) as e:                        # C2: launch failure → hold the queue, keep the job
+                obey_stop()                                             # loom2 is closing: the engine is not at fault, the queue is not paused
                 self._engine_unavailable(job, f"engine could not start: {e}")
                 return
             await self.follower.ensure_ws()

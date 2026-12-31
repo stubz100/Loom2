@@ -169,6 +169,7 @@ class SurfaceCast(BaseModel):
     reach: Literal["seen", "facing", "all"] = "seen"
     angle_deg: float = Field(85.0, gt=0.0, le=90.0)
     behind: list[str] = Field(default_factory=list, max_length=200)
+    in_place: bool = False                         # D300 (3e): the camera stands in the frame of the place the thing is a piece or a face of, not in a scene's
 
 
 class Surface(BaseModel):
@@ -191,6 +192,12 @@ class Surface(BaseModel):
     model_asset_id: str | None = None              # D283: the 3D model the bake was made for (another model shows its own texture)
     words: str = Field("", max_length=1000)        # PW2c (painted): what the face was painted as
     paint_job_id: str | None = None                # PW2c: the face's paint while it runs — the job's picture takes its place (surface_paint.settle)
+    under: "Surface | None" = None                 # D300 (3e, projected): what it showed before the first cast; None: what is there without a surface of its own
+
+    def pictures(self) -> set[str]:
+        """Every picture of the Bin it needs: what it shows, what was cast on it, what lies under that."""
+        own = {self.asset_id, self.source_asset_id, *(c.source_asset_id for c in self.casts)}
+        return {x for x in own if x} | (self.under.pictures() if self.under is not None else set())
 
     @field_validator("tile_m")
     @classmethod
@@ -215,6 +222,8 @@ class Surface(BaseModel):
             raise ValueError("a projected surface names its bake, the picture cast and the camera it was cast from")
         if self.kind == "painted" and not (self.asset_id or self.paint_job_id):
             raise ValueError("a painted surface names its picture, or the job painting it")
+        if self.under is not None and (self.kind != "projected" or self.under.kind == "projected"):
+            raise ValueError("only a cast lies over another surface, and that one is no cast")
         return self
 
 

@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_PANEL, recipeFromPanel, useGenerate, type Panel, type Preview } from '../suites/generate/generateStore'
 import { startWith } from './castActions'
 import { useCast, type CastView, type Member } from './castStore'
-import { along, asking, asMade, follow, followWords, inVersion, leaveOut, matching, namedAs, namesIn, stateWords, take, useNames } from './names'
+import { along, asking, asMade, calledAs, coloursAs, follow, followWords, inVersion, leaveOut, matching, namedAs, namesIn, POINTED, saysCalled, stateWords, take, useNames } from './names'
 
 const pic = (asset_id: string, shows = 'front') => ({ asset_id, shows, cut_from: null, w: 10, h: 10, state: 'here', copy_of_basis: false })
 const who = (id: string, name: string, versions: [string, string, string[]][], cls = 'character') => ({ id, name, cls, current: versions[0][0], versions: versions.map(([v, label, basis]) => ({ id: v, label, group: `grp_${id}_${v}`, final: false, chosen: true, basis: basis.map((b) => pic(b)), words: '' })) }) as unknown as Member
 const mara = who('m1', 'Mara', [['v1', 'raincoat', ['a', 'b', 'c']], ['v2', 'soaked', ['b', 'd']]]), mar = who('m2', 'Mar', [['v1', 'first', ['x']]]), pump = who('m3', 'The pump', [['v1', 'first', ['p']]], 'prop')
 const all = [mar, mara, pump]
+const T = { called: null, colours: 'words' } as const                                                              // what the model is told for a new name (D302)
 const panel = (p: Partial<Panel>): Panel => ({ ...DEFAULT_PANEL, prompt_mode: 'text', refs: [], ...p })
 const now = () => useGenerate.getState().panel
 beforeEach(() => { useCast.setState({ view: { members: all, keyframes: [] } as unknown as CastView }); useGenerate.setState({ panel: panel({ text: '' }), preview: null }); useNames.setState({ at: null, q: '', i: 0 }) })
@@ -21,26 +22,26 @@ describe('names in the words', () => {
   it('keeps what was chosen for a name, takes a new one in the version asked for, and drops one that is gone', () => {
     const group = { group_id: 'grp_old', name: 'tavern' }
     const had = namedAs('@Mara', [group], all, { m1: 'v2' })
-    expect(had).toEqual([group, { group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2' }])
-    expect(namedAs('@Mara and @The pump', had, all)).toEqual([...had, { group_id: 'grp_m3_v1', name: 'The pump', profile_id: 'm3' }])
+    expect(had).toEqual([group, { ...T, group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2' }])
+    expect(namedAs('@Mara and @The pump', had, all)).toEqual([...had, { ...T, group_id: 'grp_m3_v1', name: 'The pump', profile_id: 'm3' }])
     expect(namedAs('Mara', had, all)).toEqual([group])
-    expect(namedAs('@Mara', [{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1', without: ['a'] }], all)).toEqual([{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1', without: ['a'] }])
+    expect(namedAs('@Mara', [{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1', without: ['a'] }], all)).toEqual([{ ...T, group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1', without: ['a'] }])
   })
   it('goes into the recipe with the version and without the pictures left out', () => {
     useGenerate.getState().set({ text: '@Mara waits' }); followWords()
     inVersion('m1', 'v2'); leaveOut('m1', 'd', true)
-    expect(recipeFromPanel(now()).mentions).toEqual([{ group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', without: ['d'] }])
+    expect(recipeFromPanel(now()).mentions).toEqual([{ colours: 'words', group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', without: ['d'] }])
     leaveOut('m1', 'd', false); inVersion('m1', 'v1')
-    expect(recipeFromPanel(now()).mentions).toEqual([{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }])
+    expect(recipeFromPanel(now()).mentions).toEqual([{ colours: 'words', group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }])
   })
   it('makes a picture with somebody in the version on the screen, and keeps the words there are', () => {
     useGenerate.getState().set({ text: 'by the window' })
     startWith(mara, 'v2')
     expect(now().text).toBe('by the window @Mara ')
-    expect(now().mentions).toEqual([{ group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2' }])
+    expect(now().mentions).toEqual([{ ...T, group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2' }])
     startWith(mara)                                                                                           // … and once more in the one the name means
     expect(now().text).toBe('by the window @Mara ')
-    expect(now().mentions).toEqual([{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }])
+    expect(now().mentions).toEqual([{ ...T, group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }])
   })
   it('keeps a picture left out in another version only when that version has it', () => {
     useGenerate.getState().set({ text: '@Mara' }); followWords()
@@ -48,10 +49,29 @@ describe('names in the words', () => {
     expect(now().mentions![0].without).toEqual(['b'])
   })
   it('comes back from a picture as it was made', () => {
-    const plain = [{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }]
-    expect(asMade(plain, [{ profile_id: 'm1', version: 'v2', without: ['d', 'gone'] }], all)).toEqual([{ group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', without: ['d'] }])
-    expect(asMade(plain, [{ profile_id: 'm1', version: 'v1', without: [] }], all)).toEqual(plain)
+    const plain = [{ group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }], before = { called: null, colours: 'codes' }        // made before there was a choice: the name, and codes
+    expect(asMade(plain, [{ profile_id: 'm1', version: 'v2', without: ['d', 'gone'] }], all)).toEqual([{ ...before, group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', without: ['d'] }])
+    expect(asMade(plain, [{ profile_id: 'm1', version: 'v1', without: [] }], all)).toEqual([{ ...plain[0], ...before }])
     expect(asMade(plain, [{ profile_id: 'm1', version: 'v9' }], all)).toEqual(plain)                         // a version that is gone: the one the name means
+  })
+})
+
+describe('what the model is told for a name', () => {
+  const yard = who('m4', 'The yard', [['v1', 'first', ['y']]], 'place'), wide = [...all, yard]
+  const at = (name: string) => now().mentions!.find((r) => r.name === name)!
+  beforeEach(() => { useCast.setState({ view: { members: wide, keyframes: [] } as unknown as CastView }); useGenerate.getState().set({ text: '@Mara in @The yard', mentions: [] }); followWords() })
+  it('is its picture for a place and the name for anybody else, until something else is chosen', () => {
+    expect(at('The yard')).toMatchObject({ called: 'the place in {pictures}', colours: 'words' }); expect(at('Mara').called).toBeNull()
+    calledAs('m4', null); followWords()
+    expect(at('The yard').called).toBeNull()                                                                  // the name was chosen: it stays
+    calledAs('m1', 'the woman in {pictures}'); coloursAs('m1', 'codes'); inVersion('m1', 'v2'); followWords()
+    expect(at('Mara')).toMatchObject({ called: 'the woman in {pictures}', colours: 'codes', version: 'v2' })
+    expect(recipeFromPanel(now()).mentions!.map((x) => [x.name, x.called ?? null, x.colours ?? 'codes'])).toEqual([['Mara', 'the woman in {pictures}', 'codes'], ['The yard', null, 'words']])
+    expect(saysCalled(POINTED.place)).toBe('the place in its picture')
+  })
+  it('of a picture made before stays the name, also after the words are followed again', () => {
+    useGenerate.getState().set({ mentions: asMade(now().mentions!, [{ profile_id: 'm4', version: 'v1' }, { profile_id: 'm1', version: 'v1', called: 'the woman', colours: 'words' }], wide) }); followWords()
+    expect(at('The yard')).toMatchObject({ called: null, colours: 'codes' }); expect(at('Mara')).toMatchObject({ called: 'the woman', colours: 'words' })
   })
 })
 

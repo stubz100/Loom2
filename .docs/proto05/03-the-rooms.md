@@ -54,11 +54,13 @@ Since 2026-12-30 (D298, the author after their first own project with it). It st
 
 | 1 · the prompt, nothing else | 2 · the model | 3 · everything else, in parts that fold |
 | --- | --- | --- |
-| *Text*, *Tree* or *JSON*; `@` names somebody of the cast; the prompt as it is sent | which model, its sampling, LoRA files; shape, size, how many | *Basis pictures*: the chosen ones, only if there are any, above a small Bin to choose from · *Look* · *Clay behind it* · *Counting the people* |
+| *Text*, *Tree* or *JSON*; `@` names somebody of the cast; the prompt as it is sent | which model, its sampling, LoRA files; shape, size, how many | *Basis pictures*: the chosen ones, only if there are any, above a small Bin to choose from · *Look* · *Clay behind it* |
 
 - **Each of the four is its own form**: words, basis pictures, shape and settings are kept apart. A *place* is the background only, so nobody can be put into it (D271). A *character* and a *prop* are one alone; a row *shown* (portrait, full body, from the back …) writes how it is shown into fields one sees and can change.
 - **Camera, light and style** are fields of the Tree and stand only there.
 - *Make*, the time, and whether the basis pictures are too many for the card stand beside the selector, always in view.
+- **The runs** of the picked kind stand there too, the newest first: one small picture for every press of *Make* with other fields (D302, [13](13-runs-and-names.md)). A click fills the fields exactly as they were.
+- **What the model is told for a name** is chosen at the name over the basis pictures; a place begins as *the place in image 3*, because its name was painted as a sign. *With its picture's seed*, beside a place, keeps it as it is there.
 
 ### A picture, looked at large
 
@@ -92,6 +94,9 @@ Only for the keyframes that want one. The tools on the left change to those of t
 draws a new picture over it, led by the grey clay or by the clay in its own colours ([09 §4](09-consistency.md)). No timeline here.
 
 The first arrangement can be copied from another keyframe, set by hand over the picture, or read from the picture (T1 passed; built in 3b, [12](12-the-clay.md)).
+
+**The picture onto its place** (3e): with the place picked, *Cast a picture on it* lays the keyframe's picture, without whoever stands in it, on the walls, the ground and the blocks. It stays with the place, for every keyframe and the Cast. From any
+camera the place is then a basis picture of its own.
 
 ### The cast
 

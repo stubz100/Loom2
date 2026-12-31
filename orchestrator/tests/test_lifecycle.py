@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 from PIL import Image
@@ -131,6 +132,38 @@ async def test_t2i_job_end_to_end_moves_output_into_the_project(tmp_path: Path, 
 
 
 # ---- B5 ---------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("where", ["starting the engine", "asking whether it is there"])
+async def test_a_stop_that_somebody_swallows_still_ends_the_queue(tmp_path: Path, object_info, monkeypatch, where: str):
+    """2026-12-31: the network library takes a stop for its own when a time limit runs out in the same instant; the queue then went back to
+    waiting for the next job, and closing loom2 hung."""
+    rig = Rig(tmp_path, object_info)
+    inside = asyncio.Event()
+
+    async def swallows(*a, **k):
+        inside.set()
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            pass
+        raise httpx.ConnectTimeout("nobody there") if where.startswith("asking") else RuntimeError("no engine")
+
+    monkeypatch.setattr(rig.engine, "ensure_running", swallows)
+    if where.startswith("asking"):
+        monkeypatch.setattr(rig.engine.client, "system_stats", swallows)
+        monkeypatch.setattr(rig.engine, "ensure_running", lambda *a, **k: rig.engine.client.is_up())
+    try:
+        rig.queue.load()
+        await rig.queue.start()
+        job = rig.queue.submit({"kind": "t2i", "prompt_text": "a cat", "seeds": [1], "width": 64, "height": 64})[0]
+        await asyncio.wait_for(inside.wait(), 10.0)
+        await asyncio.wait_for(rig.queue.stop(), 10.0)
+        on_disk = json.loads(rig.ws.queue_path.read_text(encoding="utf-8"))
+        assert on_disk["clean_shutdown"] is True and rig.fake.prompts == []
+        assert on_disk["jobs"][0]["id"] == job.id and on_disk["jobs"][0]["status"] == "queued" and not on_disk["paused"]
+    finally:
+        await asyncio.wait_for(rig.close(), 20.0)
+
+
 async def test_cancel_before_submission_never_reaches_the_engine(tmp_path: Path, object_info):
     rig = Rig(tmp_path, object_info, object_info_delay=1.0)
     try:

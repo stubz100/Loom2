@@ -28,6 +28,18 @@ class EngineError(RuntimeError):
     pass
 
 
+def obey_stop() -> None:
+    """A stop asked of the running task that somebody swallowed is obeyed here. The network library loses one now and then: when a time limit
+    of its own runs out in the same instant, it takes loom2's stop for its own (measured 2026-12-31, 2 of 158 around that instant). Python still
+    counts it on the task, so the places that would carry on, or wait again, ask here first. On a worker's thread there is no task to stop."""
+    try:
+        task = asyncio.current_task()
+    except RuntimeError:
+        return
+    if task is not None and task.cancelling():
+        raise asyncio.CancelledError
+
+
 class ComfyClient:
     def __init__(self, host: str = "127.0.0.1", port: int = 8188, timeout: float = 60.0) -> None:
         self.host, self.port = host, port
@@ -49,6 +61,7 @@ class ComfyClient:
             await self.system_stats()
             return True
         except (httpx.HTTPError, OSError):
+            obey_stop()                     # "nobody there" would start an engine while loom2 is closing
             return False
 
     async def object_info(self, node_class: str | None = None) -> dict:

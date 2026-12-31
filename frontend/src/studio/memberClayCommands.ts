@@ -1,6 +1,6 @@
 // proto05 wave 3 (D300, step 3d): the commands of somebody's clay — each part's own, by the new version's names, over today's jobs. Each
 // starts the one job it names, or none; its settings stand in the part beside its button.
-import { ArrowUpFromDot, Box, BrickWall, CloudOff, CloudSun, Crosshair, Eye, Globe, Image as ImageIcon, ImageDown, ImagePlus, Images, Mountain, Paintbrush, PersonStanding, Plus, Rainbow, RotateCw, Ruler, Shapes, Sparkles, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromDot, Box, BrickWall, CloudOff, CloudSun, Crosshair, Eye, Globe, Image as ImageIcon, ImageDown, ImagePlus, Images, Mountain, Paintbrush, PersonStanding, Plus, Rainbow, RotateCw, Ruler, Shapes, Sparkles, X } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, type Command } from '../frame/commands'
 import { say } from '../frame/say'
 import { isTauri, pickFiles } from '../shell/tauri'
@@ -9,8 +9,12 @@ import { skyToRound } from '../suites/story/roundStore'
 import { builtFromSides, frameSides, picturesOf, sidesModel, toModel } from '../suites/story/sidesStore'
 import { fitBlocked, modelSource, shellBlocked, useStory } from '../suites/story/storyStore'
 import { shown, useCast } from './castStore'
+import { viewIntoBasis } from './clay'
 import { ask, chosen, clayed, follow, going, jobOf, makeOne, needs, openPart, openSlot, partOfSlot, showClay, sidesMissing, SLOTS, slotsHere, take, turnTo, useMemberClay, type PartId, type SlotId } from './memberClay'
 import { useStudio } from './studioStore'
+
+/** The Cast's 3D view is on the screen. */
+const in3D = () => { const c = command('stage.frameAll'); return !!c && isEnabled(c) }
 
 const project = () => !!useSession.getState().project?.open
 const inCast = () => project() && useStudio.getState().room === 'storyboard' && useStudio.getState().view === 'cast' && !!shown()
@@ -45,6 +49,8 @@ const over = (id: string, today: string, label: string, icon: Command['icon'], h
 const placeSet = () => mine('place')?.v.place_set ?? null
 const onSet = (else_: string) => (): string => (!placeSet() ? 'there is no set yet' : busy('set') ? 'something is being made on it' : else_)
 const START: [kind: string, label: string][] = [['room', 'A room'], ['corridor', 'A corridor'], ['street', 'A street'], ['ground', 'Open ground']]
+/** Something was cast on the place in a keyframe's clay. */
+const castAgainable = () => { const v = mine('place')?.v, on = (s: object | null | undefined) => Object.values(s ?? {}).some((x) => (x as { casts?: { in_place?: boolean }[] }).casts?.some((c) => c.in_place)); return !!v && (on(v.place_set?.surfaces) || !!v.pieces?.some((p) => on(p.surfaces))) }
 async function takeSetOut(): Promise<void> {
   const was = placeSet()
   if (!was) return
@@ -82,6 +88,8 @@ registerCommands([
   over('set.paint', 'cast.place.fill', 'Paint what the picture does not show', Paintbrush, 'face after face, the largest gaps first, each as what is written beside it', onSet('nothing is missing on its faces')),
   over('set.cast', 'cast.place.bake', 'Cast its picture on the faces again', ImageDown, 'after the set or its camera changed; what was painted has to be painted again after it', onSet('something is being made on it')),
   over('set.things', 'cast.place.things', 'Pick a thing that moves…', Crosshair, 'a part of the set that should be a thing of its own: a ferry, a cart, a door', onSet('it needs a picture')),
+  C({ id: 'studio.member.set.again', label: 'Cast them all again', icon: RotateCw, when: () => !!mine('place') && !!castAgainable(), why: () => (mine('place') ? 'no picture was cast on it yet' : notMine('place')), hint: 'after the place was changed: every picture anew, on what stands there now',
+    run: act(() => { const c = clayed()!; void import('../suites/story/placeCast').then((x) => x.makeAgain(c.p.id, c.v.id)) }) }),
   C({ id: 'studio.member.set.clear', label: 'Take the set out', icon: X, placement: ['panel', 'context', 'topbar'], when: () => !!placeSet() && !busy('set'), why: () => (mine('place') ? onSet('')() : notMine('place')), hint: 'its pictures stay in the Bin', run: act(() => void takeSetOut()) }),
   // … all round …
   over('round.words', 'cast.place.round.words', 'Make it from words', Sparkles, 'the whole circle painted from the words; a new picture beside the others'),
@@ -99,6 +107,8 @@ registerCommands([
   over('sky.off', 'cast.place.sky.off', 'Take the sky off', CloudOff, 'its picture stays', () => 'there is none on it'),
   C({ id: 'studio.member.sky.ends', label: 'Paint where its ends meet', icon: CloudSun, placement: ['panel', 'context', 'topbar'], when: () => { const c = mine('place'); return !!c && !!SLOTS.sky.get(c.v) }, why: () => (mine('place') ? 'choose its picture first' : notMine('place')),
     hint: 'opens All round on this picture, turned to where its two ends meet; the band can be painted there', run: act(() => void skyToRound().then((ok) => { if (ok) { showClay(); openPart('place', 'round') } })) }),
+  C({ id: 'studio.member.view.basis', label: 'This view into the basis', icon: ArrowDownToLine, placement: ['panel', 'context', 'topbar'], when: () => inCast() && useMemberClay.getState().on && in3D() && !shown()!.v.final,
+    why: () => (!inCast() ? noOne() : shown()!.v.final ? 'the look of this version is fixed: make a new version' : 'show it in 3D first'), hint: 'exactly what is in view, without whoever stands beside it for size', run: act(() => void viewIntoBasis()) }),
   C({ id: 'studio.member.view.inside', label: 'From inside', icon: Eye, placement: ['panel', 'context', 'topbar'], when: () => !!mine('place') && !!command('stage.frameAll') && isEnabled(command('stage.frameAll')!), why: () => (mine('place') ? 'show it in 3D first' : notMine('place')), hint: 'from where its picture was taken', run: () => void import('./clayParts').then((m) => m.fromInside()) }),
   ...(Object.keys(SLOTS) as SlotId[]).flatMap(slot),
 ])

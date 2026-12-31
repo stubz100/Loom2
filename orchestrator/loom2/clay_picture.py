@@ -13,9 +13,9 @@ if TYPE_CHECKING:
 TURNED = {"front": "", "side": ", seen from the side", "behind": ", seen from behind", None: ""}
 
 
-def told(clay: Clay) -> str:
-    """The sentence about the clay as the model gets it."""
-    names = "; ".join(f"{w.name.strip()}{TURNED[w.turned]}" for w in clay.who if w.name.strip())
+def told(clay: Clay, said: dict[str, str] | None = None) -> str:
+    """The sentence about the clay as the model gets it. `said`: what a name is called instead (D302)."""
+    names = "; ".join(f"{(said or {}).get(w.name.strip(), w.name.strip())}{TURNED[w.turned]}" for w in clay.who if w.name.strip())
     return filled(CLAY_SENTENCES[clay.way] if clay.sentence is None else clay.sentence, {"{who}": names}, ("{who}",))
 
 

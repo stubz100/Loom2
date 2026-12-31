@@ -109,6 +109,9 @@ T2 has run and is judged ([10](10-the-trial.md)).
 It was built in seven steps, 2a to 2g, all done on 2026-12-30 ([11](11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture, and the look.
 What the wave is done *with* is still the author's: a coat changed, and six keyframes that agree.
 
+**Wave 3 was asked for the same day** and built in six steps, 3a to 3f, by 2026-12-31 ([12](12-the-clay.md)): a keyframe's own clay, *Read from the picture*, the basis pictures that fit a side, the clay of the cast made in the Cast, a picture cast on its place,
+and the whole way once on the card. What the author found on the way changed the band and the way into editing (D298, D299, D301, D302; [13](13-runs-and-names.md)).
+
 **The author's own six keyframes still matter most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes, whichever wave is being built then.
 

@@ -20,7 +20,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .recipes import Inpaint, Mention, RefImage, StageShot, T2I, LoraRef
-from .sentences import names_in
+from .colour_names import in_words as colours_in_words
+from .sentences import called_alone, names_in
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
@@ -104,14 +105,14 @@ def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue
         elif m.scene and isinstance(getattr(recipe, "prompt_json", None), dict) and recipe.prompt_mode in ("tree", "json") and scene is None:
             text = scene = compose_sheet(v, m.shot, p.name, p.cls)              # D93 (C6): the place's sheet + this shot's line is the scene
         pinned[i] = Mention(group_id=v.group_id, name=m.name or p.name, profile_id=p.id, version=v.id, lora=added, lora_available=v.lora if v.lora in trained else None,
-                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, sheet=compose_sheet(v, None, "", p.cls))
+                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, sheet=compose_sheet(v, None, "", p.cls), called=m.called, colours=m.colours)
         own[v.group_id] = shown(v, groups, catalogue, m.without)
         sheet = compose_sheet(v, None, "", p.cls)                               # D85: the clause the references' note carries (the sheet, no shot)
         if sheet and sheet.lower() != (m.name or p.name).strip().lower():
             if (m.name or p.name) in said:
                 pinned[i] = pinned[i].model_copy(update={"in_words": True})
             else:
-                stubs[v.group_id] = sheet
+                stubs[v.group_id] = colours_in_words(sheet) if m.colours == "words" else sheet
     if composed or holding:                                                     # a linked card's own words (an old panel's copy) give way to the sheet
         tree = {**recipe.prompt_json, "subjects": [{**({"description": composed[k]} if k in composed else {}),
                                                     **{x: y for x, y in sub.items() if (x != "description" or k not in composed) and x != "holding"},
@@ -150,6 +151,7 @@ def _fill(explicit: list[RefImage], mentions: list[Mention], todo: list[Mention]
     queues = {m.group_id: list(own[m.group_id][0]) if m.group_id in own else candidates(groups, catalogue, m.group_id) for m in todo}
     given: dict[str, list[str]] = {m.group_id: [] for m in todo}
     names = {m.group_id: (m.name or groups.groups[m.group_id].name) for m in todo}
+    told = {m.group_id: called_alone(m.called, names[m.group_id]) for m in todo}      # D302: a name that is not said in the words is not said here
     room = max(0, room_max - len(refs))
     while room > 0 and any(queues.values()):
         for m in todo:                                                  # take turns: each group's next image
@@ -162,7 +164,10 @@ def _fill(explicit: list[RefImage], mentions: list[Mention], todo: list[Mention]
             taken.add(aid)
             given[m.group_id].append(aid)
             stub = stubs.get(m.group_id)                                        # D85: the stub is the clause ('Mara, a wiry courier…'); it leads with the name or gets it
-            note = names[m.group_id] if not stub else stub if stub.lower().startswith(names[m.group_id].lower()) else f"{names[m.group_id]}, {stub}"
+            who = told[m.group_id]
+            if stub and who != names[m.group_id] and stub.lower().startswith(names[m.group_id].lower()):
+                stub = stub[len(names[m.group_id]):].lstrip(" ,") or None
+            note = who if not stub else stub if stub.lower().startswith(who.lower()) else f"{who}, {stub}"
             if m.group_id in triggers:                                          # LT3: the trigger word leads the note the prompt carries
                 note = f"{triggers[m.group_id]}, {note}"
             if m.group_id in own and (says := own[m.group_id][1].get(aid)):       # D295: "…, seen from behind"

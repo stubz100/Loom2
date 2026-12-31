@@ -16,7 +16,8 @@ from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DE
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from .. import clay_picture, look, panorama
-from ..sentences import with_looks
+from ..colour_names import in_words as colours_in_words
+from ..sentences import called, renamed, with_looks
 from ..models import registry
 from ..models.spec import ModelSpec
 from ..roster import Roster, ROSTER_BY_ID
@@ -594,17 +595,26 @@ def _ref_chain(g: dict[str, Any], cond: list, refs: list, ref_files: dict[str, s
     return cond, nid
 
 
-def _unmention(v: Any, names: list[str]) -> Any:
-    """D73: '@hero' → 'hero' in every string of the prompt (the mention's images and note carry the rest)."""
+def _unmention(v: Any, names: list[str], said: dict[str, str] | None = None) -> Any:
+    """D73: '@hero' → 'hero' in every string of the prompt (the mention's images and note carry the rest). D302: or what it is called
+    instead (`said`)."""
     if isinstance(v, str):
+        if said:
+            v = renamed(v, {n: said.get(n, n) for n in names})
         for n in names:
             v = v.replace("@" + n, n)
         return v
     if isinstance(v, list):
-        return [_unmention(x, names) for x in v]
+        return [_unmention(x, names, said) for x in v]
     if isinstance(v, dict):
-        return {k: _unmention(x, names) for k, x in v.items()}
+        return {k: _unmention(x, names, said) for k, x in v.items()}
     return v
+
+
+def _said(recipe: T2I | Inpaint, spec: ModelSpec, first: int = 1) -> dict[str, str]:
+    """D302: name → what the model is told instead, for the mentions that say so. `first`: the number of the first basis picture."""
+    kept = kept_refs(recipe, spec)
+    return {m.name: called(m.called, m.name, [first + i for i, r in enumerate(kept) if r.mention == m.group_id]) for m in recipe.mentions if m.name and m.called}
 
 
 def _then(text: str, more: str) -> str:
@@ -632,7 +642,7 @@ def inpaint_words(recipe: Inpaint, spec: ModelSpec) -> str:
     if not recipe.mentions:
         return text
     notes = [(i + 2, r.note.strip().rstrip(".")) for i, r in enumerate(kept_refs(recipe, spec)) if r.mention and r.note and r.note.strip()]
-    return _then(_unmention(text, [m.name for m in recipe.mentions if m.name]), " ".join(f"Image {i} shows {n}." for i, n in notes))
+    return _then(_unmention(text, [m.name for m in recipe.mentions if m.name], _said(recipe, spec, 2)), " ".join(f"Image {i} shows {n}." for i, n in notes))
 
 
 def binds_refs(recipe: T2I, spec: ModelSpec) -> bool:
@@ -726,13 +736,14 @@ def serialize_prompt(recipe: T2I, spec: ModelSpec | None = None) -> tuple[str, s
     binds = [b for b in subject_bindings(recipe, spec) if b["refs"]] if binds_refs(recipe, spec) else []   # D93 (A3, C6)
     notes = ref_notes(recipe, spec, {i for b in binds for i in b["refs"]})
     sentences = " ".join(f"Image {i} shows {n.rstrip('.')}." for i, n in notes)
-    clay = clay_picture.told(recipe.clay) if recipe.clay else ""               # D295 (2f): what the model is told about the clay leads
+    said = _said(recipe, spec)                                                  # D302: what a name is called instead
+    clay = clay_picture.told(recipe.clay, said) if recipe.clay else ""         # D295 (2f): what the model is told about the clay leads
     style = (recipe.style_text or "").strip()                                   # D85: the Story style's fragment, appended after the prompt (loom R104)
     seen = look.told(recipe, kept_refs(recipe, spec))                           # D295 (2g): what the look's pictures are there for, last
-    looks = {m.name: m.sheet for m in recipe.mentions if m.in_words and m.name and m.sheet}      # D295 (2f): how they look, once, behind their name
-    prompt_text = _unmention(with_looks(recipe.prompt_text.strip(), looks, names), names)
+    looks = {m.name: colours_in_words(m.sheet) if m.colours == "words" else m.sheet for m in recipe.mentions if m.in_words and m.name and m.sheet}      # D295 (2f): how they look, once, behind their name
+    prompt_text = _unmention(with_looks(recipe.prompt_text.strip(), looks, names, said), names, said)
     if recipe.prompt_mode in ("tree", "json") and recipe.prompt_json:
-        tree = {k: v for k, v in _unmention(recipe.prompt_json, names).items() if v not in (None, "", [], {})}
+        tree = {k: v for k, v in _unmention(recipe.prompt_json, names, said).items() if v not in (None, "", [], {})}
         prose = not spec.sampling.json_prompt
         if isinstance(tree.get("subjects"), list):                             # D93 (A3): each linked subject names its own references
             subs = list(tree["subjects"])
@@ -860,7 +871,7 @@ def effective_params(recipe: T2I, roster: Roster | None = None) -> dict[str, Any
             "refs": min(len(recipe.refs), refs_max), "max_refs": refs_max, "refs_dropped": max(0, len(recipe.refs) - refs_max),
             "ref_notes": len(ref_notes(recipe, spec, {i for b in bindings for i in b["refs"]} if bind else None)), "loras": loras_summary(recipe.loras, roster),
             "bind_refs": bind, "bindings": bindings,
-            **({"clay": {"way": clay.way, "told": clay_picture.told(clay), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
+            **({"clay": {"way": clay.way, "told": clay_picture.told(clay, _said(recipe, spec)), "strength": clay.strength if clay.way == "over" else None}} if clay else {}),
             **({"look": {**recipe.look.model_dump(), "told": look.told(recipe, kept_refs(recipe, spec))}} if recipe.look else {}),   # D295 (2g): its pictures and LoRA files
             "style_id": recipe.style_id, "style_text": recipe.style_text}                                   # D85: what the Story style added (the manifest keeps both)
 

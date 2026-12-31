@@ -685,7 +685,7 @@ export function alone(p: Profile, version: string | null): StageDoc | null {
   const v = p.versions.find((x) => x.id === (version ?? p.current))
   if (!v) return null
   const doc = { schema_version: 1, id: 'alone', name: p.name, size: { w: 1024, h: 1024, fps: 24 }, objects: [], cameras: [], active_camera: null, keyframes: { camera: {}, objects: {} }, range: { start: 0, end: 0 }, passes: [], group_id: null, revision: 0, created_at: '', updated_at: '' } as unknown as StageDoc
-  const cls = p.cls ?? 'character', there = cls === 'character' ? !!v.body || !!castShell(p.id, v.id) : cls === 'prop' ? !!v.model_asset_id : !!v.place_set
+  const cls = p.cls ?? 'character', there = cls === 'character' ? !!v.body || !!castShell(p.id, v.id) : cls === 'prop' ? !!v.model_asset_id : !!v.place_set || !!v.pieces?.length
   if (!there) return null
   const o = cls === 'character' ? newObject(doc, 'mannequin') : cls === 'prop' ? newObject(doc, 'mesh', null, undefined, v.model_asset_id) : newObject(doc, 'set', 'built')
   return { ...doc, objects: [synced({ ...o, id: 'alone', name: p.name, profile_id: p.id, version: v.id })] }

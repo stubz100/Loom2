@@ -560,6 +560,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board Runs
+         * @description D302: every press of *Make* for one kind, those in front first, then the newest. `thrown`: also those whose pictures all lie in the
+         *     Trash; `off`: the ones taken off the row instead.
+         */
+        get: operations["board_runs_board_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/runs/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board Run
+         * @description What stood in the fields when it was made.
+         */
+        get: operations["board_run_board_runs__rid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Board Run Change
+         * @description Its name, whether it stands in front, whether it is taken off the row. Its pictures stay as they are.
+         */
+        patch: operations["board_run_change_board_runs__rid__patch"];
+        trace?: never;
+    };
     "/board/take-off": {
         parameters: {
             query?: never;
@@ -5300,6 +5345,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/cast-picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place Cast Picture
+         * @description D300 (3e): a picture as it is cast on a place: the part a framing shows, clear where somebody stands who is not to be painted on the
+         *     place. Its colours stay under the clear parts, so no dark edge comes with them.
+         */
+        post: operations["place_cast_picture_story_profiles__pid__versions__vid__cast_picture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles/{pid}/versions/{vid}/fit-settings": {
         parameters: {
             query?: never;
@@ -5910,6 +5976,27 @@ export interface paths {
          *     other values never frames a framed one.
          */
         post: operations["sides_frame_story_profiles__pid__versions__vid__sides_frame_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/surface-bake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place Surface Bake
+         * @description D300 (3e): a picture cast from a camera onto a place's own set and its pieces, baked in the browser (stage/shapeBake.ts): each face's
+         *     picture is kept with the place's version. The page then writes the surfaces with the set and the pieces. No job.
+         */
+        post: operations["place_surface_bake_story_profiles__pid__versions__vid__surface_bake_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8966,6 +9053,15 @@ export interface components {
              * @default
              */
             words?: string;
+        };
+        /** CastPicture */
+        CastPicture: {
+            /** Asset Id */
+            asset_id: string;
+            /** Box */
+            box?: number[] | null;
+            /** Holes */
+            holes?: string | null;
         };
         /** CastReadiness */
         CastReadiness: {
@@ -17430,6 +17526,17 @@ export interface components {
             /** Asset Ids */
             asset_ids?: string[];
             /**
+             * Called
+             * @default null
+             */
+            called?: string | null;
+            /**
+             * Colours
+             * @default codes
+             * @enum {string}
+             */
+            colours?: "codes" | "words";
+            /**
              * Composed
              * @default null
              */
@@ -19317,6 +19424,29 @@ export interface components {
             layer: string;
             /** W */
             w: number;
+        };
+        /** PlaceBake */
+        PlaceBake: {
+            /** Faces */
+            faces: components["schemas"]["PlaceBakeFace"][];
+            /** Source Asset Id */
+            source_asset_id: string;
+        };
+        /** PlaceBakeFace */
+        PlaceBakeFace: {
+            /** Face */
+            face: string;
+            /** Image */
+            image: string;
+            /** Piece */
+            piece?: string | null;
+            /** Texel M */
+            texel_m: number;
+        };
+        /** PlaceBaked */
+        PlaceBaked: {
+            /** Pictures */
+            pictures: string[];
         };
         /**
          * PlacePano
@@ -21557,6 +21687,58 @@ export interface components {
             /** Restored */
             restored: string[];
         };
+        /**
+         * Run
+         * @description One of the row.
+         */
+        Run: {
+            /**
+             * Front
+             * @default false
+             */
+            front: boolean;
+            /** H */
+            h: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "picture" | "place" | "character" | "prop";
+            /** Last */
+            last: string | null;
+            /** Made At */
+            made_at: string;
+            /** Model Id */
+            model_id: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Off
+             * @default false
+             */
+            off: boolean;
+            /** Picture */
+            picture: string | null;
+            /** Pictures */
+            pictures: string[];
+            /**
+             * Thrown
+             * @default 0
+             */
+            thrown: number;
+            /** W */
+            w: number | null;
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+        };
         /** RunBody */
         RunBody: {
             /**
@@ -21580,6 +21762,69 @@ export interface components {
              * @default false
              */
             then_owed?: boolean;
+        };
+        /** RunChanges */
+        RunChanges: {
+            /** Front */
+            front?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Off */
+            off?: boolean | null;
+        };
+        /** RunList */
+        RunList: {
+            /** Off */
+            off: number;
+            /** Runs */
+            runs: components["schemas"]["Run"][];
+            /** Thrown */
+            thrown: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * RunMade
+         * @description All a run needs to stand in the fields again.
+         */
+        RunMade: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "picture" | "place" | "character" | "prop";
+            /** Made At */
+            made_at: string;
+            /** Prompt Text */
+            prompt_text: string | null;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * RunMark
+         * @description What the author did with a run.
+         */
+        RunMark: {
+            /**
+             * Front
+             * @default false
+             */
+            front: boolean;
+            made: components["schemas"]["RunMade"] | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Off At */
+            off_at: string | null;
         };
         /** RunQueued */
         RunQueued: {
@@ -25063,6 +25308,7 @@ export interface components {
             texel_m?: number | null;
             /** Tile M */
             tile_m?: number[];
+            under?: components["schemas"]["Surface-Input"] | null;
             /**
              * Words
              * @default
@@ -25120,6 +25366,7 @@ export interface components {
             texel_m: number | null;
             /** Tile M */
             tile_m: number[];
+            under: components["schemas"]["Surface-Output"] | null;
             /**
              * Words
              * @default
@@ -25170,6 +25417,11 @@ export interface components {
             behind?: string[];
             camera: components["schemas"]["SourceCamera-Input"];
             /**
+             * In Place
+             * @default false
+             */
+            in_place?: boolean;
+            /**
              * Reach
              * @default seen
              * @enum {string}
@@ -25193,6 +25445,11 @@ export interface components {
             /** Behind */
             behind: string[];
             camera: components["schemas"]["SourceCamera-Output"];
+            /**
+             * In Place
+             * @default false
+             */
+            in_place: boolean;
             /**
              * Reach
              * @default seen
@@ -28522,6 +28779,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_runs_board_runs_get: {
+        parameters: {
+            query: {
+                kind: "picture" | "place" | "character" | "prop";
+                thrown?: boolean;
+                off?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_run_board_runs__rid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_run_change_board_runs__rid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunMark"];
                 };
             };
             /** @description Validation Error */
@@ -37509,6 +37866,42 @@ export interface operations {
             };
         };
     };
+    place_cast_picture_story_profiles__pid__versions__vid__cast_picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastPicture"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     profile_fit_settings_put_story_profiles__pid__versions__vid__fit_settings_put: {
         parameters: {
             query?: never;
@@ -38690,6 +39083,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SidesQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_surface_bake_story_profiles__pid__versions__vid__surface_bake_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceBake"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceBaked"];
                 };
             };
             /** @description Validation Error */

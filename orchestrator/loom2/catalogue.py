@@ -245,6 +245,7 @@ class Catalogue:
         self._lock = threading.RLock()
         self._thumb_locks: dict[str, threading.Lock] = {}     # C5: one thumbnail maker per asset at a time
         self._closed = False
+        self.runs_seen: dict[str, Any] = {}                   # D302 (runs.py): what each picture says of its run, read once
         self.recovery: list[str] = []
         self._connect()
         try:
@@ -469,6 +470,12 @@ class Catalogue:
                 rows += self._db.execute(f"SELECT manifest FROM assets WHERE id IN ({','.join('?' * len(part))})", part).fetchall()
         by = {json.loads(r["manifest"])["id"]: AssetRecord.model_validate(json.loads(r["manifest"])) for r in rows}
         return [by[i] for i in ids if i in by]
+
+    def made_by(self, suite: str) -> list[tuple[str, str, bool]]:
+        """D302: every picture this suite made — (id, made at, in the Trash) — newest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT id, created_at, trashed_at FROM assets WHERE suite = ? AND kind = 'image' ORDER BY created_at DESC, id DESC", (suite,)).fetchall()
+        return [(r["id"], r["created_at"], r["trashed_at"] is not None) for r in rows]
 
     # ---- querying ---------------------------------------------------------------------------------
     def _where(self, q: AssetQuery) -> tuple[str, list]:

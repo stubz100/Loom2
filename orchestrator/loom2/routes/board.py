@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import arrangement, look
 from ..catalogue import AssetQuery, AssetRecord
 from ..story import StoryStore
+from ..runs import Kind as RunKind, Run, RunChanges, RunMade, RunMark, RunStore
 from ..storyboard import Board, BoardPrint, BoardSize, BoardStore, Chapter, Keyframe, StaleBoard, format_aspect, pdf_bytes, print_pages
 from .deps import Svc, attachment
 
@@ -96,6 +97,14 @@ class KeyframeList(BaseModel):
     items: list[Keyframe]
 
 
+class RunList(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    runs: list[Run]
+    total: int                                     # how many there are; `runs` holds the first of them
+    off: int                                       # how many of this kind are taken off the row
+    thrown: int                                    # how many are not listed because all their pictures lie in the Trash
+
+
 class PrintBody(BoardPrint):
     ids: list[str] | None = None                   # only these keyframes; None: the whole board
     as_pages: bool = False                         # PNG pages in a ZIP instead of one PDF
@@ -175,6 +184,38 @@ async def board_wall(svc: Svc, cursor: str | None = None, limit: int = 120, page
         r = cat.list(q)
         return WallPage(items=[WallItem(asset=a, numbers=numbers.get(a.id, [])) for a in r.items], next_cursor=r.next_cursor, total=r.total)
     return await _do(read)
+
+
+def _runs(svc) -> RunStore:
+    ws, cat, _ = svc.require_project()
+    return RunStore(ws, cat)
+
+
+@router.get("/board/runs", response_model=RunList)
+async def board_runs(svc: Svc, kind: RunKind, thrown: bool = False, off: bool = False, limit: int = 200):
+    """D302: every press of *Make* for one kind, those in front first, then the newest. `thrown`: also those whose pictures all lie in the
+    Trash; `off`: the ones taken off the row instead."""
+    st = _runs(svc)
+
+    def read() -> RunList:
+        every = st.list(kind, thrown=True)
+        rows = st.list(kind, off=True) if off else every if thrown else [r for r in every if r.pictures or r.name or r.front]
+        return RunList(runs=rows[:max(1, min(limit, 5000))], total=len(rows), off=len(rows) if off else len(st.list(kind, off=True)), thrown=0 if thrown else len(every) - len([r for r in every if r.pictures or r.name or r.front]))
+    return await _do(read)
+
+
+@router.get("/board/runs/{rid}", response_model=RunMade)
+async def board_run(svc: Svc, rid: str):
+    """What stood in the fields when it was made."""
+    return await _do(_runs(svc).made, rid)
+
+
+@router.patch("/board/runs/{rid}", response_model=RunMark)
+async def board_run_change(svc: Svc, rid: str, body: RunChanges):
+    """Its name, whether it stands in front, whether it is taken off the row. Its pictures stay as they are."""
+    new = await _do(_runs(svc).change, rid, body)
+    _changed(svc, "runs", rid, new.revision)
+    return new.marks.get(rid) or RunMark()
 
 
 @router.post("/board/keep", response_model=BoardView)

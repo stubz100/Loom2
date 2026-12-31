@@ -8,11 +8,13 @@ import { create } from 'zustand'
 import { api, http, sha256Hex, unwrap } from '../../api/client'
 import type { StageCamera, StageObject } from '../../api/types'
 import { useSession } from '../../store/session'
+import { cameraThrough } from './cameraThrough'
 import { groundGeometry } from './ground'
+import { matrixOf } from './held'
 import type { Face } from './placeSet'
 import type { Reach } from './shapeBake'
 import { areas, bakeSide, facePixels, onPatches, ownLayout, patchColumns, triangles, worldGeometry, worldMatrix, type Layout, type ShapePart } from './shapeParts'
-import { BOX_FACES, boxFaceSize, surfaceOf, tiling, type BlockFace, type Surface } from './surface'
+import { BOX_FACES, boxFaceSize, SURFACE_START, surfaceOf, tiling, underOf, type BlockFace, type Surface } from './surface'
 
 export type { Reach }
 export type SurfaceCast = Surface['casts'][number]
@@ -51,7 +53,7 @@ export type DrawnModel = (id: string) => DrawnMesh[] | null
 /** What takes a cast: a block, a ground, a 3D model. */
 export const takesCast = (o: StageObject | undefined | null): boolean => !!o && (o.kind === 'prop' || (o.kind === 'mesh' && !!o.asset_id))
 
-const loadImage = async (assetId: string): Promise<HTMLImageElement> => {
+export const loadImage = async (assetId: string): Promise<HTMLImageElement> => {
   const img = new Image()
   img.crossOrigin = 'anonymous'
   img.src = api.assetUrl(assetId)
@@ -61,10 +63,10 @@ const loadImage = async (assetId: string): Promise<HTMLImageElement> => {
 const CLAY = '#9a9a9a'
 
 /** One picture to bake: its triangles, its size, what it shows now. */
-interface Target { face: string; parts: ShapePart[]; px: [number, number]; texel: number; grow: boolean; layout: Layout }
+export interface Target { face: string; parts: ShapePart[]; px: [number, number]; texel: number; grow: boolean; layout: Layout }
 
 /** What a surface shows now, as a bake reads it: its picture laid as the viewport lays it, and its colour (clay where there is none). */
-async function shownNow(s: Surface | null, w: number, h: number): Promise<{ map: THREE.Texture | null; colour: THREE.Color }> {
+export async function shownNow(s: Surface | null, w: number, h: number): Promise<{ map: THREE.Texture | null; colour: THREE.Color }> {
   if (!s || s.kind === 'colour' || !s.asset_id) return { map: null, colour: new THREE.Color(s?.kind === 'colour' ? s.colour : CLAY) }
   const map = new THREE.Texture(await loadImage(s.asset_id)), t = s.kind === 'picture' ? tiling(s, w, h) : null
   map.colorSpace = THREE.SRGBColorSpace
@@ -74,14 +76,14 @@ async function shownNow(s: Surface | null, w: number, h: number): Promise<{ map:
 }
 
 /** A quad's two triangles from a face's frame, its layout 0–1 across and up. */
-function quad(f: Face): THREE.BufferGeometry {
+export function quad(f: Face): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(), n = new THREE.Vector3().crossVectors(f.u, f.v), p = [[0, 0], [1, 0], [1, 1], [0, 1]]
   const pos = p.flatMap(([a, b]) => f.origin.clone().addScaledVector(f.u, a * f.w).addScaledVector(f.v, b * f.h).toArray())
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.flatMap(() => n.toArray()), 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flat(), 2)); g.setIndex([0, 1, 2, 0, 2, 3])
   return g
 }
-const laid = (g: THREE.BufferGeometry, to = 'uv', from = 'uv'): THREE.BufferGeometry => {
+export const laid = (g: THREE.BufferGeometry, to = 'uv', from = 'uv'): THREE.BufferGeometry => {
   g.setAttribute('uvTo', g.getAttribute(to)); if (g.getAttribute(from)) g.setAttribute('uvFrom', g.getAttribute(from)); return g }
 
 /** A thing's geometry in the world, for what hides what. */
@@ -93,11 +95,11 @@ function solid(objects: readonly StageObject[], o: StageObject, drawn: DrawnMode
   return (drawn?.(o.id) ?? []).map((x) => worldGeometry(x.mesh, m.clone().multiply(x.matrix)))
 }
 
-type Bake = Pick<Projection, 'texel' | 'max' | 'layout'>
+export type Bake = Pick<Projection, 'texel' | 'max' | 'layout'>
 const tooMany = (name: string, count: number, max: number) => new Error(`${name} has ${count.toLocaleString('en')} triangles, more than a picture of ${max} pixels has room for — a larger side, or a model with fewer`)
 
 /** The pictures a cast onto a thing bakes — a block's faces, a ground's top, a model's whole. */
-async function targetsOf(objects: readonly StageObject[], o: StageObject, pr: Bake, drawn: DrawnModel | undefined, only?: string): Promise<Target[]> {
+export async function targetsOf(objects: readonly StageObject[], o: StageObject, pr: Bake, drawn: DrawnModel | undefined, only?: string | ((f: Face) => boolean)): Promise<Target[]> {
   const m = worldMatrix(objects, o)
   if (!m) throw new Error(`${o.name} is held in a hand — let it go to cast onto it`)
   if (o.ground) {
@@ -105,7 +107,7 @@ async function targetsOf(objects: readonly StageObject[], o: StageObject, pr: Ba
     const g = laid(worldGeometry(new THREE.Mesh(groundGeometry(o.ground, w, d)), m))
     return [{ face: 'top', parts: [{ geometry: g, ...await shownNow(surfaceOf(o.surfaces, 'top'), w, d) }], px, texel, grow: false, layout: 'own' }]
   }
-  if (o.kind === 'prop') return Promise.all(blockFaces(m).filter((f) => !only || f.id === only).map(async (f) => {
+  if (o.kind === 'prop') return Promise.all(blockFaces(m).filter((f) => !only || (typeof only === 'string' ? f.id === only : only(f))).map(async (f) => {
     const { px, texel } = facePixels(f.w, f.h, pr.texel, pr.max), [w, h] = boxFaceSize(f.id as BlockFace, o.transform.scale)
     return { face: f.id, parts: [{ geometry: laid(quad(f)), ...await shownNow(surfaceOf(o.surfaces, f.id as BlockFace), w, h) }], px, texel, grow: false, layout: 'own' as const }
   }))
@@ -148,7 +150,7 @@ export async function castOnto(stageId: string, objects: readonly StageObject[],
   const camera = { pos: [...cam.pos], target: [...cam.target], roll: cam.roll, focal_mm: cam.focal_mm, sensor_mm: cam.sensor_mm }
   const out: Record<string, Record<string, Surface>> = {}, missed: string[] = []
   for (const o of things) {
-    const cast: SurfaceCast = { source_asset_id: assetId, camera, reach: pr.reach, angle_deg: pr.angle, behind: things.filter((x) => x.id !== o.id).map((x) => x.id) }
+    const cast: SurfaceCast = { source_asset_id: assetId, camera, reach: pr.reach, angle_deg: pr.angle, in_place: false, behind: things.filter((x) => x.id !== o.id).map((x) => x.id) }
     try {
       const occluders = pr.reach === 'seen' ? occludersFor(objects, o, cast.behind, drawn) : [], baked = []
       for (const t of await targetsOf(objects, o, pr, drawn)) {
@@ -161,7 +163,7 @@ export async function castOnto(stageId: string, objects: readonly StageObject[],
       for (const { t } of baked) {
         const id = r.faces[t.face], was = pr.under === 'keep' ? (o.kind === 'mesh' ? next.all : surfaceOf(o.surfaces, t.face as BlockFace)) : null
         if (id) next[t.face] = { kind: 'projected', colour: '#ffffff', asset_id: id, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: pr.lit, source_asset_id: assetId, camera, texel_m: t.texel, words: '', paint_job_id: null,
-          casts: [...(was?.kind === 'projected' ? castsOf(was) : []), cast].slice(-40), layout: t.layout, model_asset_id: o.kind === 'mesh' ? o.asset_id : null }
+          casts: [...(was?.kind === 'projected' ? castsOf(was) : []), cast].slice(-40), under: pr.under === 'keep' ? underOf(was) : { ...SURFACE_START, colour: pr.colour, lit: pr.lit }, layout: t.layout, model_asset_id: o.kind === 'mesh' ? o.asset_id : null }
       }
       out[o.id] = next
     } catch (e) { toast((e as { detail?: string }).detail ?? (e as Error).message ?? String(e), 'error') }
@@ -171,11 +173,12 @@ export async function castOnto(stageId: string, objects: readonly StageObject[],
 }
 
 /** Every cast a projected surface holds (one from before D283: the whole of what the camera's frame covers). */
-export const castsOf = (s: Surface): SurfaceCast[] => s.casts.length ? s.casts : s.source_asset_id && s.camera ? [{ source_asset_id: s.source_asset_id, camera: s.camera, reach: 'all', angle_deg: 90, behind: [] }] : []
+export const castsOf = (s: Surface): SurfaceCast[] => s.casts.length ? s.casts : s.source_asset_id && s.camera ? [{ source_asset_id: s.source_asset_id, camera: s.camera, reach: 'all', angle_deg: 90, behind: [], in_place: false }] : []
 
 /** PW2c: a face's casts made again, clear where none of them reaches — what a paint fills. */
 export async function castAgain(objects: readonly StageObject[], o: StageObject, face: string, s: Surface, pr: Bake, drawn?: DrawnModel): Promise<{ blob: Blob; texel: number }> {
   const { bakeShape } = await import('./shapeBake'), [t] = await targetsOf(objects, o, pr, drawn, face)
-  const casts = await Promise.all(castsOf(s).map(async (c) => ({ picture: await loadImage(c.source_asset_id), cam: c.camera, reach: c.reach, angle: c.angle_deg, occluders: c.reach === 'seen' ? occludersFor(objects, o, c.behind, drawn) : [] })))
+  const at = o.piece_of ? objects.find((x) => x.id === o.piece_of) : undefined                          // D300: a piece taken apart here, cast on as part of its place
+  const casts = await Promise.all(castsOf(s).map(async (c) => ({ picture: await loadImage(c.source_asset_id), cam: c.in_place && at ? cameraThrough(c.camera, matrixOf(at.transform)) ?? c.camera : c.camera, reach: c.reach, angle: c.angle_deg, occluders: c.reach === 'seen' ? occludersFor(objects, o, c.behind, drawn) : [] })))
   return { blob: (await bakeShape(t.parts, casts, t.px, 'clear', false)).texture, texel: t.texel }
 }

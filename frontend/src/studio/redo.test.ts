@@ -107,7 +107,7 @@ describe('names in the words of a change', () => {
   it('go along with what was chosen for them, and never into the making bar', () => {
     useAiPanel.setState({ prompt: '@Mara leans in' }); useChangeNames.setState({ mentions: inChange('@Mara leans in') })
     leaveOut('m1', 'b', true, CHANGE)
-    expect(inChange('@Mara leans in')).toEqual([{ group_id: 'g_v1', name: 'Mara', profile_id: 'm1', without: ['b'] }])
+    expect(inChange('@Mara leans in')).toEqual([{ called: null, colours: 'words', group_id: 'g_v1', name: 'Mara', profile_id: 'm1', without: ['b'] }])
     expect(inChange('somebody leans in')).toEqual([])
   })
   it('take turns until the model has no more room', () => {

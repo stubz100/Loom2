@@ -10,7 +10,7 @@ export type Home = Exclude<View, 'picture'>
 /** What the band at the foot makes: a whole picture, or one thing for it. */
 export type Kind = 'picture' | 'place' | 'character' | 'prop'
 /** The parts of the band's third column; each folds. `change`: the basis pictures of a change of the open picture (D301). */
-export type Part = 'basis' | 'look' | 'clay' | 'count' | 'change'
+export type Part = 'basis' | 'look' | 'clay' | 'change'
 /** D300: what of an open keyframe shows — its picture, its clay, or the picture over the clay. */
 export type Side = 'picture' | 'clay' | 'both'
 /** What stands at the right of the clay. */
@@ -52,7 +52,7 @@ export interface StudioState {
 const asked = new URLSearchParams(location.search).get('next')
 
 export const useStudio = create<StudioState>()(persist((set) => ({
-  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, count: false, change: true }, making: 'new', side: 'picture', both: { how: 'fade', at: 0.5 }, clayTab: 'about', beginning: false, beside: null, column: 'about', framing: true, reframing: false, printing: false, grade: true,
+  on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, kind: 'picture', band: { sketches: true, board: false, cast: false, picture: false }, parts: { basis: true, look: false, clay: false, change: true }, making: 'new', side: 'picture', both: { how: 'fade', at: 0.5 }, clayTab: 'about', beginning: false, beside: null, column: 'about', framing: true, reframing: false, printing: false, grade: true,
   sketchesOnly: false, row: 220, unit: 150, cell: 240,
   set: (p) => set(p),
 }), {

@@ -1,5 +1,5 @@
 // proto05 wave 1 (D288): the new version's commands (D32: every action one, each with a place for the mouse — the menu bar names them all).
-import { BookOpen, ChevronLeft, ChevronRight, CopyPlus, Crop, Expand, FilePlus2, Frame, GalleryVerticalEnd, Images, ImagePlus, ImageUp, Layers2, LayoutGrid, Maximize, Minus, PanelRightOpen, PenLine, Play, Plus, Printer, RotateCw, SlidersHorizontal, Star, StarOff, Tag, Trash2, Undo2 } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, CopyPlus, Crop, Expand, FilePlus2, Frame, GalleryVerticalEnd, Images, ImagePlus, ImageUp, Info, Layers2, LayoutGrid, Maximize, Minus, PanelRightOpen, PenLine, Play, Plus, Printer, RotateCw, SlidersHorizontal, Star, StarOff, Tag, Trash2, Undo2 } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { askText, useSession } from '../store/session'
 import { http, unwrap } from '../api/client'
@@ -13,7 +13,7 @@ import type { BoardSize } from './layout'
 import { lookShown, shiftPicture } from './looks'
 import { look } from '../frame/viewer'
 import { KINDS, pickKind } from './kinds'
-import { bandOpen, CELL, enter, ROW, setBand, show, UNIT, useStudio } from './studioStore'
+import { bandOpen, CELL, enter, ROW, setBand, show, sideNow, UNIT, useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
 const st = () => useStudio.getState()
@@ -81,6 +81,7 @@ registerCommands([
   // a picture
   C({ id: 'studio.open', label: 'Edit the picture', icon: PenLine, keys: 'Enter', placement: ['context', 'topbar'], when: () => inView('sketches', 'board', 'cast') && some(), why: noPicture, run: open }),
   C({ id: 'studio.view', label: 'Look at it large', icon: Expand, keys: 'L', placement: ['context', 'topbar'], when: some, why: noPicture, hint: 'zoom, move, and what is known about it', run: () => look(act.picture()!, act.amongHere()) }),
+  C({ id: 'studio.info', label: 'How it was made', icon: Info, placement: ['panel', 'topbar'], when: () => inView('board', 'cast', 'picture') && sideNow() === 'picture', why: () => (inView('sketches') ? 'it stands at the right already' : inView('picture') ? 'show the picture first' : 'open the Storyboard first'), hint: 'words, model, seed, settings and what it was made from, at the right', run: () => st().set({ column: st().column === 'info' ? 'about' : 'info', making: 'new', beside: null }) }),
   C({ id: 'studio.back', label: 'Back to where it was opened', icon: ChevronLeft, placement: ['toolbar', 'topbar'], when: () => inView('picture'), why: noOpen, run: act.backFromPicture }),
   C({ id: 'studio.previous', label: 'Previous picture', icon: ChevronLeft, keys: 'PageUp', placement: ['toolbar', 'topbar'], when: () => !!act.neighbour(-1), why: () => 'there is none before it', run: () => act.neighbour(-1)?.() }),
   C({ id: 'studio.next', label: 'Next picture', icon: ChevronRight, keys: 'PageDown', placement: ['toolbar', 'topbar'], when: () => !!act.neighbour(1), why: () => 'there is none after it', run: () => act.neighbour(1)?.() }),

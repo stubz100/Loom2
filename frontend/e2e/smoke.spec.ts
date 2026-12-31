@@ -9184,7 +9184,7 @@ test('proto05: a picture is edited from its pencil or from the large look; the t
   await inSketches(page, b).hover()
   await inSketches(page, b).locator('.eye.pen').click()
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
-  await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('sketch')
+  await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('info')
   for (const [height, columns] of [[900, '1'], [620, '2'], [420, '3']] as const) {                                      // every icon whole and inside, no scrollbar
     await page.setViewportSize({ width: 1500, height })
     await expect(tools).toHaveAttribute('data-columns', columns)
@@ -9447,6 +9447,72 @@ test('proto05: @ in the words names somebody of the cast; the bar shows which of
   await page.locator('.st-model .st-first').click()                                                             // the way back to the model's own settings
   await expect(heavy).toContainText('too many for the card')
   await expect(page.locator('.st-model .st-first')).toHaveCount(0)
+})
+
+test('proto05: Info at the right says how a picture was made, the same on the Sketches, the board, in the Cast, in an open picture and in the large look; the words of somebody come back beside their clay', async ({ page }) => {
+  const [a, b] = await studio(page, 2), tag = Date.now().toString(36), name = `Ada ${tag}`, side = page.locator('.st-side'), info = side.getByTestId('picture-info')
+  const tab = (t: string) => side.locator('.tabs2 button', { hasText: new RegExp(`^${t}$`) }), row = (k: string) => info.locator(`[data-row="${k}"] dd`)
+  const ada = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await page.locator('.st-member', { hasText: name }).click()
+  // nobody has written about them: it says so, and beside their clay the words are one tab away
+  await expect(side).toContainText(`Nothing is written about ${name} yet`)
+  await expect(side.locator('.tabs2 button')).toHaveText(['words', 'info'])
+  await tab('info').click(); await expect(side).toContainText('Click a picture to see how it was made')
+  await page.locator('.st-over .segmented button', { hasText: 'Clay' }).click()
+  await expect(side.locator('.tabs2 button')).toHaveText(['words', 'parts', 'info'])
+  await expect(tab('parts')).toHaveAttribute('aria-selected', 'true')
+  await tab('words').click()
+  await side.locator('#st-m-look').fill(`a tall woman ${tag}`)
+  await expect.poll(async () => (await castNow()).members.find((m) => m.id === ada.id)!.versions[0].appearance).toBe(`a tall woman ${tag}`)
+  await tab('parts').click(); await expect(side.locator('#st-m-look')).toHaveCount(0)
+  await tab('words').click(); await expect(side.locator('#st-m-look')).toHaveValue(`a tall woman ${tag}`)                 // they were gone for good before
+  await page.locator('.st-over .segmented button', { hasText: 'Pictures' }).click()
+  await expect(side.locator('.tabs2 button')).toHaveText(['words', 'info'])
+  // a picture is made with their basis
+  await page.locator('.st-add-basis button').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Add from the Sketches' }).click()
+  await page.locator(`.st-offer button[data-id="${a}"]`).click(); await expect(page.locator(`.st-basis-row .st-part[data-id="${a}"]`)).toBeVisible()
+  await page.locator('.st-over button', { hasText: 'Make a picture with' }).click()
+  await page.locator('#st-words').pressSequentially(`waits at the window ${tag}`)
+  const typed = await page.locator('#st-words').inputValue()
+  await oneAtATime(page); await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs(tag)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(1)
+  type W = { asset: { id: string; prompt_text: string | null; seed: number; w: number; h: number } }
+  const made = (await api<{ items: W[] }>('GET', '/board/wall?limit=20')).items.find((i) => i.asset.prompt_text?.includes(tag))!.asset
+  // on the Sketches: its words, the seed, whose picture it was made from, and every setting in one fold
+  await page.locator('.st-over .segmented button', { hasText: 'Sketches' }).click()
+  await inSketches(page, made.id).click()
+  await expect(info).toHaveAttribute('data-id', made.id)
+  await expect(info.locator('section[aria-label="its words"]')).toContainText(typed)
+  await expect(row('seed')).toHaveText(String(made.seed)); await expect(row('size')).toHaveText(`${made.w} × ${made.h}`); await expect(row('model')).not.toBeEmpty()
+  await expect(info.locator('.info-rest dl')).toBeHidden(); await info.locator('.info-rest summary').click()
+  await expect(row('steps')).toHaveText(/^\d+$/)
+  const from = info.locator('section[aria-label="made from"] button')
+  await expect(from).toHaveCount(1); await expect(from).toContainText(name)
+  // to that picture and back; one that loom2 did not make says where it came from
+  await from.click()
+  await expect(info).toHaveAttribute('data-id', a); await expect(info.locator('.info-way')).toContainText('brought in')
+  await side.locator('.st-info-back').click(); await expect(info).toHaveAttribute('data-id', made.id)
+  await inSketches(page, b).click(); await expect(info).toHaveAttribute('data-id', b)
+  // the same in the large look, on the board and in the open picture
+  await inSketches(page, made.id).hover(); await inSketches(page, made.id).locator('.eye').first().click()
+  const large = page.locator('.viewer').getByTestId('picture-info')
+  await expect(large).toHaveAttribute('data-id', made.id); await expect(large).toContainText(typed)
+  await page.locator('.viewer button[aria-label="close the picture"]').click()
+  await page.locator('#st-words').fill('something else')                                                              // for More like this, at the end
+  await inSketches(page, made.id).click(); await page.keyboard.press('k'); await expect(inSketches(page, made.id).locator('.st-number')).toBeVisible()
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').first().click()
+  await tab('keyframe').click(); await expect(info).toHaveCount(0)
+  await barMenu(page, 'View', 'How it was made'); await expect(tab('info')).toHaveAttribute('aria-selected', 'true')
+  await expect(info).toHaveAttribute('data-id', made.id)
+  await page.locator('.st-board .st-tile').first().dblclick()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await expect(info).toHaveAttribute('data-id', made.id)
+  // More like this: the fields are as they were
+  await info.locator('button', { hasText: 'More like this' }).click()
+  await expect(page.locator('#st-words')).toHaveValue(typed)
 })
 
 test('proto05: every press of Make stays as a small picture beside the selector; a click fills the fields as they were, and it can be named, kept in front and taken off', async ({ page }) => {

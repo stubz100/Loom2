@@ -11,7 +11,7 @@ import { assetIds, beginDrag, onlyAssets, useDropTarget } from '../frame/drag'
 import { Help } from '../frame/Help'
 import { Eye } from '../frame/PictureViewer'
 import { useStory, voiceLabel } from '../suites/story/storyStore'
-import { openPicture } from './actions'
+import { openPicture, picture } from './actions'
 import { Framed } from './Board'
 import { numberOf, useBoard, type BoardView } from './boardStore'
 import { memberPicture, toBasis, versionItems } from './castActions'
@@ -20,7 +20,8 @@ import { FindForm, RedoForm } from './RedoForm'
 import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
 import { LookHead, LookList, LookPage, LookPanel } from './LookPage'
 import { useLooks } from './looks'
-import { PARTS, useMemberClay } from './memberClay'
+import { InfoPanel, Tabs } from './InfoPanel'
+import { clayed, partNow, PARTS, thingsOf, useMemberClay } from './memberClay'
 import { basisMenu, castTileMenu, memberMenu } from './menus'
 import { useSession } from '../store/session'
 import { useStudio } from './studioStore'
@@ -210,13 +211,24 @@ export function CastSide() {
   const form = useRedo((s) => s.form), onLook = useCast((s) => s.onLook), looks = useLooks((s) => s.view), l = looks?.looks.find((x) => x.id === onLook), on = useMemberClay((s) => s.on)
   const m = useCast((s) => s.view?.members.find((x) => x.id === s.member)), v = versionOf(m, useCast((s) => s.version))
   useEffect(() => () => { if (useRedo.getState().form) openForm(null) }, [])
-  if (l) return <LookPanel key={l.id} l={l} />
-  if (!form && v && clayOf(m, on)) return <Suspense fallback={null}><ClaySide key={`${m.id}/${v.id}`} m={m} v={v} /></Suspense>
-  return form ? <div className="st-panel">{form === 'redo' ? <RedoForm /> : <FindForm />}</div> : <MemberPanel />
+  const info = useStudio((s) => s.column === 'info'), words = useMemberClay((s) => s.words)
+  if (form && !l) return <div className="st-panel">{form === 'redo' ? <RedoForm /> : <FindForm />}</div>
+  if (!l && (!m || !v)) return <MemberPanel />
+  const parts = !l && clayOf(m, on), now = info ? 'info' : parts && !words ? 'parts' : 'words'
+  return <>
+    <Tabs tabs={[['words', 'words'], ...(parts ? [['parts', 'parts'] as ['parts', string]] : []), ['info', 'info']]} now={now} pick={(t) => { useStudio.setState({ column: t === 'info' ? 'info' : 'about' }); if (t !== 'info') useMemberClay.setState({ words: t === 'words' }) }} />
+    {now === 'info' ? <CastInfo clay={parts} /> : l ? <LookPanel key={l.id} l={l} /> : now === 'parts' ? <Suspense fallback={null}><ClaySide key={`${m!.id}/${v!.id}`} m={m!} v={v!} /></Suspense> : <MemberPanel />}</>
+}
+/** How the picture that was clicked last was made; while their clay shows, what the open part is made of. */
+function CastInfo({ clay }: { clay: boolean }) {
+  useCast((s) => s.tiles); useCast((s) => s.pick); useBoard((s) => s.view); useMemberClay((s) => s.part); useStory((s) => s.profiles)
+  const c = clay ? clayed() : null, part = c && partNow(c.p.cls, c.v), one = clay ? null : picture(), of = c && part ? thingsOf([part], c.v) : []      // nothing of its own: whatever was made for them
+  return <InfoPanel things={of.length ? of : c ? thingsOf(PARTS[c.p.cls].map((x) => x.id), c.v) : one ? [{ id: one, label: '' }] : []} none={clay ? 'Nothing was made of clay yet.' : 'Click a picture to see how it was made.'} />
 }
 
 // ---- the words --------------------------------------------------------------------------------------------------------------------------
 const LOOKS: Record<Member['cls'], string> = { character: 'the face, the hair, the build', prop: 'what it is made of, its shape, its age', place: 'what is there, the light, the weather' }
+const wordsOf = (v: MemberVersion): boolean => !!(v.appearance.trim() || v.outfit.trim() || v.marks.trim() || v.colours.length)
 export function MemberPanel() {
   const { view, member, version } = useCast()
   const voices = useStory((s) => s.voices), loaded = useStory((s) => s.profilesLoaded)
@@ -229,6 +241,7 @@ export function MemberPanel() {
   return (
     <div className="st-panel" data-testid="member-panel" key={`${m.id}/${v.id}`}>
       <h3>{m.name}</h3>
+      {!wordsOf(v) && <p className="st-facts">Nothing is written about {m.name} yet.</p>}
       <label htmlFor="st-m-name">Name</label>
       <input type="text" id="st-m-name" value={m.name} maxLength={120} onChange={(e) => void cast.write(m.id, { name: e.target.value })} />
       <label htmlFor="st-m-kind">Kind</label>

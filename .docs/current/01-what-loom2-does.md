@@ -122,7 +122,9 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **Making**: a band at the foot. Folded, it is a selector: *Picture, Place, Character, Prop*. Open, it has three columns of one height that scroll by themselves: the prompt; the model with its sampling, the size and how many; and everything else in parts
   that fold (basis pictures above a small Bin, the look, the clay behind it). Each of the four keeps its own words, basis pictures, shape and settings. The camera, the light and the style are fields of the *Tree* prompt. `@` in the words names
   somebody of the cast: a row at the basis pictures shows the version and which of theirs go along, each can be left out. When the pictures are too many for the card, the band says so and offers to read them smaller.
-- **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and what is known about it; or in a window of its own.
+- **Info** (D303): a tab at the right on the Sketches, the board, in the Cast and in an open picture says how the picked picture or 3D model was made: its words as they were typed and as the model got them, the model, the seed, the size, the pictures it was made from
+  and who they show, its look, the clay behind it, and in one fold every other setting with the value that ran. What loom2 did not make says where it came from. The words and the seed can be copied, a picture it was made from gone to and back, and *More like this* fills the band.
+- **A picture looked at large**: a small icon in its corner opens it over the room, with zoom, moving, the one before and after, and its *Info*; or in a window of its own.
 - **A picture edited**: the pencil beside that icon, a double click, or *Edit* in the large look opens it with its tools at the left, all of them as icons, its layers, and the form for changing a part with a model; that form takes its basis pictures from the same small Bin as the band (D301).
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 

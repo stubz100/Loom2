@@ -50,7 +50,7 @@ build from it.
 | [proto04_keys](../proto04_keys/00-README.md) | shot keys, clips from keys, several shots in one pass (D241–D258) | **holds**; its next steps are in [05](05-open.md) |
 | [proto04_UI](../proto04_UI/00-README.md) | the workflow review (D259–D267) | **partly**: the findings are all worked through, so 01 and 02 describe the app *before* them |
 | [proto04_world](../proto04_world/00-README.md) | places, props and assembling scenes (D269–D277) | **holds**; its next steps are in [05](05-open.md) |
-| [proto05](../proto05/00-README.md) | a new version, storyboard first (D288–D302) | **the plan**: answered by the author 2026-12-28; waves 1 to 3, the Storyboard room, the cast and the clay, built; next wave 4, the Shot room |
+| [proto05](../proto05/00-README.md) | a new version, storyboard first (D288–D303) | **the plan**: answered by the author 2026-12-28; waves 1 to 3, the Storyboard room, the cast and the clay, built; next wave 4, the Shot room |
 
 Notes for whoever works in the code stay beside it: [CLAUDE.md](../../CLAUDE.md), [the orchestrator](../../orchestrator/AGENTS.md),
 [the engine](../../orchestrator/loom2/engine/AGENTS.md), [the interface's frame](../../frontend/src/frame/AGENTS.md),

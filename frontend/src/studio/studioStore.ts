@@ -15,6 +15,8 @@ export type Part = 'basis' | 'look' | 'clay' | 'change'
 export type Side = 'picture' | 'clay' | 'both'
 /** What stands at the right of the clay. */
 export type ClayTab = 'about' | 'picked' | 'in' | 'add'
+/** `about`: the words of the thing itself; `info`: how its picture was made (D303). */
+export type Column = 'about' | 'info' | 'layers' | 'cast'
 /** An open picture, and what it was opened as: a keyframe's, a basis picture of somebody in the cast, or a picture of their clay. */
 export interface Opened { picture: string; keyframe: string | null; basisOf?: { member: string; version: string } | null; clayOf?: ClayOf | null }
 /** The place in somebody's clay a picture stands at (memberClay.ts `SLOTS`). */
@@ -33,7 +35,7 @@ export interface StudioState {
   parts: Record<Part, boolean>                             // … which parts of its third column are unfolded
   making: 'new' | 'this'                                   // an open picture's right column: its *change* tab ('this'), or another
   beside: 'clay' | 'count' | 'lookRedo' | null             // 2f, 2g: a form of the making bar's at the right, in every view of the room, until it is closed
-  column: 'about' | 'layers' | 'cast'                      // what stands at an open picture's right, unless it is being changed
+  column: Column                                           // what stands at the right: of an open picture, unless it is being changed; the board and the Cast know the first two
   framing: boolean                                         // the framing shown over an open picture
   reframing: boolean                                       // … and in hand
   side: Side                                               // D300: … and which side of the open keyframe shows

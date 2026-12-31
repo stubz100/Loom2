@@ -30,6 +30,9 @@ Seven rules, so that the rooms do not grow apart again:
 The author's two rules (D269) hold unchanged. The band shows every setting of the model in its second column, and says how many of them were changed
 from the default. No button starts two models in a row.
 
+**What stands at the right** (rule 4) is one column with tabs, and one of them is *info* wherever a picture can be picked (D303): how it was made. Its words as they were typed, the model, the seed, the size, the pictures it was made from with who
+they show, its look, the clay behind it, and in one fold every other setting with the value that ran. From there one goes to a picture it was made from and back, copies the words or the seed, or takes *More like this*. For a 3D body or a 3D model it is the same.
+
 ## 2. Storyboard
 
 Three views of one room: *Sketches · Board · Cast*. The pencil in a picture's corner, or a double click, opens it in the editor (D301).
@@ -105,6 +108,8 @@ camera the place is then a basis picture of its own.
 One member: every keyframe they are in, side by side; their **basis** pictures, chosen by hand; their clay, turned to any side to take a basis picture from; and what can be made **when it is needed**: more
 pictures, another angle, a standing pose, a 3D body, a skeleton, mouth shapes. Today these are eight marks reading "5 to go". Here they are offers. A place offers its set, its
 sides, a sky and a picture all round; a prop its 3D model from one picture or four.
+
+At the right are the tabs *words*, *parts* while the clay shows, and *info* (D303). The words of somebody were gone from the right as soon as their clay or a look was opened; now they are always one click away, and when nothing is written about somebody it says so.
 
 ## 3. Shot
 

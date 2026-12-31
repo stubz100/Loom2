@@ -1,13 +1,14 @@
 // D299: a picture looked at large, over whatever is on the screen. The wheel zooms about the pointer and a drag moves it; Fit and 1:1; the one
 // before and after; what is known about it; and a window of its own for a second screen (D155). Nothing is changed here. `Eye` is the small
 // icon a picture carries in its corner; the element it stands in needs `position: relative` and the class `has-eye`.
-import { ChevronLeft, ChevronRight, Copy, Expand, ExternalLink, Info, PenLine, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, http, unwrap } from '../api/client'
-import type { Asset } from '../api/types'
+import { ChevronLeft, ChevronRight, Expand, ExternalLink, Info, PenLine, X } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
+import { api } from '../api/client'
 import { useSession } from '../store/session'
 import { useZoomPan, xfStyle } from './loupe/view'
 import { openDetached } from './loupeLink'
+import { PictureInfo } from './PictureInfo'
+import { useLastAsset } from './useAsset'
 import { beside, look, lookNoMore, step, useViewer } from './viewer'
 import './viewer.css'
 
@@ -19,22 +20,9 @@ export function Eye({ id, among, edit, pen = true }: { id: string; among?: strin
     {edit && pen && <button type="button" className="eye pen" title="Edit the picture (double-click)" aria-label="edit the picture" onPointerDown={stop} onDoubleClick={stop} onClick={(e) => { e.stopPropagation(); edit(id) }}><PenLine size={13} /></button>}</>
 }
 
-type Recipe = { seeds?: number[]; steps?: number | null; guidance?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null; refs?: { asset_id?: string }[] }
-function Facts({ a }: { a: Asset }) {
-  const model = useSession((s) => (a.model_id ? s.capabilities?.models[a.model_id]?.label.replace(/ · JSON$/, '') ?? a.model_id : null))
-  const r = (a.params as { recipe?: Recipe } | null)?.recipe, from = [...new Set((r?.refs ?? []).map((x) => x.asset_id).filter((x): x is string => !!x))]
-  const rows: [string, string | null | undefined][] = [['size', a.w && a.h ? `${a.w} × ${a.h}` : null], ['model', model], ['seed', a.seed != null ? String(a.seed) : null], ['steps', r?.steps ? String(r.steps) : null],
-    ['guidance', r?.guidance != null ? String(r.guidance) : null], ['sampler', [r?.sampler, r?.scheduler].filter(Boolean).join(' · ')], ['made', a.created_at ? new Date(a.created_at).toLocaleString() : null], ['tags', a.tags?.join(', ')]]
-  return <aside className="viewer-facts" aria-label="about the picture">
-    <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    {a.prompt_text?.trim() && <><h4>its words <button type="button" className="quiet" title="Copy the words" aria-label="copy the words" onClick={() => void navigator.clipboard?.writeText(a.prompt_text!).then(() => useSession.getState().toast('The words are copied', 'info'))}><Copy size={12} /></button></h4><p>{a.prompt_text}</p></>}
-    {from.length > 0 && <><h4>made from</h4><div className="viewer-from">{from.map((x) => <button key={x} type="button" title="Look at this one" onClick={() => look(x, [a.id, ...from])}><img src={api.thumbUrl(x, 256)} alt="" /></button>)}</div></>}
-  </aside>
-}
-
 function Viewer({ id }: { id: string }) {
-  const facts = useViewer((s) => s.facts), among = useViewer((s) => s.among), edit = useViewer((s) => s.edit ?? s.editor), [a, setA] = useState<Asset | null>(null), box = useRef<HTMLDivElement>(null)
-  useEffect(() => { let gone = false; unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } })).then((x) => { if (!gone) setA(x as Asset) }).catch(() => { if (!gone) { useSession.getState().toast('That picture is gone', 'error'); lookNoMore() } }); return () => { gone = true } }, [id])
+  const facts = useViewer((s) => s.facts), more = useViewer((s) => s.more), among = useViewer((s) => s.among), edit = useViewer((s) => s.edit ?? s.editor), box = useRef<HTMLDivElement>(null)
+  const a = useLastAsset(id, () => { useSession.getState().toast('That picture is gone', 'error'); lookNoMore() })
   const here = a?.id === id ? a : null, dims = useMemo(() => (a?.w && a.h ? { w: a.w, h: a.h } : null), [a])
   const { xf, ref, fit, one, by, handlers } = useZoomPan(dims, true)
   useEffect(() => { const was = document.activeElement as HTMLElement | null; box.current?.focus(); return () => was?.focus?.() }, [])
@@ -61,7 +49,7 @@ function Viewer({ id }: { id: string }) {
       </div>
       <div className="viewer-body">
         <div className="viewer-view" ref={ref} {...handlers} onDoubleClick={() => (Math.abs(xf.s - 1) < 0.001 ? fit() : one())}>{here && <img src={api.assetUrl(id)} alt="" style={xfStyle(xf)} draggable={false} />}</div>
-        {facts && a && <Facts a={a} />}
+        {facts && a && <aside className="viewer-facts" aria-label="about the picture"><PictureInfo a={a} go={look} more={more && a.kind === 'image' ? () => { lookNoMore(); more(a.id) } : null} /></aside>}
       </div>
     </div>
   </div>

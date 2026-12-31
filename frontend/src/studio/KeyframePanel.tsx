@@ -4,12 +4,12 @@ import { Plus, X } from 'lucide-react'
 import { api } from '../api/client'
 import { CommandButton } from '../frame/CommandButton'
 import { Eye } from '../frame/PictureViewer'
-import { useSession } from '../store/session'
 import { openPicture } from './actions'
 import { Framed } from './Board'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
 import { BasisPanel, CastSide } from './Cast'
 import { pastEdge } from './framing'
+import { InfoPanel, SketchActions, Tabs } from './InfoPanel'
 import { KeyframeLookPart } from './LookForm'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
@@ -53,33 +53,23 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
   )
 }
 
-export function SketchPanel({ id }: { id: string }) {
-  const it = useWall((s) => s.items.find((i) => i.asset.id === id))
-  const model = useSession((x) => (it?.asset.model_id ? x.capabilities?.models[it.asset.model_id]?.label ?? it.asset.model_id : ''))
-  const a = it?.asset
-  if (!a) return null
-  const r = (a.params as { recipe?: { refs?: { asset_id?: string }[]; model_id?: string } } | null)?.recipe
-  const basis = (r?.refs ?? []).map((x) => x.asset_id).filter((x): x is string => !!x)
-  return (
-    <div className="st-panel" data-testid="sketch-panel">
-      <h3>Sketch</h3>
-      <p className="st-facts">{a.w} × {a.h}{model ? ` · ${model}` : ''}{a.tags.length ? ` · ${a.tags.join(', ')}` : ''}</p>
-      {!!it?.numbers.length && <p className="st-facts">On the board: {it.numbers.join(', ')}</p>}
-      {a.prompt_text && <><label>Its words</label><p className="st-words">{a.prompt_text}</p></>}
-      {basis.length > 0 && <><label>Made from</label><div className="st-its">{basis.map((x) => <span key={x} className="has-eye"><button title="Edit it" onClick={() => void openPicture(x)}><img src={api.thumbUrl(x, 256)} alt="" /></button><Eye id={x} among={[a.id, ...basis]} /></span>)}</div></>}
-      <div className="st-col">{['studio.keep', 'studio.moreLike', 'studio.changeWords', 'studio.basis', 'studio.angle'].map((c) => <CommandButton key={c} id={c} text />)}</div>
-    </div>
-  )
+/** A sketch: how it was made, and what can be done with it. */
+function SketchPanel({ id }: { id: string }) {
+  const numbers = useWall((s) => s.items.find((i) => i.asset.id === id)?.numbers)
+  return <InfoPanel things={[{ id, label: '' }]} none="" head={numbers?.length ? <p className="st-facts">On the board: {numbers.join(', ')}</p> : undefined} foot={<SketchActions />} />
 }
 
-export function Side() {
-  const view = useStudio((s) => s.view), opened = useStudio((s) => s.opened)
+/** What is picked, or how its picture was made: the two tabs of the board; an open picture has them among its own. */
+export function Side({ tabs = true }: { tabs?: boolean }) {
+  const view = useStudio((s) => s.view), opened = useStudio((s) => s.opened), info = useStudio((s) => s.column === 'info')
   const board = useBoard((s) => s.view), kid = useBoard((s) => s.picked.at(-1)), sketch = useWall((s) => s.picked.at(-1))
   const id = view === 'picture' ? opened?.keyframe : view === 'board' ? kid : null
   const k = board && id ? keyframeOf(id) : null
   if (view === 'cast') return <CastSide />
-  if (k) return <KeyframePanel key={k.id} k={k} />
-  if (view === 'picture' && opened?.basisOf) return <BasisPanel id={opened.picture} of={opened.basisOf} />
+  if (k) return <>
+    {tabs && view === 'board' && <Tabs tabs={[['about', 'keyframe'], ['info', 'info']]} now={info ? 'info' : 'about'} pick={(column) => useStudio.setState({ column })} />}
+    {info && (tabs ? view === 'board' : true) ? <InfoPanel things={[{ id: k.picture, label: '' }]} none="" /> : <KeyframePanel key={k.id} k={k} />}</>
+  if (view === 'picture' && opened?.basisOf && !info) return <BasisPanel id={opened.picture} of={opened.basisOf} />
   const s = view === 'picture' ? opened?.picture : view === 'sketches' ? sketch : null
   return s ? <SketchPanel id={s} /> : <div className="st-panel st-none">{view === 'board' ? 'Pick a keyframe.' : view === 'sketches' ? 'Pick a picture.' : ''}</div>
 }

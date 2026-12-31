@@ -23,11 +23,12 @@ export type From = 'here' | 'basis' | 'board' | 'sketches'                      
 
 interface MemberClayState {
   on: boolean                                                                 // the Cast shows somebody's clay instead of their pictures
+  words: boolean                                                              // … with the words about them at the right instead of its parts (D303)
   part: Partial<Record<Cls, PartId | null>>                                   // the part that is open, for each kind; null: all are closed
   asking: SlotId | null                                                       // a picture is being chosen for this
   from: From                                                                  // … out of these
 }
-export const useMemberClay = create<MemberClayState>()(() => ({ on: false, part: {}, asking: null, from: 'basis' }))
+export const useMemberClay = create<MemberClayState>()(() => ({ on: false, words: false, part: {}, asking: null, from: 'basis' }))
 
 const sy = () => useStory.getState()
 /** Today's record of the one on the screen, once it is read. */
@@ -70,7 +71,7 @@ export function partNow(cls: Cls, v: Clayed, s: MemberClayState = useMemberClay.
   const was = s.part[cls]
   return was !== undefined ? was : FIRST[cls].find((x) => !has(x, v)) ?? FIRST[cls].at(-1) ?? null
 }
-export function openPart(cls: Cls, id: PartId | null): void { useMemberClay.setState((s) => ({ part: { ...s.part, [cls]: id }, asking: null })) }
+export function openPart(cls: Cls, id: PartId | null): void { useMemberClay.setState((s) => ({ part: { ...s.part, [cls]: id }, words: false, asking: null })) }
 
 const pano = (v: Clayed) => panoOf(v, useSession.getState().capabilities)
 /** The picture all round stands in the place, as one of its pieces. */
@@ -152,6 +153,17 @@ export const SLOTS: Record<SlotId, Slot> = {
   side_front: side('front'), side_left: side('left'), side_back: side('back'), side_right: side('right'),
 }
 export const slotsOf = (part: PartId): SlotId[] => (part === 'standing' ? ['front', 'back', 'side'] : part === 'model' ? ['model'] : part === 'sides' ? ['side_front', 'side_left', 'side_back', 'side_right'] : part === 'set' ? ['set'] : part === 'round' ? ['round', 'photo'] : part === 'sky' ? ['sky'] : [])
+/** What *info* can tell about these parts (D303; all of them when none is open): what was made first, then the pictures it was made from. */
+export function thingsOf(parts: PartId[], v: Clayed): { id: string; label: string }[] {
+  const each = parts.map((p) => thingsFor(p, v)), all = [...each.flatMap((x) => x.made), ...each.flatMap((x) => x.from)].filter((x): x is { id: string; label: string } => !!x.id)
+  return all.filter((x, i) => all.findIndex((y) => y.id === x.id) === i)
+}
+function thingsFor(part: PartId, v: Clayed): Record<'made' | 'from', { id: string | null | undefined; label: string }[]> {
+  const p = pano(v), slots = (part === 'sizes' || part === 'body' || part === 'skeleton' || part === 'poses' ? ['front' as SlotId] : slotsOf(part)).map((s) => ({ id: SLOTS[s].get(v), label: SLOTS[s].label.toLowerCase() }))
+  const made = part === 'body' || part === 'skeleton' || part === 'poses' ? [{ id: v.shell_asset_id, label: '3D body' }] : part === 'model' ? [{ id: v.model_asset_id, label: '3D model' }] : part === 'round' ? [{ id: p?.relief_asset_id, label: 'its depth' }]
+    : part === 'set' ? (v.pieces ?? []).filter((x) => !x.sky && x.id !== p?.piece_id).map((x) => ({ id: x.asset_id, label: x.name })) : []
+  return { made, from: slots }
+}
 /** The slots of the one on the screen; the commands of the others cannot be used. */
 export const slotsHere = (): SlotId[] => { const s = shown(); return s ? PARTS[s.m.cls].flatMap((x) => slotsOf(x.id)) : [] }
 export const partOfSlot = (cls: Cls, id: SlotId): PartId | null => PARTS[cls].find((x) => slotsOf(x.id).includes(id))?.id ?? null
@@ -220,7 +232,8 @@ export const sidesMissing = (v: Clayed): string | null => { const why = sidesWhy
 // ---- the switch ------------------------------------------------------------------------------------------------------------------------------
 export function showClay(on = true): void {
   if (on && useStudio.getState().view !== 'cast') useStudio.setState({ room: 'storyboard', view: 'cast', from: 'cast' })
-  useMemberClay.setState({ on, asking: null })
+  useMemberClay.setState({ on, words: false, asking: null })
+  if (on && useStudio.getState().column === 'info') useStudio.setState({ column: 'about' })                          // what was asked for are its parts
 }
 /** Somebody's clay is on the screen (a look, or a place, has no parts here). */
 export const clayOnScreen = (): boolean => { const s = shown(); return useStudio.getState().view === 'cast' && useMemberClay.getState().on && !!s && PARTS[s.m.cls].length > 0 }

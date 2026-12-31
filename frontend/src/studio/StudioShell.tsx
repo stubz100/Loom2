@@ -28,7 +28,7 @@ import { FilmClipSheet } from '../ui2/bin/FilmClipSheet'
 import { MeshSheet } from '../ui2/bin/MeshSheet'
 import { CopyShotsSheet } from '../ui2/shots/CopyShotsSheet'
 import { useLayer } from '../ui2/layers'
-import { editLooked, quiet } from './actions'
+import { editLooked, moreLikeThis, quiet } from './actions'
 import { Board } from './Board'
 import { followBoard, useBoard } from './boardStore'
 import { Cast, CastHead } from './Cast'
@@ -109,7 +109,7 @@ export function StudioShell() {
   useKeyboardMap()
   useEffect(() => { void init() }, [init])
   useEffect(() => onNavigate(follow), [])
-  useEffect(() => { messages.plain = true; useViewer.setState({ editor: editLooked }); return () => { messages.plain = false; useViewer.setState({ editor: null }) } }, [])
+  useEffect(() => { messages.plain = true; useViewer.setState({ editor: editLooked, more: (id) => void moreLikeThis(id) }); return () => { messages.plain = false; useViewer.setState({ editor: null, more: null }) } }, [])
   useEffect(() => { document.body.classList.toggle('density-compact', ui.density === 'compact') }, [ui.density])
   useEffect(() => { applyTheme(ui.theme) }, [ui.theme])
   const path = (project?.open && project.path) || null

@@ -3,12 +3,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Job } from '../api/types'
 import type { Command } from '../frame/commands'
 import { CLAY_TABS } from '../ui2/world/worldStore'
-import { going, goingSays, has, jobOf, needs, partNow, PARTS, partOfSlot, SLOTS, slotsOf, type Clayed, type PartId } from './memberClay'
+import { going, goingSays, has, jobOf, needs, partNow, PARTS, partOfSlot, SLOTS, slotsOf, thingsOf, type Clayed, type PartId } from './memberClay'
 
 const body = { height_m: 1.75, joint_offsets: {} }
 const V = (x: Record<string, unknown> = {}) => ({ id: 'v1', state: 'open', anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, anim_ref_note: null, body: null, body_fit_from: null, body_points: null, shell_asset_id: null, shell_from: null,
   model_asset_id: null, model_from: null, model_sides: null, sides: null, poses: {}, hero_asset_id: null, ...x }) as unknown as Clayed
-const S = (part = {}) => ({ on: true, part, asking: null, from: 'basis' as const })
+const S = (part = {}) => ({ on: true, words: false, part, asking: null, from: 'basis' as const })
 
 describe('the parts of a clay', () => {
   it('open on the first that is not there yet, until another one is opened or all are closed', () => {
@@ -48,6 +48,19 @@ describe('the parts of a clay', () => {
     expect(has('round', V({ pieces: [{ id: 'r' }], pano: pano({ picture_asset_id: 'new', relief_asset_id: 'x', relief_from: 'p', piece_id: 'r' }) }))).toBe('standing, from an older picture')
     expect(has('sky', V({ pano: pano({ sky_asset_id: 'p' }) }))).toBe('a picture, not on it yet')
     expect(has('sky', V({ pieces: [sky({ kind: 'band' })], pano: pano() }))).toBe('a wide picture')
+  })
+  it('list what was made for them, then the pictures it was made from, each once', () => {
+    const of = (p: PartId, v: Clayed) => thingsOf([p], v).map((t) => [t.id, t.label])
+    const someone = V({ anim_ref_asset_id: 'a', anim_ref_side_asset_id: 'c', shell_asset_id: 's' })
+    expect(of('standing', someone)).toEqual([['a', 'from the front'], ['c', 'from the side']])
+    expect(of('body', someone)).toEqual([['s', '3D body'], ['a', 'from the front']])
+    expect(of('sizes', V())).toEqual([])
+    expect(thingsOf(PARTS.character.map((p) => p.id), someone).map((t) => t.id)).toEqual(['s', 'a', 'c'])                          // no part open: everything, what was made first
+    expect(of('model', V({ model_asset_id: 'm' }))[0]).toEqual(['m', '3D model'])
+    const place = V({ pieces: [{ id: '1', asset_id: 'x', name: 'the shelf' }, { id: '2', asset_id: 'x', name: 'the shelf again' }, { id: 'r', asset_id: 'far' }, { id: 's', asset_id: 'blue', sky: { kind: 'dome' } }], pano: { picture_asset_id: 'p', photo_asset_id: null, relief_asset_id: 'd', relief_from: 'p', piece_id: 'r', sky_asset_id: null } })
+    expect(of('set', place).filter(([id]) => id === 'x')).toEqual([['x', 'the shelf']])
+    expect(of('set', place).map(([id]) => id)).not.toContain('far')
+    expect(of('round', place)[0]).toEqual(['d', 'its depth'])
   })
   it('show the job their button started, of this one and this version only', () => {
     const J = (id: string, surface: string, ref: string, version: string, status: string, created_at: string) => ({ id, status, progress: 0.34, created_at, origin: { surface, ref, payload: { version } } }) as unknown as Job

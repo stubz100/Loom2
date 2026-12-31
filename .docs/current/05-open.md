@@ -4,7 +4,7 @@ As of 2026-12-31, after wave 3 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D302): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D303): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
 **Wave 2, the cast**, is built (2026-12-30, [11](../proto05/11-the-cast.md)): the records, the Cast view, picking a thing in a picture, names in the words, *Redo in the picked keyframes*, the clay behind a picture and the look.
 Two things came out of its tests on the card. Painted over a clay picture, somebody stood there twice in 2 of 8 keyframes, and a woman whose clay is seen from the side faced the camera (2f, taken as it is; the count finds such doubles).
@@ -15,6 +15,9 @@ Their second look at it, the same evening: the way into editing, the tool column
 place as it is, and the count of people is in the menus only (D302, [13](../proto05/13-runs-and-names.md)).
 
 **Wave 3, the clay**, is built (2026-12-31, D300, [12](../proto05/12-the-clay.md)): a keyframe's own arrangement, *Read from the picture*, the basis pictures that fit the side somebody is seen from, the clay of the cast made in the Cast, a picture cast on its place, and the whole way once on the card.
+
+**Info** (2026-12-31, D303), from the author's first look at the Cast: a tab at the right says how the picked picture or 3D model was made, everywhere in the Storyboard room and in the large look, and the words of somebody no longer go away when their clay is opened.
+Wave 4 needs the same tab for its clips.
 
 **Next: wave 4, the Shot room, moving** ([06](../proto05/06-how-to-build-it.md)): one timeline; first *From the keyframes* without any clay, then the clay's movement; *Open as a graph*; T5. It starts at the author's word.
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
@@ -51,11 +54,12 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - **A look on other models.** Its pictures were tried with FLUX.2 dev only, and a LoRA file in a look was tested without the card.
 - **The large look at a picture everywhere.** The small icon is on the pictures of the Storyboard room and its Cast. The Bin, today's World, Shots and Post do not have it yet; the author wants it there later (D299).
 - **Saving a picture shows its file's number** (*a new version in the Bin (ast_…)*), in both versions. It says nothing to a person; left as it is.
-- **What should not be in it does nothing with FLUX.2 dev**, in both versions. The field is open for it, but the model runs without that part at the guidance it is used with, so the words are dropped without a word about it. Either the field says so for such a model, or it is closed. Found 2026-12-30, not mended.
+- **What should not be in it does nothing with FLUX.2 dev**, in both versions. The field is open for it, but the model runs without that part at the guidance it is used with, so the words are dropped. *Info* says so on the finished picture since 2026-12-31 (D303); the field itself still says nothing before one presses *Make*. Found 2026-12-30. **Shelved by the author on 2026-12-31**: the model has no negative prompt, but it can take negative comments in its prompt. How the field could make use of that was not tried.
 - **Change it with words could keep the rest where it was.** Made with the seed the picture itself was made with, everything the words do not speak of stays in its place (13 §3, 12 §5). Today that seed has to be typed in. Proposed: *with this picture's seed* beside the words, as a place has it now.
 - **Remove paints somebody else** where a large person stood close to the camera (*Remove* with Klein, twice, with tight and with loose outlines). The way round it is the line above.
 - **The grey of a place, picked in one click.** The form says how much of what the camera sees has no picture. Closing it is five steps by hand: take the view, open it, the wand, *Inpaint*, cast it. The view could open with its grey already picked. Proposed, not built.
 - **The Cast says that the faces of a set laid out of blocks are blank** although pictures lie on them: the line comes from today's version and counts only pictures the set was built from. Not mended.
+- **After *Make a picture with …* one writes in front of the name.** The words then begin with somebody's name and the cursor stands before it, so *waits at the window* becomes *waits at the window@Ada*. The name still counts. Found on 2026-12-31 in a browser scenario; one line to mend, not mended.
 - **"nothing running" breaks into two lines** in the top bar when the window is about 1180 px wide.
 - *Change…* in the Storyboard room is today's column of the picture editor and still says *references* and *candidate*, which the new version calls basis pictures and sketches.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.

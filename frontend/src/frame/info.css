@@ -1,0 +1,21 @@
+/* D303: how a picture was made (PictureInfo.tsx) */
+.info { font-size: 12.5px; display: flex; flex-direction: column; gap: 12px; }
+.info p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.info p + p { margin-top: 6px; }
+.info p small { display: block; color: var(--fg3); }
+.info-way { color: var(--fg2); }
+.info dl { margin: 0; display: grid; gap: 4px; }
+.info dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; }
+.info dt { color: var(--fg3); }
+.info dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.info dd .quiet, .info h4 .quiet { padding: 0 3px; min-height: 0; line-height: 1; vertical-align: middle; }
+.info h4 { margin: 0 0 4px; font-size: 12px; font-weight: 400; color: var(--fg3); display: flex; align-items: center; gap: 4px; }
+.info summary { color: var(--fg2); cursor: pointer; }
+.info details > p, .info details > dl { margin-top: 6px; }
+.info-note { color: var(--fg3); }
+.info-from { display: flex; flex-wrap: wrap; gap: 6px; }
+.info-from button { padding: 0; border: none; background: none; display: flex; flex-direction: column; align-items: flex-start; max-width: 120px; }
+.info-from img { height: 56px; max-width: 120px; object-fit: cover; border-radius: 3px; display: block; }
+.info-from span { font-size: 11px; color: var(--fg2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info-from .left { opacity: .45; }
+.info-do { display: flex; flex-wrap: wrap; gap: 6px; }

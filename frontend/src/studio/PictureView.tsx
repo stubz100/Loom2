@@ -14,12 +14,13 @@ import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
 import { Beside } from './Beside'
 import { ChangeBasis } from './ChangeBasis'
 import { CountNote } from './CountForm'
+import { Tabs } from './InfoPanel'
 import { Side } from './KeyframePanel'
 import { pictureMenu } from './menus'
 import { followPicks, usePick } from './pick'
 import { PickBar, PickOptions } from './PickBar'
 import { PictureHead } from './PictureHead'
-import { sideNow, useStudio } from './studioStore'
+import { sideNow, useStudio, type Column } from './studioStore'
 import { toolName, Tools } from './Tools'
 import { CastTab } from './WhoIsIn'
 import { ChangeWords } from './WordsBar'
@@ -63,7 +64,7 @@ export default function PictureView() {
   const kept = useStudio((s) => s.column)
   const beside = useStudio((s) => (s.making === 'this' ? null : s.beside))
   const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's last tab
-  const setTab = (t: 'about' | 'layers' | 'cast') => useStudio.setState({ column: t, making: 'new' })
+  const setTab = (t: Column) => useStudio.setState({ column: t, making: 'new' })
   useBoard((s) => s.view)
   const of = useCast((s) => (s.view && opened?.basisOf ? memberOf(opened.basisOf.member)?.name ?? null : null))
   useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
@@ -87,8 +88,9 @@ export default function PictureView() {
         <BoardStrip />
       </section>
       <aside className={`st-side${beside || tab === 'change' || (tab === 'cast' && again) ? ' wide' : ''}`}>{beside ? <Beside /> : <>
-        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'cast' ? 'active' : ''} onClick={() => setTab('cast')}>cast</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
-        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} basis={ChangeBasis} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}</>}
+        <Tabs tabs={[...(n || of ? [['about', n ? 'keyframe' : 'basis'] as [Column, string]] : []), ['info', 'info'], ['layers', 'layers'], ['cast', 'cast'], ['change', 'change']]} now={tab === 'about' && !n && !of ? 'info' : tab}
+          pick={(t: Column | 'change') => (t === 'change' ? useStudio.setState({ making: 'this' }) : setTab(t))} />
+        {tab === 'about' || tab === 'info' ? <Side tabs={false} /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} basis={ChangeBasis} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}</>}
       </aside>
     </div>
   )

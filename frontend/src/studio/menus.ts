@@ -119,7 +119,7 @@ export const MENUS: Menu[] = [
     ...list(['studio.cast.today', '', 'studio.cast.remove'])] },
   { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']), ...clayPart(),
     ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer']) }, { cmd: 'studio.ownClay.member' }])] },
-  { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
+  { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, { cmd: 'studio.info', checked: S().column === 'info' }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
   { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models']) },
 ]

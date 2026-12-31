@@ -27,6 +27,12 @@
 .frame.st > .toasts .toast { flex-wrap: wrap; }
 .frame.st > .dock:not(.open) { display: none; }
 .st-side .tabs2 { margin: 0; padding: 6px 8px 0; }
+.st-side .tabs2 button { padding: 4px 7px; }
+/* D303: how it was made */
+.st-info-of { flex-wrap: wrap; align-self: flex-start; margin-bottom: 6px; }
+.st-info-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 0; color: var(--fg2); }
+.st-info-picture { position: relative; display: block; line-height: 0; }
+.st-info-picture img { display: block; max-width: 100%; max-height: 220px; border-radius: 4px; }
 /* a picture in a tile is the tile's own: Edge enlarges a picture under the pointer when Ctrl goes down twice, which Ctrl+click on two does, and
    the page gets no more clicks then */
 .st-sketch img, .st-tile img, .st-part img { pointer-events: none; }

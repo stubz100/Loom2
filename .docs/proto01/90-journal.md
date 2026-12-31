@@ -21638,3 +21638,19 @@ Next, as approved by the author: every making kept as a small picture beside the
 **The complete run**, third (02:41 to 02:52), clean: server 1448, unit 1339 and 4 skipped, browser 200 of 200, both builds, the CSP check, lint, the settings, exposure, model, agents and version checks, the API contract. The first (02:04) had two failures and the second (02:28) two and a path; their causes are above and noted with the kept failures.
 
 Wave 3 is built. Next is wave 4, the Shot room, moving, at the author's word.
+
+## 2026-12-31 09:58 — D303, Info: how a picture or a 3D model was made, wherever one is picked
+
+The author opened the Cast of their project for the first time: "a list of input fields open in the right panel - like you were meant to create a new asset. I couldn't get it back up, it 'disappeared' once I started working with the asset options", and asked for "an info tab on the right panel, where you could bring up the creation parameters of the selected asset". To the proposal: "yes, record D303 and build the Info tab before wave 4".
+
+**What it had been**, read from the code and their records: the words of the member the Cast begins with, nearly all of them empty. *Their clay…* at the foot, *Clay* at the top or a look put something else in their place, for every member, until the small switch *Pictures* was pressed.
+
+**Built.** In the Cast the right column has the tabs *words* and *info*, and *parts* between them while the clay shows; a look has *words* and *info*. When nothing is written about somebody it says so. *Info* is one thing in every place: on the Sketches (instead of the few facts that stood there), beside *keyframe* on the board, in an open picture, in the large look, and *View ▸ How it was made*. It shows the words as they were typed, field by field when they were written in the *Tree*, and folded as the model got them; the model, the seed, the size, how long it took; the pictures it was made from with who they show, one there was no room for said as such; the names in the words and how the model was told them; the look; the clay behind it; LoRA files; and in one fold every other setting with the value that ran. Nothing empty is listed. What loom2 did not make says where it came from. From there: copy the words, the seed or all of it, go to a picture it was made from and back, *More like this*. For the clay of somebody it tells about the open part, or about everything made for them when that part has nothing of its own. The server was not touched: the records already carry all of it, and no model ran.
+
+**Looked at** with the pictures of the author's own project (a scratch copy) and with 3D bodies, props and places (`scripts/w6_info_rig.py`, the processor only). It showed four faults of mine, mended: a long name ran into the next column in the large look, where the old styles still held; 3D models were called by their file's id; Info said that nothing was made beside a finished 3D body whose parts were all folded, and the same beside a bookshop whose open part was another one.
+
+**It also says something that was silent before**: *What should not be in it* was left out by FLUX.2 dev. Info says so on the finished picture; the field itself still does not, before one presses *Make*.
+
+**Found, not mended**, in [05-open](../current/05-open.md): after *Make a picture with …* the cursor stands before the name, so the words land in front of it.
+
+**The complete run** (09:46 to 09:58), clean at the first try: server 1448, unit 1351 and 4 skipped, browser 201 of 201, both builds, the CSP check, lint, the settings, exposure, model, agents and version checks, the API contract.

@@ -18,6 +18,7 @@ export interface Body {
   foot_shape?: components['schemas']['Feet-Output'] | null                        // RG1 (D188): its own feet, read from its feet picture (or the A-pose side view)
   joint_offsets?: Record<string, number[]>                                 // D183 (C2c): a joint placed on the shell by hand — from where the fitted body
   //                                                                          puts it, in its parent's frame, in the figure's own units (the 1.75 m adult's)
+  skeleton?: components['schemas']['ModelSkeleton-Output'] | null            // S3 (D316): the joints read in its own 3D model; a figure is built from them (modelSkeleton.ts)
   motion?: components['schemas']['FigureMotion-Output'] | null                     // D236: how the figure moves in scenes (its rack); null = the defaults
   sole?: number                                                            // D196: the ankle's lift in the character's shoes (dummy units), from its shell's
   //                                                                          picture (body.py sole_of); 0 / absent: the bare dummy's ankle 0.04 over the floor
@@ -46,7 +47,9 @@ const RANGE: Record<string, [number, number]> = { head: [0.5, 2.5], neck: [0.5, 
   arms: [0.6, 1.6], knee: [0.35, 0.65], legs: [0.5, 1.6], hands: [0.5, 1.6], feet: [0.5, 1.6] }
 const HUMANOID: Record<string, [number, number]> = { head: [0.5, 3], arms: [0.6, 1.8], legs: [0.4, 1.6] }
 export const rangeOf = (b: { humanoid?: boolean } | null | undefined, k: string): [number, number] => (b?.humanoid ? HUMANOID[k] : undefined) ?? RANGE[k] ?? [0.5, 1.6]
-export type Limbs = { upper_arm: number; forearm: number; thigh: number; shin: number }
+/** `sides`: each side's own lengths where the joints were read in the model (S3); the lengths beside them are the two sides' middle. */
+export type Limbs = { upper_arm: number; forearm: number; thigh: number; shin: number; sides?: Record<'r' | 'l', Limbs> }
+export const limbsOf = (l: Limbs, side: 'r' | 'l'): Limbs => l.sides?.[side] ?? l
 
 /** The body's dimensions in the dummy's own units (before the height scale): limb lengths, the standing hip height, the head top. */
 export function bodyDims(b: Body | null | undefined) {
@@ -58,4 +61,10 @@ export function bodyDims(b: Body | null | undefined) {
   const lean = Math.cos(((x.head_forward ?? 0) * Math.PI) / 180)          // CS2: a head carried forward stands a little lower
   const top = hip + 0.06 + 0.44 * x.torso + 0.12 * (x.neck ?? 1) * lean + 0.161 * x.head    // S3: the neck to the head's pivot, the head's top above it
   return { limbs, hip, top, scale: b ? x.height_m / top : 1 }
+}
+
+/** S3: how high the nose stands in the dummy's own units — what a model is made to when its joints come from itself, so that nobody changes size. */
+export function noseUnits(b: Body): number {
+  const moved = ['spine', 'neck', 'head'].reduce((a, j) => a + (b.joint_offsets?.[j]?.[1] ?? 0), 0)
+  return bodyDims(b).hip + 0.06 + 0.44 * b.torso + 0.12 * (b.neck ?? 1) * Math.cos(((b.head_forward ?? 0) * Math.PI) / 180) + 0.02 * b.head + moved
 }

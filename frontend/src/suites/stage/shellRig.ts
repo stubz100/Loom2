@@ -7,7 +7,7 @@ import { http, unwrap } from '../../api/client'
 import type { ShellRig } from '../../api/types'
 import { onRecords } from '../../store/records'
 import type { Body } from './body'
-import { mannequin, POSES } from './builders'
+import { asModelled, mannequin, POSES } from './builders'
 import type { HandShapes } from './clayHand'
 import { makeDetailed } from './detailed'
 import type { BindOptions, Segment } from './proxy'
@@ -79,6 +79,7 @@ function stanceMannequin(body: Body, points: unknown) {
       const stance = stanceOf(points as never)
       const mat = new THREE.MeshBasicMaterial()
       const fig = mannequin(mat, POSES.stand, stance, body)
+      if (fig.own) asModelled(fig.joints, fig.own)                            // S3: as its model stands, where its joints were read
       const g = new THREE.Group(); g.add(fig.root); g.updateMatrixWorld(true)
       const { mannequinClone } = await import('./motion/mannequins')
       const { root, rig } = await mannequinClone(body.figure ?? 'female', mat)
@@ -111,7 +112,7 @@ export async function rigBind(rig: ShellRig | null, body: Body, points: unknown,
   const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null
   const calc = rig ? weighCalc(rig) : null                                    // D234: the rack's values (kept on a stale rig too: they are the way's)
   const place = { ...placeCalc(rig ?? {}), by_hand: Object.keys(body.joint_offsets ?? {}) }   // D236: placing the shell; D183: the joints the author placed
-  if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits, calc, place }
+  if ((method !== 'sleeves' && method !== 'transfer') || (method === 'sleeves' && body.skeleton)) return { weights: method, edits, calc, place }   // S3 (D316): with joints of its own the model shows which cloth is the arm's (modelSleeves.ts)
   const m = await stanceMannequin(body, points)
   if (!m) return { weights: 'heat', edits, calc, place }                                   // no starter set (the e2e's fake): the heat
   const source = (segs: Segment[]): WeightSource => {

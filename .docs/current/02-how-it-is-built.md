@@ -32,6 +32,7 @@ Tauri 2 shell (a window)
 | `nodegraph/` | the Draft and Post graphs: nodes, wires, kept takes, what is out of date |
 | `story.py`, `stages.py`, `place_sets.py`, `surface_paint.py` | entities, shots and lines; the 3D scenes; places' sets; painted faces |
 | `body.py`, `shell_rig.py`, `motion.py` | skeletons, shells, animations |
+| `model_joints.py`, `tools/model_views.py` | the joints read from a 3D body: loom2 draws it from many sides without the card, SDPose reads them in one job, a joint is where the sides agree (D316) |
 | `finals.py`, `compositions.py`, `post_graph.py`, `frames_bench.py` | the layered shot, Post, Frames |
 | `storyboard.py` | the new version's board: keyframes, their order, chapters and framing (D288) |
 | `board_shots.py`, `board_ways.py`, `board_clay.py` | the new version's shots: keyframes with their moments, the ways to a clip as nodes of the shot's graph, and the shot's own clay, whose keys go along with the moments (D304). A step of a graph that is not finished waits by itself, and the rest can be made (`sound` in `nodegraph/compile.py`) |
@@ -101,9 +102,9 @@ The installers hold only the window; the rest comes from a prepared checkout (D1
 | When | Command (Python is `orchestrator/.venv/Scripts/python.exe`) | Time |
 | --- | --- | --- |
 | while working | `scripts/tests_fast.py everyday` | about 30 s |
-| before a commit | `scripts/tests_fast.py server` (1567 tests) | about 1 min |
-| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (221 scenarios, the whole app against a stand-in engine) | about 5 min |
-| before a commit | `scripts/tests_fast.py unit` (1493 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
+| before a commit | `scripts/tests_fast.py server` (1579 tests) | about 1 min |
+| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (222 scenarios, the whole app against a stand-in engine) | about 5 min |
+| before a commit | `scripts/tests_fast.py unit` (1536 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
 | before a release | `npm run test:e2e`: the same scenarios one after another, on the graphics card | about 14 min |
 
 None of these runs a model. A model path is done only after a **rig run** on the real card, written in the journal. Rig runs use a copy of a

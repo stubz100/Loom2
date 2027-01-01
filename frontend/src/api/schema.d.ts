@@ -6074,7 +6074,7 @@ export interface paths {
          * Profile Shell Make
          * @description CS2 (D136 U6): a character version's shell — the image → 3D model (Pixal3D, about four minutes) of its animation reference, a
          *     background job; it becomes the version's when it lands, the clay its figures are drawn in, bound to the skeleton. D139: only from an
-         *     A-pose picture — the reference fitted, its arms clear of the body.
+         *     A-pose picture — the reference fitted, its arms clear of the body. `skeleton` (S3, D317): its joints are read as soon as it is made.
          */
         post: operations["profile_shell_make_story_profiles__pid__versions__vid__shell_post"];
         delete?: never;
@@ -6140,6 +6140,71 @@ export interface paths {
          *     other values never frames a framed one.
          */
         post: operations["sides_frame_story_profiles__pid__versions__vid__sides_frame_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/skeleton": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Skeleton Put
+         * @description S3 (D317): joints set by hand, put back as read, or begun from the flat picture. They stand on the body, so every scene's figure gets them.
+         */
+        put: operations["profile_skeleton_put_story_profiles__pid__versions__vid__skeleton_put"];
+        post?: never;
+        /**
+         * Profile Skeleton Delete
+         * @description S3: no joints of its own: the figure is laid into the model from the flat picture, as before.
+         */
+        delete: operations["profile_skeleton_delete_story_profiles__pid__versions__vid__skeleton_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/skeleton-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Skeleton Settings Put
+         * @description S3: how the joints are read, kept without a run.
+         */
+        put: operations["profile_skeleton_settings_put_story_profiles__pid__versions__vid__skeleton_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/skeleton/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Profile Skeleton Read
+         * @description S3 (D316, D317): the joints read from the version's own 3D model: drawn from its sides on the processor, read by SDPose, about a minute; the
+         *     hands follow in a second run. `step=hands`: the hands alone, around the wrists as they stand now. Settings sent are kept on the version first.
+         */
+        post: operations["profile_skeleton_read_story_profiles__pid__versions__vid__skeleton_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8847,6 +8912,7 @@ export interface components {
              * @default 1
              */
             shoulders?: number;
+            skeleton?: components["schemas"]["ModelSkeleton-Input"] | null;
             /**
              * Sole
              * @default 0
@@ -8963,6 +9029,7 @@ export interface components {
              * @default 1
              */
             shoulders: number;
+            skeleton: components["schemas"]["ModelSkeleton-Output"] | null;
             /**
              * Sole
              * @default 0
@@ -18537,6 +18604,68 @@ export interface components {
             /** Unlisted */
             unlisted: components["schemas"]["UnlistedFile"][];
         };
+        /**
+         * ModelSkeleton
+         * @description S3 (D316, D317): where the joints stand in somebody's own 3D model: shares of the model's height, the floor at y 0, x and z from the middle
+         *     of its box; it faces +z, its left is at +x. Read from the model (model_joints.py), taken over from the flat picture's fit, or set by hand. The
+         *     figure's tree, the binding, the openpose and the posing are made from it (modelSkeleton.ts); a body without it is what it was before.
+         *     `kind`: a human's 52 joints; skeletons of one's own come later and bring their tree with them.
+         */
+        "ModelSkeleton-Input": {
+            /** By Hand */
+            by_hand?: string[];
+            /**
+             * How
+             * @default model
+             * @enum {string}
+             */
+            how?: "model" | "picture";
+            /** Joints */
+            joints: {
+                [key: string]: number[];
+            };
+            /**
+             * Kind
+             * @default human
+             * @constant
+             */
+            kind?: "human";
+            /** Nose Y */
+            nose_y: number;
+            /** Of */
+            of: string;
+        };
+        /**
+         * ModelSkeleton
+         * @description S3 (D316, D317): where the joints stand in somebody's own 3D model: shares of the model's height, the floor at y 0, x and z from the middle
+         *     of its box; it faces +z, its left is at +x. Read from the model (model_joints.py), taken over from the flat picture's fit, or set by hand. The
+         *     figure's tree, the binding, the openpose and the posing are made from it (modelSkeleton.ts); a body without it is what it was before.
+         *     `kind`: a human's 52 joints; skeletons of one's own come later and bring their tree with them.
+         */
+        "ModelSkeleton-Output": {
+            /** By Hand */
+            by_hand: string[];
+            /**
+             * How
+             * @default model
+             * @enum {string}
+             */
+            how: "model" | "picture";
+            /** Joints */
+            joints: {
+                [key: string]: number[];
+            };
+            /**
+             * Kind
+             * @default human
+             * @constant
+             */
+            kind: "human";
+            /** Nose Y */
+            nose_y: number;
+            /** Of */
+            of: string;
+        };
         /** ModelVerify */
         ModelVerify: {
             /** Matches Ledger */
@@ -21171,6 +21300,11 @@ export interface components {
             /** Shell From */
             shell_from: string | null;
             sides: components["schemas"]["PropSides"] | null;
+            skeleton_how: components["schemas"]["SkeletonSettings-Output"] | null;
+            /** Skeleton Read */
+            skeleton_read: {
+                [key: string]: unknown;
+            } | null;
             /**
              * State
              * @default open
@@ -24975,6 +25109,236 @@ export interface components {
         SidesQueued: {
             /** Job Id */
             job_id: string;
+        };
+        /**
+         * SkeletonChange
+         * @description S3: the joints as somebody pulled them, in the model's own frame (shares of its height, the floor at 0, the middle at 0).
+         */
+        SkeletonChange: {
+            /** Back */
+            back?: string[] | null;
+            /**
+             * Move
+             * @default {}
+             */
+            move?: {
+                [key: string]: number[];
+            };
+            /** Start */
+            start?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** SkeletonQueued */
+        SkeletonQueued: {
+            /** Asset Id */
+            asset_id: string;
+            /** Job Id */
+            job_id: string;
+        };
+        /**
+         * SkeletonSettings
+         * @description S3 (D317): how a version's joints are read from its own 3D model, and whether that follows the making of a model by itself (the tick in *Make
+         *     the 3D model*).
+         */
+        "SkeletonSettings-Input": {
+            /**
+             * After Model
+             * @description The joints are read as soon as the 3D model is made. Off: the model is made alone, and the skeleton is read or set later.
+             * @default true
+             */
+            after_model?: boolean;
+            /**
+             * Around
+             * @description From how many sides the whole model is drawn and read. Fewer are quicker and less sure.
+             * @default 16
+             */
+            around?: number;
+            /**
+             * At Once
+             * @description More are a little quicker and take more of the card's memory.
+             * @default 4
+             */
+            at_once?: number;
+            /**
+             * Body Cm
+             * @description A side further off than this from the others loses its say.
+             * @default 3.1
+             */
+            body_cm?: number;
+            /**
+             * Hand Cm
+             * @description The same for the fingers.
+             * @default 1.25
+             */
+            hand_cm?: number;
+            /**
+             * Hand View Cm
+             * @description How much stands in a hand's picture. Too close and the reader does not see whose hand it is.
+             * @default 62
+             */
+            hand_view_cm?: number;
+            /**
+             * Hands
+             * @description From how many sides a hand is drawn from close up.
+             * @default 12
+             */
+            hands?: number;
+            /**
+             * Lift
+             * @description Dark clothes are drawn lighter: a reader finds no arm in a black coat. 0: the model's own colours.
+             * @default 0.38
+             */
+            lift?: number;
+            /**
+             * Model Id
+             * @description The model that reads the joints in each picture.
+             */
+            model_id?: string;
+            /**
+             * Near Hands
+             * @description A second run with close pictures of both hands. Where the hands are plain to see it changes the fingers by a few millimetres only (two people tried: at most 4 mm).
+             * @default false
+             */
+            near_hands?: boolean;
+            /**
+             * Over Hand
+             * @description Off: what was set by hand stays where it is.
+             * @default false
+             */
+            over_hand?: boolean;
+            /**
+             * Px
+             * @description Each side is drawn this wide and high.
+             * @default 1024
+             */
+            px?: number;
+            /**
+             * Sure
+             * @description A point a side is less sure of does not count.
+             * @default 0.3
+             */
+            sure?: number;
+            /**
+             * Upper
+             * @description The upper half once more, closer: better arms and a first look at the hands. 0: not.
+             * @default 16
+             */
+            upper?: number;
+            /**
+             * Upper From
+             * @description The upper half is looked at from a little above, so that an arm hides less.
+             * @default 12
+             */
+            upper_from?: number;
+            /**
+             * Upper Shows
+             * @description How much of the height stands in a picture of the upper half. It has to hold both hands and the hips: what is cut off cannot be read.
+             * @default 0.78
+             */
+            upper_shows?: number;
+        };
+        /**
+         * SkeletonSettings
+         * @description S3 (D317): how a version's joints are read from its own 3D model, and whether that follows the making of a model by itself (the tick in *Make
+         *     the 3D model*).
+         */
+        "SkeletonSettings-Output": {
+            /**
+             * After Model
+             * @description The joints are read as soon as the 3D model is made. Off: the model is made alone, and the skeleton is read or set later.
+             * @default true
+             */
+            after_model: boolean;
+            /**
+             * Around
+             * @description From how many sides the whole model is drawn and read. Fewer are quicker and less sure.
+             * @default 16
+             */
+            around: number;
+            /**
+             * At Once
+             * @description More are a little quicker and take more of the card's memory.
+             * @default 4
+             */
+            at_once: number;
+            /**
+             * Body Cm
+             * @description A side further off than this from the others loses its say.
+             * @default 3.1
+             */
+            body_cm: number;
+            /**
+             * Hand Cm
+             * @description The same for the fingers.
+             * @default 1.25
+             */
+            hand_cm: number;
+            /**
+             * Hand View Cm
+             * @description How much stands in a hand's picture. Too close and the reader does not see whose hand it is.
+             * @default 62
+             */
+            hand_view_cm: number;
+            /**
+             * Hands
+             * @description From how many sides a hand is drawn from close up.
+             * @default 12
+             */
+            hands: number;
+            /**
+             * Lift
+             * @description Dark clothes are drawn lighter: a reader finds no arm in a black coat. 0: the model's own colours.
+             * @default 0.38
+             */
+            lift: number;
+            /**
+             * Model Id
+             * @description The model that reads the joints in each picture.
+             */
+            model_id: string;
+            /**
+             * Near Hands
+             * @description A second run with close pictures of both hands. Where the hands are plain to see it changes the fingers by a few millimetres only (two people tried: at most 4 mm).
+             * @default false
+             */
+            near_hands: boolean;
+            /**
+             * Over Hand
+             * @description Off: what was set by hand stays where it is.
+             * @default false
+             */
+            over_hand: boolean;
+            /**
+             * Px
+             * @description Each side is drawn this wide and high.
+             * @default 1024
+             */
+            px: number;
+            /**
+             * Sure
+             * @description A point a side is less sure of does not count.
+             * @default 0.3
+             */
+            sure: number;
+            /**
+             * Upper
+             * @description The upper half once more, closer: better arms and a first look at the hands. 0: not.
+             * @default 16
+             */
+            upper: number;
+            /**
+             * Upper From
+             * @description The upper half is looked at from a little above, so that an arm hides less.
+             * @default 12
+             */
+            upper_from: number;
+            /**
+             * Upper Shows
+             * @description How much of the height stands in a picture of the upper half. It has to hold both hands and the hips: what is cut off cannot be read.
+             * @default 0.78
+             */
+            upper_shows: number;
         };
         /**
          * SketchKey
@@ -40376,7 +40740,9 @@ export interface operations {
     };
     profile_shell_make_story_profiles__pid__versions__vid__shell_post: {
         parameters: {
-            query?: never;
+            query?: {
+                skeleton?: boolean;
+            };
             header?: never;
             path: {
                 pid: string;
@@ -40537,6 +40903,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SidesQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_skeleton_put_story_profiles__pid__versions__vid__skeleton_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkeletonChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_skeleton_delete_story_profiles__pid__versions__vid__skeleton_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_skeleton_settings_put_story_profiles__pid__versions__vid__skeleton_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkeletonSettings-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_skeleton_read_story_profiles__pid__versions__vid__skeleton_read_post: {
+        parameters: {
+            query?: {
+                step?: "body" | "hands";
+            };
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SkeletonSettings-Input"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkeletonQueued"];
                 };
             };
             /** @description Validation Error */

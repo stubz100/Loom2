@@ -52,8 +52,9 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | What holds | Decision | Replaced |
 | --- | --- | --- |
 | A character in a scene is its own shell on its own skeleton | D183, D190, D231 | the grey dummy |
-| Skeletons are read from an A-pose picture; hands, feet and shell weights can be corrected by hand | D140, D187–D191, D227–D234 | |
-| The clay keeps a model's own hands and feet as they were made; the fitted ones, which bend, are two settings that are off | D296 | the fitted hands and feet as the default (D136, D187, D188) |
+| A character's sizes are read from an A-pose picture; its skeleton from the 3D body itself, fingers and feet too, and corrected by hand; shell weights can be corrected by hand | D140, D187–D191, D227–D234, D316 | the flat picture's joints as the only ones |
+| A 3D model and its skeleton are two things, joined by a tick where the model is made. Only humans have the general skeleton, props none; skeletons of one's own come later | D317 | |
+| The clay keeps a model's own hands and feet; with joints read from the model they bend. The fitted ones are two settings that are off | D296, D316 | the fitted hands and feet as the default (D136, D187, D188) |
 | Poses and clips fit a character by contacts, without a model | D141 | |
 | Pictures are made in a band at the foot: a selector (*Picture, Place, Character, Prop*), and three columns of one height when open | D298 | the making bar with one fold for all settings (wave 1), the look's own form at the right (2g) |
 | A picture can be looked at large from its corner, over the room or in a window of its own | D299 | |

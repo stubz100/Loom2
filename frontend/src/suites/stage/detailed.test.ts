@@ -41,8 +41,8 @@ describe('the Detailed level follows the figure (CA1)', () => {
       ['upperarm_r', 'lowerarm_r', 'r_shoulder', 'r_elbow'], ['upperarm_l', 'lowerarm_l', 'l_shoulder', 'l_elbow'],
       ['thigh_r', 'calf_r', 'r_hip', 'r_knee'], ['thigh_l', 'calf_l', 'l_hip', 'l_knee'], ['lowerarm_r', 'hand_r', 'r_elbow', 'wrist'], ['calf_l', 'foot_l', 'l_knee', 'ankle']]
     for (const [ba, bb, ja, jb] of pairs) {
-      const end = jb === 'wrist' ? fig.markers[4] : jb === 'ankle' ? fig.markers[13] : fig.joints[jb]
-      const want = dir(fig.joints[ja], end), have = dir(b(ba), b(bb))
+      const end = jb === 'wrist' ? fig.markers[4] : jb === 'ankle' ? fig.markers[13] : fig.joints[jb]!
+      const want = dir(fig.joints[ja]!, end), have = dir(b(ba), b(bb))
       expect(have.angleTo(want), `${name}: ${ba}`).toBeLessThan(0.01)
     }
     expect(dir(b('spine_01'), b('neck_01')).angleTo(dir(fig.joints.spine, fig.joints.neck))).toBeLessThan(0.01)

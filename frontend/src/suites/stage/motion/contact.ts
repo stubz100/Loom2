@@ -9,7 +9,7 @@
 //   · AP1b, the pose editor's pins: a hand or a foot pinned where it is (the figure's own space) stays there while the rest of the pose
 //     changes — its limb bent onto the pin by the same IK — and goes with the limb the author turns or drags.
 import * as THREE from 'three'
-import { BUILD_WIDTH, type Body } from '../body'
+import { BUILD_WIDTH, limbsOf, type Body } from '../body'
 import { applyPose, mannequin, POSES, type Joint, type Mannequin } from '../builders'
 import { CHAINS, eulerDeg, figureChain, type Chain } from '../ik'
 import { stance } from './footlock'
@@ -21,7 +21,7 @@ const UNDER_M = 0.003                                                       // a
 type Motion = { ease_frames?: number; under_mm?: number; gaze_yaw?: number; gaze_up?: number; gaze_down?: number; clear_step?: number; clear_max?: number; clear_margin_cm?: number }
 const motionOf = (body?: Body | null): Motion => ((body as { motion?: Motion | null } | null | undefined)?.motion ?? {})
 
-const ankleY = (fig: Mannequin, side: 'r' | 'l') => new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).y
+const ankleY = (fig: Mannequin, side: 'r' | 'l') => new THREE.Vector3(0, -limbsOf(fig.limbs, side).shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).y
 
 function posed(fig: Mannequin, joints: Record<string, number[]> | undefined, offset: [number, number, number], preset = 'stand'): void {
   applyPose(fig.joints, POSES[preset] ?? POSES.stand, joints)
@@ -72,7 +72,7 @@ const turns = (fig: Mannequin, j: Joint) => eulerDeg(fig.joints[j].quaternion)
 
 /** A leg bent so its ankle is at height `y`, its knee bending the way it already does; the hip's and knee's turns (degrees YXZ). */
 export function legTo(fig: Mannequin, side: 'r' | 'l', y: number): { hip: number[]; knee: number[] } {
-  const ankle = new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).setY(y)
+  const ankle = new THREE.Vector3(0, -limbsOf(fig.limbs, side).shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).setY(y)
   reach(fig, side === 'r' ? 'r_leg' : 'l_leg', toOwn(fig, ankle))
   return { hip: turns(fig, side === 'r' ? 'r_hip' : 'l_hip'), knee: turns(fig, side === 'r' ? 'r_knee' : 'l_knee') }
 }

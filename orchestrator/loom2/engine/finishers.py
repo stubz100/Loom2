@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id, unlink
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, ModelJoints, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import count, ideas, look_redo, panorama, people, redo, sides, place_sets, place_things, surface_paint, take_apart
+from .. import count, ideas, look_redo, model_joints, panorama, people, redo, sides, place_sets, place_things, surface_paint, take_apart
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -170,6 +170,21 @@ class PeopleFinisher:
 
     async def finish(self, job: JobRecord, recipe: ReadPeople, files: list[dict], sub: Submission, q: JobQueue) -> None:
         await asyncio.to_thread(people.landed, q, job, recipe, files, sub)
+
+
+class JointsFinisher:
+    """S3 (D316): the joints of a 3D model, kept with the member's version; the body's reading queues the hands' (model_joints.py)."""
+    frees_cache = False
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: ModelJoints, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        import json
+        text = next((f["text"] for f in files if "text" in f), None)
+        if text is None:
+            raise ValueError("the engine finished but returned no joints")
+        nxt = await asyncio.to_thread(model_joints.landed, q, job, recipe, json.loads(text), sub)
+        if nxt is not None:
+            job.result["next_job_id"] = q.submit(nxt, origin=job.origin)[0].id
 
 
 class SelectionFinisher:
@@ -958,6 +973,8 @@ class MeshFinisher:
             await asyncio.to_thread(_prop_model_result, q, job, rec.id, {"front": recipe.asset_id, **recipe.sides} if recipe.sides else None)
         if job.origin and job.origin.surface == SHELL_SURFACE:                                 # CS2: a Cast character version's shell
             await asyncio.to_thread(_shell_result, q, job, rec.id, box)                       # D196: its soles under the ankles
+            if (job.origin.payload or {}).get("skeleton"):                                     # S3 (D317): the tick in Make the 3D model
+                _joints_next(q, job)
         if job.origin and job.origin.surface == IDEA_CLAY_SURFACE:                             # CW1: an idea variant's shell
             await asyncio.to_thread(ideas.clay_shell_landed, q, job, rec.id)
         if job.origin and job.origin.surface == set_things.MODEL_SURFACE:                      # D123 (SC3c-3): a picture set's thing, stood on its relief
@@ -1131,6 +1148,19 @@ def _shell_result(q: JobQueue, job: JobRecord, asset_id: str, box: list | None =
     except Exception as e:  # noqa: BLE001
         job.log_tail.append(f"the shell was not set on the character: {e}")
         q.hub.broadcast("story.changed", {"kind": "profile", "id": pid, "revision": 0, "error": f"shell not set: {e}"})
+
+
+def _joints_next(q: JobQueue, job: JobRecord) -> None:
+    """S3 (D317): the joints read from the 3D model that has just been made. Never the job's failure."""
+    from ..story import StoryStore
+    try:
+        pid, vid = str(job.origin.ref or ""), str((job.origin.payload or {}).get("version") or "")
+        p = StoryStore(q.ws).profile(pid)
+        if p is None:
+            raise ValueError("the member is gone")
+        job.result["next_job_id"] = q.submit(model_joints.recipe_for(p.version(vid)), origin=model_joints.origin(pid, vid))[0].id
+    except Exception as e:  # noqa: BLE001
+        job.log_tail.append(f"the skeleton was not read after it: {e}")
 
 
 class KeypointsFinisher:
@@ -1972,6 +2002,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return CountFinisher()
     if isinstance(recipe, ReadPeople):
         return PeopleFinisher()
+    if isinstance(recipe, ModelJoints):
+        return JointsFinisher()
     if isinstance(recipe, ImageToSet):
         return SetFinisher()
     if isinstance(recipe, FrameSides):

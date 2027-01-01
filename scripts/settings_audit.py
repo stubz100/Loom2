@@ -138,6 +138,8 @@ RECEIVERS: dict[str, tuple[tuple[str, ...], list[str] | None]] = {
     "PassStep": (("step",), None),                                  # D118 (AE4c): `step = recipe.step` in prepare_face_pass, build_face_pass and the face finisher
     "RenderSettings": (("rs",), ["effectcraft.py", "engine/finishers.py"]),   # AE5: `rs = recipe.settings` in run_comp_render, the render queue item in render_argv
     "PanoDepth": (("pd", "depth"), ["engine/graphs.py", "panorama.py"]),   # D279: `pd = recipe.pano` in build_set_from_image, `depth` in surface_of
+    "JointsHow": (("how", "recipe"), ["model_joints.py", "engine/graphs.py", "engine/pipeline.py", "engine/finishers.py"]),   # S3 (D317): views(how), found(rows, how)
+    "ModelJoints": (("how", "recipe"), ["model_joints.py", "engine/graphs.py", "engine/pipeline.py", "engine/finishers.py"]),
     "LineAt": (("ln",), ["engine/finishers.py"]),                  # PO5c (D218): `for ln in recipe.lines` in lipsync_windows
 }
 

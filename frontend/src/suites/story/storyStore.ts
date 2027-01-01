@@ -134,7 +134,8 @@ export interface StoryState {
   /** CS2: *Fit again* — the body fitted at once to the bench's points (SDPose's, some dragged); the locked factors stay. */
   refitBody: (points: Record<string, unknown>) => Promise<boolean>
   /** CS2: the character's shell — made from its animation reference (a background job), or picked / cleared. */
-  makeShell: (target?: { pid: string; vid: string }) => Promise<void>   // K9f: `target` — another version than the open one (adjust last)
+  /** `skeleton` (S3, D317): its joints are read as soon as it is made. */
+  makeShell: (target?: { pid: string; vid: string } | null, skeleton?: boolean) => Promise<void>   // K9f: `target` — another version than the open one (adjust last)
   /** RS2 (G2, Q16): the image → 3D run form's settings not run yet, per version (`meshKey`) — the next make sends them and the version keeps them. */
   meshDraft: Record<string, MeshSettings>
   setMeshDraft: (pid: string, vid: string, m: MeshSettings) => void
@@ -787,7 +788,7 @@ export const useStory = create<StoryState>()((set, get) => {
         return true
       } catch (e) { toast(`Fit again: ${detail(e)}`); return false }
     }),
-    makeShell: async (target) => {
+    makeShell: async (target, skeleton = false) => {
       const p = target ? get().profiles.find((x) => x.id === target.pid) : get().profile()
       const v = target ? p?.versions.find((x) => x.id === target.vid) : get().version()
       if (!p || !v) return
@@ -795,7 +796,7 @@ export const useStory = create<StoryState>()((set, get) => {
       if (blocked) { toast(say(`Shell: ${blocked}`)); return }
       try {
         const draft = get().meshDraft[meshKey(p.id, v.id)]                           // RS2: what the run form shows (none: what the version keeps)
-        await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/shell', { params: { path: { pid: p.id, vid: v.id } }, ...(draft ? { body: draft } : {}) } as never))
+        await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/shell', { params: { path: { pid: p.id, vid: v.id }, ...(skeleton ? { query: { skeleton: true } } : {}) }, ...(draft ? { body: draft } : {}) } as never))
         if (draft) set({ meshDraft: Object.fromEntries(Object.entries(get().meshDraft).filter(([k]) => k !== meshKey(p.id, v.id))) })
         if (!plainly()) useSession.getState().toast(`Making ${p.name}'s shell in the background — the 3D model of the animation reference, about four minutes; the bench shows it when it lands`, 'info')
         ranOn(adjustKey.shell(p.id, v.id))                                           // JF4 (review J13): the run remembers itself, once it ran

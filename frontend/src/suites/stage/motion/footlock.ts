@@ -8,7 +8,7 @@
 // ankle's horizontal drift, so the planted foot holds still — an in-place walk loop (Quaternius' `Walk_Loop`) thereby gains its natural
 // forward travel from the feet, and a clip with root motion loses its residual sliding. The height is left as the clip has it.
 import * as THREE from 'three'
-import type { Body } from '../body'
+import { limbsOf, type Body } from '../body'
 import { applyPose, mannequin, POSES, type Mannequin } from '../builders'
 import type { MotionFrame } from './retarget'
 
@@ -21,8 +21,8 @@ export function ankles(fig: Mannequin, f: MotionFrame): { r: THREE.Vector3; l: T
   fig.root.position.set(f.offset[0], f.offset[1], f.offset[2])
   fig.root.updateMatrixWorld(true)
   return {
-    r: new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld),
-    l: new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld),
+    r: new THREE.Vector3(0, -limbsOf(fig.limbs, 'r').shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld),
+    l: new THREE.Vector3(0, -limbsOf(fig.limbs, 'l').shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld),
   }
 }
 
@@ -99,7 +99,7 @@ export function keySlide(keys: { transform: { pos: number[]; rot: number[]; scal
     holder.rotation.set(THREE.MathUtils.degToRad(k.transform.rot[0] ?? 0), THREE.MathUtils.degToRad(k.transform.rot[1] ?? 0), THREE.MathUtils.degToRad(k.transform.rot[2] ?? 0))
     holder.scale.set(k.transform.scale[0] ?? 1, k.transform.scale[1] ?? 1, k.transform.scale[2] ?? 1)
     holder.updateMatrixWorld(true)
-    return { r: new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld), l: new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld) }
+    return { r: new THREE.Vector3(0, -limbsOf(fig.limbs, 'r').shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld), l: new THREE.Vector3(0, -limbsOf(fig.limbs, 'l').shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld) }
   })
   const lowR = Math.min(...world.map((w) => w.r.y)), lowL = Math.min(...world.map((w) => w.l.y))
   let prev: 'r' | 'l' | null = null, plant: THREE.Vector3 | null = null, worst = 0

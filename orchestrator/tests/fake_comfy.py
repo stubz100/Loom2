@@ -70,6 +70,7 @@ class FakeComfy:
         self.object_info_delay = object_info_delay
         self.models_root: Path | None = None                              # LT2: the tree whose loras/ the enum follows (the standalone's --models-root)
         self.vram_free_gb = 12.0                                         # D69: tests set it low to see the engine.vram_pressure event
+        self.read_sides = None                                           # S3: what the pose model says of a graph's pictures (graph -> frames | None: `people`)
         self.glb_for = None                                              # SC3d: a test's own GLB for a graph (graph -> bytes | None; None: the minimal one)
         self.uploads: list[tuple[str, bytes]] = []
         self.prompts: list[dict] = []
@@ -321,7 +322,7 @@ class FakeComfy:
                 outputs["23"] = {"text": [json.dumps([{"people": [fake_person()], "canvas_width": 832, "canvas_height": 480}])]}
         elif preview and any(n.get("class_type") == "SDPoseKeypointExtractor" for n in graph.values()):
             people = getattr(self, "people", None) or [fake_person()]                       # CA1b: the keypoints graph answers with text only
-            outputs = {preview: {"text": [json.dumps([{"people": people, "canvas_width": 832, "canvas_height": 480}])]},
+            outputs = {preview: {"text": [json.dumps(self.read_sides(graph) if self.read_sides else [{"people": people, "canvas_width": 832, "canvas_height": 480}])]},
                        **({"99": {"images": images}} if any(n.get("class_type") == "RemoveBackground" for n in graph.values()) else {})}   # RG1: the matte beside
         elif preview and any(n.get("class_type") == "SAM3_Detect" for n in graph.values()):      # D295 (2f): the people counted — `figures` whole ones in each picture
             found = getattr(self, "figures", None) or [2]
@@ -471,6 +472,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.models_root:
         fake.models_root = Path(a.models_root)
         list_loras(fake.object_info, fake.models_root)
+    def sides_or_people(graph: dict) -> list[dict]:                            # S3: the sides of a 3D model come as one video
+        from seen_person import every_side
+        return every_side() if any(n.get("class_type") == "LoadVideo" for n in graph.values()) else [{"people": [fake_person()], "canvas_width": 832, "canvas_height": 480}]
+    fake.read_sides = sides_or_people
     sys.stdout.write(f"fake ComfyUI ({a.mode}) starting on 127.0.0.1:{a.port}, outputs in {a.output_dir}\n")   # callers poll /system_stats
     sys.stdout.flush()
     uvicorn.run(fake.app, host="127.0.0.1", port=a.port, log_level="warning", lifespan="off")

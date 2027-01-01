@@ -10602,7 +10602,7 @@ test('proto05: somebody’s own clay is turned with the mouse and the buttons, g
 })
 
 // ---- step 3d: somebody's clay is made in the Cast ---------------------------------------------------------------------------------------------
-type ClayOf = { anim_ref_asset_id: string | null; anim_ref_back_asset_id: string | null; body_fit_from: string | null; shell_asset_id: string | null; model_asset_id: string | null; model_from: string | null; height_m: number | null; poses: Record<string, unknown>; body: { height_m: number } | null; sides: Record<string, { asset_id: string } | null> | null }
+type ClayOf = { anim_ref_asset_id: string | null; anim_ref_back_asset_id: string | null; body_fit_from: string | null; shell_asset_id: string | null; model_asset_id: string | null; model_from: string | null; height_m: number | null; poses: Record<string, unknown>; body: { height_m: number } | null; skeleton_how?: { after_model: boolean } | null; sides: Record<string, { asset_id: string } | null> | null }
 const madeOf = async (id: string) => (await api<{ versions: ClayOf[] }>('GET', `/story/profiles/${id}`)).versions[0]
 const jobsFor = async (id: string, surface: string) => (await api<{ items: JobNow[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.origin?.surface === surface && (j.origin as { ref?: string }).ref === id).map((j) => j.status)
 /** Every word a clay shows, with what is folded away, for the ones the new version gave up (they stand in today's forms, which it uses too). */
@@ -10686,6 +10686,8 @@ test('proto05: a character’s clay is made in the Cast, one part at a time: a p
   await expect.poll(() => figureNow(page)).toBe(1.62)
   await clay.open('body')
   await expect(page.getByTestId('member-body-form')).toBeVisible()
+  await clay.part('body').getByLabel('find its skeleton when it is done').click()                                  // S3: on for a character until it is taken off; then only the 3D body is made
+  await expect.poll(async () => (await madeOf(m.id)).skeleton_how?.after_model).toBe(false)
   await clay.part('body').locator('button', { hasText: 'Make it' }).click()
   await expect.poll(async () => (await madeOf(m.id)).shell_asset_id, { timeout: 60_000 }).toBeTruthy()
   await expect(clay.part('body').locator('.st-part-head')).toContainText('made')
@@ -10695,6 +10697,10 @@ test('proto05: a character’s clay is made in the Cast, one part at a time: a p
   expect.soft(await oldWords(page)).toEqual([])
   // the joints over the picture
   await clay.open('skeleton')
+  await expect(page.getByTestId('member-skeleton')).toBeVisible({ timeout: 30_000 })
+  await expect(clay.part('skeleton')).toContainText('There are no joints in the 3D body yet')
+  expect((await jobsFor(m.id, 'model_joints')).length).toBe(0)
+  await clay.part('skeleton').getByRole('button', { name: 'Over the picture' }).click()
   await expect(page.locator('.st-member-skeleton .skel-pane.ref')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.st-member-skeleton')).not.toContainText(/shell|reference|stage/i)
   await page.waitForTimeout(1000)
@@ -10710,7 +10716,7 @@ test('proto05: a character’s clay is made in the Cast, one part at a time: a p
   await page.screenshot({ path: 'node_modules/.e2e/w3d-fitted.png' })
   expect.soft(await oldWords(page)).toEqual([])
   for (const view of await page.locator('.st-member-skeleton .skel-strip .segmented button').all()) { await view.click(); await page.waitForTimeout(300); expect.soft(await oldWords(page)).toEqual([]) }
-  await clay.part('skeleton').locator('.segmented button', { hasText: 'Joints' }).click()
+  await clay.part('skeleton').getByRole('button', { name: 'Over the picture' }).click()
   expect.soft(await oldWords(page)).toEqual([])
   await clay.part('skeleton').locator('.segmented button', { hasText: 'Surface' }).click()
   await page.locator('.st-member-skeleton .skel-strip .segmented button', { hasText: 'Surface' }).click()
@@ -10751,6 +10757,90 @@ test('proto05: a character’s clay is made in the Cast, one part at a time: a p
   await add.locator('.preset-icon', { hasText: name }).first().click()
   await expect.poll(async () => (await clayOf(k))?.objects.map((o) => o.profile_id)).toEqual([m.id])
   await page.screenshot({ path: 'node_modules/.e2e/w3d-in-keyframe.png' })
+})
+test('proto05: a character’s joints are read from the 3D body once it is made, corrected by hand in two views, on both sides and back again, kept over a new reading, and the clay stands by them', async ({ page }) => {
+  test.setTimeout(150_000)
+  type Jointed = { shell_asset_id: string | null; skeleton_how?: { after_model: boolean; around: number } | null; skeleton_read: { at: string } | null; body: { skeleton: { of: string; how: string; by_hand: string[]; joints: Record<string, number[]> } | null } | null }
+  const [a] = await studio(page, 1), name = `Ines ${Date.now().toString(36)}`, m = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  await api('PUT', `/story/profiles/${m.id}/versions/v1/anim-ref`, { side: 'front', asset_id: a, alone: true })
+  const now = async () => (await madeOf(m.id)) as unknown as Jointed, s = async () => (await now()).body?.skeleton ?? null, at = async (n: string) => (await s())!.joints[n]
+  const clay = await theirClay(page, name), part = clay.part('skeleton'), unfold = async (id: string) => { const f = part.locator(`[data-fold="${id}"]`); if ((await f.getAttribute('open')) === null) await f.locator('summary').first().click() }
+  // the tick is on and its settings stand under it; the reading follows the 3D body
+  await expect(clay.part('standing').locator('.st-part-head')).toContainText('front')                               // they are loaded: the part that is next opens by itself then
+  await clay.open('sizes')
+  await clay.part('sizes').locator('button', { hasText: 'Read the sizes' }).click()
+  await expect(clay.part('sizes').locator('.st-part-head')).toContainText('m, read', { timeout: 60_000 })
+  await clay.open('body')
+  await expect(clay.part('body').getByLabel('find its skeleton when it is done')).toBeChecked()
+  await clay.part('body').locator('button', { hasText: 'Make it' }).click()
+  await expect.poll(async () => (await s())?.how ?? null, { timeout: 60_000 }).toBe('model')
+  expect((await s())!.of).toBe((await now()).shell_asset_id)
+  expect(Object.keys((await s())!.joints)).toHaveLength(73)
+  await clay.open('sizes')
+  await expect(clay.part('sizes').getByTestId('only-the-height')).toBeVisible()
+  // in the middle the model twice, its joints over it
+  await clay.open('skeleton')
+  const middle = page.getByTestId('member-skeleton'), front = middle.locator('.st-joints-pane[data-view="front"]'), side = middle.locator('.st-joints-pane[data-view="side"]')
+  await expect(middle).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 })
+  await expect(part).toContainText('All of them were seen clearly.')
+  await expect(front.locator('circle[data-joint="r_elbow"]')).toBeVisible()
+  await expect(front.locator('circle[data-joint="r_index2"]')).toHaveCount(0)                                      // the fingers show from close up
+  await middle.getByRole('button', { name: 'Right hand' }).click()
+  await expect(front.locator('circle[data-joint="r_index2"]')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/s3-hand.png' })
+  await middle.getByRole('button', { name: 'All of it' }).click()
+  // pulled from the front: across and up; the fingers come along with the wrist
+  const pull = async (view: typeof front, n: string, dx: number, dy: number) => { const b = (await view.locator(`circle[data-joint="${n}"]`).boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up() }
+  const w0 = await at('r_wrist'), f0 = await at('r_index1')
+  await pull(front, 'r_wrist', 0, -40)
+  await expect.poll(async () => (await s())!.by_hand.includes('r_wrist')).toBe(true)
+  const w1 = await at('r_wrist'), f1 = await at('r_index1')
+  expect(w1[1]).toBeGreaterThan(w0[1] + 0.02); expect(w1[0]).toBeCloseTo(w0[0], 2); expect(w1[2]).toBeCloseTo(w0[2], 4)
+  expect(f1[1] - f0[1]).toBeCloseTo(w1[1] - w0[1], 4)
+  // … and from its left, where across is depth
+  await middle.getByRole('button', { name: 'its right', exact: true }).click()                                         // its right knee is the near one from there, and is the one that is taken
+  await pull(side, 'r_knee', 40, 0)
+  await expect.poll(async () => (await s())!.by_hand.includes('r_knee')).toBe(true)
+  const k = await at('r_knee'), l0 = await at('l_knee')
+  expect(k[2]).toBeGreaterThan(0.01)
+  await page.screenshot({ path: 'node_modules/.e2e/s3-joints.png' })
+  expect.soft(await oldWords(page)).toEqual([])
+  // the same on the other side, back as it was read, back a step and forth, by the mouse and by the keys
+  await front.locator('circle[data-joint="r_knee"]').click({ button: 'right' })
+  await page.locator('.ctx-menu .item', { hasText: 'The same on the other side' }).click()
+  await expect.poll(async () => (await at('l_knee'))[2]).toBeCloseTo(k[2], 4)
+  expect((await at('l_knee'))[0]).toBeGreaterThan(0)
+  await middle.getByRole('button', { name: /^Undo on the skeleton/ }).click()
+  await expect.poll(async () => (await at('l_knee'))[2]).toBeCloseTo(l0[2], 4)
+  await expect(middle.getByRole('button', { name: /^Redo on the skeleton/ })).toBeEnabled()                            // the page knows of it too: the key has something to do
+  await page.keyboard.press('Control+y')
+  await expect.poll(async () => (await at('l_knee'))[2]).toBeCloseTo(k[2], 4)
+  await unfold('joints-l_leg')
+  await part.locator('.st-joint-row[data-joint="l_knee"]').click()
+  await part.getByRole('button', { name: 'Back as it was read', exact: true }).click()
+  await expect.poll(async () => (await s())!.by_hand.includes('l_knee')).toBe(false)
+  expect((await at('l_knee'))[2]).toBeCloseTo(l0[2], 4)
+  // in centimetres
+  const up = part.getByLabel('left knee, up'); await up.fill('52'); await up.press('Enter')
+  await expect.poll(async () => +((await at('l_knee'))[1] * 175).toFixed(1)).toBe(52)
+  // read again: what a hand has set stays
+  const was = (await now()).skeleton_read!.at, wrist = await at('r_wrist')
+  await part.getByRole('button', { name: 'Read them again' }).click()
+  await expect.poll(async () => (await now()).skeleton_read!.at, { timeout: 60_000 }).not.toBe(was)
+  expect(await at('r_wrist')).toEqual(wrist)
+  expect((await s())!.by_hand).toEqual(expect.arrayContaining(['l_knee', 'r_knee', 'r_wrist']))
+  await unfold('skeleton-how')
+  await expect(part.getByTestId('skeleton-form')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/s3-side.png' })
+  // all back, and out: the 3D body stays
+  await part.getByRole('button', { name: 'All back as they were read' }).click()
+  await expect.poll(async () => (await s())!.by_hand).toEqual([])
+  await part.getByRole('button', { name: 'Take it out' }).click()
+  await expect.poll(async () => s()).toBeNull()
+  expect((await now()).shell_asset_id).toBeTruthy()
+  await part.getByRole('button', { name: 'Begin from the sizes' }).click()
+  await expect.poll(async () => (await s())?.how ?? null).toBe('picture')
+  expect.soft(await oldWords(page)).toEqual([])
 })
 test('proto05: a prop’s clay is made in the Cast from one picture or from its sides, or comes as a file, and is taken out again without a loss', async ({ page }) => {
   test.setTimeout(180_000)

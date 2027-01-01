@@ -842,7 +842,7 @@ function useOwnHands(o: StageObject | null, asked: boolean): boolean {
   }, [on, pid, vid])
   return on && own
 }
-function DetailLevel({ o }: { o: StageObject }) {
+function DetailLevel({ o, hands = false }: { o: StageObject; hands?: boolean }) {
   const detail = o.detail ?? null
   const hand = (side: 'r' | 'l', preset: HandPreset) => {
     const extra = viewport.handPreset?.(o.id, side, preset)
@@ -851,14 +851,14 @@ function DetailLevel({ o }: { o: StageObject }) {
   }
   return (
     <div className="detail-level">
-      <div className="kv"><span>figure</span>
+      {!hands && <div className="kv"><span>figure</span>
         <span className="segmented" role="group" aria-label="figure">
           {([['female', '♀'], ['male', '♂']] as const).map(([k, label]) => (
             <button key={k} type="button" className={detail === k ? 'active' : ''} aria-pressed={detail === k} title={`the starter set's skinned mannequin, ${k} (fingers, feet, a spine of three) — it follows this figure's joints${o.profile_id ? '; a bound character\'s is set in World' : ''}`}
               onClick={() => st().setDetail(o.id, k)}>{label}</button>))}
         </span>
-      </div>
-      {detail && (['r', 'l'] as const).map((side) => (
+      </div>}
+      {(detail || hands) && (['r', 'l'] as const).map((side) => (
         <div key={side} className="kv"><span>{side === 'r' ? 'right hand' : 'left hand'}</span>
           <span className="lib-grid hands">{HAND_PRESETS.map((p) => <button key={p} type="button" onClick={() => hand(side, p)} title={`${p} — the ${side === 'r' ? 'right' : 'left'} hand's fingers`}>{p}</button>)}</span>
         </div>
@@ -877,7 +877,8 @@ export function PosesTab() {
   const frame = useStage((s) => s.frame)
   const profiles = useStory((s) => s.profiles)
   const shown = useMemo(() => (o && current ? sampleDoc(current, frame).objects.find((x) => x.id === o.id) ?? o : null), [current, frame, o])   // AP1b: the pins at the playhead
-  const modelHands = useOwnHands(o ?? null, current?.purpose === 'keyframe' || plainly())
+  const read = !!(o?.body as { skeleton?: unknown } | null | undefined)?.skeleton                      // S3 (D316): joints of its model's own, the fingers too
+  const modelHands = useOwnHands(o ?? null, current?.purpose === 'keyframe' || plainly()) && !read, fingers = read || (!!o?.detail && !modelHands)
   if (!current) return <span className="hint">Open or make a stage in the Shot section.</span>
   markUsed('stage.pose.mirror'); markUsed('stage.pose.reset'); markUsed('stage.pose.save'); markUsed('stage.pose.unpin'); markUsed('stage.pose.saveForCharacter')
   const still = current.purpose === 'keyframe' || (plainly() && current.purpose !== 'stage')   // D300: no clips, no trail; D304: a shot's clay has them, its motions in a tab of their own
@@ -893,7 +894,7 @@ export function PosesTab() {
     {!still && !plainly() && <MotionLibrary />}{/* CA1: clips from the library first; presets and keys by hand below */}
     <div className="stage-panel">
       <div className="head"><b>{o.name}</b><span className="hint">pose · {o.pose?.preset ?? 'stand'}{Object.keys(o.pose?.joints ?? {}).length ? ' (edited)' : ''}</span></div>
-      {modelHands ? <div className="kv"><span>hands</span><span className="hint">the model’s own <Help text="They stay as they were made. To bend the fingers, switch the fitted hands on in the character’s 3D body." /></span></div> : <DetailLevel o={o} />}
+      {modelHands ? <div className="kv"><span>hands</span><span className="hint">the model’s own <Help text="They stay as they were made. To bend the fingers, switch the fitted hands on in the character’s 3D body." /></span></div> : <DetailLevel o={o} hands={read && plainly()} />}
       {(() => {                                                          // D119 (SC2): the poses behind a + — the built-in ones and the project's saved ones
         const edited = Object.keys(o.pose?.joints ?? {}).length > 0
         // AP1b (D141): a bound figure's character's own poses too; a starter pose it has its own version of takes that
@@ -927,10 +928,10 @@ export function PosesTab() {
       <Pins id={o.id} pose={shown?.pose ?? null} doc={current} />
       <h4>Joint <CommandButton id="stage.pose.mode" text label={posing ? 'Done posing' : 'Pose'} active={posing} /></h4>
       <div className="kv"><span>joint</span><select data-testid="pose-joint" value={at ?? ''} onChange={(e) => (all ? pick(e.target.value) : st().selectJoint(e.target.value || null))}><option value="">{all ? '— click one in the view —' : '— click one in the viewport —'}</option>
-        {all ? BODY_PARTS.filter((p) => (o.detail && !modelHands) || !/_hand$/.test(p)).map((p) => <optgroup key={p} label={partWord(p)}>{jointsOf(p).map((j) => <option key={j} value={j}>{jointWord(j)}</option>)}</optgroup>)
+        {all ? BODY_PARTS.filter((p) => fingers || !/_hand$/.test(p)).map((p) => <optgroup key={p} label={partWord(p)}>{jointsOf(p).map((j) => <option key={j} value={j}>{jointWord(j)}</option>)}</optgroup>)
           : JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
       {v && <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />}
-      {o.detail && !modelHands && <FingerRow o={o} />}
+      {fingers && <FingerRow o={o} />}
       {!still && <TrailRow o={o} />}
       <p className="hint">Gizmos <Help text="Pose shows them on the figure: orange spheres are joints (rotate), blue cubes are hands and feet (drag; elbow and shoulder follow), the small light-blue dots are finger joints (rotate; a hand preset is where they start). The figure's own transform stays on the Move / Rotate tools." /></p>
     </div>

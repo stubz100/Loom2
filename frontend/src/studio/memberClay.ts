@@ -53,8 +53,8 @@ export const PARTS: Record<Cls, Part[]> = {
   character: [
     P('standing', 'Standing pictures', 'The whole figure on a plain ground, the arms a little away from the body. The sizes are read from the one from the front and the 3D body is made from it; from behind and from the side are for what the front does not show.'),
     P('sizes', 'Sizes', 'How tall and how broad, and the proportions: read from the picture from the front, or set by hand.'),
-    P('body', '3D body', 'Made from the picture from the front. It is what stands in the clay.'),
-    P('skeleton', 'Skeleton', 'The joints over the picture, and how the surface follows them when somebody bends.'),
+    P('body', '3D body', 'Made from the picture from the front. It is what stands in the clay. Its skeleton can be read as soon as it is made.'),
+    P('skeleton', 'Skeleton', 'The joints in the 3D body, the fingers and the feet too: read from it and set by hand. The points over the picture and how the surface follows are here as well.'),
     P('poses', 'Poses', 'Poses of their own, fitted to their body. They are offered wherever this one stands in the clay.')],
   prop: [
     P('model', '3D model', 'Made from one picture, from four sides, or brought in as a file. It is what stands in the clay.'),
@@ -85,7 +85,8 @@ export function has(part: PartId, v: Clayed): string | null {
     case 'standing': return list([v.anim_ref_asset_id && 'front', v.anim_ref_back_asset_id && 'behind', v.anim_ref_side_asset_id && 'side']) || null
     case 'sizes': return !v.body ? null : `${v.body.height_m.toFixed(2)} m${!v.body_fit_from ? '' : v.body_fit_from === v.anim_ref_asset_id ? ', read' : ', from an older picture'}`
     case 'body': return !v.shell_asset_id ? null : v.shell_from && v.anim_ref_asset_id && v.shell_from !== v.anim_ref_asset_id ? 'from an older picture' : 'made'
-    case 'skeleton': { const n = Object.keys(v.body?.joint_offsets ?? {}).length; return !v.body_points ? null : n ? `${n} placed by hand` : 'as read' }
+    case 'skeleton': { const s = v.body?.skeleton, n = s?.by_hand.length ?? 0
+      return !v.shell_asset_id || !s ? null : s.of !== v.shell_asset_id ? 'from an older 3D body' : list([s.how === 'model' ? 'read' : 'from the sizes', n > 0 && `${n} by hand`]) }
     case 'poses': { const n = Object.keys(v.poses ?? {}).length; return n ? String(n) : null }
     case 'model': return !v.model_asset_id ? null : !v.model_from ? 'from a file' : modelStale(v) ? 'from an older picture' : Object.keys(v.model_sides ?? {}).length ? `from ${Object.keys(v.model_sides!).length} sides` : 'made'
     case 'sides': return list(SIDES.map((s) => pictureOf(v, s.id) && s.label.toLowerCase())) || null
@@ -99,11 +100,12 @@ export function has(part: PartId, v: Clayed): string | null {
 export interface Need { says: string; first: PartId; label: string }
 export function needs(part: PartId, v: Clayed): Need | null {
   const picture = (says: string): Need => ({ says, first: 'standing', label: 'Standing pictures' })
-  if (part === 'body' || part === 'skeleton') {
-    if (!v.anim_ref_asset_id) return picture(part === 'body' ? 'It is made from a picture from the front.' : 'It is laid over a picture from the front.')
+  if (part === 'skeleton') return v.shell_asset_id || v.body_points ? null : { says: 'Its joints are read from the 3D body.', first: 'body', label: '3D body' }
+  if (part === 'body') {
+    if (!v.anim_ref_asset_id) return picture('It is made from a picture from the front.')
     if (v.anim_ref_note === 'arms_close') return picture('In the picture from the front the arms touch the body, so they would grow together with it.')
     if (fitBlocked(v)) return picture(noteOf(v)!)
-    if (!v.body_points || (part === 'body' && v.body_fit_from !== v.anim_ref_asset_id)) return { says: 'The sizes are read from the picture first.', first: 'sizes', label: 'Sizes' }
+    if (!v.body_points || v.body_fit_from !== v.anim_ref_asset_id) return { says: 'The sizes are read from the picture first.', first: 'sizes', label: 'Sizes' }
   }
   return null
 }
@@ -112,7 +114,7 @@ const NOTES: Partial<Record<string, string>> = { arms_close: 'The arms touch the
 export const noteOf = (v: Clayed): string | null => (v.anim_ref_note ? NOTES[v.anim_ref_note] ?? null : null)
 
 // ---- what is being made -------------------------------------------------------------------------------------------------------------------
-const SURFACE: Partial<Record<PartId, string[]>> = { sizes: ['body_fit'], body: ['character_shell'], model: ['prop_model'], sides: ['prop_sides'], set: ['set_fit', 'set_fill', 'place_things_clean'], round: ['panorama', 'panorama_depth', 'panorama_lens'], sky: ['panorama'] }
+const SURFACE: Partial<Record<PartId, string[]>> = { sizes: ['body_fit'], body: ['character_shell'], skeleton: ['model_joints'], model: ['prop_model'], sides: ['prop_sides'], set: ['set_fit', 'set_fill', 'place_things_clean'], round: ['panorama', 'panorama_depth', 'panorama_lens'], sky: ['panorama'] }
 const OVER = ['done', 'failed', 'cancelled']
 /** The job of a part: the one that runs, else the first that waits, else the last there was. */
 export function jobOf(jobs: Record<string, Job>, part: PartId, pid: string, vid: string): Job | null {

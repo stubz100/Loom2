@@ -5,7 +5,7 @@
 // jog's flight) the root carries the clip's own travel. The walk ends where the path does.
 import * as THREE from 'three'
 import type { ObjectKey } from '../anim'
-import type { Body } from '../body'
+import { limbsOf, type Body } from '../body'
 import { applyPose, mannequin, POSES } from '../builders'
 import { withFeet, type Placement } from './bake'
 import { stance } from './footlock'
@@ -46,8 +46,8 @@ export function walkAlong(frames: MotionFrame[], base: Placement, start: number,
     applyPose(fig.joints, POSES.stand, f.joints)
     fig.root.position.set(0, 0, 0)
     fig.root.updateMatrixWorld(true)
-    const r = new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld)
-    const l = new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld)
+    const r = new THREE.Vector3(0, -limbsOf(fig.limbs, 'r').shin, 0).applyMatrix4(fig.joints.r_knee.matrixWorld)
+    const l = new THREE.Vector3(0, -limbsOf(fig.limbs, 'l').shin, 0).applyMatrix4(fig.joints.l_knee.matrixWorld)
     return { r: [r.x * k, r.z * k] as P2, l: [l.x * k, l.z * k] as P2 }
   })
   const rot = (v: P2, yawDeg: number): P2 => { const a = (yawDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c] }

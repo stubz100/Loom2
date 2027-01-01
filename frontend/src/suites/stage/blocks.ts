@@ -10,6 +10,7 @@ import type { StageDoc, StageObject } from '../../api/types'
 import { expanded } from './scatter'
 import { bodyHash, keyframesOf, sampleFigure, setBlockRuns, type BlockRun, type ObjectKey } from './anim'
 import { bodyDims } from './body'
+import { measuredOf } from './modelSkeleton'
 import { isGround } from './ground'
 import { mirrorJoints } from './ik'
 import { bakeAlongPath, bakeKeys, repeatLoop } from './motion/bake'
@@ -27,8 +28,8 @@ export type AnimationTemplate = { id: string; name: string; frames: number; fps:
 
 /** The figure's hip above its ankles (its own body's), as the retarget scales the root by. */
 export function hipOf(o: Pick<StageObject, 'body'>): number {
-  const d = bodyDims(o.body as never)
-  return (0.04 + d.limbs.thigh + d.limbs.shin) * d.scale
+  const d = bodyDims(o.body as never), { thigh, shin } = measuredOf(o.body as never)?.limbs ?? d.limbs
+  return (0.04 + thigh + shin) * d.scale
 }
 
 const groundsMemo = new WeakMap<StageDoc, { list: StageObject[]; key: string }>()

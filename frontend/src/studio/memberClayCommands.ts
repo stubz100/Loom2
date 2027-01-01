@@ -11,6 +11,7 @@ import { fitBlocked, modelSource, shellBlocked, useStory } from '../suites/story
 import { shown, useCast } from './castStore'
 import { viewIntoBasis } from './clay'
 import { ask, chosen, clayed, follow, going, jobOf, makeOne, needs, openPart, openSlot, partOfSlot, showClay, sidesMissing, SLOTS, slotsHere, take, turnTo, useMemberClay, type PartId, type SlotId } from './memberClay'
+import { skeletonHow } from './skeletonStore'
 import { useStudio } from './studioStore'
 
 /** The Cast's 3D view is on the screen. */
@@ -73,7 +74,7 @@ registerCommands([
   C({ id: 'studio.member.sizes.read', label: 'Read the sizes from the picture', icon: Ruler, when: () => { const c = mine('character'); return !!c && !fitBlocked(c.v) && !busy('sizes') }, why: sizesWhy, hint: 'from the picture from the front; the height and the build stay as they are', run: act(() => void sy().fitBody()) }),
   C({ id: 'studio.member.sizes.again', label: 'Work them out again', icon: RotateCw, when: () => { const c = mine('character'); return !!c && !fitBlocked(c.v) && !!c.v.body_points }, why: () => (mine('character') ? 'read them from the picture first' : notMine('character')), hint: 'from the points read before, with the settings as they are now; no model runs',
     run: act(() => { const c = clayed(); void import('../suites/stage/benchState').then((b) => { const pts = (b.ui.forVersion === `${c!.p.id}/${c!.v.id}` ? b.bench.points() : null) ?? c!.v.body_points; if (pts) void sy().refitBody(pts as never) }) }) }),
-  C({ id: 'studio.member.body.make', label: 'Make the 3D body', icon: PersonStanding, when: () => { const c = mine('character'); return !!c && mesh() && !busy('body') && !shellBlocked(c.v) }, why: bodyWhy, hint: 'from the picture from the front, with the settings beside it: some minutes', run: act(() => void sy().makeShell()) }),
+  C({ id: 'studio.member.body.make', label: 'Make the 3D body', icon: PersonStanding, when: () => { const c = mine('character'); return !!c && mesh() && !busy('body') && !shellBlocked(c.v) }, why: bodyWhy, hint: 'from the picture from the front, with the settings beside it: some minutes', run: act(() => void sy().makeShell(null, skeletonHow(clayed()?.v).after_model)) }),
   // a prop
   C({ id: 'studio.member.model.make', label: 'Make the 3D model', icon: Box, when: canModel, why: modelWhy, hint: 'from its picture, or from its sides when the model for them is picked: some minutes', run: act(() => void sy().makeModel()) }),
   C({ id: 'studio.member.model.file', label: 'A 3D model from a file…', icon: ArrowUpFromDot, when: () => !!mine('prop') && !busy('model'), why: () => (mine('prop') ? 'one is being made' : notMine('prop')), hint: 'a .glb of your own', run: act(() => void modelFile().then((f) => { if (f) void sy().importModel(f) })) }),

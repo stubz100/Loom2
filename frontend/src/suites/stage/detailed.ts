@@ -7,10 +7,12 @@
 // proto01_UIcast CS1 (S1, CB5): one body — the mannequin follows the whole fit (torso, shoulders, hips, neck, head, forearms, shins), so the
 // hand and foot points it carries start at the figure's wrist and ankle points; (S2) its fingers rest as the character's hands do.
 import * as THREE from 'three'
+import { limbsOf } from './body'
 import { pivotAt, type Joint, type Limbs, type TreeJoint } from './builders'
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { buildClayHand, fingerPoints, PALM_DEPTH, shapeOf, shownFingers, type HandShapes, type PalmFrame } from './clayHand'
 import { jointOfOld, type SkeletonJoint } from './jointNames'
+import { THUMB_ACROSS, THUMB_UP } from './modelSkeleton'
 import { LINKS, RIGS, norm, type Part, type RigName } from './motion/retarget'
 
 export interface Detailed {
@@ -58,12 +60,10 @@ export const HAND_PRESETS = ['open', 'relaxed', 'fist', 'point', 'grip', 'pinch'
 export type HandPreset = (typeof HAND_PRESETS)[number]
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const
 /** D191: a thumb curls toward the palm's side, and for each unit of it this much across the palm (toward the pinky) and toward the fingers — a
- *  fist's thumb lies over the fingers, a pinch's meets the index (char01: 0.52 palms apart, was 1.37). */
-const THUMB_ACROSS = 0.35
-const THUMB_UP = 0.6
+ *  fist's thumb lies over the fingers, a pinch's meets the index (char01: 0.52 palms apart, was 1.37). modelSkeleton.ts has the two numbers. */
 type Finger = (typeof FINGER_NAMES)[number]
 /** Curl in degrees per finger joint (knuckle, middle, tip) for each preset; the thumb's three joints too. */
-const CURL: Record<HandPreset, Record<Finger, [number, number, number]>> = {
+export const HAND_CURL: Record<HandPreset, Record<Finger, [number, number, number]>> = {
   open: { thumb: [0, 0, 0], index: [0, 0, 0], middle: [0, 0, 0], ring: [0, 0, 0], pinky: [0, 0, 0] },
   relaxed: { thumb: [10, 15, 10], index: [22, 35, 15], middle: [26, 40, 18], ring: [30, 42, 20], pinky: [32, 45, 20] },   // CS1 (S2): a hand at rest, curled as people hold it (was 12–25°: near flat)
   fist: { thumb: [30, 40, 40], index: [85, 95, 60], middle: [85, 95, 60], ring: [85, 95, 60], pinky: [85, 95, 60] },
@@ -144,25 +144,36 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     b.position.copy(b.parent!.worldToLocal(figPoint.clone().applyMatrix4(parent.matrixWorld)))
     object.updateMatrixWorld(true)
   }
+  // S3 (D316): a figure built from the joints of its own model leans as the model does, and its two sides are each their own — the back's and the
+  // neck's rest then run to the joint above, and what hangs from the back is put where the back's own way takes it
+  const read = !!J.root.userData.own, restOf = (j: Joint, r: [number, number, number]) => (read && j === 'spine' ? off('neck').clone().normalize() : read && j === 'neck' ? off('head').clone().normalize() : new THREE.Vector3(...r))
   const H = inFig(part('hips'))
   const torsoHave = inFig(part('neck')).distanceTo(H), torsoWant = off('spine').length() + off('neck').length()   // the pelvis → the neck joint
-  if (torsoHave > 1e-6) {                                                   // the spine chain's offsets scaled: the chest and neck rise or sink
+  if (read) {
+    put(part('spineBase'), off('spine').clone().add(H))
+    const k = off('neck').length() / Math.max(1e-6, inFig(part('neck')).distanceTo(inFig(part('spineBase'))))
+    for (let b: THREE.Object3D | null = part('neck'); b && b !== part('spineBase'); b = b.parent) b.position.multiplyScalar(k)
+    object.updateMatrixWorld(true)
+  } else if (torsoHave > 1e-6) {                                                   // the spine chain's offsets scaled: the chest and neck rise or sink
     for (let b: THREE.Object3D | null = part('neck'); b && b !== part('hips'); b = b.parent) b.position.multiplyScalar(torsoWant / torsoHave)
     object.updateMatrixWorld(true)
   }
   const N = inFig(part('neck'))
+  const back = new THREE.Quaternion().setFromUnitVectors(restOf('spine', [0, 1, 0]), N.clone().sub(inFig(part('spineBase'))).normalize())
   for (const [p, j] of [['r_upper', 'r_shoulder'], ['l_upper', 'l_shoulder']] as const) {   // the shoulders: each joint's place against the neck joint
+    if (read) { put(part(p), off(j).clone().sub(off('neck')).applyQuaternion(back).add(N)); continue }
     const d = off(j).clone().sub(off('neck'))                               // in the spine's frame: (±half the shoulders' width, −0.04·torso, 0)
     put(part(p), new THREE.Vector3(N.x + d.x, N.y + d.y, inFig(part(p)).z))
   }
   for (const [p, j] of [['r_thigh', 'r_hip'], ['l_thigh', 'l_hip']] as const) {             // the hips: each joint's place against the pelvis
-    put(part(p), new THREE.Vector3(H.x + off(j).x, H.y + off(j).y, inFig(part(p)).z))
+    put(part(p), new THREE.Vector3(H.x + off(j).x, H.y + off(j).y, read ? H.z + off(j).z : inFig(part(p)).z))
   }
   const headHave = inFig(part('head')).distanceTo(N)                        // the neck: the head's pivot a neck's length above it (S3: 0.12 · neck)
   if (headHave > 1e-6) { part('head').position.multiplyScalar(off('head').length() / headHave); object.updateMatrixWorld(true) }
   const sole = size.sole ?? 0                                                // D196: in a shoe the skeleton's ankle stands over the foot's; the foot
   //                                                                          (hidden on a shell, its markers kept) goes down to the floor
-  const ends: [Part, Part, number][] = [['r_lower', 'r_hand', limbs.forearm], ['l_lower', 'l_hand', limbs.forearm], ['r_calf', 'r_foot', limbs.shin + sole], ['l_calf', 'l_foot', limbs.shin + sole]]
+  const R = limbsOf(limbs, 'r'), Lf = limbsOf(limbs, 'l'), drop = read ? 0 : sole
+  const ends: [Part, Part, number][] = [['r_lower', 'r_hand', R.forearm], ['l_lower', 'l_hand', Lf.forearm], ['r_calf', 'r_foot', R.shin + drop], ['l_calf', 'l_foot', Lf.shin + drop]]
   for (const [a, b, len] of ends) {                                         // the forearms and shins: the hand at the wrist point, the foot at the ankle
     const have = inFig(part(a)).distanceTo(inFig(part(b)))
     if (have > 1e-6) part(b).position.multiplyScalar(len / have)
@@ -217,7 +228,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
   const align = new Map<Joint, THREE.Quaternion>()
   for (const l of LINKS) {
     const dir = l.to === l.bone ? new THREE.Vector3(0, 1, 0).applyQuaternion(restRot.get(l.bone)!) : inFig(part(l.to)).sub(inFig(part(l.from ?? l.bone)))
-    align.set(l.joint, dir.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...l.rest), dir.normalize()) : new THREE.Quaternion())
+    align.set(l.joint, dir.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(restOf(l.joint, l.rest), dir.normalize()) : new THREE.Quaternion())
   }
   align.set('head', align.get('neck')!.clone())
   const alignInv = new Map([...align].map(([k, q]) => [k, q.clone().invert()]))
@@ -329,7 +340,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       if (!bone || !axis) continue
       const fan = k === 1 ? fanAxis.get(bone.name) : undefined
       const open = f === 'thumb' ? thumb : (FAN[f] * spread) / 2
-      const q = new THREE.Quaternion().setFromAxisAngle(axis, rad(CURL[preset][f][k - 1] * curl))
+      const q = new THREE.Quaternion().setFromAxisAngle(axis, rad(HAND_CURL[preset][f][k - 1] * curl))
       if (fan && open) q.premultiply(new THREE.Quaternion().setFromAxisAngle(fan, rad(side === 'r' ? -open : open)))
       const e = new THREE.Euler().setFromQuaternion(q, 'YXZ')
       out[bone.name] = [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)   // no −0
@@ -359,7 +370,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       if (!bone || !axis) continue
       const fan = k === 1 ? fanAxis.get(bone.name) : undefined
       const open = f === 'thumb' ? pose.thumb : (FAN[f] * pose.spread) / 2
-      const q = new THREE.Quaternion().setFromAxisAngle(axis, rad(CURL.fist[f][k - 1] * (pose.curl[f] ?? 0)))
+      const q = new THREE.Quaternion().setFromAxisAngle(axis, rad(HAND_CURL.fist[f][k - 1] * (pose.curl[f] ?? 0)))
       if (fan && open) q.premultiply(new THREE.Quaternion().setFromAxisAngle(fan, rad(side === 'r' ? -open : open)))
       const e = new THREE.Euler().setFromQuaternion(q, 'YXZ')
       out[bone.name] = [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)
@@ -409,12 +420,12 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
   const own = (joint: SkeletonJoint, bone: THREE.Object3D, to: THREE.Quaternion, rest = ONE) => { jointBones.set(bone.uuid, { joint, to, from: to.clone().invert(), rest }) }
   const tree = J as Partial<Record<SkeletonJoint, THREE.Object3D>>, top = inFig(part('neck'))
   const upright = (o: THREE.Object3D) => inFig(o).sub(top).applyQuaternion(alignInv.get('spine')!).add(off('neck'))   // a bone of the back as the figure's straight spine has it, measured from the neck, where the two meet
-  for (const j of ['waist', 'chest'] as const) { const b = spineChain.find((_, i) => spineOf(i) === j), o = tree[j]; if (b && o && b !== spineChain[0]) pivotAt(o, upright(b)) }
+  for (const j of ['waist', 'chest'] as const) { const b = spineChain.find((_, i) => spineOf(i) === j), o = tree[j]; if (!read && b && o && b !== spineChain[0]) pivotAt(o, upright(b)) }
   for (const side of ['r', 'l'] as const) {
     const upper = part(side === 'r' ? 'r_upper' : 'l_upper'), hand = part(side === 'r' ? 'r_hand' : 'l_hand'), fa = footAxes[side]!, foot = fa.foot
     const clav = upper.parent && jointOfOld(upper.parent.name) === `${side}_collar` ? upper.parent : null, collar = tree[`${side}_collar`]
     if (clav) own(`${side}_collar`, clav, alignInv.get('spine')!.clone().multiply(rotIn(clav)))
-    if (clav && collar) pivotAt(collar, inFig(clav).sub(inFig(upper)).applyQuaternion(alignInv.get('spine')!).add(J[`${side}_shoulder`].position))
+    if (!read && clav && collar) pivotAt(collar, inFig(clav).sub(inFig(upper)).applyQuaternion(alignInv.get('spine')!).add(J[`${side}_shoulder`].position))
     own(`${side}_wrist`, hand, alignInv.get(`${side}_elbow`)!.clone().multiply(rotIn(hand)))
     const out = restHand[foot.name] ? quat(restHand[foot.name]) : ONE, toFoot = alignInv.get(`${side}_knee`)!.clone().multiply(rotIn(foot)).multiply(out)
     own(`${side}_ankle`, foot, toFoot, out)

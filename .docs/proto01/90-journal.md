@@ -21939,3 +21939,30 @@ Built by 14:57, after S1; what was built stands in `.docs/proto05/19-one-skeleto
 ## 2027-01-01 15:33 — Three answers about the skeleton (D317, D318)
 
 The author said yes to all three: the model and its skeleton are separate things, joined by a tick in *Make the 3D model*; a new skeleton is made by reading the model and then corrected by hand, although the reading missed its mark for the body; the calm curves are built, before movements are laid over one another (D318, step S3c). S2 is to be committed, then S3 begins.
+
+## 2027-01-01 17:56 — The skeleton in the model: read from the 3D body itself, and set right by hand (D316, D317: S3)
+
+What was built, and what the pictures showed, stands in `.docs/proto05/20-the-skeleton-in-the-model.md` §6.
+
+**In use.** A tick under *Make it* of somebody's 3D body, *find its skeleton when it is done*. *Skeleton* in the Cast has three views: *Joints* (the 3D body from two sides, every joint pulled or typed in, the hands and feet close, *Bend it* to try, *Read again*, every number of the reading within reach), *Over the picture* as it was, and *Surface*. The clay, the scenes and the openpose follow the model's own joints, and the fingers bend on the model's own hands; nothing is put on.
+
+**The marks, set before:**
+
+- Hands in six shapes and feet rolling on Walter and char01: right, looked at by Claude; the author's look is wanted.
+- Read through loom2 itself: 34 and 19 s on the card, 73 joints each, nothing lost (two minutes were allowed).
+- **Missed:** nine joints of ten were to lie within 1 cm of where the trial had them. They lie within 1.8 and 2.3 cm, the hips off most.
+- Scenes of people without joints of their own: 78 drawn pictures of seven scenes, every openpose joint on the same dot, 51 pictures the same in every dot, the rest apart in single dots.
+
+**Why the hips moved (S3b,** `engine/spikes/s3b_frame.py`**).** Two mannequins whose joints are known, 32 sides, four ways to frame them, 512 pictures, one job, 392 s, no fault; the rule written before. loom2's way 2.45 cm from the true joint, the best way 2.20: less apart than the rule asks, so it stays. Every way puts the hips 4 to 7.5 cm and the shoulders 2 to 3 cm too high; the screen says so, and no number corrects it.
+
+**Found and mended on the way.** In the new screen: a pulled joint was never kept; from the right one took hold of the left knee; a hand in view swung out of it when somebody was bent. And one fault loom2 has had for long, in both versions: **a question that asks for a value** (*Pan…*, *Gain…*, *Speed…*, *Rename…*) opened with an empty field, marked the nothing in it and put the old value in after. What was typed came behind it: "-40" over a 0 became "0-40", no number, and the dialog closed without doing or saying anything. The value is there and marked from the first now. A scenario of the cut had found it, by typing in the moment between.
+
+**Not solved,** in `.docs/current/05-open.md`: a raised and twisted arm still tears a little in the armpit of a wide sweater (*Smooth all* at 10 closes most of it); 3D bodies made before today have no joints of their own until they are read.
+
+**The checks.** The whole run at 17:07: offline 1576 of 1579, Vitest 1529 and 4 skipped, browser 221 of 222. Its four failures have their causes noted: three lists of the tests did not know S3's addresses, its kind of job and its settings yet, and the question above. The lists are brought up to date, and the two files they stand in pass (15 tests); the question has three tests of its own, which failed before the repair. After these repairs: types, both builds, lint (warnings only), the settings, exposure and model audits, the API contract and the security policy of the build clean.
+
+**Still owed:** a whole run after the repairs. One was begun at 17:25 and stopped before it said anything. The scenario of the cut has not been run since the question was mended. S3 is not committed. Nothing in the author's projects was written.
+
+## 2027-01-01 18:18 — The whole run on the skeleton in the model: clean (S3)
+
+The run owed since 17:56, asked for by the author, from 18:05 to 18:17 on exactly the files of this commit: offline 1579 of 1579 (106 s), Vitest 1532 and 4 skipped (30 s), browser 222 of 222 (545 s, on the processor). The scenario of the cut passes too: what is typed into a question replaces what stood there.

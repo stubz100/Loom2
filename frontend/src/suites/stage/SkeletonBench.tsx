@@ -53,7 +53,9 @@ const ROW_JOINTS: Partial<Record<RowKey, Joint[]>> = { head: ['head'], neck: ['n
   upper_arm: ['r_elbow', 'l_elbow'], forearm: ['r_elbow', 'l_elbow'], thigh: ['r_knee', 'l_knee'], shin: ['r_knee', 'l_knee'] }
 
 const bodyOf = (v: Profile['versions'][number] | undefined): Body => ({ ...DEFAULT_BODY, ...((v?.body ?? {}) as Partial<Body>), hand_rest: { ...DEFAULT_BODY.hand_rest, ...((v?.body?.hand_rest ?? {}) as object) } }) as Body
-const saveBody = (b: Body) => useStory.getState().setSheet({ body: b as never })
+/** S3: laid over the flat picture one is measured by the sizes read from it; the joints read from the 3D model (`skeleton`) stand beside them and are kept. */
+const flat = (b: Body): Body => (b.skeleton ? { ...b, skeleton: null } : b)
+const saveBody = (b: Body) => useStory.getState().setSheet({ body: { ...b, skeleton: (useStory.getState().version()?.body as Body | null | undefined)?.skeleton ?? null } as never })
 
 type Look = 'shell' | 'figure' | 'none'
 const BONES: [Joint, Joint | number][] = [['root', 'spine'], ['spine', 'neck'], ['neck', 'head'], ['spine', 'r_shoulder'], ['spine', 'l_shoulder'], ['r_shoulder', 'r_elbow'],
@@ -151,7 +153,7 @@ export default function SkeletonBench() {
   const handRead = v?.hand_points ?? null, feetRead = v?.feet_points ?? null
   useEffect(() => { setUi({ handPts: null }) }, [handRead])
   useEffect(() => { setUi({ footPts: null }) }, [feetRead])
-  const body = useMemo(() => bodyOf(v), [v])
+  const body = useMemo(() => (u.part === 'shell' ? bodyOf(v) : flat(bodyOf(v))), [v, u.part])
   const stance = useMemo(() => stanceOf((u.pts ?? fitted) as never, fit), [u.pts, fitted, fit])
   if (!p || !v) return <div className="story-empty"><div>Pick a character on the left.</div></div>
   const vp = withFit(v.body_points ?? null, v.fit) as Points | null
@@ -652,7 +654,7 @@ export function SkeletonParts() {
   if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{say(`${p.name}'s shell`, 'How the surface follows')} <Help text={say("The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene.")} /></h4>
     <div className="hint">{v.shell_asset_id ? say('the tools are on the bench', 'The tools are over the view.') : say('no shell yet')}</div>
     <div className="rig-sec"><ShellWeightsRack p={p} v={v} /></div></div>
-  const b = bodyOf(v)
+  const b = flat(bodyOf(v))
   const open = v.state === 'open'
   const set = (patch: Partial<Body>) => { if (open) saveBody({ ...b, ...patch }) }
   const first = ROWS.find((r) => outside(b, r))

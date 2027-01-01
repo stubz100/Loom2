@@ -1014,7 +1014,7 @@ class JobQueue:
                 self._fail(job, plainly(recipe, job.error or "engine reported an error") if isinstance(recipe, ReadPeople) else job.error or "engine reported an error")
                 return
             await self.irreversible(job)                     # C8: the engine's work is done; what follows must never run twice
-            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) in ("keypoints", "count_people") or (getattr(recipe, "kind", None) == "layer_pass"
+            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) in ("keypoints", "count_people", "model_joints") or (getattr(recipe, "kind", None) == "layer_pass"
                                                      and recipe.step is not None and recipe.step.stage == "read"))   # D208: the face read's keypoints
             if not files:
                 adopted = self.engine.proc is None                 # V44: an engine started outside loom2 writes where it was told, not where the finishers read

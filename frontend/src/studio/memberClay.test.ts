@@ -24,7 +24,8 @@ describe('the parts of a clay', () => {
   })
   it('say what comes first, and nothing once it is there', () => {
     expect(needs('body', V())?.first).toBe('standing')
-    expect(needs('skeleton', V())?.first).toBe('standing')
+    expect(needs('skeleton', V())?.first).toBe('body')
+    expect(needs('skeleton', V({ shell_asset_id: 's' }))).toBeNull()
     expect(needs('body', V({ anim_ref_asset_id: 'a' }))?.first).toBe('sizes')
     expect(needs('body', V({ anim_ref_asset_id: 'a', anim_ref_note: 'arms_close', body_points: {}, body_fit_from: 'a' }))?.first).toBe('standing')
     expect(needs('body', V({ anim_ref_asset_id: 'b', body_points: {}, body_fit_from: 'a' }))?.first).toBe('sizes')                 // read from an older picture
@@ -36,7 +37,10 @@ describe('the parts of a clay', () => {
     expect(has('standing', V({ anim_ref_asset_id: 'a', anim_ref_side_asset_id: 'c' }))).toBe('front, side')
     expect(has('sizes', V({ body, body_fit_from: 'old', anim_ref_asset_id: 'a' }))).toBe('1.75 m, from an older picture')
     expect(has('body', V({ shell_asset_id: 's', shell_from: 'old', anim_ref_asset_id: 'a' }))).toBe('from an older picture')
-    expect(has('skeleton', V({ body_points: {}, body: { ...body, joint_offsets: { r_elbow: [0, 0, 0] } } }))).toBe('1 placed by hand')
+    const joints = (x: object) => V({ shell_asset_id: 's', body_points: {}, body: { ...body, skeleton: { kind: 'human', of: 's', how: 'model', joints: {}, by_hand: [], nose_y: 0.9, ...x } } })
+    expect(has('skeleton', V({ shell_asset_id: 's', body_points: {}, body }))).toBeNull()                                              // points over a picture are not joints in the 3D body
+    expect([has('skeleton', joints({})), has('skeleton', joints({ by_hand: ['r_elbow', 'head'] })), has('skeleton', joints({ how: 'picture' })), has('skeleton', joints({ of: 'old' }))])
+      .toEqual(['read', 'read, 2 by hand', 'from the sizes', 'from an older 3D body'])
     expect(has('model', V({ model_asset_id: 'm' }))).toBe('from a file')
     expect(has('poses', V())).toBeNull()
     const sky = (x: object) => ({ id: 's', sky: { kind: 'dome', ...x } }), pano = (x: object = {}) => ({ picture_asset_id: null, photo_asset_id: null, relief_asset_id: null, relief_from: null, piece_id: null, sky_asset_id: null, ...x })

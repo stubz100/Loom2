@@ -13,7 +13,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ReadPeople, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TakeApart, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ModelJoints, ReadPeople, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, CountPeople, FramesOpen, FramesWords, FilmClip, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TakeApart, TrainLora, TTS, Upscale,
                        HEIGHTS, MOVE_VIEWS, TURNS, Height, inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from .. import clay_picture, look, panorama
@@ -2148,6 +2148,21 @@ def build_keypoints(recipe: Keypoints, roster: Roster, image_name: str, read_nam
     return Compiled(graph=g, output_node="6", summary=summary)
 
 
+def build_model_joints(recipe: ModelJoints, roster: Roster, video_name: str) -> Compiled:
+    """S3 (D316): SDPose on every side of a 3D model in one go: each picture holds one person, so no boxes are looked for; the pictures come as one
+    near-lossless video (stages.encode_guide), PreviewAny returns what it read of each as text."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.keypoints:
+        raise CompileError(f"{recipe.model_id!r} does not read body keypoints")
+    _, ckpt = roster.require(spec.id)
+    g: dict[str, Any] = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+                         "2": {"class_type": "LoadVideo", "inputs": {"file": video_name}},
+                         "3": {"class_type": "GetVideoComponents", "inputs": {"video": ["2", 0]}},
+                         "5": {"class_type": "SDPoseKeypointExtractor", "inputs": {"model": ["1", 0], "vae": ["1", 2], "image": ["3", 0], "batch_size": recipe.at_once}},
+                         "6": {"class_type": "PreviewAny", "inputs": {"source": ["5", 0]}}}
+    return Compiled(graph=g, output_node="6", summary={"model_id": spec.id, "asset_id": recipe.asset_id, "step": recipe.step})
+
+
 # D201 (E68h): the enhancer's sampling as measured — near-greedy so the same words and picture give the same text; the node's own LTX system prompt
 ENHANCE_SAMPLING = {"temperature": 0.01, "top_k": 0, "top_p": 1.0, "min_p": 0.0, "repetition_penalty": 1.15, "seed": 0, "presence_penalty": 0.0}
 ENHANCE_IMAGE = (256, 144)                       # E68h: the start picture as the node reads it (it describes the subject, the place, the light)
@@ -2656,6 +2671,10 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         if not i.get("image"):
             raise CompileError("read_people needs the uploaded picture (pipeline.finalize)")
         c = build_read_people(recipe, roster, i["image"], i["fov"], out_prefix)
+    elif isinstance(recipe, ModelJoints):
+        if not (inputs or {}).get("video"):
+            raise CompileError("model_joints needs the model's sides (pipeline.finalize)")
+        c = build_model_joints(recipe, roster, (inputs or {})["video"])
     elif isinstance(recipe, MatteSequence):
         i = inputs or {}
         if "video" not in i:
@@ -2714,7 +2733,7 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         return [recipe.model_id]                                      # LT2: the base's transformer (its encoder comes from HF_HOME, its VAE from the hub)
     if isinstance(recipe, TTS):
         return []                                                     # CN2: the TTS models live in HF_HOME, not the roster
-    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence, CountPeople, ReadPeople)):
+    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence, CountPeople, ReadPeople, ModelJoints)):
         spec = registry.get(recipe.model_id)
         ids = spec.weights() if spec else [recipe.model_id]            # P18: the transformer, both VAEs, DINOv3, MoGe, BiRefNet; CA1b: SDPose + RT-DETR
         if isinstance(recipe, Keypoints) and recipe.matte:             # RG1: the subject matte beside the read

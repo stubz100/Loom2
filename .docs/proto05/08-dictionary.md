@@ -45,6 +45,8 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Body · Model · Set** | the clay of a character · of a prop · of a place. Together: *clay assets* | |
 | **3D body · 3D model** | the same two in full, where *body* or *model* alone could mean something else: a person's body, a model that makes pictures | |
 | **Standing picture** | a character's whole figure on a plain ground, from the front, from behind or from the side: what their sizes are read from and their 3D body is made from | a basis picture: that shows a model who they are |
+| **Skeleton** | the 52 joints somebody bends by, and what hangs on what. It is read from their own 3D body and corrected by hand (D316) | the 3D body, which is the surface; the *sizes*, which are read from the picture |
+| **Surface** | how the cloth and skin of a 3D body follow its joints | |
 | **3D view** | the middle of the screen, where clay is looked at and moved | |
 | **Cast on** | laid onto clay from where its camera stood, as a projector would: a picture on a set | the *Cast*, who is in the story |
 | **Arrangement** | one camera, and where everybody stands and how, for one keyframe. It does not move | |

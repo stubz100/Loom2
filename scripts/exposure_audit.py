@@ -54,6 +54,7 @@ SURFACE: dict[str, list[str]] = {
     "FilmClip": ["ui2/bin/filmClip.ts"],                                    # D287: an imported film as a clip
     "CountPeople": ["studio/counts.ts", "studio/CountForm.tsx"],                 # 2f (D295): Count the people…, and after each new picture
     "ReadPeople": ["studio/ReadWay.tsx", "studio/readPeople.ts"],                # 3b (D300): Read from the picture
+    "ModelJoints": ["studio/SkeletonView.tsx", "studio/skeletonStore.ts"],       # S3 (D316): Cast › Clay › Skeleton, How they are read
     "FramesOpen": ["ui2/frames/framesStore.ts"],
     "FramesWords": ["ui2/frames/framesStore.ts"],                                 # FB5: a laid line's words placed for the lip-sync lane                                  # FB0 (D222): the Frames bench opens the stack at a layer
     "Keypoints": ["suites/stage/FitRunForm.tsx", "suites/stage/benchState.ts"],   # D232: the body fit's run form; D234: Read the hands closer (crop_px)

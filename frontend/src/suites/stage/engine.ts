@@ -14,6 +14,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { api } from '../../api/client'
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { applyPose, clay, JOINTS, mannequin, MORE_JOINTS, POSES, prop, set as buildSet, setMaterial, vfovFor, type Body, type Mannequin, type TreeJoint } from './builders'
+import { keyframesOf } from './anim'
 import { jointOfOld } from './jointNames'
 import { inOrder, type Turns } from './jointTurns'
 import { HAND_MARKER, heldWorld, onHand, ownTraverse, transformOf } from './held'
@@ -26,6 +27,7 @@ import { inScene, lineThrough, type P } from './points'
 import { onPatches, triangles, worldGeometry } from './shapeParts'
 import { BOX_FACES, boxFaceSize, castShown, surfaceMaterial, surfaceOf, type Surface } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
+import { modelHands } from './modelHands'
 import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
 import { shellRigBind } from './shellRig'
@@ -1125,6 +1127,7 @@ export class StageEngine {
     body.traverse((c) => { c.userData.stageId = o.id; const m = c as THREE.Mesh; if (m.isMesh && !c.userData.helper && o.kind !== 'plane' && !c.userData.unlit) { m.castShadow = true; m.receiveShadow = true } })
     holder.add(body)
     const entry: Entry = { holder, body, doc: o, figure, pickers }
+    if (figure?.own) { entry.detailed = modelHands(figure, null); this.fingerPickers(entry) }   // S3 (D316): its fingers are joints of its tree, with or without a mannequin
     if (figure && o.detail) this.attachDetailed(entry, o.detail)
     if (figure && o.shadow_proxy) this.attachProxy(entry, o.shadow_proxy)
     return entry
@@ -1269,25 +1272,36 @@ export class StageEngine {
       d.object.traverse((c) => { c.userData.stageId = id; const m = c as THREE.Mesh; if (m.isMesh) { m.castShadow = !e.proxy; m.receiveShadow = true } })
       const inside = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === d.object) return true; return false }
       e.figure.root.traverse((c) => { const mesh = c as THREE.Mesh; if (mesh.isMesh && !mesh.userData.joint && !mesh.userData.ik && !mesh.userData.pin && !inside(mesh)) mesh.visible = false })
-      e.detailed = d
-      d.follow(e.figure.joints, e.doc.pose?.extra, e.doc.pose?.joints)
-      // D240: a small picker on every finger joint (pose mode, the selected figure), its size the same in the world whatever the rig's scale
-      d.object.updateMatrixWorld(true)
-      const ws = new THREE.Vector3()
-      for (const f of d.fingerJoints) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), this.fingerMat)   // freed with the mannequin
-        f.bone.getWorldScale(ws)
-        m.scale.setScalar(FINGER_PICKER_M / Math.max(1e-6, ws.x))
-        m.userData.finger = f.name; m.renderOrder = 12; m.visible = false
-        f.bone.add(m); (e.pickers ??= []).push(m)
-      }
+      e.detailed = e.figure.own ? modelHands(e.figure, d) : d
+      if (this.fingering?.id === id) e.detailed.hold(this.fingering.bone)
+      e.detailed.follow(e.figure.joints, e.doc.pose?.extra, e.doc.pose?.joints)
+      if (!e.figure.own) this.fingerPickers(e)
       this.showPickers()
       if (e.proxy) this.dressShell(e)                                                 // CS3: the shell arrived first
       this.dirty = true
     }).catch((err) => this.hooks.onDetailError?.(id, err instanceof Error ? err.message : String(err))))
   }
-  /** S2 (D315): a figure's old turns under the joints' own names (Detailed.named); null while it is Simple or its mannequin still loads. */
-  namedTurns(id: string): ((extra?: Record<string, number[]> | null, all?: boolean) => Turns) | null { return this.entries.get(id)?.detailed?.named ?? null }
+  /** D240: a small picker on every finger joint (pose mode, the selected figure), its size the same in the world whatever the rig's scale. */
+  private fingerPickers(e: Entry): void {
+    const d = e.detailed!, ws = new THREE.Vector3()
+    e.holder.updateMatrixWorld(true)
+    for (const f of d.fingerJoints) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), this.fingerMat)   // freed with the mannequin
+      f.bone.getWorldScale(ws)
+      m.scale.setScalar(FINGER_PICKER_M / Math.max(1e-6, ws.x))
+      m.userData.finger = f.name; m.renderOrder = 12; m.visible = false
+      f.bone.add(m); (e.pickers ??= []).push(m)
+    }
+  }
+  /** S2 (D315): a figure's old turns under the joints' own names (Detailed.named); null while it is Simple or its mannequin still loads — and
+   *  (S3) while a figure of its model's own joints has turns under a mannequin's names and no mannequin yet to say what they mean. */
+  namedTurns(id: string): ((extra?: Record<string, number[]> | null, all?: boolean) => Turns) | null {
+    const e = this.entries.get(id), d = e?.detailed
+    if (!e || !d) return null
+    const old = (p: { extra?: Record<string, number[]> | null } | null | undefined) => Object.keys(p?.extra ?? {}).some((n) => jointOfOld(n))
+    if (e.figure?.own && !d.bones.size && (old(e.doc.pose) || (this.lastDoc ? keyframesOf(this.lastDoc).objects[id] ?? [] : []).some((k) => old(k.pose)))) return null
+    return d.named
+  }
   /** S2: the bone that is a finger joint of the figure — what the rotate rings go on. */
   boneOf(id: string, joint: string): string | null { return this.entries.get(id)?.detailed?.fingerJoints.find((f) => jointOfOld(f.name) === joint)?.name ?? null }
   /** CA1: a hand preset as the figure's `extra` bone turns — null while the figure is Simple (or its mannequin is still loading). */

@@ -6,6 +6,7 @@ hips' and feet's own factors (S5, S6), the figure (♀ / ♂: the Detailed manne
 fit that stays human unless the picture insists (S7)."""
 from __future__ import annotations
 
+import math
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -65,6 +66,45 @@ class FigureMotion(BaseModel):
                                    json_schema_extra=p("arm off the torso by", step=0.5, unit="cm"))
 
 
+FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+# S3 (D315, D316): loom2's one skeleton (frontend jointNames.ts): 52 joints, and the points that turn nothing but are drawn in the openpose
+TRUNK_JOINTS = ("root", "spine", "waist", "chest", "neck", "head")
+LIMB_JOINTS = ("collar", "shoulder", "elbow", "wrist", "hip", "knee", "ankle", "ball")
+BODY_JOINTS = (*TRUNK_JOINTS, *(f"{s}_{j}" for s in "rl" for j in LIMB_JOINTS))
+HAND_JOINTS = {s: tuple(f"{s}_{f}{k}" for f in FINGERS for k in (1, 2, 3, "_tip")) for s in "rl"}
+SKELETON_POINTS = ("nose", "r_eye", "l_eye", "r_ear", "l_ear", *(f"{s}_{k}" for s in "rl" for k in ("toe", "small", "heel")))
+SKELETON_NAMES = frozenset((*BODY_JOINTS, *HAND_JOINTS["r"], *HAND_JOINTS["l"], *SKELETON_POINTS))
+
+
+class ModelSkeleton(BaseModel):
+    """S3 (D316, D317): where the joints stand in somebody's own 3D model: shares of the model's height, the floor at y 0, x and z from the middle
+    of its box; it faces +z, its left is at +x. Read from the model (model_joints.py), taken over from the flat picture's fit, or set by hand. The
+    figure's tree, the binding, the openpose and the posing are made from it (modelSkeleton.ts); a body without it is what it was before.
+    `kind`: a human's 52 joints; skeletons of one's own come later and bring their tree with them."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    kind: Literal["human"] = "human"
+    of: str                                        # the 3D model (an asset id) the joints were set in; another model now: they belong to the one before
+    how: Literal["model", "picture"] = "model"     # where they began: read from the model, or the flat picture's fit
+    joints: dict[str, list[float]]
+    by_hand: list[str] = Field(default_factory=list, max_length=100)   # the ones a hand has set: a reading leaves them, unless it is told otherwise
+    nose_y: float = Field(gt=0.2, le=1.2)          # the height the nose was first read at: the figure's size hangs on it, and a dot pulled changes no size
+
+    @field_validator("joints")
+    @classmethod
+    def _joints(cls, v: dict[str, list[float]]) -> dict[str, list[float]]:
+        for k, xyz in v.items():
+            if k not in SKELETON_NAMES:
+                raise ValueError(f"not a joint of the skeleton: {k!r}")
+            if len(xyz) != 3 or any(not isinstance(x, (int, float)) or not math.isfinite(x) or abs(x) > 1.5 for x in xyz):
+                raise ValueError(f"{k}: three numbers in the model's own frame")
+        if missing := [j for j in (*BODY_JOINTS, "nose") if j not in v]:
+            raise ValueError(f"the skeleton lacks: {', '.join(missing)}")
+        for names in HAND_JOINTS.values():
+            if 0 < sum(n in v for n in names) < len(names):
+                raise ValueError("a hand has all of its fingers' joints or none")
+        return {k: [round(float(x), 5) for x in xyz] for k, xyz in v.items()}
+
+
 class Body(BaseModel):
     """CA0 (D94, 01 §9 answer 3): the body on the Cast sheet — it shapes the figure's Stage dummy when the figure is bound to this version.
     Height in metres; the proportions are factors of the default dummy (1 = the 1.75 m adult); the build widens or narrows it."""
@@ -100,6 +140,7 @@ class Body(BaseModel):
     #                                                mannequin's; the size stays `hands`, fitted from the A-pose's palm
     foot_shape: Feet | None = None                 # RG1 (D188): its own feet, read from its feet picture (or the A-pose side view); None = the mannequin's
     motion: FigureMotion | None = None             # D236: how the figure moves in scenes (its rack); None = the defaults
+    skeleton: ModelSkeleton | None = None          # S3 (D317): the joints in the character's own 3D model; None = the figure's own sizes, as before
 
     @field_validator("joint_offsets")
     @classmethod

@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { StageObject } from '../../../api/types'
 import { sampleObject, type ObjectKey } from '../anim'
-import type { Body } from '../body'
+import { limbsOf, type Body } from '../body'
 import { applyPose, mannequin, POSES } from '../builders'
 import { standAt } from '../ground'
 import { legTo } from './contact'
@@ -56,7 +56,7 @@ export function followGround(o: StageObject, keys: ObjectKey[], grounds: readonl
     holder.updateMatrixWorld(true)
   }
   const knee = (s: Side) => fig.joints[s === 'r' ? 'r_knee' : 'l_knee'], hip = (s: Side) => fig.joints[s === 'r' ? 'r_hip' : 'l_hip']
-  const ankle = (s: Side) => new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(knee(s).matrixWorld)
+  const ankle = (s: Side) => new THREE.Vector3(0, -limbsOf(fig.limbs, s).shin, 0).applyMatrix4(knee(s).matrixWorld)
   const axis = (s: Side, c: 0 | 1 | 2) => new THREE.Vector3().setFromMatrixColumn(knee(s).matrixWorld, c).normalize()
   const shin = (s: Side) => deg(Math.atan2(axis(s, 2).y, axis(s, 1).y))       // the shin's lean about its own side-to-side axis: toes up +
 

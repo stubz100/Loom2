@@ -26,7 +26,7 @@ from .. import native, panorama, take_apart
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, in_steps, layer_plan, outpaint_inputs, outpaint_plan, plan_region, sized_plan, whole_plan
 from ..fsio import unlink
-from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, ModelJoints, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..people import fov_of
 from ..roster import Roster
@@ -89,7 +89,7 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
         needs.append("source")
-    if isinstance(recipe, (FrameSides, CountPeople, ReadPeople)):
+    if isinstance(recipe, (FrameSides, CountPeople, ReadPeople, ModelJoints)):
         needs.append("source")
     if isinstance(recipe, T2I) and recipe.clay is not None:
         needs.append("clay")
@@ -241,6 +241,14 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         params = {"model_id": spec.id, "label": spec.label, "words": recipe.words, "most": recipe.most, "threshold": recipe.threshold,
                   "lens_mm": recipe.lens_mm, "hands": recipe.hands}
         est = {"seconds": spec.estimates.doc_seconds or 2.0, "source": "baseline (T1 2026-12-30, warm; 10 s more the first time)"}
+    elif isinstance(recipe, ModelJoints):                             # S3 (D316)
+        from ..model_joints import views
+        spec = registry.get(recipe.model_id)
+        if spec is None or not spec.recipes.keypoints:
+            raise CompileError(f"{recipe.model_id!r} does not read body keypoints")
+        n = len(views(recipe, recipe.step, recipe.aim))
+        params = {"label": spec.label, **recipe.model_dump(exclude={"kind", "aim"}), "pictures": n}
+        est = {"seconds": round(4 + n * (0.3 + 0.7), 1), "source": "S3a 2027-01-01: 56 pictures in 54 to 61 s on the card, about a third of a second each to draw"}
     elif isinstance(recipe, StageShot):                               # P13 ST3 (D78): the method's model in this build and E10's measured time
         try:
             mid = stage_model_id(recipe, variant)
@@ -335,6 +343,8 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
         return {"images": [img for _ in recipe.pictures]}
     if isinstance(recipe, ReadPeople):
         return {"image": img, "fov": 47.0}
+    if isinstance(recipe, ModelJoints):
+        return {"video": _placeholder_video(object_info)}
     if isinstance(recipe, DOCUMENT_KINDS):
         return {"image": img, "mask": img, "w": 1024, "h": 576, "points": [], "box": None}
     if isinstance(recipe, ImageToMesh):
@@ -462,6 +472,10 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
         with Image.open(fitted) as im:
             w, h = im.size
         inputs = {"image": await q.engine.client.upload_image(fitted), "size": [w, h], "fov": fov_of(recipe.lens_mm, w, h)}
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
+    if isinstance(recipe, ModelJoints):                                # S3 (D316): the model drawn from its sides, on the processor
+        inputs = {"video": await q.engine.client.upload_image(await model_sides(job, recipe, q))}
         object_info = await q.object_info_refresh()
         q.check_cancel(job)
     if isinstance(recipe, DOCUMENT_KINDS):                             # M5: crops of the document go in through /upload/image
@@ -765,6 +779,28 @@ async def prepare_stage_shot(job: JobRecord, recipe: StageShot, q: JobQueue) -> 
     name = await q.engine.client.upload_image(fitted)
     job.log_tail.append(f"{key} pass uploaded: {a.w}×{a.h}, method {recipe.method}, model {stage_model_id(recipe, q.app.settings.variant)}")
     return {key: name}
+
+
+async def model_sides(job: JobRecord, recipe: ModelJoints, q: JobQueue) -> Path:
+    """S3 (D316): a 3D model drawn from all its sides, as one near-lossless video."""
+    from ..model_joints import prepare
+    from ..stages import encode_guide
+    from ..tools.model_views import read
+    a = q.catalogue.get(recipe.asset_id)
+    src = Path(q.catalogue.abs_path(a)) if a is not None and a.kind == "mesh" else None
+    if src is None or not src.is_file():
+        raise ValueError("the 3D model is not in the project any more")
+    folder = q.ws.temp_dir / "sides" / job.id
+    out = folder / "sides.mp4"
+
+    def work() -> None:
+        frames = prepare(read(src), recipe, folder, lambda: q.check_cancel(job))
+        encode_guide(frames, out, 8)
+        for f in frames:
+            unlink(f, missing_ok=True)
+    q.progress(job, "drawing the model from its sides")
+    await asyncio.to_thread(work)
+    return out
 
 
 async def prepare_matte(job: JobRecord, recipe: MatteSequence, q: JobQueue) -> dict[str, Any]:

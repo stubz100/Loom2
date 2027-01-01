@@ -245,6 +245,46 @@ class ReadPeople(ReadHow):
     picture: str
 
 
+class JointsHow(BaseModel):
+    """S3 (D316): how the joints are read from a 3D model. loom2 draws it from many sides, SDPose reads each picture, and a joint is where the sides agree
+    (model_joints.py). Centimetres are those of somebody 1.75 m tall."""
+    model_id: str = _default("keypoints", "The model that reads the joints in each picture.")
+    around: int = Field(16, ge=6, le=48, json_schema_extra=p("sides, all of it", step=1), description="From how many sides the whole model is drawn and read. Fewer are quicker and less sure.")
+    upper: int = Field(16, ge=0, le=48, json_schema_extra=p("sides, the upper half", step=1), description="The upper half once more, closer: better arms and a first look at the hands. 0: not.")
+    near_hands: bool = Field(False, json_schema_extra=p("each hand from close up too"), description="A second run with close pictures of both hands. Where the hands are plain to see it changes "
+                             "the fingers by a few millimetres only (two people tried: at most 4 mm).")
+    hands: int = Field(12, ge=3, le=36, json_schema_extra=p("sides, each hand", step=1, more=True), description="From how many sides a hand is drawn from close up.")
+    px: int = Field(1024, ge=512, le=1536, json_schema_extra=p("size of a picture", unit="px", step=64, more=True), description="Each side is drawn this wide and high.")
+    upper_from: float = Field(12.0, ge=-45.0, le=60.0, json_schema_extra=p("upper half seen from above by", unit="°", step=1, more=True),
+        description="The upper half is looked at from a little above, so that an arm hides less.")
+    upper_shows: float = Field(0.78, ge=0.4, le=1.3, json_schema_extra=p("upper half's picture shows", unit="% of the height", scale=100, step=2, more=True),
+        description="How much of the height stands in a picture of the upper half. It has to hold both hands and the hips: what is cut off cannot be read.")
+    hand_view_cm: float = Field(62.0, ge=20.0, le=120.0, json_schema_extra=p("a hand's picture shows", unit="cm", step=1, more=True),
+        description="How much stands in a hand's picture. Too close and the reader does not see whose hand it is.")
+    lift: float = Field(0.38, ge=0.0, le=0.8, json_schema_extra=p("bring up the darks", step=0.02, more=True),
+        description="Dark clothes are drawn lighter: a reader finds no arm in a black coat. 0: the model's own colours.")
+    sure: float = Field(0.3, ge=0.05, le=0.95, json_schema_extra=p("sure enough from", step=0.05, more=True), description="A point a side is less sure of does not count.")
+    body_cm: float = Field(3.1, ge=0.5, le=15.0, json_schema_extra=p("sides of the body agree within", unit="cm", step=0.1, more=True),
+        description="A side further off than this from the others loses its say.")
+    hand_cm: float = Field(1.25, ge=0.2, le=8.0, json_schema_extra=p("sides of a hand agree within", unit="cm", step=0.05, more=True), description="The same for the fingers.")
+    at_once: int = Field(4, ge=1, le=16, json_schema_extra=p("pictures read at once", step=1, more=True), description="More are a little quicker and take more of the card's memory.")
+    over_hand: bool = Field(False, json_schema_extra=p("also the joints set by hand", more=True), description="Off: what was set by hand stays where it is.")
+
+
+class ModelJoints(JointsHow):
+    """The joints of a 3D model read from the model itself: first the body, then, with what was found, each hand from close up."""
+    kind: Literal["model_joints"] = "model_joints"
+    asset_id: str
+    step: Literal["body", "hands"] = "body"
+    aim: dict[Literal["r", "l"], list[float]] | None = None   # the hands' run: where each hand is, in the model's own frame
+
+    @model_validator(mode="after")
+    def _aimed(self) -> "ModelJoints":
+        if self.step == "hands" and (not self.aim or any(len(x) != 3 for x in self.aim.values())):
+            raise ValueError("the hands' run needs to know where the hands are, and from how many sides to look")
+        return self
+
+
 class T2I(BaseModel):
     kind: Literal["t2i"] = "t2i"
     model_id: str = _default("t2i", "The model that makes the picture; its tile says how long it takes on this card.")
@@ -1264,9 +1304,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, TakeApart, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople, ReadPeople],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, TakeApart, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip, CountPeople, ReadPeople, ModelJoints],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | TakeApart | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople | ReadPeople
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | TakeApart | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip | CountPeople | ReadPeople | ModelJoints
 
 
 class RecipeEnvelope(BaseModel):

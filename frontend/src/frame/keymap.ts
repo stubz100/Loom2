@@ -33,6 +33,7 @@ export const SHARED_KEYS: { scope: Scope; chord: string; ids: [string, string]; 
   { scope: 'studio', chord: 'enter', ids: ['studio.open', 'studio.shot.picture'], why: 'both `when`s ask which room is open: Enter opens the picture of what is picked, in the Shot room that of the keyframe that shows (D304)' },
   ...(['studio.shot.out', 'studio.takeOff', 'studio.cast.basis.remove', 'studio.look.pictures.remove'] as const).map((id) => ({ scope: 'studio' as const, chord: 'delete', ids: ['studio.step.remove', id].sort() as [string, string], why: 'a step of the graph is taken out only while a shot’s graph shows, and none of the others can be done then (D304)' })),
   ...(['studio.clip.make', 'studio.make'] as const).map((id) => ({ scope: 'studio' as const, chord: 'ctrl+enter', ids: ['studio.step.make', id].sort() as [string, string], why: 'a step that is picked in the graph and is no way to a clip is made; Make a clip asks for just the opposite, and Make is the Storyboard’s (D304)' })),
+  ...(['ctrl+z', 'ctrl+y', 'ctrl+shift+z'] as const).map((chord) => ({ scope: 'studio' as const, chord, ids: (chord === 'ctrl+z' ? ['studio.member.skeleton.undo', 'studio.shot.undo'] : ['studio.member.skeleton.redo', 'studio.shot.redo']) as [string, string], why: 'both `when`s ask what is open: the joints of somebody in the Cast, or a shot in the Shot room (D317)' })),
   { scope: 'studio', chord: 'ctrl+enter', ids: ['studio.clip.make', 'studio.make'], why: 'both `when`s ask which room is open: Ctrl+Enter makes a clip in the Shot room, pictures in the Storyboard (D304)' },
 ]
 

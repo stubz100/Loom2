@@ -651,3 +651,40 @@ canvas.stage-over { display: block; }                                           
 .st-step .d-own { grid-column: 1 / -1; }
 .st-step-pic { display: grid; gap: 6px; }
 .st-step-pic > img { width: 100%; max-height: 200px; object-fit: contain; background: #000; border-radius: 4px; }
+
+/* ---- S3: the joints in somebody's 3D body (SkeletonView.tsx) ---- */
+.st-joints { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.st-joints-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+.st-joints-turned { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--canvas-bg); }
+.st-joints-pane { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas-bg); cursor: grab; touch-action: none; user-select: none; }
+.st-joints-pane:active { cursor: grabbing; }
+.st-joints-pane > canvas, .st-joints-pane > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-joints-pane > canvas.thin { opacity: .55; }
+.st-joints-pane > img { position: absolute; max-width: none; pointer-events: none; }
+.st-joints-pane line { stroke: #ffffffc0; stroke-width: 2.5; pointer-events: none; }
+.st-joints-pane line.thin { stroke-width: 1.5; }
+.st-joints-pane line[data-side=r], .st-joints-pane circle[data-side=r] { --side: #4fb3ff; }
+.st-joints-pane line[data-side=l], .st-joints-pane circle[data-side=l] { --side: #ff7a5c; }
+.st-joints-pane line[data-side=m], .st-joints-pane circle[data-side=m] { --side: #f2e35a; }
+.st-joints-pane line { stroke: var(--side, #fff); opacity: .8; }
+.st-joints-pane circle { fill: var(--side, #fff); stroke: #101010; stroke-width: 1.5; cursor: move; }
+.st-joints-pane circle.hand { stroke: #fff; stroke-width: 2; }
+.st-joints-pane circle.doubt { fill: #101010; stroke: var(--side, #fff); stroke-width: 2.5; }
+.st-joints-pane circle.sel { stroke: #fff; stroke-width: 3; }
+.st-joints-pane text { fill: #fff; stroke: #000c; stroke-width: 3px; paint-order: stroke; font-size: 12px; pointer-events: none; }
+.st-joints-from { position: absolute; left: 8px; top: 6px; font-size: 12px; color: var(--on-media-fg); background: var(--on-media-bg); padding: 1px 6px; border-radius: 3px; pointer-events: none; }
+.st-joints-sides { flex: none; flex-wrap: nowrap; padding: 4px 8px; background: var(--bg1); border-top: 1px solid var(--line); }
+.st-joints-sides button { white-space: nowrap; }
+.st-joints-sides input { flex: 1; min-width: 60px; }
+.st-bend { display: inline-flex; gap: 6px; align-items: center; }
+.st-joint { border: 1px solid var(--line); border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
+.st-joint > .st-row > b { margin-right: auto; }
+.st-joint-at label { display: grid; gap: 2px; color: var(--fg2); font-size: 12px; }
+.st-joint-at { align-items: end; }
+.st-part-body .st-joint-at input { width: 68px; }
+.st-joint-list > .st-fold { border-top: 1px solid var(--line); }
+.st-fold > .st-joint-row { display: flex; width: 100%; gap: 8px; align-items: baseline; background: none; border: 0; border-radius: 3px; padding: 3px 6px; text-align: left; margin: 0; }
+.st-joint-row small { margin-left: auto; color: var(--fg3); }
+.st-joint-row.doubt small { color: var(--warn, var(--fg)); }
+.st-joint-row:hover { background: var(--bg3); }
+.st-joint-row.active { background: var(--bg4); }

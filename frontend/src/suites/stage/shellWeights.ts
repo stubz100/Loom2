@@ -11,7 +11,8 @@
 // The four largest weights a vertex, normalised.
 import * as THREE from 'three'
 
-export interface Segment { j: string; a: THREE.Vector3; b: THREE.Vector3 }
+/** `also`: more lines of the same bone (S3: a hand's on its forearm, a heel's on its ankle); a point is as near to it as to the nearest of them. */
+export interface Segment { j: string; a: THREE.Vector3; b: THREE.Vector3; also?: [THREE.Vector3, THREE.Vector3][] }
 export type Skin = { idx: Uint16Array; wts: Float32Array }
 
 /** The distance of `p` from the segment a–b, and the nearest point on it (into `q`). */
@@ -21,6 +22,18 @@ export function nearestOnSegment(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Ve
   if (q) q.copy(at)
   return p.distanceTo(at)
 }
+
+/** How far `p` is from the nearest of some lines. */
+export function toPieces(p: THREE.Vector3, lines: [THREE.Vector3, THREE.Vector3][]): number {
+  let best = Infinity
+  for (const [a, b] of lines) {
+    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, u = p.x - a.x, v = p.y - a.y, w = p.z - a.z
+    const t = Math.max(0, Math.min(1, (u * x + v * y + w * z) / Math.max(1e-12, x * x + y * y + z * z)))
+    best = Math.min(best, Math.hypot(u - x * t, v - y * t, w - z * t))
+  }
+  return best
+}
+const toBone = (p: THREE.Vector3, s: Segment) => (s.also ? Math.min(nearestOnSegment(p, s.a, s.b), toPieces(p, s.also)) : nearestOnSegment(p, s.a, s.b))
 
 /** The surface's graph: a soup's vertices joined by their position (0.1 mm), its edges weighted 1 / length². */
 export interface Graph { n: number; m: number; ids: Int32Array; xs: Float64Array; ea: Int32Array; eb: Int32Array; ew: Float64Array; deg: Float64Array }
@@ -96,7 +109,7 @@ const nearestSeg = (g: Graph, segs: Segment[]) => {
   for (let v = 0; v < g.m; v++) {
     p.set(g.xs[v * 3], g.xs[v * 3 + 1], g.xs[v * 3 + 2])
     let best = 0, d = Infinity
-    segs.forEach((sg, k) => { const dk = nearestOnSegment(p, sg.a, sg.b); if (dk < d) { d = dk; best = k } })
+    segs.forEach((sg, k) => { const dk = toBone(p, sg); if (dk < d) { d = dk; best = k } })
     near[v] = best; dist[v] = d
   }
   return { near, dist }
@@ -110,7 +123,7 @@ export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBuffer
   const { W, near } = heatField(g, segs, maxIter, core)
   return topFour(g, W, near)
 }
-function heatField(g: Graph, segs: Segment[], maxIter = 600, core = HEAT_CORE): { W: Float64Array[]; near: Int32Array } {
+export function heatField(g: Graph, segs: Segment[], maxIter = 600, core = HEAT_CORE): { W: Float64Array[]; near: Int32Array } {
   const { near, dist } = nearestSeg(g, segs)
   const H = new Float64Array(g.m); for (let v = 0; v < g.m; v++) H[v] = 1 / (dist[v] * dist[v] + core * core)
   const W = segs.map((_, s) => {
@@ -277,7 +290,7 @@ function transferField(g: Graph, pos: THREE.BufferAttribute | THREE.InterleavedB
 }
 
 /** Per joined vertex, the weights normalised to one (negatives dropped). */
-function normalised(g: Graph, W: Float64Array[]): Float64Array[] {
+export function normalised(g: Graph, W: Float64Array[]): Float64Array[] {
   const out = W.map(() => new Float64Array(g.m))
   for (let v = 0; v < g.m; v++) {
     let sum = 0; for (const w of W) sum += Math.max(0, w[v])

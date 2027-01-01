@@ -70,3 +70,59 @@ The author, 2027-01-01: "skeleton alignment (including details, like fingers) sh
 | **Somebody who is not built like a human** | can have *none* for now: placed, turned, made larger and moved as a whole, like a prop. Openpose leaves them out and says so |
 
 **For later, as the author wants it:** skeletons of one's own, for aliens and monsters, and for things that open: a chest's lid, a car's doors. One puts joints into the model, says what hangs on what and how far each may turn, and the same timeline, keys and curves move them. Nothing in S3 may stand in its way: what is kept names its joints and their tree instead of taking the 52 for granted.
+
+## 5. How it is built (design, 2027-01-01, before the code)
+
+**What is kept.** The joints stand with the somebody's body, by name, in the model's own frame: as shares of its height, the floor at 0, the middle at 0. The body is what every scene already carries a copy of, so the clay, the openpose, the posing and the films get the joints without being told. Somebody without them is drawn exactly as before, and so is every old scene. Beside them stand what the reading found, how far the sides were apart at each joint, and which joints a hand has set.
+
+**The figure.** The tree of 52 joints of [19](19-one-skeleton.md) is built from the kept joints: each limb hangs straight down at rest at its real length, left and right each at its own; the back keeps the lean the model has; the fingers hang from the wrist. A finger's angles count from a flat hand (0 is straight, + bends it to the palm), so *fist* is a fist on anybody. Fingers nothing is said about stay as the model holds them. Nobody changes size: the nose stays at the height it had.
+
+**The binding.** The skeleton is laid into the model exactly as it was read, so nothing needs to be guessed from the flat picture any more. The skin is divided as today, and then the hand's part is dealt on to the palm and the fingers, and the foot's to the foot and the toes. The model's own hands and feet, nothing put on.
+
+**The openpose** is drawn from the same joints, the hands and the feet too.
+
+**The reading.** Two jobs, one after the other *(built as one: §6)*. *The body*: pictures from all round and of the upper half, drawn by loom2 without the card, read in one go. *The hands*: close pictures aimed at the wrists, so they can also be read again alone after a wrist was set by hand. Every number is a setting: how many sides, how large, how sure, how far a side may be off before it loses its say.
+
+**The place**, *Skeleton* in the Cast: the model from the front and from another side, every joint a dot one can pull in either; whole, a hand, the feet, the head; *Read from the model*, *From the picture*, *Mirror*, *Back to as read*; *Try it* bends a part so that one sees whether the joint is right. What a hand has set is never written over unasked.
+
+**A note on the first mark.** Against the skin of the two models, the shoulders read lie in the middle of the shoulder (within 2 cm), and the places Claude had put by eye lie 4 to 6 cm behind it. The mark stays missed as it was written; the reading is used without a correction.
+
+## 6. What was built, and what it showed (2027-01-01)
+
+**In use.** Under *Make it* of somebody's 3D body stands a tick, *find its skeleton when it is done*, on until it is taken off. *Skeleton* in the Cast then has three views: **Joints**, new; **Over the picture**, the sizes and the points of the flat picture, as it was; **Surface**, how the cloth follows.
+
+- **Joints** shows the 3D body twice, from the front and from a side that turns. A joint pulled in one moves in the other, alone or with what hangs on it, and can be typed in centimetres. All of it, the head, a hand or the feet, each fills both views. The picture it was made from can lie behind.
+- **Bend it** lays the 3D body on its joints and bends it: an arm up, sitting, on its toes, the hands in six shapes. Nothing of it is kept; it shows at once whether a joint is right.
+- **The list** at the right has every joint by part of the body, with how far the sides were apart there; what wants a look is marked. *Back as it was read*, *The same on the other side*, undo and redo.
+- **Read again** leaves alone what a hand has set, unless told otherwise. *The hands only* reads close pictures around the wrists as they stand. *Begin from the sizes* puts every joint where somebody of these sizes has it, for a model no reader understands.
+- With joints of its own, the 3D body no longer follows the sliders of the sizes, only the height. Both places with sliders say so.
+
+**Different from §5.** One job reads body and hands: close pictures of the hands moved no finger by more than 4 mm on two people, so they are a setting that is off. All fourteen numbers of the reading stand in *How they are read*.
+
+### The marks
+
+| Mark, set before | Result |
+| --- | --- |
+| Four hands in six shapes, two feet rolling ([17 §7](17-moving-a-skeleton.md)) | **yes, looked at by Claude**: on Walter's and char01's own hands and feet, nothing put on; the author's look is wanted |
+| Read through loom2 itself in at most two minutes, nothing lost | **yes**: Walter 34 s, char01 19 s, 73 joints and points each |
+| Nine joints of ten within 1 cm of where the trial of §3 had them | **no**: within 1.8 and 2.3 cm, the middle one 0.7 and 0.8. The hips are off most, 4.9 and 8.4 cm |
+| Scenes of people without joints of their own look as they did | **yes**: 78 drawn pictures of seven scenes, every openpose joint on the same dot, 51 pictures the same in every dot, the rest apart in single dots |
+
+**Why the hips moved.** The trial had cut each picture to the person; loom2 gives the whole square. The reader presses either into an upright one, so somebody looks a little thinner or a little wider to it. Which is right could not be said from Walter and char01, whose joints nobody knows. So it was measured on two mannequins whose joints are known (S3b, `engine/spikes/s3b_frame.py`): 32 sides each, four ways to frame them, 512 pictures, one job, 392 s, no fault. *Rule, set before: the smallest distance wins; within 0.3 cm the way that needs the least.*
+
+| cm from the true joint, somebody 1.75 m tall | shoulder | elbow | wrist | hip | knee | ankle | all |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **The whole square, as loom2 does it** | 3.2 | 1.3 | 1.1 | 6.5 | 1.9 | 0.9 | 2.45 |
+| An upright picture, nothing pressed | 3.0 | 1.2 | 0.9 | 5.6 | 1.9 | 1.0 | 2.26 |
+| Cut to the person, as the trial did | 2.7 | 1.4 | 0.9 | 5.2 | 1.9 | 1.3 | 2.20 |
+| Cut to the person, upright | 3.0 | 1.2 | 0.9 | 5.7 | 2.0 | 0.9 | 2.25 |
+
+- **loom2's way stays.** The best is a quarter of a centimetre better, less than the rule asks.
+- **Every way puts the hips 4 to 7.5 cm too high** and the shoulders 2 to 3, on both mannequins. Probably the reader learned it from people who marked hips in photographs. It is not corrected by a number: two mannequins are few, and Walter's belly moves it again. The question mark beside *Read them again* says to look at the hips and shoulders first.
+- So the trial was nearer at the hips than loom2 is, by 1.3 cm on the mannequins. The rest of the difference on Walter and char01 comes from the coat and the belly.
+
+### What the pictures showed
+
+- **The openpose lies on the clay.** In a shot of two people, standing, with an arm out and with the arm raised, the points of the fingers lie in the fingers of the clay. Before, the hand's points lay a hand's length beside it.
+- **A raised arm in a wide sweater** still tears a little in the armpit when the shoulder is twisted as well. Before, the same moment tore across the chest and the hand stayed behind. *Smooth all* at 10, under *Surface*, closes the long tear and halves the small one. The default was not changed for one shot.
+- **Found by the browser scenario, not by looking:** a joint that was pulled in a view was never kept, for letting go of it failed. And from the right side one took hold of the left knee, for it was drawn over the right one. Both mended; the nearest joint lies on top now, from every side. The sheet of hands found a third: with a hand in view and somebody bent, the arm swung out of the view. It stays now.

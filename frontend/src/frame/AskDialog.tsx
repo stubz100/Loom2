@@ -5,15 +5,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from '../store/session'
 
+type Ask = NonNullable<ReturnType<typeof useSession.getState>['ask']>
+
+/** One dialog per question, its value in the field from the first: the cursor marks what stands there when it arrives, so typing replaces it.
+ *  Put in afterwards, the value came unmarked and "-40" typed over a 0 was "0-40", no number, and nothing was said (2027-01-01). */
 export function AskDialog() {
   const ask = useSession((s) => s.ask)
+  const [shown, setShown] = useState({ ask, n: 0 })
+  if (shown.ask !== ask) setShown({ ask, n: shown.n + 1 })
+  return ask ? <Question key={shown.n} ask={ask} /> : null
+}
+
+function Question({ ask }: { ask: Ask }) {
   const resolve = useSession((s) => s.resolveAsk)
-  const [value, setValue] = useState('')
-  const [checked, setChecked] = useState(false)
-  const [picks, setPicks] = useState<Record<string, string>>({})                       // RS6e: the confirm's choices
+  const [value, setValue] = useState(ask.initial ?? '')
+  const [checked, setChecked] = useState(!!ask.checkOn)
+  const [picks, setPicks] = useState<Record<string, string>>(() => Object.fromEntries((ask.choices ?? []).map((c) => [c.key, c.value])))                  // RS6e: the confirm's choices
   const okRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { setValue(ask?.initial ?? ''); setChecked(!!ask?.checkOn); setPicks(Object.fromEntries((ask?.choices ?? []).map((c) => [c.key, c.value]))); if (ask?.kind === 'confirm') okRef.current?.focus() }, [ask])
-  if (!ask) return null
+  useEffect(() => { if (ask.kind === 'confirm') okRef.current?.focus() }, [ask])
   const canOk = ask.kind === 'confirm' || !!ask.allowEmpty || value.trim().length > 0
   const ok = () => { if (canOk) resolve(ask.kind === 'prompt' ? (ask.multiline ? value.replace(/\s+$/, '') : value.trim()) : ask.choices?.length ? picks : ask.check && checked ? 'checked' : true) }
   const cancel = () => resolve(null)

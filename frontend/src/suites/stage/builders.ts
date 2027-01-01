@@ -3,6 +3,8 @@
 // assets. Pure builders: no DOM, no store. Lifted from frontend/src/spikes/e10Stage.ts.
 import * as THREE from 'three'
 import { BUILD_WIDTH, DEFAULT_BODY, bodyDims, type Body, type Limbs } from './body'
+import { FINGERS, SIDES, SKELETON, type SkeletonJoint } from './jointNames'
+import { measuredOf, type Measured } from './modelSkeleton'
 import { JOINTS, MORE_JOINTS, POSES, type Euler3, type Joint, type Pose, type TreeJoint } from './presetPoses'
 
 export { bodyDims, type Body, type Limbs } from './body'
@@ -50,6 +52,11 @@ export function applyPose(J: Record<Joint, THREE.Object3D>, pose: Pose, joints?:
     const o = (J as Partial<Record<TreeJoint, THREE.Object3D>>)[n], e = joints?.[n]
     if (o) o.rotation.set(rad(e?.[0] ?? 0), rad(e?.[1] ?? 0), rad(e?.[2] ?? 0), 'YXZ')
   }
+  const own = J.root.userData.own as Measured | undefined
+  if (own) for (const [n, as] of Object.entries(own.rest)) {                        // S3: a finger nothing is said about stands as the model holds it
+    const e = joints?.[n] ?? as
+    ;(J as Partial<Record<SkeletonJoint, THREE.Object3D>>)[n as SkeletonJoint]?.rotation.set(rad(e[0]), rad(e[1]), rad(e[2]), 'YXZ')
+  }
   const hip = (J.root.userData.hip as number | undefined) ?? 0.95
   J.root.position.y = (pose.rootY ?? 0.95) * (hip / 0.95) - ground                 // AP1 (D141): the drop that stands it on its feet
 }
@@ -57,7 +64,12 @@ export function applyPose(J: Record<Joint, THREE.Object3D>, pose: Pose, joints?:
 /** S2: how far out towards the shoulder a collar begins, from the middle of the body (the collarbone's inner end). */
 const COLLAR_FROM = 0.15
 
-export interface Mannequin { root: THREE.Object3D; joints: Record<TreeJoint, THREE.Object3D>; markers: THREE.Object3D[]; limbs: Limbs }
+export interface Mannequin {
+  root: THREE.Object3D; joints: Record<TreeJoint, THREE.Object3D> & Partial<Record<SkeletonJoint, THREE.Object3D>>; markers: THREE.Object3D[]; limbs: Limbs
+  /** S3 (D316): the joints are those of its own 3D model: what was measured there, and the openpose's points of its hands and feet (detailed.ts
+   *  has the same for the others). */
+  own?: Measured; wholebody?: { feet: THREE.Object3D[]; left: THREE.Object3D[]; right: THREE.Object3D[] }
+}
 
 /** S2 (D315): a joint put between two others without moving anything: `turn` stands at `at` in `parent`'s frame, and what it carries hangs in
  *  `carry`, which at rest is `parent`'s frame again — so a joint below keeps the place it always had under `parent`, to the last digit, and
@@ -78,6 +90,8 @@ export function pivotAt(turn: THREE.Object3D, at: THREE.Vector3): void {
  *  body it is E10's 1.75 m dummy, unchanged; with one (CA0) its lengths, widths and height follow the Cast sheet, and its attachments
  *  ride on their joints (in the clay, depth and mask passes; never in the pose pass — they carry no marker). */
 export function mannequin(mat: THREE.Material, pose: Pose = POSES.stand, joints?: Record<string, number[]>, b?: Body | null, ground = 0): Mannequin {
+  const own = b && measuredOf(b)
+  if (own) return ownMannequin(mat, pose, joints, b, own, ground)
   const J = Object.fromEntries([...JOINTS, ...MORE_JOINTS].map((n) => [n, new THREE.Object3D()])) as Record<TreeJoint, THREE.Object3D>
   const x = b ?? DEFAULT_BODY
   const { limbs, hip, scale } = bodyDims(b)
@@ -131,6 +145,52 @@ export function mannequin(mat: THREE.Material, pose: Pose = POSES.stand, joints?
   if (scale !== 1) { top = new THREE.Group(); top.add(root); top.scale.setScalar(scale) }     // the height: one uniform scale over the whole figure
   return { root: top, joints: J, markers: [nose, neckMarker, rS, rE, rW, lS, lE, lW, rH, rK, rA, lH, lK, lA, rEye, lEye, rEar, lEar], limbs }
 }
+
+/** S3 (D316): the same figure built from the joints read in its own model (modelSkeleton.ts): every joint where the model has it, the fingers below
+ *  the wrists. The simple shapes are only there until the model is. */
+function ownMannequin(mat: THREE.Material, pose: Pose, joints: Record<string, number[]> | undefined, b: Body, own: Measured, ground: number): Mannequin {
+  const J = Object.fromEntries(SKELETON.map((n) => [n, new THREE.Object3D()])) as Record<SkeletonJoint, THREE.Object3D>
+  const at = own.at as Record<SkeletonJoint, THREE.Vector3>, w = BUILD_WIDTH[b.build] ?? 1, root = J.root, scale = bodyDims(b).scale
+  const mesh = (on: THREE.Object3D, geo: THREE.BufferGeometry, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); on.add(m); return m }
+  const put = (on: THREE.Object3D, j: SkeletonJoint) => { on.add(J[j]); J[j].position.copy(at[j]) }
+  Object.assign(root.userData, { hip: own.hip, own })
+  put(root, 'spine')
+  const waist = pivot(J.waist, J.spine, at.waist.x, at.waist.y, at.waist.z), chest = pivot(J.chest, waist, at.chest.x, at.chest.y, at.chest.z)
+  put(chest, 'neck'); put(J.neck, 'head')
+  const wide = at.l_shoulder.x - at.r_shoulder.x, hips = at.l_hip.x - at.r_hip.x
+  mesh(root, new THREE.BoxGeometry(hips + 0.12 * w, 0.16, 0.18 * w), 0, 0, 0)
+  mesh(J.spine, new THREE.BoxGeometry(Math.max(0.1, wide - 0.04), at.neck.y, 0.2 * w), 0, at.neck.y / 2, at.neck.z / 2)
+  const points = Object.fromEntries(own.points.map((p) => { const o = new THREE.Object3D(); o.position.copy(p.at); J[p.on].add(o); return [p.name, o] })) as Record<string, THREE.Object3D>
+  const size = points.l_ear.position.distanceTo(points.r_ear.position) / 2
+  mesh(J.head, new THREE.SphereGeometry(Math.max(0.05, size), 20, 14), 0, size * 0.3, 0).scale.set(0.9, 1.15, 1)
+  limb(J.head, at.head.y + 0.04, 0.045 * w, mat)
+  const middle = (a: SkeletonJoint, c: SkeletonJoint) => at[a].clone().add(at[c]).multiplyScalar(0.5)
+  const neck = new THREE.Object3D(); neck.position.copy(middle('r_shoulder', 'l_shoulder')); chest.add(neck)
+  for (const s of SIDES) {
+    const c = at[`${s}_collar`], L = own.limbs.sides![s]
+    pivot(J[`${s}_collar`], chest, c.x, c.y, c.z).add(J[`${s}_shoulder`]); J[`${s}_shoulder`].position.copy(at[`${s}_shoulder`])
+    put(J[`${s}_shoulder`], `${s}_elbow`); put(J[`${s}_elbow`], `${s}_wrist`); put(root, `${s}_hip`); put(J[`${s}_hip`], `${s}_knee`); put(J[`${s}_knee`], `${s}_ankle`); put(J[`${s}_ankle`], `${s}_ball`)
+    limb(J[`${s}_shoulder`], L.upper_arm, 0.055 * w, mat); limb(J[`${s}_elbow`], L.forearm, 0.045 * w, mat); limb(J[`${s}_hip`], L.thigh, 0.07 * w, mat); limb(J[`${s}_knee`], L.shin, 0.055 * w, mat)
+    const ball = at[`${s}_ball`], foot = mesh(J[`${s}_ankle`], new THREE.BoxGeometry(0.09, 0.05, 0.22), 0, ball.y, 0); foot.rotation.y = Math.atan2(ball.x, ball.z); foot.position.set(ball.x * 0.6, ball.y, ball.z * 0.6)
+    for (const f of FINGERS) {
+      const S = own.socket[`${s}_${f}1`]
+      if (!S) continue
+      const socket = new THREE.Object3D(); socket.position.copy(at[`${s}_${f}1`]); socket.quaternion.copy(S); J[`${s}_wrist`].add(socket)
+      socket.add(J[`${s}_${f}1`]); put(J[`${s}_${f}1`], `${s}_${f}2`); put(J[`${s}_${f}2`], `${s}_${f}3`)
+    }
+  }
+  const gone = () => { const o = new THREE.Object3D(); o.userData.hidden = true; root.add(o); return o }     // a point nobody read: the guide leaves it out
+  const hand = (s: 'r' | 'l') => (own.hands.includes(s) ? [J[`${s}_wrist`], ...FINGERS.flatMap((f) => [J[`${s}_${f}1`], J[`${s}_${f}2`], J[`${s}_${f}3`], points[`${s}_${f}_tip`]])] : Array.from({ length: 21 }, gone))
+  const wholebody = { feet: (['l', 'r'] as const).flatMap((s) => ['toe', 'small', 'heel'].map((n) => points[`${s}_${n}`] ?? gone())), left: hand('l'), right: hand('r') }
+  for (const a of b.attachments) attach(J, a, mat, b)
+  applyPose(J, pose, joints, ground)
+  let top: THREE.Object3D = root
+  if (scale !== 1) { top = new THREE.Group(); top.add(root); top.scale.setScalar(scale) }
+  const arm = (s: 'r' | 'l') => [J[`${s}_shoulder`], J[`${s}_elbow`], J[`${s}_wrist`]], leg = (s: 'r' | 'l') => [J[`${s}_hip`], J[`${s}_knee`], J[`${s}_ankle`]]
+  return { root: top, joints: J, limbs: own.limbs, own, wholebody, markers: [points.nose, neck, ...arm('r'), ...arm('l'), ...leg('r'), ...leg('l'), points.r_eye, points.l_eye, points.r_ear, points.l_ear] }
+}
+/** S3: the figure in the pose its model stands in, so that every joint lies where it was read. */
+export function asModelled(J: Record<Joint, THREE.Object3D>, own: Measured): void { applyPose(J, POSES.stand, own.stance, own.hip - own.rootY) }
 
 /** CA0 (01 §9b N1): a rigid attachment on its joint (the kind's own place unless the sheet names one), in clay like the figure. */
 function attach(J: Record<Joint, THREE.Object3D>, a: Body['attachments'][number], mat: THREE.Material, x: Body): void {

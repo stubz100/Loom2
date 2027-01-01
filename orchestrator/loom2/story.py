@@ -30,10 +30,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .fsio import StateError, atomic_move, atomic_write_json, new_id, plain_name, read_json, read_json_or, unlink, utc_now, utc_now_fine
 from .models import registry
-from .body import Body
+from .body import Body, ModelSkeleton
 from .origin import JobOrigin
 from .panorama import PlacePano
-from .recipes import LOOK_SENTENCE, LoraRef
+from .recipes import LOOK_SENTENCE, JointsHow, LoraRef
 from .sides import PropSides
 from .stages import PlaceSet, Pose, StageObject, check_pieces
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
@@ -231,6 +231,14 @@ class MeshSettings(BaseModel):
     pad: float = Field(1.1, ge=1.0, le=1.6)
     refine: int = Field(3, ge=0, le=10)
     sides_lens_deg: float = Field(20.0, ge=1.0, le=120.0)   # D282: the four-sided model's
+
+
+class SkeletonSettings(JointsHow):
+    """S3 (D317): how a version's joints are read from its own 3D model, and whether that follows the making of a model by itself (the tick in *Make
+    the 3D model*)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    after_model: bool = Field(True, json_schema_extra=p("find the skeleton when it is done"), description="The joints are read as soon as the 3D model is made. "
+                              "Off: the model is made alone, and the skeleton is read or set later.")
 
 
 class FitSettings(BaseModel):
@@ -627,6 +635,8 @@ class ProfileVersion(BaseModel):
     body_fit_report: dict[str, dict[str, float]] | None = None   # D232: the last fit's measures — the reference's value against the fitted figure's
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
     shell_from: str | None = None                 #   its figures are drawn in (bound to the skeleton); the reference it was made from (a newer one marks it stale)
+    skeleton_how: SkeletonSettings | None = None  # S3 (D317): how the joints are read from that 3D model; None = the defaults. The joints stand on the body
+    skeleton_read: dict[str, Any] | None = None   # S3: what the last reading found: {of, at, joints, off_cm, sides, lost}, to go back to and to see how sure
     poses: dict[str, Pose] = Field(default_factory=dict)   # AP1b (D141): the character's own poses, fitted to this body in the pose editor —
                                                   # by name; one named as a starter pose ("crouch") stands in for it on this character's figures
     model_asset_id: str | None = None             # D110 (PS2): a prop version's 3D model (a Catalogue mesh, image → mesh, stood upright)
@@ -1629,8 +1639,9 @@ def shell_from_arms_down(v: ProfileVersion) -> bool:
     return bool(v.shell_asset_id and v.shell_from and v.shell_from == v.anim_ref_asset_id and v.anim_ref_note == "arms_close")
 
 
-def shell_origin(pid: str, vid: str, source: str) -> JobOrigin:
-    return JobOrigin(suite="story", surface=SHELL_SURFACE, ref=pid, payload={"version": vid, "from": source})
+def shell_origin(pid: str, vid: str, source: str, skeleton: bool = False) -> JobOrigin:
+    """`skeleton` (S3, D317): its joints are read as soon as it is made."""
+    return JobOrigin(suite="story", surface=SHELL_SURFACE, ref=pid, payload={"version": vid, "from": source, **({"skeleton": True} if skeleton else {})})
 
 
 def shell_box(catalogue: Any, v: ProfileVersion) -> list | None:
@@ -3677,6 +3688,65 @@ class StoryStore(_ShotMixin, _FlowMixin):
             if v.body is not None:
                 v.body = with_sole(v.body, v.body_points, v.body_fit_from, v.shell_from, figure_box, v.fit)
         return self._change_version(pid, vid, apply)
+
+    def set_model_joints(self, pid: str, vid: str, of: str, joints: dict[str, Any], only: set[str] | None, report: dict[str, Any], over_hand: bool = False) -> Profile:
+        """S3 (D317): what a reading found in the version's 3D model, on its body; what a hand has set stays (model_joints.kept). A product of the
+        version like its model: no revision guard, a final version takes it too."""
+        from .model_joints import kept
+
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "character":
+                raise ValueError("only a character has a skeleton")
+            body = v.body or Body()
+            before = v.skeleton_read if v.skeleton_read and v.skeleton_read.get("of") == of else None
+            if only is not None and (body.skeleton is None or body.skeleton.of != of):
+                raise ValueError("the skeleton changed while the hands were read: read them again")
+            sk = kept(body.skeleton, of, joints, over_hand, only)
+            read = {**((before or {}).get("joints") or {}), **{j: [round(float(x), 5) for x in p] for j, p in joints.items()}} if only is not None else \
+                {j: [round(float(x), 5) for x in p] for j, p in joints.items()}
+            both = {k: {**((before or {}).get(k) or {}), **(report.get(k) or {})} if only is not None else report.get(k) or {} for k in ("off_cm", "sides")}
+            hands = {"r_hand", "l_hand"}
+            lost = report.get("lost") or [] if only is None else sorted((set((before or {}).get("lost") or []) - hands) | (set(report.get("lost") or []) & hands))
+            v.skeleton_read = {"of": of, "at": report.get("at"), "joints": read, **both, "lost": lost}
+            v.body = Body.model_validate({**body.model_dump(), "skeleton": sk.model_dump()})
+        return self._change_version(pid, vid, apply)
+
+    def change_skeleton(self, pid: str, vid: str, move: dict[str, list[float]], back: list[str] | None, start: dict[str, Any] | None = None) -> Profile:
+        """S3: joints set by hand (`move`, in the model's own frame), joints put back where the reading had them (`back`; an empty list: all), or a
+        skeleton begun from elsewhere (`start`: the flat picture's, whole)."""
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "character":
+                raise ValueError("only a character has a skeleton")
+            body = v.body or Body()
+            now = body.skeleton
+            if start is not None:
+                if not v.shell_asset_id:
+                    raise ValueError("there is no 3D model yet: the joints are set in it")
+                now = ModelSkeleton.model_validate({**start, "of": v.shell_asset_id})
+            if now is None:
+                raise ValueError("there is no skeleton yet: read it from the 3D model, or begin from the picture")
+            joints, by_hand = {**now.joints, **move}, set(now.by_hand) | set(move)
+            if back is not None:
+                read = (v.skeleton_read or {}) if (v.skeleton_read or {}).get("of") == now.of else {}
+                was = read.get("joints") or {}
+                todo = back or sorted(by_hand)
+                if missing := [j for j in todo if j not in was]:
+                    raise ValueError(f"never read from this 3D model: {', '.join(missing)}")
+                joints |= {j: was[j] for j in todo}
+                by_hand -= set(todo)
+            v.body = Body.model_validate({**body.model_dump(), "skeleton": {**now.model_dump(), "joints": joints, "by_hand": sorted(by_hand)}})
+        return self._change_version(pid, vid, apply)
+
+    def drop_skeleton(self, pid: str, vid: str) -> Profile:
+        """S3: no skeleton of its own: the figure has its own sizes again, as before."""
+        def apply(v: ProfileVersion, cur: Profile) -> Any:
+            if v.body is None or v.body.skeleton is None:
+                return False
+            v.body = Body.model_validate({**v.body.model_dump(), "skeleton": None})
+        return self._change_version(pid, vid, apply) or self.profile(pid)  # type: ignore[return-value]
+
+    def set_skeleton_how(self, pid: str, vid: str, settings: SkeletonSettings | None) -> Profile:
+        return self._change_version(pid, vid, lambda v, cur: setattr(v, "skeleton_how", settings))
 
     def set_anim_test_settings(self, pid: str, vid: str, settings: "AnimTestSettings | None") -> Profile:
         """RS2c (Q16): the version's turn-test settings, as its form sent them."""

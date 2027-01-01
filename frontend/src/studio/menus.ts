@@ -17,6 +17,7 @@ import './clayCommands'
 import './pickCommands'
 import { withWalls } from './ownClayCommands'
 import './memberClayCommands'
+import { jointsShow } from './skeletonCommands'
 import './runCommands'
 import { addToShotItems } from './shotCommands'
 import './clipCommands'
@@ -98,11 +99,12 @@ const clayPart = (): MenuItem[] => (!clayShows() ? [{ label: 'Its tools are here
 const START_IDS = ['room', 'corridor', 'street', 'ground'].map((k) => `studio.member.set.${k}`)
 const slotItems = (id: SlotId): MenuItem[] => ['choose', ...(SLOTS[id].make === false ? [] : ['make']), ...(SLOTS[id].turn ? ['turn'] : []), '', 'open', 'clear'].map((x) => (x ? { cmd: `studio.slot.${id}.${x}` } : sep))
 const slotsIn = (part: PartId): MenuItem[] => slotsOf(part).map((id) => ({ label: SLOTS[id].label, items: slotItems(id) }))
+const SKELETON = ['read', 'hands', 'begin', '', 'other', 'back', 'backAll', '', 'undo', 'redo', '', 'out'].map((x) => x && `studio.member.skeleton.${x}`)
 const memberPoses = (): MenuItem[] => clay(list(['stage.pose.mode', 'stage.pose.mirror', 'stage.pose.reset', 'stage.pose.saveForCharacter', '', 'stage.pose.pinFeet', 'stage.pose.pinHands', 'stage.pose.release', '', 'stage.undo', 'stage.redo']))
 function memberParts(): MenuItem[] {
   const cls = shown()?.m.cls, both = !cls
   return [
-    ...(both || cls === 'character' ? [{ label: PARTS.character[0].label, items: slotsIn('standing') }, ...list(['studio.member.sizes.read', 'studio.member.sizes.again', 'studio.member.body.make']), ...(clayOnScreen() && command('stage.pose.mode') ? [{ label: 'Poses', items: memberPoses() }] : [])] : []),
+    ...(both || cls === 'character' ? [{ label: PARTS.character[0].label, items: slotsIn('standing') }, ...list(['studio.member.sizes.read', 'studio.member.sizes.again', 'studio.member.body.make']), { label: 'Skeleton', items: list(SKELETON) }, ...(clayOnScreen() && command('stage.pose.mode') ? [{ label: 'Poses', items: memberPoses() }] : [])] : []),
     ...(both || cls === 'prop' ? [{ label: SLOTS.model.label, items: slotItems('model') }, ...list(['studio.member.model.make', 'studio.member.model.file', 'studio.member.model.remove']), { label: 'Four sides', items: [...slotsIn('sides'), sep, ...list(['studio.member.sides.frame', 'studio.member.sides.build'])] }] : []),
     ...(both || cls === 'place' ? [{ label: 'Set', items: [{ label: SLOTS.set.label, items: slotItems('set') }, ...list(['studio.member.set.build']), { label: 'Without a picture', items: list(START_IDS) }, sep, ...list(['studio.member.set.paint', 'studio.member.set.cast', 'studio.member.set.things', 'studio.member.set.again', '', 'studio.member.set.clear'])] },
       { label: 'All round', items: [...slotsIn('round'), sep, ...list(['studio.member.round.words', 'studio.member.round.lens', 'studio.member.round.around', '', 'studio.member.round.band', 'studio.member.round.seam', 'studio.member.round.turn', '', 'studio.member.round.depth', 'studio.member.round.stand'])] },
@@ -116,7 +118,7 @@ export const MENUS: Menu[] = [
   { id: 'file', label: 'File', items: () => [{ cmd: 'global.project.new' }, { cmd: 'global.project.open' }, ...(recent().length ? [{ label: 'Recent projects', items: recent() }] : []), { cmd: 'global.project.notes' }, sep,
     { cmd: 'studio.bringIn' }, { cmd: 'studio.blank' }, sep, { cmd: 'edit.save' }, { cmd: 'studio.saveSketch' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'studio.print' }, sep,
     { cmd: 'global.settings' }, { cmd: 'global.refresh' }, { cmd: 'studio.today' }] },
-  { id: 'edit', label: 'Edit', items: () => list([...(S().room === 'shot' ? ['studio.shot.undo', 'studio.shot.redo'] : clayShows() ? ['stage.undo', 'stage.redo'] : ['edit.undo', 'edit.redo']), '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
+  { id: 'edit', label: 'Edit', items: () => list([...(S().room === 'shot' ? ['studio.shot.undo', 'studio.shot.redo'] : jointsShow() ? ['studio.member.skeleton.undo', 'studio.member.skeleton.redo'] : clayShows() ? ['stage.undo', 'stage.redo'] : ['edit.undo', 'edit.redo']), '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
   { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.view', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, { cmd: 'studio.count' }, { cmd: 'studio.count.right' }, sep,
     { label: 'Framing', items: [{ cmd: 'studio.framing.show', checked: S().framing }, { cmd: 'studio.framing.move', checked: S().reframing }, { cmd: 'studio.framing.inside' }, { cmd: 'studio.framing.around' }, { cmd: 'studio.framing.extend' }] },
     { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
@@ -244,6 +246,8 @@ export const memberFaceMenu = (paint: (() => void) | null): MenuItem[] => [...(p
 export const memberSkyMenu = (): MenuItem[] => usable([{ cmd: 'studio.slot.sky.choose' }, { cmd: 'studio.slot.sky.make' }, { cmd: 'studio.slot.sky.open' }, sep, { cmd: 'studio.member.sky.dome' }, { cmd: 'studio.member.sky.band' }, { cmd: 'studio.member.sky.ends' }, sep, { cmd: 'studio.member.sky.off' }, { cmd: 'studio.slot.sky.clear' }])
 export const memberRoundMenu = (): MenuItem[] => usable([{ cmd: 'studio.slot.round.choose' }, { cmd: 'studio.slot.round.open' }, sep, { cmd: 'studio.member.round.band' }, { cmd: 'studio.member.round.seam' }, { cmd: 'studio.member.round.turn' }, sep, { cmd: 'studio.member.round.depth' }, { cmd: 'studio.member.round.stand' }, sep, { cmd: 'studio.slot.round.clear' }])
 export const memberPoseMenu = (): MenuItem[] => usable([...memberPoses().slice(0, 4), sep, ...memberPoses().slice(-2), { cmd: 'stage.frameAll', label: 'Show everything' }])
+/** A joint in somebody's 3D body. */
+export const memberJointMenu = (): MenuItem[] => usable([{ cmd: 'studio.member.skeleton.other' }, { cmd: 'studio.member.skeleton.back' }, sep, { cmd: 'studio.member.skeleton.undo' }, { cmd: 'studio.member.skeleton.redo' }])
 /** A look in the Cast's list. */
 export const lookMenu = (): MenuItem[] => usable([{ cmd: 'studio.look.use' }, { cmd: 'studio.look.board' }, { cmd: 'studio.look.copy' }, sep, { cmd: 'studio.look.remove' }])
 /** A keyframe on a look's page. */

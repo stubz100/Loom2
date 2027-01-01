@@ -3,6 +3,7 @@
 // a limb hangs along −Y at rest, its hinge is X: a negative X pitches it forward (E10's presets), so elbows bend toward +Z and knees
 // toward −Z. `CCDIKSolver` is the fallback the plan names; this solver covers every two-bone case the mannequin has.
 import * as THREE from 'three'
+import { limbsOf, type Limbs } from './body'
 import { JOINTS, type Joint } from './builders'
 import { SKELETON } from './jointNames'
 
@@ -16,9 +17,9 @@ export const CHAINS: Record<Chain, { upper: Joint; lower: Joint; a: number; b: n
 }
 
 /** CA0: a figure's chain with its own bone lengths (a body from the Cast sheet changes them; the default dummy's are LIMB). */
-export function figureChain(limbs: { upper_arm: number; forearm: number; thigh: number; shin: number }, chain: Chain) {
+export function figureChain(all: Limbs, chain: Chain) {
   const c = CHAINS[chain]
-  const arm = chain === 'r_arm' || chain === 'l_arm'
+  const arm = chain === 'r_arm' || chain === 'l_arm', limbs = limbsOf(all, chain[0] as 'r' | 'l')
   return { ...c, a: arm ? limbs.upper_arm : limbs.thigh, b: arm ? limbs.forearm : limbs.shin }
 }
 

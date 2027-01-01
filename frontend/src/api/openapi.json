@@ -3384,6 +3384,16 @@
             "title": "Shoulders",
             "type": "number"
           },
+          "skeleton": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelSkeleton-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sole": {
             "default": 0.0,
             "maximum": 0.4,
@@ -3587,6 +3597,16 @@
             "title": "Shoulders",
             "type": "number"
           },
+          "skeleton": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelSkeleton-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sole": {
             "default": 0.0,
             "maximum": 0.4,
@@ -3628,7 +3648,8 @@
           "humanoid",
           "hand_shape",
           "foot_shape",
-          "motion"
+          "motion",
+          "skeleton"
         ],
         "title": "Body",
         "type": "object"
@@ -27432,6 +27453,119 @@
         "title": "ModelScan",
         "type": "object"
       },
+      "ModelSkeleton-Input": {
+        "description": "S3 (D316, D317): where the joints stand in somebody's own 3D model: shares of the model's height, the floor at y 0, x and z from the middle\nof its box; it faces +z, its left is at +x. Read from the model (model_joints.py), taken over from the flat picture's fit, or set by hand. The\nfigure's tree, the binding, the openpose and the posing are made from it (modelSkeleton.ts); a body without it is what it was before.\n`kind`: a human's 52 joints; skeletons of one's own come later and bring their tree with them.",
+        "properties": {
+          "by_hand": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "By Hand",
+            "type": "array"
+          },
+          "how": {
+            "default": "model",
+            "enum": [
+              "model",
+              "picture"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "joints": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Joints",
+            "type": "object"
+          },
+          "kind": {
+            "const": "human",
+            "default": "human",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nose_y": {
+            "exclusiveMinimum": 0.2,
+            "maximum": 1.2,
+            "title": "Nose Y",
+            "type": "number"
+          },
+          "of": {
+            "title": "Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "of",
+          "joints",
+          "nose_y"
+        ],
+        "title": "ModelSkeleton",
+        "type": "object"
+      },
+      "ModelSkeleton-Output": {
+        "description": "S3 (D316, D317): where the joints stand in somebody's own 3D model: shares of the model's height, the floor at y 0, x and z from the middle\nof its box; it faces +z, its left is at +x. Read from the model (model_joints.py), taken over from the flat picture's fit, or set by hand. The\nfigure's tree, the binding, the openpose and the posing are made from it (modelSkeleton.ts); a body without it is what it was before.\n`kind`: a human's 52 joints; skeletons of one's own come later and bring their tree with them.",
+        "properties": {
+          "by_hand": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "By Hand",
+            "type": "array"
+          },
+          "how": {
+            "default": "model",
+            "enum": [
+              "model",
+              "picture"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "joints": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Joints",
+            "type": "object"
+          },
+          "kind": {
+            "const": "human",
+            "default": "human",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nose_y": {
+            "exclusiveMinimum": 0.2,
+            "maximum": 1.2,
+            "title": "Nose Y",
+            "type": "number"
+          },
+          "of": {
+            "title": "Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "of",
+          "how",
+          "joints",
+          "by_hand",
+          "nose_y"
+        ],
+        "title": "ModelSkeleton",
+        "type": "object"
+      },
       "ModelVerify": {
         "properties": {
           "matches_ledger": {
@@ -34260,6 +34394,28 @@
               }
             ]
           },
+          "skeleton_how": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkeletonSettings-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skeleton_read": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skeleton Read"
+          },
           "state": {
             "default": "open",
             "enum": [
@@ -34319,6 +34475,8 @@
           "body_fit_report",
           "shell_asset_id",
           "shell_from",
+          "skeleton_how",
+          "skeleton_read",
           "poses",
           "model_asset_id",
           "model_from",
@@ -43702,6 +43860,494 @@
           "job_id"
         ],
         "title": "SidesQueued",
+        "type": "object"
+      },
+      "SkeletonChange": {
+        "description": "S3: the joints as somebody pulled them, in the model's own frame (shares of its height, the floor at 0, the middle at 0).",
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back"
+          },
+          "move": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Move",
+            "type": "object"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "title": "SkeletonChange",
+        "type": "object"
+      },
+      "SkeletonQueued": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "asset_id"
+        ],
+        "title": "SkeletonQueued",
+        "type": "object"
+      },
+      "SkeletonSettings-Input": {
+        "description": "S3 (D317): how a version's joints are read from its own 3D model, and whether that follows the making of a model by itself (the tick in *Make\nthe 3D model*).",
+        "properties": {
+          "after_model": {
+            "default": true,
+            "description": "The joints are read as soon as the 3D model is made. Off: the model is made alone, and the skeleton is read or set later.",
+            "loom": {
+              "label": "find the skeleton when it is done"
+            },
+            "title": "After Model",
+            "type": "boolean"
+          },
+          "around": {
+            "default": 16,
+            "description": "From how many sides the whole model is drawn and read. Fewer are quicker and less sure.",
+            "loom": {
+              "label": "sides, all of it",
+              "step": 1
+            },
+            "maximum": 48.0,
+            "minimum": 6.0,
+            "title": "Around",
+            "type": "integer"
+          },
+          "at_once": {
+            "default": 4,
+            "description": "More are a little quicker and take more of the card's memory.",
+            "loom": {
+              "label": "pictures read at once",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "At Once",
+            "type": "integer"
+          },
+          "body_cm": {
+            "default": 3.1,
+            "description": "A side further off than this from the others loses its say.",
+            "loom": {
+              "label": "sides of the body agree within",
+              "more": true,
+              "step": 0.1,
+              "unit": "cm"
+            },
+            "maximum": 15.0,
+            "minimum": 0.5,
+            "title": "Body Cm",
+            "type": "number"
+          },
+          "hand_cm": {
+            "default": 1.25,
+            "description": "The same for the fingers.",
+            "loom": {
+              "label": "sides of a hand agree within",
+              "more": true,
+              "step": 0.05,
+              "unit": "cm"
+            },
+            "maximum": 8.0,
+            "minimum": 0.2,
+            "title": "Hand Cm",
+            "type": "number"
+          },
+          "hand_view_cm": {
+            "default": 62.0,
+            "description": "How much stands in a hand's picture. Too close and the reader does not see whose hand it is.",
+            "loom": {
+              "label": "a hand's picture shows",
+              "more": true,
+              "step": 1,
+              "unit": "cm"
+            },
+            "maximum": 120.0,
+            "minimum": 20.0,
+            "title": "Hand View Cm",
+            "type": "number"
+          },
+          "hands": {
+            "default": 12,
+            "description": "From how many sides a hand is drawn from close up.",
+            "loom": {
+              "label": "sides, each hand",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 36.0,
+            "minimum": 3.0,
+            "title": "Hands",
+            "type": "integer"
+          },
+          "lift": {
+            "default": 0.38,
+            "description": "Dark clothes are drawn lighter: a reader finds no arm in a black coat. 0: the model's own colours.",
+            "loom": {
+              "label": "bring up the darks",
+              "more": true,
+              "step": 0.02
+            },
+            "maximum": 0.8,
+            "minimum": 0.0,
+            "title": "Lift",
+            "type": "number"
+          },
+          "model_id": {
+            "description": "The model that reads the joints in each picture.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id",
+            "type": "string"
+          },
+          "near_hands": {
+            "default": false,
+            "description": "A second run with close pictures of both hands. Where the hands are plain to see it changes the fingers by a few millimetres only (two people tried: at most 4 mm).",
+            "loom": {
+              "label": "each hand from close up too"
+            },
+            "title": "Near Hands",
+            "type": "boolean"
+          },
+          "over_hand": {
+            "default": false,
+            "description": "Off: what was set by hand stays where it is.",
+            "loom": {
+              "label": "also the joints set by hand",
+              "more": true
+            },
+            "title": "Over Hand",
+            "type": "boolean"
+          },
+          "px": {
+            "default": 1024,
+            "description": "Each side is drawn this wide and high.",
+            "loom": {
+              "label": "size of a picture",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 1536.0,
+            "minimum": 512.0,
+            "title": "Px",
+            "type": "integer"
+          },
+          "sure": {
+            "default": 0.3,
+            "description": "A point a side is less sure of does not count.",
+            "loom": {
+              "label": "sure enough from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Sure",
+            "type": "number"
+          },
+          "upper": {
+            "default": 16,
+            "description": "The upper half once more, closer: better arms and a first look at the hands. 0: not.",
+            "loom": {
+              "label": "sides, the upper half",
+              "step": 1
+            },
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Upper",
+            "type": "integer"
+          },
+          "upper_from": {
+            "default": 12.0,
+            "description": "The upper half is looked at from a little above, so that an arm hides less.",
+            "loom": {
+              "label": "upper half seen from above by",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -45.0,
+            "title": "Upper From",
+            "type": "number"
+          },
+          "upper_shows": {
+            "default": 0.78,
+            "description": "How much of the height stands in a picture of the upper half. It has to hold both hands and the hips: what is cut off cannot be read.",
+            "loom": {
+              "label": "upper half's picture shows",
+              "more": true,
+              "scale": 100,
+              "step": 2,
+              "unit": "% of the height"
+            },
+            "maximum": 1.3,
+            "minimum": 0.4,
+            "title": "Upper Shows",
+            "type": "number"
+          }
+        },
+        "title": "SkeletonSettings",
+        "type": "object"
+      },
+      "SkeletonSettings-Output": {
+        "description": "S3 (D317): how a version's joints are read from its own 3D model, and whether that follows the making of a model by itself (the tick in *Make\nthe 3D model*).",
+        "properties": {
+          "after_model": {
+            "default": true,
+            "description": "The joints are read as soon as the 3D model is made. Off: the model is made alone, and the skeleton is read or set later.",
+            "loom": {
+              "label": "find the skeleton when it is done"
+            },
+            "title": "After Model",
+            "type": "boolean"
+          },
+          "around": {
+            "default": 16,
+            "description": "From how many sides the whole model is drawn and read. Fewer are quicker and less sure.",
+            "loom": {
+              "label": "sides, all of it",
+              "step": 1
+            },
+            "maximum": 48.0,
+            "minimum": 6.0,
+            "title": "Around",
+            "type": "integer"
+          },
+          "at_once": {
+            "default": 4,
+            "description": "More are a little quicker and take more of the card's memory.",
+            "loom": {
+              "label": "pictures read at once",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "At Once",
+            "type": "integer"
+          },
+          "body_cm": {
+            "default": 3.1,
+            "description": "A side further off than this from the others loses its say.",
+            "loom": {
+              "label": "sides of the body agree within",
+              "more": true,
+              "step": 0.1,
+              "unit": "cm"
+            },
+            "maximum": 15.0,
+            "minimum": 0.5,
+            "title": "Body Cm",
+            "type": "number"
+          },
+          "hand_cm": {
+            "default": 1.25,
+            "description": "The same for the fingers.",
+            "loom": {
+              "label": "sides of a hand agree within",
+              "more": true,
+              "step": 0.05,
+              "unit": "cm"
+            },
+            "maximum": 8.0,
+            "minimum": 0.2,
+            "title": "Hand Cm",
+            "type": "number"
+          },
+          "hand_view_cm": {
+            "default": 62.0,
+            "description": "How much stands in a hand's picture. Too close and the reader does not see whose hand it is.",
+            "loom": {
+              "label": "a hand's picture shows",
+              "more": true,
+              "step": 1,
+              "unit": "cm"
+            },
+            "maximum": 120.0,
+            "minimum": 20.0,
+            "title": "Hand View Cm",
+            "type": "number"
+          },
+          "hands": {
+            "default": 12,
+            "description": "From how many sides a hand is drawn from close up.",
+            "loom": {
+              "label": "sides, each hand",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 36.0,
+            "minimum": 3.0,
+            "title": "Hands",
+            "type": "integer"
+          },
+          "lift": {
+            "default": 0.38,
+            "description": "Dark clothes are drawn lighter: a reader finds no arm in a black coat. 0: the model's own colours.",
+            "loom": {
+              "label": "bring up the darks",
+              "more": true,
+              "step": 0.02
+            },
+            "maximum": 0.8,
+            "minimum": 0.0,
+            "title": "Lift",
+            "type": "number"
+          },
+          "model_id": {
+            "description": "The model that reads the joints in each picture.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id",
+            "type": "string"
+          },
+          "near_hands": {
+            "default": false,
+            "description": "A second run with close pictures of both hands. Where the hands are plain to see it changes the fingers by a few millimetres only (two people tried: at most 4 mm).",
+            "loom": {
+              "label": "each hand from close up too"
+            },
+            "title": "Near Hands",
+            "type": "boolean"
+          },
+          "over_hand": {
+            "default": false,
+            "description": "Off: what was set by hand stays where it is.",
+            "loom": {
+              "label": "also the joints set by hand",
+              "more": true
+            },
+            "title": "Over Hand",
+            "type": "boolean"
+          },
+          "px": {
+            "default": 1024,
+            "description": "Each side is drawn this wide and high.",
+            "loom": {
+              "label": "size of a picture",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 1536.0,
+            "minimum": 512.0,
+            "title": "Px",
+            "type": "integer"
+          },
+          "sure": {
+            "default": 0.3,
+            "description": "A point a side is less sure of does not count.",
+            "loom": {
+              "label": "sure enough from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Sure",
+            "type": "number"
+          },
+          "upper": {
+            "default": 16,
+            "description": "The upper half once more, closer: better arms and a first look at the hands. 0: not.",
+            "loom": {
+              "label": "sides, the upper half",
+              "step": 1
+            },
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Upper",
+            "type": "integer"
+          },
+          "upper_from": {
+            "default": 12.0,
+            "description": "The upper half is looked at from a little above, so that an arm hides less.",
+            "loom": {
+              "label": "upper half seen from above by",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -45.0,
+            "title": "Upper From",
+            "type": "number"
+          },
+          "upper_shows": {
+            "default": 0.78,
+            "description": "How much of the height stands in a picture of the upper half. It has to hold both hands and the hips: what is cut off cannot be read.",
+            "loom": {
+              "label": "upper half's picture shows",
+              "more": true,
+              "scale": 100,
+              "step": 2,
+              "unit": "% of the height"
+            },
+            "maximum": 1.3,
+            "minimum": 0.4,
+            "title": "Upper Shows",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model_id",
+          "around",
+          "upper",
+          "near_hands",
+          "hands",
+          "px",
+          "upper_from",
+          "upper_shows",
+          "hand_view_cm",
+          "lift",
+          "sure",
+          "body_cm",
+          "hand_cm",
+          "at_once",
+          "over_hand",
+          "after_model"
+        ],
+        "title": "SkeletonSettings",
         "type": "object"
       },
       "SketchKey": {
@@ -70981,7 +71627,7 @@
     },
     "/story/profiles/{pid}/versions/{vid}/shell": {
       "post": {
-        "description": "CS2 (D136 U6): a character version's shell — the image → 3D model (Pixal3D, about four minutes) of its animation reference, a\nbackground job; it becomes the version's when it lands, the clay its figures are drawn in, bound to the skeleton. D139: only from an\nA-pose picture — the reference fitted, its arms clear of the body.",
+        "description": "CS2 (D136 U6): a character version's shell — the image → 3D model (Pixal3D, about four minutes) of its animation reference, a\nbackground job; it becomes the version's when it lands, the clay its figures are drawn in, bound to the skeleton. D139: only from an\nA-pose picture — the reference fitted, its arms clear of the body. `skeleton` (S3, D317): its joints are read as soon as it is made.",
         "operationId": "profile_shell_make_story_profiles__pid__versions__vid__shell_post",
         "parameters": [
           {
@@ -71000,6 +71646,16 @@
             "schema": {
               "title": "Vid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skeleton",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Skeleton",
+              "type": "boolean"
             }
           }
         ],
@@ -71338,6 +71994,263 @@
           }
         },
         "summary": "Sides Frame",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/skeleton": {
+      "delete": {
+        "description": "S3: no joints of its own: the figure is laid into the model from the flat picture, as before.",
+        "operationId": "profile_skeleton_delete_story_profiles__pid__versions__vid__skeleton_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Skeleton Delete",
+        "tags": [
+          "story"
+        ]
+      },
+      "put": {
+        "description": "S3 (D317): joints set by hand, put back as read, or begun from the flat picture. They stand on the body, so every scene's figure gets them.",
+        "operationId": "profile_skeleton_put_story_profiles__pid__versions__vid__skeleton_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkeletonChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Skeleton Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/skeleton-settings": {
+      "put": {
+        "description": "S3: how the joints are read, kept without a run.",
+        "operationId": "profile_skeleton_settings_put_story_profiles__pid__versions__vid__skeleton_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkeletonSettings-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Skeleton Settings Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/skeleton/read": {
+      "post": {
+        "description": "S3 (D316, D317): the joints read from the version's own 3D model: drawn from its sides on the processor, read by SDPose, about a minute; the\nhands follow in a second run. `step=hands`: the hands alone, around the wrists as they stand now. Settings sent are kept on the version first.",
+        "operationId": "profile_skeleton_read_story_profiles__pid__versions__vid__skeleton_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "default": "body",
+              "enum": [
+                "body",
+                "hands"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SkeletonSettings-Input"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkeletonQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Skeleton Read",
         "tags": [
           "story"
         ]

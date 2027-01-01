@@ -28,7 +28,7 @@ from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
-from ..story import FOR_SHOT, ShotKey, ShotKeyPicture, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, ShotKey, ShotKeyPicture, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, SkeletonSettings, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..multishot import MultishotSettings, Piece, Window
 from ..sides import built_from, not_square
 from ..voices import VoiceRecord, VoiceStore, check_voice
@@ -541,10 +541,10 @@ class ShellQueued(BaseModel):
 
 
 @router.post("/story/profiles/{pid}/versions/{vid}/shell", response_model=ShellQueued)
-async def profile_shell_make(svc: Svc, pid: str, vid: str, body: MeshSettings | None = None):
+async def profile_shell_make(svc: Svc, pid: str, vid: str, body: MeshSettings | None = None, skeleton: bool = False):
     """CS2 (D136 U6): a character version's shell — the image → 3D model (Pixal3D, about four minutes) of its animation reference, a
     background job; it becomes the version's when it lands, the clay its figures are drawn in, bound to the skeleton. D139: only from an
-    A-pose picture — the reference fitted, its arms clear of the body."""
+    A-pose picture — the reference fitted, its arms clear of the body. `skeleton` (S3, D317): its joints are read as soon as it is made."""
     from ..models import registry
     ws, _, _ = svc.require_project()
     if svc.queue is None:
@@ -567,11 +567,80 @@ async def profile_shell_make(svc: Svc, pid: str, vid: str, body: MeshSettings | 
             v = p.version(vid)
             _changed(svc, p)
         recipe = mesh_recipe(v, v.anim_ref_asset_id, svc.app.settings.variant)
-        jobs = svc.queue.submit(recipe, origin=shell_origin(p.id, v.id, v.anim_ref_asset_id))
+        jobs = svc.queue.submit(recipe, origin=shell_origin(p.id, v.id, v.anim_ref_asset_id, skeleton))
     except ValueError as e:
         raise HTTPException(422, str(e))
     await svc.queue.flush()
     return {"job_id": jobs[0].id, "source_asset_id": v.anim_ref_asset_id, "model_id": recipe["model_id"]}
+
+
+class SkeletonQueued(BaseModel):
+    job_id: str
+    asset_id: str
+
+
+@router.post("/story/profiles/{pid}/versions/{vid}/skeleton/read", response_model=SkeletonQueued)
+async def profile_skeleton_read(svc: Svc, pid: str, vid: str, body: SkeletonSettings | None = None, step: Literal["body", "hands"] = "body"):
+    """S3 (D316, D317): the joints read from the version's own 3D model: drawn from its sides on the processor, read by SDPose, about a minute; the
+    hands follow in a second run. `step=hands`: the hands alone, around the wrists as they stand now. Settings sent are kept on the version first."""
+    from ..model_joints import origin, recipe_for
+    ws, _, _ = svc.require_project()
+    if svc.queue is None:
+        raise HTTPException(409, "no queue")
+    p = await asyncio.to_thread(StoryStore(ws).profile, pid)
+    if p is None:
+        raise HTTPException(404, "profile not found")
+    if p.cls != "character":
+        raise HTTPException(422, "only a character has a skeleton")
+    try:
+        if body is not None and body != p.version(vid).skeleton_how:
+            p = await asyncio.to_thread(StoryStore(ws).set_skeleton_how, pid, vid, body)
+            _changed(svc, p)
+        recipe = recipe_for(p.version(vid), step)
+        jobs = svc.queue.submit(recipe, origin=origin(pid, vid))
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    await svc.queue.flush()
+    return {"job_id": jobs[0].id, "asset_id": recipe["asset_id"]}
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/skeleton-settings", response_model=Profile)
+async def profile_skeleton_settings_put(svc: Svc, pid: str, vid: str, body: SkeletonSettings):
+    """S3: how the joints are read, kept without a run."""
+    return await _skeleton(svc, "set_skeleton_how", pid, vid, body)
+
+
+class SkeletonChange(BaseModel):
+    """S3: the joints as somebody pulled them, in the model's own frame (shares of its height, the floor at 0, the middle at 0)."""
+    move: dict[str, list[float]] = {}
+    back: list[str] | None = None                 # back to where the reading had them; an empty list: every joint set by hand
+    start: dict[str, Any] | None = None           # a skeleton begun from elsewhere: {how: "picture", joints, nose_y}
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/skeleton", response_model=Profile)
+async def profile_skeleton_put(svc: Svc, pid: str, vid: str, body: SkeletonChange):
+    """S3 (D317): joints set by hand, put back as read, or begun from the flat picture. They stand on the body, so every scene's figure gets them."""
+    return await _skeleton(svc, "change_skeleton", pid, vid, body.move, body.back, body.start)
+
+
+@router.delete("/story/profiles/{pid}/versions/{vid}/skeleton", response_model=Profile)
+async def profile_skeleton_delete(svc: Svc, pid: str, vid: str):
+    """S3: no joints of its own: the figure is laid into the model from the flat picture, as before."""
+    return await _skeleton(svc, "drop_skeleton", pid, vid)
+
+
+async def _skeleton(svc, how: str, pid: str, vid: str, *args: Any):
+    ws, _, _ = svc.require_project()
+    try:
+        p = await asyncio.to_thread(getattr(StoryStore(ws), how), pid, vid, *args)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
 
 
 @router.put("/story/profiles/{pid}/versions/{vid}/poses/{name}", response_model=Profile)

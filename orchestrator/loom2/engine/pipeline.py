@@ -1517,7 +1517,7 @@ async def prepare_i2v(job: JobRecord, recipe: I2V, q: JobQueue) -> dict[str, Any
         return await q.engine.client.upload_image(fitted)
 
     spec = registry.get(recipe.model_id)
-    if spec is not None and spec.recipes.animate:                      # CN4 (E19): the reference fitted inside the clip, never cropped
+    if spec is not None and spec.recipes.animate and recipe.start_fit != "crop":   # CN4 (E19): the reference fitted inside the clip, never cropped; S3b: unless it is the clip's first picture
         a = q.catalogue.get(recipe.start_asset)
         src = q.catalogue.abs_path(a) if a else None
         if not src or not Path(src).is_file():

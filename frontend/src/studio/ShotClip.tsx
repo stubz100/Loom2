@@ -17,7 +17,7 @@ import { useShots, type BoardShot } from './shotStore'
 import { otherClips, stepName } from './steps'
 
 /** A model by its short name; what no model made is a film. */
-const modelName = (id: string | null | undefined): string => { const i = useSession.getState().capabilities?.i2v; return !id ? '' : id === 'film' ? 'film' : i?.models[id]?.short ?? (i?.references?.model_id === id ? readerName(i.references) : id) }
+const modelName = (id: string | null | undefined): string => { const i = useSession.getState().capabilities?.i2v; return !id ? '' : id === 'film' ? 'film' : i?.models[id]?.short ?? i?.along?.[id]?.short ?? (i?.references?.model_id === id ? readerName(i.references) : id) }
 /** What a way makes its clips with. */
 const madeWith = (n: GraphNode, props: unknown = n.props): string => (n.kind === 'film' ? 'film' : !useShotGraph.getState().kinds.find((k) => k.name === n.kind)?.props.some((d) => d.key === 'model_id') && n.kind !== 'clip_from_references' ? stepName(n, useShotGraph.getState().kinds) : n.kind === 'clip_from_references' ? readerName(useSession.getState().capabilities?.i2v?.references)
   : modelName((props as { model_id?: string } | null)?.model_id ?? useShotGraph.getState().kinds.find((k) => k.name === n.kind)?.props.find((d) => d.key === 'model_id')?.default as string | undefined))
@@ -95,6 +95,20 @@ export function ClipView({ b, c }: { b: BoardShot; c: Clip }) {
   useEffect(() => { film.el = ref.current; film.seconds = seconds; return () => { film.el = null } }, [c.id, seconds])
   useEffect(stand, [frame, playing, c.id])   // eslint-disable-line react-hooks/exhaustive-deps -- it stands where the playhead stands
   return <video key={c.id} ref={ref} className="st-film" src={api.fileUrl(`/clips/${c.id}/proxy.mp4`)} preload="auto" playsInline aria-label="the clip" onLoadedMetadata={stand} onSeeked={found} />
+}
+/** S3b: what the clip followed, beside it: the film of the clay its model was given, at the same playhead. It leads nothing. */
+export function Followed({ b, c, asset }: { b: BoardShot; c: Clip; asset: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null), frame = useShots((s) => s.frame), playing = useShots((s) => s.playing)
+  const stand = () => {
+    const v = ref.current, s = useShots.getState()
+    if (!v || v.seeking || !Number.isFinite(v.duration)) return
+    const at = Math.min(v.duration - 0.5 / c.fps, s.frame / b.time.fps + 0.5 / c.fps), runs = s.playing && s.way > 0 && at < v.duration - 1 / c.fps
+    if (!runs) v.pause()
+    if (Math.abs(v.currentTime - at) > (runs ? 0.1 : 0.001)) v.currentTime = at
+    if (runs && v.paused) { v.playbackRate = s.pace; void v.play().catch(() => undefined) }
+  }
+  useEffect(stand, [frame, playing, asset])   // eslint-disable-line react-hooks/exhaustive-deps -- it stands where the playhead stands
+  return <video key={asset} ref={ref} className="st-film" src={api.fileUrl(`/assets/${asset}/file`)} preload="auto" muted playsInline aria-label="what the clip followed" onLoadedMetadata={stand} onSeeked={stand} />
 }
 /** The clip on the timeline: a strip of its own pictures, as long as it is. */
 export function ClipTrack({ b, span }: { b: BoardShot; span: [number, number] }) {

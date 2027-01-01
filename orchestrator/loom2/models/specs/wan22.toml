@@ -65,8 +65,8 @@ graph = "wan_animate"
 roles.te = { default = "umt5-xxl-fp8" }
 roles.vae = "wan21-vae"
 roles.extra = { clip_vision = "clip-vision-h", lightning = "lightx2v-i2v-4step" }
-recipes = { animate = true, guide_seconds = 200.0, guide_figures = 1 }   # E30a (journal 2026-10-18 20:53): 197–200 s with D98's 5 GB headroom, 255–278 s without; the pose held as well or better with it (PCK mean 0.998 vs 0.919, 4 runs each) — D100's exemption lifted
-geometry = { size_mult = 16, frame_step = 4, fps = 16, frames = 77, size = [832, 480] }
+recipes = { animate = true, follows = { pose = 1 }, guide_seconds = 200.0, guide_figures = 1 }   # E30a (journal 2026-10-18 20:53): 197–200 s with D98's 5 GB headroom, 255–278 s without; the pose held as well or better with it (PCK mean 0.998 vs 0.919, 4 runs each) — D100's exemption lifted
+geometry = { size_mult = 16, frame_step = 4, fps = 16, frames = 77, frames_most = 81, size = [832, 480], tiers = { draft = [832, 480], hd = [1280, 720], portrait = [480, 832], square = [640, 640] } }   # S3b: 81, a shot of 5 s in one piece
 estimates = { vram_gb = 14.5 }
 
 [model.video]
@@ -75,6 +75,33 @@ negative = "色调艳丽，过曝，静态，细节模糊不清，字幕，风�
 
 [model.video.presets]
 draft = { label = "Draft · LightX2V 4 steps (≈ 3–4 min for 77 frames at 480p)", steps = 4, cfg_high = 1.0, shift = 8.0, seconds = 200.0 }
+
+# S3b (D315): Wan 2.2 Fun-Control (Alibaba PAI, Apache-2.0; Comfy-Org's fp8 experts, 14.3 GB each) — a clip that follows a drawing of the clay, its poses or
+# its depth, from one picture: the I2V graph with the core's Wan22FunControlToVideo, the I2V Lightning LoRAs at full strength on both experts, shift 8 (E68c).
+# Trial (c) of S0 (journal 2027-01-01, .docs/proto05/18): 0.98 of the joints of one person, 0.86–1.0 of each of two, nobody doubled or exchanged, 108–118 s for
+# 81 frames at 832×480, 9.4 GB at most. It knows no picture in between: it keeps to the one it begins with. Without a drawing it is not offered.
+[[model]]
+id = "wan22-fun-control-high-fp8"
+family = "wan22"
+label = "Wan 2.2 Fun-Control · follows the clay"
+short = "Fun Control"
+hint = "follows everybody's poses, two people as well, in about two minutes; it holds the picture it begins with and no other"
+order = 2
+graph = "wan22"
+roles.te = { default = "umt5-xxl-fp8" }
+roles.vae = "wan21-vae"
+roles.extra = { low_expert = "wan22-fun-control-low-fp8", lightning_high = "wan22-lightning-high", lightning_low = "wan22-lightning-low" }
+recipes = { follows = { pose = 0, depth = 1 }, guide_seconds = 115.0 }
+geometry = { size_mult = 16, frame_step = 4, fps = 16, frames = 81, size = [832, 480], tiers = { draft = [832, 480], hd = [1280, 720], portrait = [480, 832], square = [640, 640] } }
+estimates = { vram_gb = 14.5, source = "S0 (c) 2027-01-01" }
+
+[model.video]
+label = "Wan 2.2 Fun-Control · follows the clay"
+negative = "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+
+[model.video.presets]
+draft = { label = "Draft · Lightning 2 + 2 (≈ 2 min at 480p)", steps = 4, split = 2, cfg_high = 1.0, cfg_low = 1.0, shift = 8.0, lora_high = true, lora_low = true, lora_high_strength = 1.0, lora_low_strength = 1.0, seconds = 115.0 }
+quality = { label = "Quality · 10 + 10 steps, no LoRA (slow)", steps = 20, split = 10, cfg_high = 3.5, cfg_low = 3.5, shift = 8.0, seconds = 871.0 }
 
 # Wan 2.2 S2V-14B (D88 XL, experimental): a talking clip from one image and a spoken line. E18 (journal 2026-10-15): English lines follow
 # the audio (sync 0.49–0.72; German 0.32–0.37 — wav2vec2-large-*english*), 906–999 s for 77 frames at 832×480 at 20 steps, 520–566 s at 10.

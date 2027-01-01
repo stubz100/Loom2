@@ -234,7 +234,7 @@ class FakeComfy:
         for v in (1, 2):
             await self._send({"type": "progress", "data": {"prompt_id": pid, "value": v, "max": 2, "node": "1"}})
         vid = next((n for n in graph.values() if n.get("class_type") in ("WanImageToVideo", "WanFirstLastFrameToVideo", "LTXVImgToVideo", "WanAnimateToVideo", "WanSoundImageToVideo",
-                                                                          "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo")), None)   # D193: H3
+                                                                          "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "Wan22FunControlToVideo")), None)   # D193: H3; S3b: Fun Control
         sam_video = self._sam_video(graph)
         apart = None
         if vid:                                                  # M6: a video graph decodes `length` frames; SaveImage writes one PNG each

@@ -97,9 +97,12 @@ def _te_loader(te_name: str, te_device: str | None, clip_type: str = "flux2") ->
 
 
 # ---- image-to-video (M6; 11 §3b; D8 Wan 2.2, D9 LTX-2.3; recipes from the E4/E4b/E4c/E5b spikes) -------------
+FOLLOWED = {"depth": "depth", "pose": "poses"}
+
+
 def video_spec(model_id: str) -> ModelSpec:
     spec = registry.get(model_id)
-    if spec is None or not (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references) or spec.video is None:
+    if spec is None or not (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references or spec.recipes.follows) or spec.video is None:
         raise CompileError(f"{model_id!r} is not an image-to-video model ({registry.video_names()})")      # review K85: from the specs
     return spec
 
@@ -143,26 +146,34 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
     fps = geo.fps if geo.fps_fixed and geo.fps else recipe.fps
     out: dict[str, Any] = {"family": fam, "width": w, "height": h, "frames": frames, "fps": fps, "preset": recipe.preset,
                            "flf": bool(recipe.end_asset), "beats": len(recipe.beats)}
-    if recipe.turbo_strength is not None and spec.graph != "minimax_h3":   # KY7 (T8): never set and ignored
-        raise FieldError("turbo_strength", recipe.turbo_strength, [], f"{spec.short or spec.label} has no turbo LoRA to set (MiniMax H3's)")
+    if recipe.turbo_strength is not None and spec.graph not in ("minimax_h3", "wan_animate"):   # KY7 (T8): never set and ignored
+        raise FieldError("turbo_strength", recipe.turbo_strength, [], f"{spec.short or spec.label} has no turbo LoRA to set (MiniMax H3's, Wan Animate's)")
+    for k in ("lora_high_strength", "lora_low_strength"):                # S3b
+        if getattr(recipe, k) is not None and spec.graph != "wan22":
+            raise FieldError(k, getattr(recipe, k), [], f"{spec.short or spec.label} has no Lightning LoRA (Wan 2.2's)")
     if recipe.references:                                                # D278 (KY7)
         out |= {"references": len(recipe.references), "reference_size": recipe.reference_size}
     p = presets[recipe.preset]
     if recipe.loras and spec.graph != "wan22":                         # D198 (T8): a slot no graph reads is refused, never ignored
         raise CompileError(f"{spec.short or spec.label} takes no LoRA slot — only Wan 2.2's image to video does (D198)")
-    if spec.graph in ("wan_animate", "wan_s2v"):                      # CN4 / D88 XL: one window (77 frames)
-        if geo.frames and frames > geo.frames:
-            raise FieldError("frames", recipe.frames, [geo.frames], f"{spec.label} makes one window of up to {geo.frames} frames (E19); shorten the range")
+    if spec.graph in ("wan_animate", "wan_s2v"):                      # CN4 / D88 XL: one window (77 frames; Animate up to 81, S3b)
+        most = geo.frames_most or geo.frames
+        if most and frames > most:
+            raise FieldError("frames", recipe.frames, [most], f"{spec.label} makes one window of up to {most} frames (E19); shorten the range")
         steps = recipe.steps or p.steps
         out |= {"steps": steps, "cfg": recipe.cfg if recipe.cfg is not None else (p.cfg_high or 1.0), "shift": recipe.shift if recipe.shift is not None else (p.shift or 8.0),
                 "label": p.label}
+        if spec.graph == "wan_animate":                               # S3b: the quick LoRA's strength was 1 in the graph
+            out |= {"turbo_strength": recipe.turbo_strength if recipe.turbo_strength is not None else 1.0}
     elif spec.graph == "wan22":
         steps = recipe.steps or p.steps
         split = recipe.split if recipe.split is not None else round(steps * p.split / p.steps)   # RS6i (B13): the author's, else the preset's scaled
-        own = [k for k in ("split", "cfg_low", "lora_high", "lora_low") if getattr(recipe, k) is not None]
+        own = [k for k in ("split", "cfg_low", "lora_high", "lora_low", "lora_high_strength", "lora_low_strength") if getattr(recipe, k) is not None]
         out |= {"steps": steps, "split": max(1, min(steps - 1, split)), "cfg_high": recipe.cfg if recipe.cfg is not None else p.cfg_high,
                 "cfg_low": recipe.cfg_low if recipe.cfg_low is not None else p.cfg_low, "shift": recipe.shift if recipe.shift is not None else p.shift,
                 "lora_high": recipe.lora_high if recipe.lora_high is not None else p.lora_high, "lora_low": recipe.lora_low if recipe.lora_low is not None else p.lora_low,
+                "lora_high_strength": recipe.lora_high_strength if recipe.lora_high_strength is not None else p.lora_high_strength,
+                "lora_low_strength": recipe.lora_low_strength if recipe.lora_low_strength is not None else p.lora_low_strength,
                 "label": p.label + (f" · {', '.join(own)} changed" if own else "") + (f" · {len(recipe.loras)} LoRA" if recipe.loras else "")}
     elif spec.graph == "minimax_h3":                                  # D193: no shift, no CFG — the turbo LoRA as the preset says
         steps = recipe.steps or p.steps
@@ -229,8 +240,12 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
             raise CompileError("the previous batch's last frames were not uploaded to the engine (pipeline.prepare_i2v)")
     elif recipe.chain:
         raise CompileError(f"{spec.label} does not perform in batches (a pose-driven model does)")
-    elif recipe.guide and (spec.graph != "ltx23" or not spec.recipes.guide_lora):
-        raise CompileError(f"a pass-sequence guide needs LTX-2.3 with its IC-LoRA; {spec.label} has none")
+    elif recipe.guide and recipe.guide.kind not in spec.recipes.follows:
+        raise CompileError(f"{spec.label} does not follow a clay's {FOLLOWED[recipe.guide.kind]} — pick a model that does ({', '.join(s.short or s.label for s in registry.following_specs(recipe.guide.kind))})")
+    elif spec.recipes.follows and not spec.recipes.i2v and not recipe.guide:   # S3b: Fun Control without a drawing
+        raise CompileError(f"{spec.label} makes a clip along a drawing of the clay — give it one (the guide)")
+    if spec.graph == "wan22" and recipe.guide and (recipe.end_asset or recipe.camera):
+        raise CompileError(f"{spec.label} begins with one picture and follows the clay from there — no end picture, no camera move")
     if recipe.guide and not guide_name:
         raise CompileError("the guide video was not uploaded to the engine (pipeline.prepare_i2v)")
     roles, video = spec.roles, spec.video
@@ -250,7 +265,7 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         _, te = roster.require(roles.te.default)
         _, vae = roster.require(roles.vae)
         g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}}
-        g["1l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": lora, "strength_model": 1.0}}
+        g["1l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": lora, "strength_model": ep["turbo_strength"]}}
         g["1s"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1l", 0], "shift": ep["shift"]}}
         g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "wan", "device": "default"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
@@ -369,11 +384,11 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         ml: list = ["1l", 0]
         if ep["lora_high"]:
             _, lh = roster.require(roles.extra["lightning_high"])
-            g["4h"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": mh, "lora_name": lh, "strength_model": 0.7}}
+            g["4h"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": mh, "lora_name": lh, "strength_model": ep["lora_high_strength"]}}
             mh = ["4h", 0]
         if ep["lora_low"]:
             _, ll = roster.require(roles.extra["lightning_low"])
-            g["4l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ml, "lora_name": ll, "strength_model": 1.0}}
+            g["4l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ml, "lora_name": ll, "strength_model": ep["lora_low_strength"]}}
             ml = ["4l", 0]
         if recipe.loras:                                               # D198: the slots after Lightning, each on the expert it names (none: both)
             mh, _ = _lora_chain(g, mh, [ref for ref in recipe.loras if ref.expert in (None, "both", "high")], roster, 500)
@@ -384,7 +399,11 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.negative if recipe.negative is not None else video.negative, "clip": ["2", 0]}}
         cond: dict[str, Any] = {"positive": ["5", 0], "negative": ["6", 0], "vae": ["3", 0], "width": w, "height": h, "length": frames, "batch_size": 1,
                                 "start_image": load_scaled("100", start_name)}
-        if recipe.camera:                                              # D156 (E41): the Fun-Camera model's two nodes; the plain model has no camera to move
+        if recipe.guide:                                               # S3b (E68c's graph): the drawing of the clay, as large as the clip, from its first picture on
+            g["52"] = {"class_type": "LoadVideo", "inputs": {"file": guide_name}}
+            g["53"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["52", 0]}}
+            g["7"] = {"class_type": "Wan22FunControlToVideo", "inputs": {**{k: v for k, v in cond.items() if k != "start_image"}, "ref_image": cond["start_image"], "control_video": ["53", 0]}}
+        elif recipe.camera:                                            # D156 (E41): the Fun-Camera model's two nodes; the plain model has no camera to move
             if not spec.recipes.camera:
                 raise CompileError(f"{spec.label} takes no camera move — pick the camera model")
             if end_name:
@@ -497,12 +516,14 @@ def estimate_i2v_seconds(recipe: I2V) -> dict[str, Any]:
         return {**est, "source": "baseline (E18 2026-10-15: S2V, 77 frames at 832×480) — experimental"}
     if recipe.guide and (registry.get(recipe.model_id) or video_spec(recipe.model_id)).recipes.animate:
         return {**est, "source": "baseline (E19 2026-10-15: Animate Move, 77 frames at 832×480)"}     # its preset's seconds are the guided figure
+    if recipe.guide and not (registry.get(recipe.model_id) or video_spec(recipe.model_id)).recipes.guide_lora:    # S3b: Fun Control's presets are the guided figures
+        return {**est, "source": "baseline (S0 (c) 2027-01-01: Fun Control, 81 frames at 832×480)"}
     if recipe.guide:
         spec = registry.get(recipe.model_id)
         draft = (spec.video.presets.get("draft").seconds if spec and spec.video and spec.video.presets.get("draft") else None) if spec else None
         ratio = (spec.recipes.guide_seconds / draft) if spec and spec.recipes.guide_seconds and draft else 1.25
         if est.get("seconds") is not None:
-            est = {**est, "seconds": round(float(est["seconds"]) * ratio, 1), "source": f"{est.get('source', 'baseline')} × {ratio:.2f} for the IC-LoRA guide (E11 2026-10-12)"}
+            est = {**est, "seconds": round(float(est["seconds"]) * ratio, 1), "source": f"{est.get('source', 'baseline')} × {ratio:.2f} for the IC-LoRA guide ({'E11 2026-10-12' if spec and spec.graph == 'ltx23' else 'S0 (c) 2027-01-01'})"}
     return est
 
 

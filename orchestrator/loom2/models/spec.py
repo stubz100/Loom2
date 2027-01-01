@@ -92,12 +92,15 @@ class Recipes(Strict):
     stage_seconds: float | None = None             # E10's measured warm seconds at the Draft size (the Shot tab's estimate)
     stage_steps: int | None = None                 # the method's steps / CFG when they differ from `sampling` (E10 ran base at 30 / 4.0)
     stage_cfg: float | None = None
+    follows: dict[Literal["depth", "pose"], int] = {}   # D315 (S3b): what of a clay's movement, drawn as a film, a clip on this model follows, and its place among those
+                                                   # that follow it (0: offered first)
     guide_lora: str | None = None                  # P13 ST4 (D76): the IC-LoRA a video model takes a pass sequence through (I2V.guide)
     guide_seconds: float | None = None             # E11's measured seconds for a guided Draft clip (121 frames at 1024×576)
     guide_size_mult: int | None = None             # CA3 (rig 2026-10-24): a guided clip's size grid when the IC-LoRA works on a coarser latent than the model
     animate: bool = False                          # CN4 (D87, E19): a pose-driven clip model — I2V with the Stage's pose pass as the guide, the start
                                                    # image as the character's reference; not an I2V model of the Animate suite
-    guide_figures: int | None = None               # CN4: the most figures a pose pass may hold (E19: two small runners failed)
+    guide_figures: int | None = None               # CN4: the most figures a pose pass may hold (E19: two small runners failed); S3b: from a picture of somebody — not
+                                                   # when the clip begins with its whole first frame (I2V.start_fit)
     extend_lead: int | None = None                 # D88 XE (experimental): frames of the previous clip that lead a continuation in (LTX 9, Wan 1)
     lipsync: bool = False                          # D88 XL (experimental): a talking clip from an image and a line (S2V); not an Animate-suite model
     lipsync_languages: list[str] = []              # the languages its audio encoder hears (E18: wav2vec2-large-english)
@@ -156,6 +159,7 @@ class Geometry(Strict):
     long_note: str = ""                            # D278 (KY6): what a clip longer than `frames` was measured to do — said on the node
     max_px: int | None = None                      # D193: no size with more pixels runs (H3: 1024×576 — E64's 768p took 21 min)
     frames: int | None = None
+    frames_most: int | None = None                 # S3b: the longest clip it makes at once, where that is less than may be asked for (Wan Animate)
     size: list[int] | None = None                  # video: the Draft size
     tiers: dict[str, list[int]] = {}               # image: thumb / draft / full; video: draft / hd / portrait / square
     sample_px: SamplePx = Field(default_factory=SamplePx)   # D91: a sample model's style-sample and swatch sizes
@@ -170,6 +174,8 @@ class VideoPreset(Strict):
     shift: float | None = None
     lora_high: bool = False
     lora_low: bool = False
+    lora_high_strength: float = 0.7                # S3b: how strongly the Lightning LoRA is applied on each expert (E4b: 0.7 and 1.0; Fun Control was tried with 1.0 on both)
+    lora_low_strength: float = 1.0
     turbo: bool = False                            # D193: the spec's roles.extra.turbo_lora on the model (H3's 8-step LoRA)
     seconds: float | None = None                   # baseline at the Draft tier (E4 / E5 spikes)
 

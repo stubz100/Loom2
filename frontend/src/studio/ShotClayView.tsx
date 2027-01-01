@@ -20,6 +20,7 @@ import { clayCameraMenu, clayFloorMenu, clayThingMenu, keyHoldItems } from './me
 import { drawnHere, posesNow, useOwnClay } from './ownClay'
 import { beginShotClay, openItsClay, withOwn } from './shotScene'
 import { keyframeIn, keyframeNow, useShots, type BoardShot } from './shotStore'
+import { ClipView } from './ShotClip'
 import { ShotTimeline, spanOf, Transport } from './ShotTimeline'
 import { useStudio, type ClayTab } from './studioStore'
 
@@ -44,18 +45,18 @@ function Times({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | 
 
 /** `head`: the row over the middle; `about`: what the shot's own tab holds. */
 export function ShotClay({ b, view, clip, head, about }: { b: BoardShot; view: BoardView; clip: Clip | null; head: ReactNode; about: ReactNode }) {
-  const tab = useStudio((s) => s.clayTab), steer = useOwnClay((s) => s.steer), ready = useStage((s) => s.current?.id === b.scene), picked = useStage((s) => s.selected ?? s.selectedCamera), rev = useStage((s) => s.current?.revision), drawn = useStage(() => drawnHere()), poses = useOwnClay(posesNow), onPicture = useOwnClay((s) => s.poses && s.posesHow === 'picture')
+  const tab = useStudio((s) => s.clayTab), steer = useOwnClay((s) => s.steer), ready = useStage((s) => s.current?.id === b.scene), picked = useStage((s) => s.selected ?? s.selectedCamera), rev = useStage((s) => s.current?.revision), drawn = useStage(() => drawnHere()), poses = useOwnClay(posesNow), onPicture = useOwnClay((s) => s.poses && s.posesHow === 'picture'), onClip = useOwnClay((s) => s.poses && s.posesHow === 'clip')
   const k = useShots(() => keyframeNow(b))
   useStageLoad()
   useEffect(() => { profilesForMentions() }, [])
   useEffect(() => { if (picked && useStudio.getState().clayTab === 'about') useStudio.setState({ clayTab: 'picked' }) }, [picked])                       // something picked: what it is, beside it
   useEffect(() => { if (ready && clayNow()?.taken?.stage_id === b.scene) { const h = setTimeout(() => void drawAgain(), 400); return () => clearTimeout(h) } }, [rev, ready, b.scene])   // it stands behind the next picture: drawn as it is now
-  const own: ViewOwn = { over: k && onPicture ? <PictureThere k={k} view={view} /> : undefined, poses, steer, menu: (on) => (on === 'thing' ? clayThingMenu() : on === 'camera' ? clayCameraMenu() : clayFloorMenu()) }
+  const own: ViewOwn = { over: onClip && clip ? <div className="st-laid" data-testid="clip-under-poses"><ClipView b={b} c={clip} /></div> : k && onPicture ? <PictureThere k={k} view={view} /> : undefined, poses, steer, menu: (on) => (on === 'thing' ? clayThingMenu() : on === 'camera' ? clayCameraMenu() : clayFloorMenu()) }
   return <div className="st-two">
     <aside className="st-tools" aria-label="tools">{ready && <Tools history={false} way />}</aside>
     <section className="st-middle">
       {head}
-      <div className="st-options st-clay-row">{ready && <><CameraPart /><PosesPart /><span className="spacer" />{drawn && <CommandButton id="studio.ownClay.lines" />}<CommandButton id="studio.ownClay.draw" text label="A picture from here…" /><CommandButton id="studio.shot.clay.record" /><CommandButton id="studio.shot.clay.begin" /><CommandButton id="studio.shot.clay.away" /></>}</div>
+      <div className="st-options st-clay-row">{ready && <><CameraPart /><PosesPart clip={!!clip} /><span className="spacer" />{drawn && <CommandButton id="studio.ownClay.lines" />}<CommandButton id="studio.ownClay.draw" text label="A picture from here…" /><CommandButton id="studio.shot.clay.record" /><CommandButton id="studio.shot.clay.begin" /><CommandButton id="studio.shot.clay.away" /></>}</div>
       <div className="st-stage st-clay" data-testid="shot-clay-view">{ready ? <Viewport own={own} /> : <div className="st-empty">Opening the clay …</div>}</div>
       {ready ? <Times b={b} view={view} clip={clip} /> : <><Transport b={b} /><ShotTimeline b={b} view={view} clip={clip} /></>}
     </section>

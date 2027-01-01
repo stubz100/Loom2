@@ -1,6 +1,6 @@
 // proto05 wave 4b, 4c (D304): what is read out of a shot's graph — the ways to a clip in it, their takes, which clip is an older one, what a
 // press would make, the words as the model gets them. Pure: clipStore.ts holds the state.
-import type { Graph, GraphNode, GraphPlanNode, GraphTake, I2vModelCaps } from '../api/types'
+import type { Clip, Graph, GraphNode, GraphPlanNode, GraphTake, I2vModelCaps } from '../api/types'
 import { CAMERA_MOVES, DEFAULT_CAMERA } from '../suites/animate/animateStore'
 import { gapsOf } from '../ui2/clay/gapWords'
 
@@ -27,8 +27,17 @@ export function wayOf(n: GraphNode, g: Graph | null): Way | null {
 export type Follows = 'depth' | 'pose'
 /** What of the clay a clip follows. */
 export const followsOf = (n: GraphNode, g: Graph | null): Follows => ((feeds(n, g, 'guide')?.props as { sequence?: Follows } | undefined)?.sequence ?? 'depth')
+const placeOf = (m: I2vModelCaps, v: Follows): number | undefined => (m.recipes.follows as Partial<Record<Follows, number>> | undefined)?.[v]
+/** S3b (D315): the models whose clip follows this of the clay, the one offered first at the head. */
+export const following = (along: Record<string, I2vModelCaps> | null | undefined, v: Follows): [string, I2vModelCaps][] =>
+  Object.entries(along ?? {}).filter(([, m]) => placeOf(m, v) != null).sort((a, b) => placeOf(a[1], v)! - placeOf(b[1], v)!)
+/** What a clip followed: the film of the clay its model was given. */
+export function followedBy(c: Clip | null | undefined): { asset: string; kind: Follows } | null {
+  const g = (c?.params as { recipe?: { guide?: { asset_id: string; kind?: Follows } | null } } | undefined)?.recipe?.guide
+  return g?.asset_id ? { asset: g.asset_id, kind: g.kind ?? 'depth' } : null
+}
 /** How the clay has to be drawn for a clip, and why it has to be now; from the plan. */
-export interface Drawn { asset: string | null; owed: 'never' | 'changed' | 'length' | null; kind: Follows; frames: number; fps: number; width: number; height: number }
+export interface Drawn { asset: string | null; owed: 'never' | 'changed' | 'length' | 'size' | null; kind: Follows; frames: number; fps: number; width: number; height: number }
 export const drawnFor = (p: GraphPlanNode | null | undefined): Drawn | null => ((p?.runs as { drawn?: Drawn } | null | undefined)?.drawn ?? null)
 /** The name its words have in the node. */
 export const wordsIn = (n: GraphNode): 'prompt' | 'prompt_text' => (n.kind === 'clip_from_depth' ? 'prompt' : 'prompt_text')

@@ -74,7 +74,7 @@ def _check(spec: ModelSpec) -> None:
         raise RegistryError(f"{spec.id}: a sample model renders t2i — recipes.sample needs recipes.t2i (D91)")
     if "swatch" in spec.recipes.default_for and not spec.recipes.sample:
         raise RegistryError(f"{spec.id}: the default swatch model must be a sample model (recipes.sample, D91)")
-    if (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references) and spec.video is None:
+    if (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references or spec.recipes.follows) and spec.video is None:
         raise RegistryError(f"{spec.id}: an i2v model needs a [model.video] block (negative, presets)")
 
 
@@ -212,6 +212,12 @@ def lipsync_specs() -> list[ModelSpec]:
 def reference_specs() -> list[ModelSpec]:
     """D278 (KY7): the models that make a clip from reference pictures and no start picture, by `order`."""
     return sorted((s for s in SPECS.values() if s.recipes.references), key=lambda s: s.order)
+
+
+def following_specs(kind: str | None = None) -> list[ModelSpec]:
+    """D315 (S3b): the models whose clip follows a clay's movement drawn as a film — its depth or its poses —, the one offered first at the head."""
+    found = [s for s in SPECS.values() if (kind in s.recipes.follows if kind else s.recipes.follows)]
+    return sorted(found, key=lambda s: (s.recipes.follows[kind] if kind else s.order, s.order))   # type: ignore[index]
 
 
 def animate_specs() -> list[ModelSpec]:

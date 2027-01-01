@@ -106,6 +106,8 @@ def recipes() -> list[tuple[str, object, dict]]:
          {"start": png, "end": "captain-cabin_s20261004.png"}),
         ("i2v h3 start only, 576p", I2V(model_id="minimax-h3-fl2va-fp8", start_asset="a", frames=124, fps=24, width=1024, height=576), {"start": png}),
         ("i2v ltx guided (depth)", I2V(model_id="ltx23-distilled-fp8", start_asset="a", frames=121, fps=24, width=1024, height=576, guide=Guide(asset_id="g", kind="depth")), {"start": png, "guide": "depth.mp4"}),
+        ("i2v ltx-2.5 guided (poses)", I2V(model_id="ltx25-distilled-bf16", start_asset="a", frames=121, fps=24, width=1024, height=576, guide=Guide(asset_id="g", kind="pose")), {"start": png, "guide": "pose.mp4"}),   # D315, S3b
+        ("i2v wan fun control (poses)", I2V(model_id="wan22-fun-control-high-fp8", start_asset="a", guide=Guide(asset_id="g", kind="pose")), {"start": png, "guide": "pose.mp4"}),   # D315, S3b
         ("i2v ltx extend (9 lead frames)", I2V(model_id="ltx23-distilled-fp8", start_asset="a", frames=121, fps=24, width=1024, height=576, extend_from=ExtendFrom(clip_id="c", lead=9)), {"start": png, "lead": "lead.mp4"}),
         ("i2v wan extend (the last frame)", I2V(start_asset="a", extend_from=ExtendFrom(clip_id="c", lead=1)), {"start": png}),
         ("reangle angles lora (left45)", Reangle(asset_id="a", move="left45"), img),

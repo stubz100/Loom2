@@ -77,6 +77,8 @@ CLASSES = [
     "SAM3DBody_Loader", "SAM3DBody_Predict", "BuildPoseFile",
     # D305 / D306: Qwen-Image-Layered, and Qwen-Image-2.1 with its control model (merged from the v0.39.0 capture 2026-12-31)
     "EmptyQwenImageLayeredLatentImage", "LatentCut", "LatentCutToBatch", "TextEncodeQwenImage21", "QwenImage21Cache", "ModelPatchLoader", "ZImageFunControlnet", "SplitImageWithAlpha", "ImageInvert",
+    # D315 (proto05 S3b): Wan 2.2 Fun Control follows a drawing of the clay (merged from the v0.39.0 capture 2027-01-01)
+    "Wan22FunControlToVideo",
 ]
 
 

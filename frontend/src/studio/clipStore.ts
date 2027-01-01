@@ -11,7 +11,7 @@ import { askText, useSession } from '../store/session'
 import { useStage } from '../suites/stage/stageStore'
 import { makeGraphStore, nodeAt, shownTake } from '../ui2/clay/draftStore'
 import { useBoard } from './boardStore'
-import { clipOf, drawn, drawnFor, dropWay, feeds, followsOf, madeAs, needsSeed, pickedIn, pickFor, pickOf, seedOf, takesOf, takeWith, wayOf, waysIn, type Follows, type Pick, type Taken, type Way } from './clips'
+import { clipOf, drawn, drawnFor, dropWay, feeds, following, followsOf, madeAs, needsSeed, pickedIn, pickFor, pickOf, seedOf, takesOf, takeWith, wayOf, waysIn, withModel, type Follows, type Pick, type Taken, type Way } from './clips'
 import { clayOf, graphOpen, keyframeIn, openShot, sendTimes, shotOf, takeShots, useShots, type BoardShot } from './shotStore'
 import { firstOf, hereKinds, seenOn, stepName, unfinished } from './steps'
 import { enter, useStudio } from './studioStore'
@@ -28,9 +28,10 @@ interface ClipState {
   clips: Record<string, Clip>
   asked: string[]                                          // what was asked for and is not made yet, so that the next press takes another seed
   asking: boolean                                          // between the press and its job in the queue
+  beside: boolean                                          // what the clip followed stands beside it (S3b)
 }
 const NONE = { node: null, look: null, asked: [], asking: false }
-export const useClips = create<ClipState>()(() => ({ shot: null, clips: {}, ...NONE }))
+export const useClips = create<ClipState>()(() => ({ shot: null, clips: {}, beside: false, ...NONE }))
 const say = (text: string, kind: 'error' | 'info' = 'error') => useSession.getState().toast(text, kind)
 const failed = (what: string, e: unknown) => say(`${what}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`)
 const g = () => useShotGraph.getState()
@@ -226,6 +227,16 @@ export async function putInShot(t: Taken | null, on = true): Promise<void> {
 }
 /** What of the clay a way follows, in the node that reads it; a way that follows none is left alone. */
 export function setFollows(nodes: GraphNode[], n: GraphNode, v: Follows): void { const f = feeds(n, { nodes } as Graph, 'guide'); if (f?.kind === 'scene_sequence') f.props = v === 'depth' ? {} : { sequence: v } }
+/** S3b: another thing of the clay to follow. The model stays if it can follow that too; if not, the first that can takes its place, and that is said. */
+export async function follow(id: string, v: Follows): Promise<void> {
+  const i2v = useSession.getState().capabilities?.i2v, n = nodeAt(g().graph, id)
+  if (!n || followsOf(n, g().graph) === v) return
+  const can = following(i2v?.along, v), was = structuredClone(n.props), before = followsOf(n, g().graph), now = (n.props as { model_id?: string }).model_id, stays = !now || can.some(([x]) => x === now), next = stays ? null : can[0]
+  const put = (f: Follows, props: GraphNode['props'] | null) => g().edit((nodes) => { const x = nodes.find((y) => y.id === id); if (!x) return; setFollows(nodes, x, f); if (props) x.props = structuredClone(props) }, [])
+  const size = (n.props as { width?: number; height?: number }), its = next && Object.fromEntries(Object.entries({ ...n.props, model_id: next[0], preset: null, ...withModel(i2v?.along?.[now!], next[1], Number(size.width), Number(size.height)) }).filter(([, x]) => x != null))
+  if (!(await put(v, its as GraphNode['props'] | null)) || !next) return
+  useSession.getState().toast(`${i2v?.along?.[now!]?.short ?? 'The model there was'} does not follow ${v === 'pose' ? 'poses' : 'the depth'}: now it is ${next[1].short}`, 'info', { label: 'Undo', run: () => void put(before, was) })
+}
 /** The form filled with the settings a clip was made with. */
 export async function settingsOf(t: Taken): Promise<void> {
   const its = t.take.props, id = t.node.id, was = { props: structuredClone(t.node.props), start: pickedIn(t.node, g().graph, 'start'), end: pickedIn(t.node, g().graph, 'end'), follows: followsOf(t.node, g().graph) }

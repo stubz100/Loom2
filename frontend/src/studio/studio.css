@@ -600,6 +600,11 @@ canvas.stage-over { display: block; }                                           
 .st-its-clip, .st-old { position: absolute; top: 4px; display: flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 3px; font-style: normal; font-size: 11px; background: rgba(0, 0, 0, .65); color: #fff; }
 .st-its-clip { left: 4px; }
 .st-old { right: 4px; color: var(--warn, #ffc766); }
+.st-viewer.two { grid-template-columns: 1fr 1fr; gap: 2px; }
+.st-viewer.two .st-seen { width: min(calc(50cqw - 1px), calc(100cqh * var(--aspect))); }
+.st-begins { position: relative; overflow: hidden; background: #000; width: 100%; }
+.st-begins img { position: absolute; max-width: none; }
+.st-begins video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: screen; pointer-events: none; }
 .st-film { width: 100%; height: 100%; display: block; object-fit: contain; }
 .st-row-clip .tl-track { height: 44px; background: var(--bg2); }
 /* the clay of a shot (4d): its lanes on the shot’s timeline, what the shot’s tab says of it, the ways to begin it */

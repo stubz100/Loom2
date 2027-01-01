@@ -102,7 +102,7 @@ def test_why_it_is_drawn():
     entry = {"stamps": {"camera": "1"}, "frames": 73, "fps": 24, "size": {"w": 1024, "h": 576}}
     assert drawing_owed(None, [], 73, 24, (1024, 576)) == "never" and drawing_owed(entry, [], 73, 24, (1024, 576)) is None
     assert drawing_owed(entry, ["camera"], 73, 24, (1024, 576)) == "changed" == drawing_owed({**entry, "stamps": {}}, [], 73, 24, (1024, 576))
-    assert drawing_owed(entry, [], 73, 30, (1024, 576)) == "length" == drawing_owed(entry, [], 73, 24, (576, 1024))
+    assert drawing_owed(entry, [], 73, 30, (1024, 576)) == "length" and drawing_owed(entry, [], 73, 24, (576, 1024)) == "size"
 
 
 def test_the_stamps_of_finals_stay_as_they_were():

@@ -21966,3 +21966,29 @@ What was built, and what the pictures showed, stands in `.docs/proto05/20-the-sk
 ## 2027-01-01 18:18 — The whole run on the skeleton in the model: clean (S3)
 
 The run owed since 17:56, asked for by the author, from 18:05 to 18:17 on exactly the files of this commit: offline 1579 of 1579 (106 s), Vitest 1532 and 4 skipped (30 s), browser 222 of 222 (545 s, on the processor). The scenario of the cut passes too: what is typed into a question replaces what stood there.
+
+## 2027-01-01 18:51 — LTX-2.5 follows the poses too (trial S0 (c), a fourth model)
+
+The author asked whether loom2 uses LTX-2.5, and then to check it for the poses, "as it is supposed to be a more capable model". There is no control file trained on it; Lightricks' own guide uses the one trained on 2.3. The marks were written into page 18 before the first clip, the same as for the other three models. Five clips on the card between 18:19 and 18:36, one at a time, no fault.
+
+- It follows as exactly as 2.3: 1.00, 0.95 and 0.92 of the joints with one person, 1.00 and 0.88, 0.82 and 0.86 with two. Nobody doubled, melted together or exchanged.
+- 161 to 179 s for 5 s at 1024 × 576, and 257 s for the first clip after the engine's start; 11.0 GB. It was expected to take longer than three minutes, which was wrong.
+- He points with the one arm the drawing has raised; 2.3 raises both.
+- It goes into *From the clay's movement* (S3b), to be picked, after the models offered first. Its depth is tried with S3b's own runs. Whether it looks better than 2.3 is the author's to say; the films are with them.
+
+## 2027-01-01 20:21 — From the clay to a clip: the models that follow its poses (D315, step S3b)
+
+*From the clay's movement* had one model, LTX-2.3, the one that did least well with the poses of two people. Page 21 of proto05 says what is built and holds the marks, written before the first run, with the results below them.
+
+- **For the poses** Wan Fun Control is offered first, then Wan Animate, LTX-2.3 and LTX-2.5; **for the depth** LTX-2.3, then Fun Control. Every one with all its settings; the quick LoRA's strengths were fixed in the code and are two settings now, with what there was as their default.
+- The form shows the first keyframe under the clay's openpose before anything is made; *Move the clay* and *A picture in this pose…* stand below it. What a clip followed stands beside it at the same moment, and the openpose can lie over the clip. No second player.
+- Nothing made before changes: every recorded graph is the same, no clip is called older.
+
+**On the card**, nine clips of 5 s with two people between 18:52 and 19:44, one at a time, no fault. Poses: Fun Control 0.84 to 1.00 of the joints, 121 and 151 s, 7.7 GB; Wan Animate 0.86 to 1.00, 134 s and 220 s for the first with the engine's start, which is over the mark of three minutes, 9.5 GB. Depth: Fun Control one body throughout, 116 and 153 s; **LTX-2.5 not passed**, two rooms over each other for a second and somebody seen twice, so it is offered for the poses only. Fun Control with 10 + 10 steps: 871 s, no better joints, hardly a difference to the eye.
+
+- The depth carries the clay's faults into the clip (a tear in the armpit became a grey rope on the sweater), the poses do not.
+- My fault in the counting: the shot from above was first counted against the camera of its beginning; counted again with the camera of each moment.
+
+**Checks.** The first whole run, 19:55, had two failures, neither in loom2, causes noted: a test still said that Wan Animate refuses 81 images, which S3b changed on purpose; and a scenario read the bench of a prop before the new height was saved there (1.4 s later in its recording), it waits for the value now. The second, 20:08 to 20:20, on exactly the files of this commit: offline 1588 of 1588 (108 s), Vitest 1534 and 4 skipped, browser 223 of 223 (564 s, on the processor). Both builds, lint, the audits, the API contract and the security policy of the build clean. Nothing in the author's projects was written.
+
+**Wanted from the author, no hurry:** which looks better, LTX-2.3 or LTX-2.5; the film with clay, openpose and clips side by side is with them. Next: calm curves (S3c, D318).

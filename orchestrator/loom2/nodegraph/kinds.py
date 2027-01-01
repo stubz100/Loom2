@@ -17,6 +17,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from ..params import p as decl
+from ..recipes import LoraRef
 
 from .model import Node, Socket, Value
 
@@ -293,15 +294,21 @@ def _redraw_land(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], job: dict[s
 
 # ---- Clip from depth (GPU, i2v with a depth guide): a clip from a start picture along a depth sequence, pictures held at frames ---------
 
+# S3b: the settings each family of models has, beside steps, size and seed
+STRENGTHS = ("lora_high_strength", "lora_low_strength")
+WAN_SETS = ("negative", "cfg", "shift", "split", "cfg_low", "lora_high", "lora_low", "lora_high_strength", "lora_low_strength")
+ANIMATE_SETS = ("negative", "cfg", "shift", "turbo_strength", "start_fit")
+
+
 class ClipFromDepthProps(_Props):
     prompt: str = Field(json_schema_extra=decl(same_as="i2v.prompt_text"))
-    model_id: str | None = Field(None, description="The video model with a depth guide; blank: this build's (LTX-2.3 with its IC-LoRA).", json_schema_extra=decl("model"))
+    model_id: str | None = Field(None, description="The model that follows the sequence; blank: the first that follows one of its kind (depth: LTX-2.3; poses: Wan Fun Control).", json_schema_extra=decl("model"))
     frames: int | None = Field(None, description="The clip's length; blank: the guide's, on the model's 8k + 1 grid.", json_schema_extra=decl("frames", step=1))
     fps: int | None = Field(None, description="The clip's rate; blank: the guide's.", json_schema_extra=decl("fps", step=1))
     width: int | None = Field(None, description="The clip's width; blank: the model's height at the guide's aspect, on the guide's grid.", json_schema_extra=decl("width", unit="px", step=64))
     height: int | None = Field(None, description="The clip's height; blank: the model's.", json_schema_extra=decl("height", unit="px", step=64))
     preset: str = Field("draft", json_schema_extra=decl(same_as="i2v.preset"))
-    strength: float = Field(1.0, ge=0.0, le=1.0, description="How hard the depth sequence holds the clip (1 as every guided clip).", json_schema_extra=decl("depth", step=0.05))
+    strength: float = Field(1.0, ge=0.0, le=1.0, description="How hard the depth sequence holds the clip (1 as every guided clip; LTX only, the others take none).", json_schema_extra=decl("depth", step=0.05))
     key_strength: float = Field(1.0, ge=0.0, le=1.0, description="How hard a picture held at its frame holds the clip.", json_schema_extra=decl("held pictures", step=0.05))
     seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
     gap_words: list[str] = Field(default_factory=list, max_length=24, description="What happens between each picture and the next, one line a gap — joined in "
@@ -309,17 +316,38 @@ class ClipFromDepthProps(_Props):
     hold: Literal["all", "first"] = Field("all", description="Which of the pictures it holds: each at its moment, or only the one it begins with and from there on the sequence alone.",
                                           json_schema_extra=decl("pictures held", choices={"all": ("each at its moment", None), "first": ("only the first", None)}))
     steps: int | None = Field(None, ge=1, le=60, json_schema_extra=decl(same_as="i2v.steps"))
-    added_later: ClassVar[frozenset[str]] = frozenset({"gap_words", "hold", "steps"})      # KY3: a draft made before keeps its takes
+    # S3b (D315, D269): what the models that follow a drawing can be told besides — each only what it has (`_its_settings`)
+    negative: str | None = Field(None, json_schema_extra=decl(same_as="i2v.negative"))
+    cfg: float | None = Field(None, ge=1.0, le=12.0, json_schema_extra=decl(same_as="i2v.cfg"))
+    shift: float | None = Field(None, ge=0.5, le=12.0, json_schema_extra=decl(same_as="i2v.shift"))
+    split: int | None = Field(None, ge=1, le=59, json_schema_extra=decl(same_as="i2v.split"))
+    cfg_low: float | None = Field(None, ge=1.0, le=12.0, json_schema_extra=decl(same_as="i2v.cfg_low"))
+    lora_high: bool | None = Field(None, json_schema_extra=decl(same_as="i2v.lora_high"))
+    lora_low: bool | None = Field(None, json_schema_extra=decl(same_as="i2v.lora_low"))
+    lora_high_strength: float | None = Field(None, ge=0.0, le=1.5, json_schema_extra=decl(same_as="i2v.lora_high_strength"))
+    lora_low_strength: float | None = Field(None, ge=0.0, le=1.5, json_schema_extra=decl(same_as="i2v.lora_low_strength"))
+    turbo_strength: float | None = Field(None, ge=0.0, le=1.5, json_schema_extra=decl(same_as="i2v.turbo_strength"))
+    start_fit: Literal["border", "crop"] | None = Field(None, json_schema_extra=decl(same_as="i2v.start_fit"))
+    loras: list[LoraRef] = Field([], json_schema_extra=decl(same_as="i2v.loras"))   # a plain default: `added_later` compares with it
+    added_later: ClassVar[frozenset[str]] = frozenset({"gap_words", "hold", "steps", "loras", *WAN_SETS, *ANIMATE_SETS})      # KY3: a draft made before keeps its takes
 
 
-def guided_spec(model_id: str | None, variant: str):
+def followed(guide: Value | None) -> str:
+    """What of the clay a drawing shows: its depth, or everybody's poses."""
+    return "pose" if guide is not None and str(guide.meta.get("pass") or "").startswith("pose") else "depth"
+
+
+def guided_spec(model_id: str | None, variant: str, kind: str = "depth"):
+    from ..engine.graphs import FOLLOWED
     from ..models import registry
-    specs = [s for s in registry.video_specs() if s.recipes.guide_lora and registry.offered(s, variant)]
-    if model_id:
-        specs = [s for s in specs if s.id == model_id]
-    if not specs:
-        raise ValueError(f"no video model with a depth guide{f' named {model_id}' if model_id else ''} in this build")
-    return specs[0]
+    can = [s for s in registry.following_specs(kind) if registry.offered(s, variant)]
+    specs = [s for s in can if s.id == model_id] if model_id else can
+    if specs:
+        return specs[0]
+    named = registry.get(model_id) if model_id else None
+    if named is not None and can:
+        raise ValueError(f"{named.short or named.label} does not follow the clay's {FOLLOWED[kind]}: pick one that does ({', '.join(s.short or s.label for s in can)})")
+    raise ValueError(f"no video model that follows the clay's {FOLLOWED[kind]}{f' named {model_id}' if model_id else ''} in this build")
 
 
 def guided_size(w: int, h: int, height: int, mult: int) -> tuple[int, int]:
@@ -331,14 +359,14 @@ def guided_size(w: int, h: int, height: int, mult: int) -> tuple[int, int]:
 
 
 def _clip_geometry(p: ClipFromDepthProps, guide: Value, variant: str) -> tuple[Any, int, int, int, int]:
-    spec = guided_spec(p.model_id, variant)
+    spec = guided_spec(p.model_id, variant, followed(guide))
     n = seq_len(guide)
     gw, gh = guide.meta.get("size") or [1024, 576]
     if p.width and p.height:
         w, h = p.width, p.height
     else:
         w, h = guided_size(gw, gh, (spec.geometry.size or [1024, 576])[1], spec.recipes.guide_size_mult or spec.geometry.size_mult)
-    frames = p.frames or n + (-(n - 1) % 8)
+    frames = p.frames or n + (-(n - spec.geometry.frame_base) % (spec.geometry.frame_step or 1))
     fps = p.fps or int(guide.meta.get("rate") or 16)
     return spec, w, h, frames, fps
 
@@ -625,7 +653,7 @@ def shot_length(time: dict[str, Any], spec: Any, asked: int | None = None) -> tu
     rate = geo.fps if geo.fps and geo.fps_fixed else asked or (own if geo.fps_told or not geo.fps else geo.fps)
     step, base = geo.frame_step or 1, geo.frame_base
     want = max(9, round(frames * rate / fps))
-    most = base + (CLIP_MOST - base) // step * step
+    most = geo.frames_most or base + (CLIP_MOST - base) // step * step
     if want > most:
         raise ValueError(f"the shot is {frames / fps:.1f} s long, and {spec.short or spec.label} makes up to {most / rate:.1f} s at once: shorten it, or make two shots of it")
     return base + -(-(want - base) // step) * step, int(rate)
@@ -641,7 +669,7 @@ def _as_the_shot(p: Any, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value
     The node's own frames rest, and its fps too, unless it was set."""
     from ..models import registry
     time = _time_in(inputs)
-    spec = registry.get(p.model_id) if p.model_id else next((s for s in registry.video_specs() if s.recipes.guide_lora), None)
+    spec = registry.get(p.model_id) if p.model_id else next(iter(registry.following_specs(followed(inputs.get("guide")))), None)
     if time is None or spec is None:
         return p, inputs
     run, rate = shot_length(time, spec, p.fps if "fps" in p.model_fields_set else None)
@@ -655,9 +683,11 @@ def _as_the_shot(p: Any, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value
 
 
 def _along_the_shot(p: ClipFromDepthProps, inputs: dict[str, Value]) -> tuple[Any, dict[str, Value]]:
-    """proto05 4e: as `_as_the_shot`; with only the first picture held, the later ones rest."""
+    """proto05 4e: as `_as_the_shot`; with only the first picture held, the later ones rest — on a model that holds no other, always."""
+    from ..models import registry
     q, ins = _as_the_shot(p, inputs)
-    if p.hold == "all":
+    spec = registry.get(p.model_id) if p.model_id else next(iter(registry.following_specs(followed(inputs.get("guide")))), None)
+    if p.hold == "all" and (spec is None or spec.recipes.beats or _time_in(inputs) is None):
         return q, ins
     begins = "start" not in ins                                             # nothing else to begin with: the one on the first frame
 
@@ -777,13 +807,15 @@ def drawing_owed(entry: dict[str, Any] | None, changed: list[str], frames: int, 
     if changed or not entry.get("stamps"):
         return "changed"
     s = entry.get("size") or {}
-    return None if int(entry.get("frames") or 0) == frames and int(entry.get("fps") or 0) == fps and (int(s.get("w") or 0), int(s.get("h") or 0)) == size else "length"
+    if int(entry.get("frames") or 0) != frames or int(entry.get("fps") or 0) != fps:
+        return "length"
+    return None if (int(s.get("w") or 0), int(s.get("h") or 0)) == size else "size"
 
 
-def _drawing_size(spec: Any, st: Any) -> tuple[int, int]:
-    """One size whatever the clip's own is: the model's small one, in the shape of the scene. The guide is read at half the clip's size, so
-    a larger clip gains nothing from a larger drawing."""
-    return guided_size(int(st.size["w"]), int(st.size["h"]), (spec.geometry.size or [1024, 576])[1], spec.recipes.guide_size_mult or spec.geometry.size_mult)
+def _drawing_size(spec: Any, st: Any, short: int) -> tuple[int, int]:
+    """In the shape of the scene. LTX reads its guide at half the clip's size, so it is drawn at the model's small one, whatever the clip's own
+    is; the others read it as large as the clip (`short`: its short side)."""
+    return guided_size(int(st.size["w"]), int(st.size["h"]), (spec.geometry.size or [1024, 576])[1] if spec.recipes.guide_lora else short, spec.recipes.guide_size_mult or spec.geometry.size_mult)
 
 
 def _scene_sequence(ctx: Ctx, p: SceneSequenceProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
@@ -868,8 +900,8 @@ def _drawn(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path
         return None
     kind = str(guide.meta["pass"]).removesuffix("-sequence")
     entry, changed, _ = _scene_sequence_entry(ctx, SceneSequenceProps(sequence=kind), here)
-    spec, _, _, frames, fps = _clip_geometry(p, guide, ctx.variant)
-    w, h = _drawing_size(spec, t[1])
+    spec, cw, ch, frames, fps = _clip_geometry(p, guide, ctx.variant)
+    w, h = _drawing_size(spec, t[1], min(cw, ch))
     return {"asset": (entry or {}).get("asset_id"), "owed": drawing_owed(entry, changed, frames, fps, (w, h)), "kind": kind, "frames": frames, "fps": fps, "width": w, "height": h}
 
 
@@ -880,14 +912,26 @@ def _along_says(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value]) -> di
         return {}
     r = clip_from_depth_recipe(p, inputs, {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f in held_keys(inputs)[0] if f > 0}}, ctx.variant)
     said = clip_told(p.model_copy(update={"width": r["width"], "height": r["height"]}), r)
-    return {"runs": {**said["runs"], "drawn": drawn}, "notes": said["notes"]}
+    people = len([o for o in _timed(ctx, None)[1].objects if o.kind == "mannequin" and o.visible])   # type: ignore[index]
+    return {"runs": {**said["runs"], "drawn": drawn}, "notes": [*said["notes"], *([f"{people} people: how well a model follows the poses of more than two was not tried"] if drawn["kind"] == "pose" and people > 2 else [])]}
+
+
+def _its_settings(p: ClipFromDepthProps, spec: Any) -> dict[str, Any]:
+    """S3b: of the settings set by hand those this model has; the others wait for the model that has them (the form shows only these)."""
+    own = WAN_SETS if spec.graph == "wan22" else ANIMATE_SETS if spec.graph == "wan_animate" else ("negative",)
+    r = {k: v for k in own if (v := getattr(p, k)) is not None}
+    if spec.graph == "wan_animate":
+        r.setdefault("start_fit", "crop")                                 # the first keyframe is the clip's whole first picture
+    if spec.graph == "wan22" and p.loras:
+        r["loras"] = [x.model_dump() for x in p.loras]
+    return r
 
 
 def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     spec, w, h, frames, fps = _clip_geometry(p, inputs["guide"], variant)
     r: dict[str, Any] = {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": join_gap_words(p.prompt, p.gap_words), "frames": frames,
                          "fps": fps, "width": w, "height": h, "preset": p.preset, "seeds": [p.seed],
-                         "guide": {"asset_id": prepared["guide"], "kind": "pose" if str(inputs["guide"].meta.get("pass") or "").startswith("pose") else "depth", "strength": p.strength}}
+                         "guide": {"asset_id": prepared["guide"], "kind": followed(inputs["guide"]), "strength": p.strength if spec.recipes.guide_lora else 1.0}, **_its_settings(p, spec)}
     if p.steps:
         r["steps"] = p.steps
     n = seq_len(inputs["guide"])
@@ -1348,7 +1392,7 @@ def _sequence_asset(ctx: Ctx, p: AssetProps, inputs: dict[str, Value], here: Pat
 # ---- Picture to clip (GPU, i2v from a picture): a clip from a start picture, an end picture or pictures held at frames — K3a ------------
 # Its settings are the I2V recipe's own (one definition: the same fields, the same declarations — K1); the pictures are its inputs.
 
-PICTURE_TO_CLIP_EXCLUDED = {"kind", "start_asset", "end_asset", "beats", "guide", "extend_from", "audio", "chain", "size_policy", "references", "reference_size", "turbo_strength"}   # size_policy: the server's (params.ALLOW)
+PICTURE_TO_CLIP_EXCLUDED = {"kind", "start_asset", "end_asset", "beats", "guide", "extend_from", "audio", "chain", "size_policy", "references", "reference_size", "turbo_strength", "start_fit"}   # size_policy: the server's (params.ALLOW); the last two: a model this node does not offer
 
 
 def _picture_to_clip_props() -> type[BaseModel]:
@@ -1363,7 +1407,9 @@ def _picture_to_clip_props() -> type[BaseModel]:
                                                        "clip's end): joined in order after the clip's words — the model reads \"First, … Then, … Finally, …\". "
                                                        "Without words between them the model jumps from one picture to the next (E69).",
                                            json_schema_extra={"loom": {"label": "words for each gap"}}))
-    return create_model("PictureToClipProps", __config__=ConfigDict(extra="forbid"), **fields)
+    made = create_model("PictureToClipProps", __config__=ConfigDict(extra="forbid"), **fields)
+    made.added_later = frozenset(STRENGTHS)                                # S3b: a clip made before keeps its fingerprint
+    return made
 
 
 GAP_WORDS_MAX = 24
@@ -1444,8 +1490,12 @@ def clip_told(p: Any, r: dict[str, Any]) -> dict[str, Any]:
 
 
 def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    from ..models import registry
     r = p.model_dump(exclude={"key_strength", "gap_words"})
     r.update({"kind": "i2v", "start_asset": prepared["start"], "end_asset": prepared.get("end")})
+    for k in STRENGTHS:                                                                 # S3b: only what is set, and only on a model that has the LoRA
+        if r.get(k) is None or getattr(registry.get(p.model_id), "graph", None) != "wan22":
+            r.pop(k, None)
     r["prompt_text"] = join_gap_words(r.get("prompt_text") or "", p.gap_words)          # D245: the words of each gap, as the model reads them
     keys = [(f, a) for f, a in sorted((prepared.get("keys") or {}).items()) if 0 < f < p.frames]
     if keys:

@@ -24,7 +24,7 @@ import { CastOn } from './CastOn'
 import { inOrder, memberOf, useCast, versionOf } from './castStore'
 import { hasClay } from './clay'
 import { clayCameraMenu, clayHands, clayKeys, clayPoses, clayThingMenu, giveReasons } from './menus'
-import { openKeyframe, POSES, useOwnClay } from './ownClay'
+import { openKeyframe, POSES, posesOn, useOwnClay } from './ownClay'
 import { Framed } from './Board'
 import { poseItems } from './readPeople'
 import { useWall } from './wallStore'
@@ -52,11 +52,11 @@ export function CameraPart() {
   </>
 }
 
-/** The openpose of everybody, live: shown or not, and on what it lies. */
-export function PosesPart() {
-  const on = useOwnClay((s) => s.poses), now = useOwnClay((s) => s.posesHow)
+/** The openpose of everybody, live: shown or not, and on what it lies. `clip`: there is one it can lie over. */
+export function PosesPart({ clip = false }: { clip?: boolean }) {
+  const on = useOwnClay((s) => s.poses), now = useOwnClay((s) => posesOn(s.posesHow, clip))
   return <><CommandButton id="studio.ownClay.poses" active={on} text />
-    {on && <span className="segmented" role="group" aria-label="where the openpose lies">{POSES.map(([how, label, word]) => <button key={how} type="button" className={how === now ? 'active' : ''} aria-pressed={how === now} title={`Openpose ${label}`} aria-label={label} onClick={() => runCommand(`studio.ownClay.poses.${how}`)}>{word}</button>)}</span>}</>
+    {on && <span className="segmented" role="group" aria-label="where the openpose lies">{POSES.filter(([how]) => clip || how !== 'clip').map(([how, label, word]) => <button key={how} type="button" className={how === now ? 'active' : ''} aria-pressed={how === now} title={`Openpose ${label}`} aria-label={label} onClick={() => runCommand(`studio.ownClay.poses.${how}`)}>{word}</button>)}</span>}</>
 }
 /** The keyframe's picture in the place of the clay, as its framing shows it. */
 export const PictureThere = ({ k, view }: { k: Keyframe; view: BoardView }) => <div className="st-laid" data-testid="picture-under-poses" style={{ background: k.framing.bars }}><Framed k={k} view={view} size={1024} /></div>

@@ -1,6 +1,6 @@
 """D249 (KY3b): LTX-2.5 distilled as an image-to-video model — the LTX chain the product has (the start picture, every held picture an
 LTXVAddGuide at its frame) on its own weights: one encoder (CLIPLoader, ltxv), its own video and audio VAEs, the transformer cast to fp8, its
-fixed sigmas with Euler ancestral (E68e); its own step count only; no depth guide (LTX-2.3's IC-LoRA); offered as a model that holds pictures
+fixed sigmas with Euler ancestral (E68e); its own step count only; a drawing of the clay is followed through LTX-2.3's IC-LoRA (S3b, trial S0 (c) 2027-01-01); offered as a model that holds pictures
 (From keys can pick it); LTX-2.3's graph unchanged."""
 from __future__ import annotations
 
@@ -44,8 +44,16 @@ def test_its_schedule_is_its_own():
     with pytest.raises(graphs.FieldError, match="takes no shift"):
         graphs.i2v_params(_rec(LTX25.id, shift=3.0))
     assert graphs.i2v_params(_rec(LTX25.id, steps=8))["steps"] == 8
-    with pytest.raises(graphs.CompileError, match="IC-LoRA"):
-        graphs.build_i2v(_rec(LTX25.id, guide={"asset_id": "ast_g", "kind": "depth", "strength": 1.0}), None, 1, "x", "s.png", guide_name="g.mp4")   # type: ignore[arg-type]
+
+
+def test_it_follows_a_drawing_through_the_control_file_of_2_3_on_its_own_schedule(tmp_path: Path):
+    rec = _rec(LTX25.id, guide={"asset_id": "ast_g", "kind": "pose", "strength": 0.8})
+    g = graphs.build_i2v(rec, _pin_review().full_roster(tmp_path), 1, "x", "s.png", guide_name="g.mp4", beat_names={"ast_k56": "k56.png", "ast_k112": "k112.png"}).graph
+    [ic] = [v["inputs"] for v in g.values() if v["class_type"] == "LoraLoaderModelOnly"]
+    assert "ltx-2.3" in ic["lora_name"].lower() and ic["strength_model"] == 1.0
+    drawn = [v["inputs"] for v in g.values() if v["class_type"] == "LTXVAddGuide" and "iclora_parameters" in v["inputs"]]
+    assert [(x["frame_idx"], x["strength"]) for x in drawn] == [(0, 0.8)]                              # last in the chain, after the held pictures
+    assert next(v for v in g.values() if v["class_type"] == "ManualSigmas")["inputs"]["sigmas"] == LTX25.sampling.sigmas
 
 
 def test_ltx23_unchanged_and_both_hold_pictures(tmp_path: Path):

@@ -23,7 +23,8 @@ export function unusedOn(m: I2vModelCaps | null | undefined): Set<string> {
   const none = (k: 'cfg_high' | 'split' | 'shift') => !presets.some((p) => p[k] != null)
   if (m.takes_negative === false) out.add('negative')
   if (none('cfg_high')) out.add('cfg')
-  if (none('split')) for (const k of ['split', 'cfg_low', 'lora_high', 'lora_low']) out.add(k)
+  if (none('split')) for (const k of ['split', 'cfg_low', 'lora_high', 'lora_low', 'lora_high_strength', 'lora_low_strength']) out.add(k)
+  if (!m.recipes.animate) for (const k of ['turbo_strength', 'start_fit']) out.add(k)                     // S3b: Wan Animate's
   if (none('shift')) out.add('shift')
   if (!m.lora_slots) out.add('loras')
   if (!m.recipes.camera) out.add('camera')

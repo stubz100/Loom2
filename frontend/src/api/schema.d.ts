@@ -13703,6 +13703,8 @@ export interface components {
             frame_step?: number | null;
             /** Frames */
             frames?: number | null;
+            /** Frames Most */
+            frames_most?: number | null;
             /**
              * Long Note
              * @default
@@ -14630,8 +14632,9 @@ export interface components {
         };
         /**
          * Guide
-         * @description P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that LTX-2.3's
-         *     IC-LoRA Union conditions the whole clip on, from frame 0. The start frame is a Stage shot; the clip keeps lineage to both.
+         * @description P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that conditions
+         *     the whole clip, from frame 0: through LTX's IC-LoRA Union, Wan Fun Control's own node (S3b) or Wan Animate's (poses). `strength` is LTX's:
+         *     the others take none. The start frame is a Stage shot; the clip keeps lineage to both.
          */
         Guide: {
             /** Asset Id */
@@ -15408,10 +15411,22 @@ export interface components {
              */
             lora_high?: boolean | null;
             /**
+             * Lora High Strength
+             * @description How strongly the Lightning LoRA is applied on the high-noise expert, the one that makes the movement. Blank: the preset's (Wan 2.2: 0.7, Fun Control: 1).
+             * @default null
+             */
+            lora_high_strength?: number | null;
+            /**
              * Lora Low
              * @default null
              */
             lora_low?: boolean | null;
+            /**
+             * Lora Low Strength
+             * @description … on the low-noise expert, the one that makes the detail. Blank: 1.
+             * @default null
+             */
+            lora_low_strength?: number | null;
             /**
              * Loras
              * @description LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.
@@ -15478,6 +15493,12 @@ export interface components {
              * @default
              */
             start_asset?: string;
+            /**
+             * Start Fit
+             * @description What the picture a pose-driven model begins with is: somebody to perform it, fitted in whole with a border round them, or the clip's first image, cropped to its frame, with everybody in it as they stand there. Blank: somebody.
+             * @default null
+             */
+            start_fit?: ("border" | "crop") | null;
             /**
              * Steps
              * @description The steps. Blank: the preset's (Wan's split between the experts scaled in the same ratio).
@@ -15660,6 +15681,13 @@ export interface components {
         };
         /** I2vCaps */
         I2vCaps: {
+            /**
+             * Along
+             * @default {}
+             */
+            along?: {
+                [key: string]: components["schemas"]["I2vModelCaps"];
+            };
             /** Models */
             models: {
                 [key: string]: components["schemas"]["I2vModelCaps"];
@@ -21884,6 +21912,13 @@ export interface components {
              * @default false
              */
             flf_holds?: boolean;
+            /**
+             * Follows
+             * @default {}
+             */
+            follows?: {
+                [key: string]: number;
+            };
             /** Guide Figures */
             guide_figures?: number | null;
             /** Guide Lora */
@@ -28505,10 +28540,20 @@ export interface components {
              */
             lora_high?: boolean;
             /**
+             * Lora High Strength
+             * @default 0.7
+             */
+            lora_high_strength?: number;
+            /**
              * Lora Low
              * @default false
              */
             lora_low?: boolean;
+            /**
+             * Lora Low Strength
+             * @default 1
+             */
+            lora_low_strength?: number;
             /** Seconds */
             seconds?: number | null;
             /** Shift */

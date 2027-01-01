@@ -519,8 +519,9 @@ class Camera(BaseModel):
 
 
 class Guide(BaseModel):
-    """P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that LTX-2.3's
-    IC-LoRA Union conditions the whole clip on, from frame 0. The start frame is a Stage shot; the clip keeps lineage to both."""
+    """P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that conditions
+    the whole clip, from frame 0: through LTX's IC-LoRA Union, Wan Fun Control's own node (S3b) or Wan Animate's (poses). `strength` is LTX's:
+    the others take none. The start frame is a Stage shot; the clip keeps lineage to both."""
     asset_id: str
     kind: Literal["depth", "pose"] = "depth"
     strength: float = Field(1.0, ge=0.0, le=1.0)
@@ -574,6 +575,14 @@ class I2V(BaseModel):
     cfg_low: float | None = Field(None, ge=1.0, le=12.0, description="The low-noise expert's CFG (Wan). Blank: the preset's.", json_schema_extra=p("low CFG", step=0.5, more=True))      # the low-noise expert's CFG
     lora_high: bool | None = Field(None, description='The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1.', json_schema_extra=p("Lightning", more=True))                             # the Lightning LoRA on the high-noise expert
     lora_low: bool | None = Field(None, json_schema_extra=p("Lightning on the low expert", same_as="i2v.lora_high", more=True))                              # … on the low-noise expert
+    # S3b (D269): how strongly — it was 0.7 and 1.0 in the code
+    lora_high_strength: float | None = Field(None, ge=0.0, le=1.5, description="How strongly the Lightning LoRA is applied on the high-noise expert, the one that makes the movement. Blank: the preset's (Wan 2.2: 0.7, Fun Control: 1).",
+                                             json_schema_extra=p("Lightning strength, high", step=0.05, more=True))
+    lora_low_strength: float | None = Field(None, ge=0.0, le=1.5, description="… on the low-noise expert, the one that makes the detail. Blank: 1.", json_schema_extra=p("Lightning strength, low", step=0.05, more=True))
+    start_fit: Literal["border", "crop"] | None = Field(None, description="What the picture a pose-driven model begins with is: somebody to perform it, fitted in whole with a border round them, "
+                                                        "or the clip's first image, cropped to its frame, with everybody in it as they stand there. Blank: somebody.",
+                                                        json_schema_extra=p("its picture", choices={"border": ("somebody, with a border", "one person; never cropped (Wan Animate)"),
+                                                                                                    "crop": ("the clip's first image", "cropped to the clip's frame; several people as they stand there")}))
     beats: list[Beat] = Field(default_factory=list, description='Mid-clip keyframes (LTX, H3): pictures held at their frames, on LTX each with a strength of 0.3–1.0 (H3 holds each in full) — the ♦ on the timeline shows where.', json_schema_extra=p("beats"))           # the models whose spec says `beats`
     guide: Guide | None = Field(None, description="A Stage pass sequence — depth or pose — through the model's IC-LoRA (LTX, ST4): the clip follows the scene's depth or its poses.", json_schema_extra=p("guide"))                                # ST4: a Stage pass sequence through the IC-LoRA (LTX only)
     extend_from: ExtendFrom | None = None                     # D88 XE (experimental): continue that clip

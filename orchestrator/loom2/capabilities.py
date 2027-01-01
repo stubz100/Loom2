@@ -66,7 +66,7 @@ def advanced() -> dict:
 def capabilities(svc: Services) -> dict:
     variant = svc.app.settings.variant
     live = svc.queue.engine_enum if svc.queue else (lambda cls, key: None)      # the running engine's own enums when it has answered
-    return {"recipes": RECIPES, "i2v": {"models": _i2v_models(svc, variant), **i2v_sizes(), "references": _reference_clip(svc, variant)}, "models": _image_models(svc, variant),
+    return {"recipes": RECIPES, "i2v": {"models": _i2v_models(svc, variant), "along": _i2v_models(svc, variant, along=True), **i2v_sizes(), "references": _reference_clip(svc, variant)}, "models": _image_models(svc, variant),
             "tools": _tools(svc, variant),
             "defaults": {kind: registry.default_model(kind, variant) for kind in [*RECIPES, "swatch"]},   # D90 (02 §6.3): + the preset swatch pack's t2i model
             "sample_models": _sample_models(svc, variant),                       # D91: Settings › Samples › Sample model
@@ -492,16 +492,17 @@ def _reference_clip(svc: Services, variant: str) -> dict | None:
             "license": ROSTER_BY_ID[spec.id].license, "hint": spec.hint}
 
 
-def _i2v_models(svc: Services, variant: str) -> dict:
+def _i2v_models(svc: Services, variant: str, along: bool = False) -> dict:
+    """The video models; `along` (S3b): those whose clip follows a clay's movement, with the file LTX follows it through among what they need."""
     out = {}
-    for spec in registry.video_specs():
+    for spec in registry.following_specs() if along else registry.video_specs():
         if not _offered(spec, variant):                          # C3: LTX-2.3 is community-licensed, full only
             continue
         if registry.unconfirmed(spec, svc.app.settings):         # D193: H3 waits for Settings' licence confirmation (D17, D192)
             continue
         e, geo, video = ROSTER_BY_ID[spec.id], spec.geometry, spec.video
         assert video is not None
-        needs = spec.weights()
+        needs = [*spec.weights(), *([spec.recipes.guide_lora] if along and spec.recipes.guide_lora else [])]
         healths = {x: svc.roster.resolve(x).health for x in needs}
         missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
         out[spec.id] = {"family": spec.family, "label": spec.label, "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"),

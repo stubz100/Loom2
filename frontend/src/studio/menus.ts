@@ -29,6 +29,7 @@ import { picked, runItems } from './runs'
 import { KINDS } from './kinds'
 import { bandOpen, sideNow, useStudio } from './studioStore'
 import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
+import { useClips } from './clipStore'
 import { POSES, useOwnClay } from './ownClay'
 import { KEY_WAYS } from '../suites/stage/partKeys'
 import { useStage } from '../suites/stage/stageStore'
@@ -154,7 +155,7 @@ export const MENUS: Menu[] = [
     ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer', 'studio.ownClay.walls']) }, { cmd: 'studio.ownClay.member' }])] },
   { id: 'motion', label: 'Motion', items: () => [...list(['studio.shot.make', 'studio.shot.open', 'studio.shot.add']), ...(addToShotItems().length ? [{ label: 'Add to a shot', items: addToShotItems() }] : []), sep,
     ...list(['studio.shot.rename', 'studio.shot.apart', '', 'studio.shot.picture', 'studio.shot.out', '', 'studio.shot.times', 'studio.shot.endHere', '', 'studio.shot.undo', 'studio.shot.redo']), sep,
-    { label: 'Ways to a clip', items: list(['studio.clip.fromKeyframes', 'studio.clip.fromClay', 'studio.clip.fromOne', 'studio.clip.fromCast', 'studio.clip.fromFilm', '', 'studio.clip.another', 'studio.clip.drawClay', 'studio.clip.remove']) }, { cmd: 'studio.clip.make' }, { label: 'The clip', items: list(['studio.clip.use', 'studio.clip.letGo', 'studio.clip.settings', '', 'studio.clip.keepFrame']) },
+    { label: 'Ways to a clip', items: list(['studio.clip.fromKeyframes', 'studio.clip.fromClay', 'studio.clip.fromOne', 'studio.clip.fromCast', 'studio.clip.fromFilm', '', 'studio.clip.another', 'studio.clip.drawClay', 'studio.clip.moveClay', 'studio.clip.inThisPose', 'studio.clip.remove']) }, { cmd: 'studio.clip.make' }, { label: 'The clip', items: [...list(['studio.clip.use', 'studio.clip.letGo', 'studio.clip.settings', '']), { cmd: 'studio.clip.beside', checked: useClips.getState().beside }, { cmd: 'studio.clip.keepFrame' }] },
     { label: 'In the middle', items: [...([['showKeyframes', 'keyframes'], ['showClay', 'clay'], ['showClip', 'clip']] as const).map(([c, l]) => ({ cmd: `studio.shot.${c}`, checked: !graphOpen() && useShots.getState().shows === l })), { cmd: 'studio.shot.showGraph', checked: graphOpen() }] },
     { label: 'Its steps', items: list([...GRAPH, '', 'studio.step.make', 'studio.step.look', '', 'studio.step.unwire', 'studio.step.remove']) }, sep,
     { label: 'Its clay', items: list(['studio.shot.clay.take', 'studio.shot.clay.takeAll', 'studio.shot.clay.open', '', 'studio.shot.clay.record', '', 'studio.shot.clay.begin', 'studio.shot.clay.away']) }, { label: 'Keys and motions', items: keysPart() }, sep,
@@ -199,7 +200,7 @@ export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { 
 /** What shows in the Shot room: a keyframe at its moment, on the timeline and in the middle. */
 export const shotKeyMenu = (): MenuItem[] => usable([{ cmd: 'studio.shot.picture' }, { cmd: 'studio.shot.out' }, sep, { cmd: 'studio.shot.endHere' }, { cmd: 'studio.shot.times' }, sep, { cmd: 'studio.shot.rename' }, { cmd: 'studio.shot.apart' }])
 /** The clip that is looked at: in the middle, on the timeline, among the clips made. */
-export const clipMenu = (): MenuItem[] => usable([{ cmd: 'studio.clip.use' }, { cmd: 'studio.clip.letGo' }, { cmd: 'studio.clip.settings' }, { cmd: 'studio.clip.keepFrame' }, sep, { cmd: 'studio.shot.showKeyframes' }, { cmd: 'studio.shot.showClip' }, sep, { cmd: 'studio.shot.rename' }])
+export const clipMenu = (): MenuItem[] => usable([{ cmd: 'studio.clip.use' }, { cmd: 'studio.clip.letGo' }, { cmd: 'studio.clip.settings' }, { cmd: 'studio.clip.beside' }, { cmd: 'studio.clip.keepFrame' }, sep, { cmd: 'studio.shot.showKeyframes' }, { cmd: 'studio.shot.showClip' }, sep, { cmd: 'studio.shot.rename' }])
 /** A way to a clip, in the column at the left. */
 export const wayMenu = (): MenuItem[] => usable([{ cmd: 'studio.clip.make' }, { cmd: 'studio.clip.another' }, sep, { cmd: 'studio.clip.remove' }])
 /** A step in the graph; a way to a clip is one of them. */

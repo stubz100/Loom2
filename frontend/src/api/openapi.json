@@ -15478,6 +15478,17 @@
             ],
             "title": "Frames"
           },
+          "frames_most": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frames Most"
+          },
           "long_note": {
             "default": "",
             "title": "Long Note",
@@ -17608,7 +17619,7 @@
         "type": "object"
       },
       "Guide": {
-        "description": "P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that LTX-2.3's\nIC-LoRA Union conditions the whole clip on, from frame 0. The start frame is a Stage shot; the clip keeps lineage to both.",
+        "description": "P13 ST4 (D76, 16 §8): a pass sequence (a video asset the Stage rendered — depth by default, pose as the weaker second) that conditions\nthe whole clip, from frame 0: through LTX's IC-LoRA Union, Wan Fun Control's own node (S3b) or Wan Animate's (poses). `strength` is LTX's:\nthe others take none. The start frame is a Stage shot; the clip keeps lineage to both.",
         "properties": {
           "asset_id": {
             "title": "Asset Id",
@@ -19300,6 +19311,26 @@
             },
             "title": "Lora High"
           },
+          "lora_high_strength": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How strongly the Lightning LoRA is applied on the high-noise expert, the one that makes the movement. Blank: the preset's (Wan 2.2: 0.7, Fun Control: 1).",
+            "loom": {
+              "label": "Lightning strength, high",
+              "more": true,
+              "step": 0.05
+            },
+            "title": "Lora High Strength"
+          },
           "lora_low": {
             "anyOf": [
               {
@@ -19316,6 +19347,26 @@
               "same_as": "i2v.lora_high"
             },
             "title": "Lora Low"
+          },
+          "lora_low_strength": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "… on the low-noise expert, the one that makes the detail. Blank: 1.",
+            "loom": {
+              "label": "Lightning strength, low",
+              "more": true,
+              "step": 0.05
+            },
+            "title": "Lora Low Strength"
           },
           "loras": {
             "description": "LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.",
@@ -19500,6 +19551,38 @@
             "default": "",
             "title": "Start Asset",
             "type": "string"
+          },
+          "start_fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "border",
+                  "crop"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the picture a pose-driven model begins with is: somebody to perform it, fitted in whole with a border round them, or the clip's first image, cropped to its frame, with everybody in it as they stand there. Blank: somebody.",
+            "loom": {
+              "choices": [
+                {
+                  "hint": "one person; never cropped (Wan Animate)",
+                  "label": "somebody, with a border",
+                  "value": "border"
+                },
+                {
+                  "hint": "cropped to the clip's frame; several people as they stand there",
+                  "label": "the clip's first image",
+                  "value": "crop"
+                }
+              ],
+              "label": "its picture"
+            },
+            "title": "Start Fit"
           },
           "steps": {
             "anyOf": [
@@ -19987,6 +20070,14 @@
       "I2vCaps": {
         "additionalProperties": true,
         "properties": {
+          "along": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/I2vModelCaps"
+            },
+            "default": {},
+            "title": "Along",
+            "type": "object"
+          },
           "models": {
             "additionalProperties": {
               "$ref": "#/components/schemas/I2vModelCaps"
@@ -35966,6 +36057,20 @@
             "default": false,
             "title": "Flf Holds",
             "type": "boolean"
+          },
+          "follows": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "propertyNames": {
+              "enum": [
+                "depth",
+                "pose"
+              ]
+            },
+            "title": "Follows",
+            "type": "object"
           },
           "guide_figures": {
             "anyOf": [
@@ -52197,10 +52302,20 @@
             "title": "Lora High",
             "type": "boolean"
           },
+          "lora_high_strength": {
+            "default": 0.7,
+            "title": "Lora High Strength",
+            "type": "number"
+          },
           "lora_low": {
             "default": false,
             "title": "Lora Low",
             "type": "boolean"
+          },
+          "lora_low_strength": {
+            "default": 1.0,
+            "title": "Lora Low Strength",
+            "type": "number"
           },
           "seconds": {
             "anyOf": [

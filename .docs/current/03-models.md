@@ -28,13 +28,17 @@ the automatic checks. Licences are read for use in the EU (D17).
 | --- | --- | --- | --- |
 | **Wan 2.2 I2V** | the default from a still, or from a first and last frame | Apache 2.0 | both |
 | Wan 2.2 Fun-Camera | a still with a chosen camera move | Apache 2.0 | both |
-| **Wan 2.2 Animate** | one figure performed from its skeleton (*Layered*) | Apache 2.0 | both |
+| **Wan 2.2 Animate** | one figure performed from its skeleton (*Layered*); in the new version the poses of a shot's clay, one or two people, up to 5 s (*From the clay's movement*) | Apache 2.0 | both |
+| **Wan 2.2 Fun Control** | *From the clay's movement*: the poses, offered first, or the depth, from the first keyframe | Apache 2.0 | both |
 | Wan 2.2 Fun VACE | *Repair* and *Widen* in Post | Apache 2.0 | both |
 | Wan 2.2 S2V | *Speaking* (experimental) | Apache 2.0 | both |
-| **LTX-2.3** | the clip on the clay's depth (*One pass*); from keys | LTX community | full |
-| **LTX-2.5** | from keys; several shots in one pass; *Detail* in Post | LTX community | full |
+| **LTX-2.3** | the clip on the clay's depth (*One pass*), in the new version on its poses too; from keys | LTX community | full |
+| **LTX-2.5** | from keys; several shots in one pass; *Detail* in Post; in the new version the poses of a shot's clay, through the control file made for 2.3 | LTX community | full |
 | **MiniMax H3** | from a still, first and last frame, or keys (each held in full, no strength), with sound | MiniMax community, for the author as a private individual (D192); offered once ticked in Settings › Licences | full |
 | MiniMax H3 references | *From references*: a clip of what up to nine pictures show, with sound | the same | full |
+
+Clips that follow the clay, 5 s with two people, measured in S3b ([proto05 21](../proto05/21-from-the-clay-to-a-clip.md)): Wan Fun Control 116–153 s, Wan Animate 134 s and 220 s for the first after the engine's start,
+LTX-2.5 by the poses 161–179 s. LTX-2.5 is not offered for the depth: while the camera rose, somebody was seen twice for a second.
 
 Clips from keys, measured on the same three shots: LTX-2.3 132–161 s, LTX-2.5 325–389 s, H3 204–253 s
 ([proto04_keys 09](../proto04_keys/09-h3-keys-and-references.md)); through the app H3 took 289 s with the engine started cold (KY6). H3 is picked on the clip once its licence is ticked; *From keys* starts on LTX-2.3. It makes
@@ -74,7 +78,7 @@ Kept on the author's word (2026-12-27). Do not delete them as unused.
 | Files | Why |
 | --- | --- |
 | InfiniteTalk, with Wan 2.1 I2V | a speaking figure |
-| Wan 2.2 Fun Control, Wan Move | clips led by control pictures or by paths |
+| Wan Move | clips led by paths |
 | LTX-2.5's second picture decoder and its upscaler in time | kept for later |
 
 ## Known to loom2, not on the author's disk

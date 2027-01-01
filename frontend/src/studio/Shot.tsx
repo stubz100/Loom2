@@ -13,7 +13,8 @@ import { KeyframePanel } from './KeyframePanel'
 import { ClayOfKeyframe, ClayOfShot } from './ClayOfShot'
 import { clipMenu, shotKeyMenu, stripMenu } from './menus'
 import { ClipForm } from './ClipForm'
-import { ClipView, Takes, Ways } from './ShotClip'
+import { followedBy } from './clips'
+import { ClipView, Followed, Takes, Ways } from './ShotClip'
 import { clipNow, film, stepNow, useClips, useShotGraph } from './clipStore'
 import { freePicked } from './shotCommands'
 import type { Clip } from '../api/types'
@@ -61,8 +62,10 @@ function usePlaying(b: BoardShot | null): void {
 
 function Viewer({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | null }) {
   const frame = useShots((s) => s.frame), k = keyframeIn(b.time.moments[atFrame(b.time, frame)].keyframe)
+  const by = useClips((s) => s.beside) ? followedBy(clip) : null
   if (clip) return (
-    <div className="st-viewer" data-testid="shot-viewer" data-clip={clip.id} onContextMenu={(e) => showMenu(e, clipMenu())} onClick={() => runCommand('studio.shot.play')}>
+    <div className={`st-viewer${by ? ' two' : ''}`} data-testid="shot-viewer" data-clip={clip.id} onContextMenu={(e) => showMenu(e, clipMenu())} onClick={() => runCommand('studio.shot.play')}>
+      {by && <div className="st-seen" data-testid="clip-followed" style={{ ['--aspect' as string]: clip.w / clip.h }}><Followed b={b} c={clip} asset={by.asset} /></div>}
       <div className="st-seen" style={{ ['--aspect' as string]: clip.w / clip.h }}><ClipView b={b} c={clip} /></div>
     </div>
   )
@@ -139,6 +142,7 @@ const MIDDLE = [['studio.shot.showKeyframes', 'keyframes'], ['studio.shot.showCl
 
 export default function Shot() {
   const view = useSeen(), all = useShots((s) => s.view), id = useShots((s) => s.id), tab = useShots((s) => s.tab), error = useShots((s) => s.error)
+  const beside = useClips((s) => s.beside)
   useShots((s) => s.frame); useClips((s) => s.look); useStage((s) => s.current); useShotGraph((s) => s.selected); useShotGraph((s) => s.graph)
   const b = shotOf(id, all), clip = useClips((s) => s.clips[clipNow(b) ?? ''] ?? null), shows = useShots((s) => s.shows), seen = shows === 'clip' ? clip : null, inClay = useShots((s) => clayOpen(b, s)), steps = useShots((s) => graphOpen(b, s)), step = steps ? stepNow() : null, now = steps ? 'graph' : seen ? 'clip' : shows === 'clay' ? 'clay' : 'keyframes'
   useEffect(() => { settleShot() }, [all, id])
@@ -149,6 +153,7 @@ export default function Shot() {
   const k = b ? keyframeNow(openShot()) : null, opening = <div className="st-empty">Opening the clay …</div>
   const head = b && <div className="st-over"><button className="quiet st-shot-name" title="Rename the shot" onClick={() => runCommand('studio.shot.rename')}><b>{b.name}</b></button><span className="st-facts">{numbersOf(b)}</span><span className="st-chip">{secs(b.time.frames, b.time.fps)} · {b.time.fps} fps</span>
     <span className="spacer" /><span className="segmented" role="group" aria-label="what the middle shows">{MIDDLE.filter(([, l]) => (l !== 'clip' || clip) && (l !== 'graph' || b.graph)).map(([c, l]) => <button key={c} type="button" className={l === now ? 'active' : ''} aria-pressed={l === now} onClick={() => runCommand(c)}>{l}</button>)}</span>
+    {!steps && seen && followedBy(seen) && <CommandButton id="studio.clip.beside" active={beside} />}
     {now !== 'clay' && !steps && <CommandButton id={seen ? 'studio.clip.keepFrame' : 'studio.shot.picture'} text />}</div>
   return (
     <div className="st-room st-shot">

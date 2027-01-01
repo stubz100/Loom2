@@ -94,7 +94,7 @@ def _from_the_clay(ws: "Workspace", b: BoardShot, g: Graph, variant: str, **_: A
     from .nodegraph.starters import _props
     if not b.scene or not b.camera:
         raise ValueError("this shot has no clay yet: make it first")
-    spec = guided_spec(None, variant)
+    spec = guided_spec(None, variant, "depth")
     w, h = spec.geometry.tiers.get("draft") or spec.geometry.size or (1024, 576)
     new, source = _keyframes_of(g)
     seq = Node(id=_free(g, "movement"), kind="scene_sequence", props=_props("scene_sequence", {}))

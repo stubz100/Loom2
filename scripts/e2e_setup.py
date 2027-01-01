@@ -44,6 +44,7 @@ def fake_models(root: Path) -> list[str]:
     if i2v is not None:
         specs.append(i2v)
     specs += [s for s in registry.video_specs() if s.recipes.guide_lora]  # ST4: the clip model with its IC-LoRA (LTX-2.3)
+    specs += registry.following_specs()                                # S3b: every model whose clip follows a clay's movement (Wan Fun Control among them)
     specs += registry.mesh_specs()                                     # P18: Pixal3D and its encoders (the fake engine writes a GLB)
     specs += registry.animate_specs()                                  # CN4: Wan2.2 Animate, CLIP vision, the LightX2V LoRA (the Stage's animate method)
     specs += registry.lipsync_specs()                                  # D88 XL: Wan2.2 S2V and wav2vec2 (experimental lip-sync)

@@ -26,10 +26,10 @@ describe('modelChoices', () => {
 
 describe('unusedOn', () => {
   it('keeps apart what a model leaves alone', () => {
-    expect([...unusedOn(H3)].sort()).toEqual(['camera', 'cfg', 'cfg_low', 'fps', 'key_strength', 'lora_high', 'lora_low', 'loras', 'negative', 'shift', 'split'])
+    expect([...unusedOn(H3)].sort()).toEqual(['camera', 'cfg', 'cfg_low', 'fps', 'key_strength', 'lora_high', 'lora_high_strength', 'lora_low', 'lora_low_strength', 'loras', 'negative', 'shift', 'split', 'start_fit', 'turbo_strength'])
     expect(unusedOn(LTX).has('key_strength')).toBe(false)
     expect(unusedOn(LTX).has('negative')).toBe(false)
-    expect([...unusedOn(WAN)].sort()).toEqual(['camera', 'key_strength'])
+    expect([...unusedOn(WAN)].sort()).toEqual(['camera', 'key_strength', 'start_fit', 'turbo_strength'])
     expect(unusedOn(undefined).size).toBe(0)                                     // before the capabilities arrive nothing is put away
   })
 })

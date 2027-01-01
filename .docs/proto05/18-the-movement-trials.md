@@ -188,3 +188,33 @@ Crouching and running cannot be read, as said above: closed cloaks, and a first 
 - **Clothes that hide the limbs can be drawn, but not measured.** The cloaks followed as far as anybody can see.
 
 **What was to come of it** (written before the runs). Whoever passes for one person goes into *From the clay's movement* in S3b. Who passes for two is offered first when two people are in the shot; if nobody does, two people stay with the depth, as today.
+
+### A fourth model: LTX-2.5
+
+*Written 2027-01-01 18:18, before its first clip. The author asked for it: "it is supposed to be a more capable model".*
+
+There is no control file trained on LTX-2.5 for poses or depth. Lightricks' own guide uses the one trained on 2.3 with it ([Union Control](https://docs.ltx.io/open-source-model/feature-guides/structural-control/union-control), read today), and answers "You sure can" to the question whether it goes ([discussion](https://huggingface.co/Lightricks/LTX-2.5/discussions/5)). Everything needed is on the disk; nothing is fetched.
+
+**How.** The five movements of the third round and of the two people, with the same drawings, first pictures, words, size (1024 × 576, 121 images at 24) and scorer. loom2's own graph of LTX-2.5, its 8 steps, the control file at full strength. One stage: the guide's second one, twice as large, is left out, so that it stands beside 2.3 as it ran. Script `engine/spikes/s0c_ltx25.py`.
+
+**Marks:** those of (c) above, unchanged. One more, for *more capable*: the clips of 2.3 and 2.5 side by side, and the author says which is better.
+
+**What is to come of it.** If one person is followed and nobody is doubled, it goes into *From the clay's movement*, to be picked. It will not be offered first, for it is expected to miss the mark of three minutes: from keyframes it took 325 to 389 s. If it does not follow, it stays out, with the reason here. Its depth is tried through loom2 itself, on the two shots of T5, if the poses pass.
+
+**What came out** (2027-01-01, 18:19 to 18:36, one clip at a time, no fault of the card):
+
+| Movement | LTX-2.5: joints | worst image | time | LTX-2.3: joints | time |
+| --- | --- | --- | --- | --- | --- |
+| walks | 1.00 | 1.00 | 257 s | 1.00 | 182 s |
+| runs | 0.95 | 0.89 | 179 s | 0.96 | 145 s |
+| walks crouched | 0.92 | 0.78 | 162 s | 0.93 | 145 s |
+| two talk | 1.00 and 0.88 | 0.72 | 169 s | 1.00 and 0.86 | 194 s |
+| two cross | 0.82 and 0.86 | 0.61 and 0.00 | 161 s | 0.78 and 0.89 | 173 s |
+
+- **It follows: passed**, with one person and with two, as exactly as 2.3 does. Nobody is doubled, melted together or exchanged. The 0.00 is one image of the crossing in which she hides him but for his legs; the program that counts finds one person there, and he comes out on the other side as himself.
+- **Three minutes: four of five.** The first clip after the engine's start took 257 s, the others 161 to 179 s. It was expected to miss the mark more often; that was wrong. 11.0 GB, 2.3 takes 10.4.
+- **Two talk** shows a difference: the drawing has one arm of his pointing. 2.5 raises that one, 2.3 raises both. Her mouth opens in 2.5 and stays shut in 2.3.
+- **Hands** are no better: 0.30 of the finger joints against 0.47 with 2.3, in the one clip where the hands are large enough to be read.
+- Which looks better is the author's to say: the films `beside_*.mp4` have the drawing, 2.3 and 2.5 next to one another.
+
+So it goes into *From the clay's movement*, to be picked, behind the others. Its depth is tried with S3b's own runs (page 21).

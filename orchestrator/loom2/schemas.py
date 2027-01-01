@@ -204,6 +204,7 @@ class ReferenceClipCaps(Open):
 
 class I2vCaps(Open):
     models: dict[str, I2vModelCaps]
+    along: dict[str, I2vModelCaps] = {}              # S3b (D315): those whose clip follows a clay's movement, by what each follows (`recipes.follows`)
     tiers: dict[str, dict[str, tuple[int, int]]]
     portrait: dict[str, tuple[int, int]]
     square: dict[str, tuple[int, int]]

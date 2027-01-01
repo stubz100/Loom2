@@ -172,6 +172,13 @@ ROSTER: list[RosterEntry] = [
     RosterEntry(id="wan22-fun-camera-low-fp8", name="wan2.2_fun_camera_low_noise_14B_fp8_scaled.safetensors", folder="diffusion_models", family="wan22", role="transformer",
                 repo="Comfy-Org/Wan_2.2_ComfyUI_Repackaged", file="split_files/diffusion_models/wan2.2_fun_camera_low_noise_14B_fp8_scaled.safetensors", license="apache-2.0",
                 variants=["full", "open"], approx_gb=15.3, note="Wan 2.2 Fun-Camera low-noise expert"),
+    # ---- S3b (D315): Wan 2.2 Fun-Control — a clip that follows a drawing of the clay (E68c, trial (c) of S0) ----
+    RosterEntry(id="wan22-fun-control-high-fp8", name="wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors", folder="diffusion_models", family="wan22", role="transformer",
+                repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=14.3, note="Wan 2.2 Fun-Control high-noise expert: follows a drawing of the clay, its poses or its depth"),
+    RosterEntry(id="wan22-fun-control-low-fp8", name="wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors", folder="diffusion_models", family="wan22", role="transformer",
+                repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=14.3, note="Wan 2.2 Fun-Control low-noise expert"),
     # ---- LTX-2.3 distilled (secondary i2v, D9, fp8 only after E5b) ----
     RosterEntry(id="ltx23-distilled-fp8", name="ltx-2.3-22b-distilled-1.1_transformer_only_fp8_scaled.safetensors", folder="diffusion_models", family="ltx23", role="transformer",
                 repo="Kijai/LTX2.3_comfy", file="diffusion_models/ltx-2.3-22b-distilled-1.1_transformer_only_fp8_scaled.safetensors", license="ltx-2.x community", approx_gb=23.5),

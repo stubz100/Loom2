@@ -52,8 +52,10 @@ def test_the_spec_and_the_graph(tmp_path: Path, object_info: dict):
     for bad in (_r(guide=None), _r(guide=Guide(asset_id="g", kind="depth")), _r(end_asset="ast_end")):
         with pytest.raises(graphs.CompileError):
             graphs.compile_recipe(bad, roster, object_info, 7, "x", inputs=ins)
-    with pytest.raises(graphs.FieldError):
-        graphs.i2v_params(_r(frames=81))                                                          # one window: ≤ 77 frames (E19)
+    assert graphs.i2v_params(_r(frames=81))["frames"] == 81                                       # S3b: a shot of 5 s in one piece
+    with pytest.raises(graphs.FieldError) as no:
+        graphs.i2v_params(_r(frames=85))                                                          # one window: 81 frames at most
+    assert no.value.allowed == [81]
     assert graphs.i2v_params(_r(frames=40))["frames"] == 37                                       # 4n+1, snapped down
     assert graphs.animate_pad_size(_r(width=848)) == (848, 480)
 

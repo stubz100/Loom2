@@ -6,6 +6,7 @@ import { useSession } from '../store/session'
 import { useStage } from '../suites/stage/stageStore'
 import { memberOf, useCast, versionOf } from './castStore'
 import { cameraIntoBasis } from './clay'
+import { clipNow } from './clipStore'
 import { askCast, castNow, placeHere } from './onPlace'
 import { drawnHere, drawOver, inView, openKeyframe, POSES, showPoses, showSide, takeAway, useOwnClay } from './ownClay'
 import { drawMoment } from './shotScene'
@@ -15,6 +16,8 @@ import { show, sideNow, useStudio } from './studioStore'
 const project = () => !!useSession.getState().project?.open
 const noKeyframe = () => (project() ? 'open a keyframe first' : 'open a project first')
 const noClay = () => (useStudio.getState().room === 'shot' ? 'show the clay of the shot first' : !openKeyframe() ? noKeyframe() : openKeyframe()!.arrangement ? 'show its clay first' : 'it has no clay yet')
+/** The clay of a shot is shown, and the shot has a clip. */
+const theClip = () => clayOpen() && !!clipNow()
 /** Whoever or whatever of the cast is picked in the clay. */
 const pickedMember = () => { const id = inView() ? useStage.getState().object(useStage.getState().selected)?.profile_id : null; return id && useCast.getState().view?.members.some((m) => m.id === id) ? id : null }
 
@@ -36,8 +39,8 @@ registerCommands([
   C({ id: 'studio.ownClay.steer', label: 'Move the camera with the mouse', icon: Hand, placement: ['toolbar', 'context', 'topbar'], when: () => !!inView(), why: noClay, hint: 'while you look through it: drag to go around, right-drag to slide, wheel to go closer, Ctrl-drag to turn it where it stands',
     run: () => { const on = !useOwnClay.getState().steer; useOwnClay.setState({ steer: on }); if (on) useStage.getState().setView('camera') } }),
   C({ id: 'studio.ownClay.poses', label: 'Openpose', icon: PersonStanding, when: () => !!inView(), why: noClay, hint: 'everybody as the coloured lines and dots a model follows, live at the playhead', run: () => showPoses(!useOwnClay.getState().poses) }),
-  ...POSES.map(([how, label]) => C({ id: `studio.ownClay.poses.${how}`, label: `Openpose ${label}`, when: () => !!inView() && (how !== 'picture' || !!inView()!.cameras.length), why: noClay,
-    hint: how === 'alone' ? 'as a model gets it' : how === 'picture' ? 'the keyframe’s own, as its framing shows it, looked at through the camera' : undefined, run: () => showPoses(true, how) })),
+  ...POSES.map(([how, label]) => C({ id: `studio.ownClay.poses.${how}`, label: `Openpose ${label}`, when: () => !!inView() && ((how !== 'picture' && how !== 'clip') || !!inView()!.cameras.length) && (how !== 'clip' || theClip()), why: () => (how === 'clip' && inView() ? (clayOpen() ? 'there is no clip of this shot yet' : 'a keyframe has no clip: show the clay of a shot') : noClay()),
+    hint: how === 'alone' ? 'as a model gets it' : how === 'picture' ? 'the keyframe’s own, as its framing shows it, looked at through the camera' : how === 'clip' ? 'the clip you look at, at the playhead: where somebody in it stands otherwise than the clay, one sees it' : undefined, run: () => showPoses(true, how) })),
   C({ id: 'studio.ownClay.walls', label: 'Walls seen from behind are left out', icon: BrickWall, placement: ['context', 'topbar'], when: () => !!withWalls(), why: () => (inView() ? 'no place with walls stands in this clay' : noClay()), hint: 'as a wall is taken out of a film set: a camera outside looks into the room, and so do you',
     run: () => { const o = withWalls(); if (o) useStage.getState().updateObject(o.id, { walls_open: !o.walls_open }) } }),
   C({ id: 'studio.ownClay.draw', label: 'Draw over it…', icon: Sparkles, placement: ['toolbar', 'context', 'topbar'], when: () => !!inView()?.cameras.length, why: noClay, hint: 'the clay as its camera sees it goes behind the next picture; its settings open at the right', run: () => void (clayOpen() ? drawMoment() : drawOver()) }),

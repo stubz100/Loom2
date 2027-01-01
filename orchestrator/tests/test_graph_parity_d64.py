@@ -41,9 +41,10 @@ def compile_all(tmp_path: Path, object_info: dict) -> dict[str, dict]:
 
 def test_graph_parity(tmp_path: Path, object_info: dict, request: pytest.FixtureRequest) -> None:
     got = compile_all(tmp_path, object_info)
-    assert len(got) == 60                                                       # D193: + the two H3 clips (FLF with its sound, start only at 576p); D89: + 4 t2i and 4 i2i on the creative families; D91: + 2 t2i, 1 i2i (the sample models); D151: + instruct; D153: + 2 SeedVR2 upscales; D156: + the camera clip;
+    assert len(got) == 62                                                       # D193: + the two H3 clips (FLF with its sound, start only at 576p); D89: + 4 t2i and 4 i2i on the creative families; D91: + 2 t2i, 1 i2i (the sample models); D151: + instruct; D153: + 2 SeedVR2 upscales; D156: + the camera clip;
                                                                             # 2026-10-28 (the review against v0.43.1): + 15 — animate (two), s2v, LTX guided and extend, Wan extend,
-                                                                            # reangle (two), stage shot (two), mesh, set, keypoints, matte (two)
+                                                                            # reangle (two), stage shot (two), mesh, set, keypoints, matte (two);
+                                                                            # 2027-01-01 (S3b): + Wan Fun Control and LTX-2.5 along the clay's poses
     if request.config.getoption("--parity-update"):
         SNAPSHOT.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         pytest.skip("snapshot rewritten")

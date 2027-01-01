@@ -141,3 +141,21 @@ describe('the form', () => {
     expect(withStrength(s, 'b', null)).toEqual(t)
   })
 })
+
+describe('S3b: what of the clay a model follows', () => {
+  const model = (follows: Record<string, number>, more = {}) => ({ short: 'x', recipes: { follows, ...more } }) as unknown as I2vModelCaps
+  it('offers only those that follow it, each at its place', async () => {
+    const { following } = await import('./clips')
+    const along = { ltx: model({ depth: 0, pose: 2 }), animate: model({ pose: 1 }), fun: model({ pose: 0, depth: 1 }), none: model({}) }
+    expect(following(along, 'pose').map(([id]) => id)).toEqual(['fun', 'animate', 'ltx'])
+    expect(following(along, 'depth').map(([id]) => id)).toEqual(['ltx', 'fun'])
+    expect(following(null, 'pose')).toEqual([])
+  })
+  it('knows what a clip followed', async () => {
+    const { followedBy } = await import('./clips')
+    const clip = (recipe: unknown) => ({ params: { recipe } }) as unknown as Parameters<typeof followedBy>[0]
+    expect(followedBy(clip({ guide: { asset_id: 'a', kind: 'pose', strength: 1 } }))).toEqual({ asset: 'a', kind: 'pose' })
+    expect(followedBy(clip({ guide: null }))).toBeNull()
+    expect(followedBy(null)).toBeNull()
+  })
+})

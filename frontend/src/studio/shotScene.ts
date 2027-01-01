@@ -11,7 +11,8 @@ import { useSession } from '../store/session'
 import { history, newId, useStage } from '../suites/stage/stageStore'
 import { enterKind } from './kinds'
 import { openPicture } from './actions'
-import { drawOver, hold, letGo, showSide, useOwnClay } from './ownClay'
+import { cannot, clayNow, setClay } from './clay'
+import { drawOver, hold, letGo, showPoses, showSide, useOwnClay } from './ownClay'
 import { outOf, standing, takeIn, type Making, type Standing, type Taken } from './shotClay'
 import { canStep, clayOf, failed, forgetClay, inLine, keyframeIn, openShot, sendTimes, shotOf, step, takeShots, useShots, type BoardShot } from './shotStore'
 import { useStudio } from './studioStore'
@@ -140,6 +141,18 @@ export async function openItsClay(kid: string): Promise<void> {
 // ---- into a picture, and recorded --------------------------------------------------------------------------------------------------------
 /** The moment at the playhead behind the next picture, whatever the band made last. */
 export async function drawMoment(shows?: 'lines'): Promise<void> { useShots.setState({ playing: false }); enterKind('picture'); await drawOver(shows) }
+const atFirst = (): void => useShots.setState({ playing: false, frame: 0, shows: 'clay', beginning: false, graph: false })
+/** S3b: the clay at the shot's first moment, its openpose over the first keyframe, to be moved until the two stand alike. */
+export function fitFirst(): void { atFirst(); showPoses(true, 'picture') }
+/** S3b: that moment behind the next picture: held to everybody's poses where the picked model can, the clay itself as a guide where it cannot. What a clip along the clay
+ *  can begin with. Nothing is made by it. */
+export async function poseFirst(): Promise<void> {
+  if (!clayOf()) return
+  atFirst(); enterKind('picture')
+  const held = !cannot('held')
+  await drawOver(held ? 'pose' : undefined)
+  if (held && clayNow()) setClay({ way: 'held' })
+}
 
 export const HEIGHTS = [360, 480, 576, 720, 1080]
 /** The size of the film of the clay: this high, in the project's shape. */

@@ -20,7 +20,7 @@ from .config import AppState
 from .engine.client import EngineError, obey_stop
 from .engine.follow import EngineFollower, GpuFault, gpu_fault
 from .engine.finishers import finisher_for, run_cpu
-from .engine.graphs import CompileError, estimate_vram_gb, painted_like, recipe_te_id, recipe_weights, ref_load
+from .engine.graphs import FOLLOWED, CompileError, estimate_vram_gb, painted_like, recipe_te_id, recipe_weights, ref_load
 from .models import registry
 from .engine.pipeline import JobCancelled, finalize, plan, quiet_nodes
 from .engine.supervisor import EngineSupervisor
@@ -630,7 +630,7 @@ class JobQueue:
         kp = (g.params or {}).get("keypoints") or []
         most = max((len(f) for f in kp if isinstance(f, list)), default=0)
         cap = spec.recipes.guide_figures
-        if cap and most > cap:
+        if cap and most > cap and recipe.start_fit != "crop":                # S3b: from the clip's own first picture several follow it (S0 (c): two)
             raise ValueError(f"the pose sequence holds {most} figures; {spec.label} performs one character per pass (E19) — keep one figure in the camera, "
                              "or use the IC-LoRA method")
 
@@ -686,7 +686,9 @@ class JobQueue:
         elif isinstance(recipe, I2V):
             if recipe.references:
                 raise ValueError(f"{spec.label if spec else recipe.model_id} takes no reference pictures — that is a model of its own ({', '.join(s.label for s in registry.reference_specs()) or 'none in this build'})")
-            if spec is None or not spec.recipes.i2v:
+            if spec is not None and spec.recipes.follows and (recipe.guide.kind not in spec.recipes.follows if recipe.guide else not spec.recipes.i2v):   # S3b
+                raise ValueError(f"{spec.label} does not follow the clay's {FOLLOWED[recipe.guide.kind]}" if recipe.guide else f"{spec.label} makes a clip along a drawing of the clay: give it one")
+            if spec is None or not (spec.recipes.i2v or spec.recipes.follows):
                 raise ValueError(f"{recipe.model_id!r} is not an image-to-video model ({registry.video_names()})")   # review K85
             if recipe.audio:
                 raise ValueError(f"{spec.label} does not follow audio — lip-sync is the S2V model's")

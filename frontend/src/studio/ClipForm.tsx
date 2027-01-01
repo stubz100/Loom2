@@ -23,11 +23,12 @@ import { joinGapWords } from '../ui2/clay/gapWords'
 import { Prop } from '../ui2/clay/NodeProp'
 import { addPictures, calls, movePicture, namePicture, putTag, readClip, removePicture, tagOf, type RefClip, type RefPicture } from '../ui2/clay/refPictures'
 import { PickOne, PickSome } from './BasisPart'
-import { numberOf } from './boardStore'
+import { Framed } from './Board'
+import { numberOf, useBoard } from './boardStore'
 import { inOrder, useCast, versionOf } from './castStore'
 import { Fold } from './clayParts'
-import { bringInFilm, makeClip, makingOf, planOf, setFollows, useClips, useShotGraph } from './clipStore'
-import { drawn, drawnFor, endsOn, followsOf, gapAfter, lasts, MOVES, pickedIn, pickFor, presetName, readerName, seedIs, seedOf, sizesOf, wayOf, WAYS, withModel, wordsIn, type Follows, type Pick, type Way } from './clips'
+import { bringInFilm, follow, makeClip, makingOf, planOf, useClips, useShotGraph } from './clipStore'
+import { drawn, drawnFor, endsOn, followsOf, following, gapAfter, lasts, MOVES, pickedIn, pickFor, presetName, readerName, seedIs, seedOf, sizesOf, wayOf, WAYS, withModel, wordsIn, type Drawn, type Follows, type Pick, type Way } from './clips'
 import { goingSays } from './memberClay'
 import { keyframeIn, setTime, type BoardShot } from './shotStore'
 import { withStrength } from './shotTime'
@@ -110,25 +111,35 @@ function OnePart({ its, m }: { its: Its; m: I2vModelCaps | undefined }) {
 
 // ---- the clay's movement -----------------------------------------------------------------------------------------------------------------------
 const FOLLOWS: [Follows, string, string][] = [['depth', 'its depth', 'How far away everything is, the place included: the camera, everybody and the room move as they do in the clay'],
-  ['pose', 'its poses', 'Only how the people stand and move: the place and the camera are left to the pictures and your words']]
+  ['pose', 'its poses', 'Only how the people stand and move, as openpose: the place and the camera are left to the pictures and your words']]
 /** From 0 to 1, taken when it is let go. */
 function Slide({ value, set, label }: { value: number; set: (v: number) => void; label: string }) {
   const [at, setAt] = useState<number | null>(null), take = () => { if (at !== null && at !== value) set(at); setAt(null) }
   return <><input type="range" min={0} max={1} step={0.05} value={at ?? value} aria-label={label} onChange={(e) => setAt(Number(e.target.value))} onPointerUp={take} onKeyUp={take} onBlur={take} /> {(at ?? value).toFixed(2)}</>
 }
-const OWED = { never: 'not drawn yet', changed: 'drawn before the clay changed', length: 'drawn for another length' }
-function ClayPart({ its }: { its: Its }) {
-  const { n, p, of } = its, graph = useShotGraph((s) => s.graph), follows = followsOf(n, graph), d = drawnFor(p), hold = String(of('hold') ?? 'all')
+const OWED = { never: 'not drawn yet', changed: 'drawn before the clay changed', length: 'drawn for another length', size: 'drawn at another size' }
+/** S3b: the first keyframe with the clay's openpose over it, as the model gets both: whether the two stand alike is seen before a clip is made. */
+function Begins({ b, d }: { b: BoardShot; d: Drawn | null }) {
+  const view = useBoard((s) => s.view), k = keyframeIn(b.time.moments[0]?.keyframe)
+  if (!view || !k || d?.kind !== 'pose') return null
+  return <><label>How it begins <Help text="The first keyframe with the clay’s poses over it. A model keeps to the picture it begins with: where somebody stands otherwise than in the clay, or somebody is missing, the clip follows the picture and not the clay." /></label>
+    {d.asset ? <div className="st-begins" data-testid="clip-begins" style={{ aspectRatio: String(view.aspect) }}><Framed k={k} view={view} size={512} /><video key={d.asset} src={api.fileUrl(`/assets/${d.asset}/file`)} muted playsInline preload="auto" aria-label="the poses it begins with" /></div>
+      : <p className="st-facts">It shows once the clay is drawn for it.</p>}
+    <div className="st-row"><CommandButton id="studio.clip.moveClay" text /><CommandButton id="studio.clip.inThisPose" text /></div></>
+}
+function ClayPart({ its, m }: { its: Its; m: I2vModelCaps | undefined }) {
+  const { n, p, of, b } = its, graph = useShotGraph((s) => s.graph), follows = followsOf(n, graph), d = drawnFor(p), later = !m || !!m.recipes.beats, hold = later ? String(of('hold') ?? 'all') : 'first'
   return <>
     <label>It follows <Help text="Of the shot’s clay: its depth, or only the poses of the people in it. The words and the keyframes say what it all looks like." /></label>
     <div className="st-row"><span className="segmented" role="group" aria-label="what of the clay it follows">{FOLLOWS.map(([k, l, why]) => <button key={k} type="button" className={follows === k ? 'active' : ''} aria-pressed={follows === k} title={why}
-      onClick={() => void change(n.id, (nodes, x) => setFollows(nodes, x, k))}>{l}</button>)}</span></div>
-    <label className="st-held" title="At 1 it keeps to the clay throughout. Less leaves the model more freedom">how closely <Slide value={Number(of('strength') ?? 1)} label="how closely it follows the clay" set={(v) => void edit(n.id, { strength: v === 1 ? null : v })} /></label>
+      onClick={() => void follow(n.id, k)}>{l}</button>)}</span></div>
+    {(!m || !!m.recipes.guide_lora) && <label className="st-held" title="At 1 it keeps to the clay throughout. Less leaves the model more freedom">how closely <Slide value={Number(of('strength') ?? 1)} label="how closely it follows the clay" set={(v) => void edit(n.id, { strength: v === 1 ? null : v })} /></label>}
     <Fold label="What the model follows" note={d ? (d.owed ? OWED[d.owed] : null) : null} id="clip-drawn">
       {d?.asset && <video key={d.asset} className={`st-film-its${d.owed ? ' older' : ''}`} src={api.fileUrl(`/assets/${d.asset}/file`)} controls muted loop preload="metadata" aria-label="the clay as the model gets it" />}
       <div className="st-row"><CommandButton id="studio.clip.drawClay" text />{d && !d.owed && <span className="st-facts">As the clay moves now.</span>}</div></Fold>
+    <Begins b={b} d={d} />
     <label>The keyframes <Help text="Held at their moments, the clip arrives at each picture. With only the first held, what the later ones show has to come out of the clay and your words." /></label>
-    <div className="st-row"><span className="segmented" role="group" aria-label="which keyframes are held">{(['all', 'first'] as const).map((k) => <button key={k} type="button" className={hold === k ? 'active' : ''} aria-pressed={hold === k} onClick={() => void edit(n.id, { hold: k === 'all' ? null : k })}>
+    <div className="st-row"><span className="segmented" role="group" aria-label="which keyframes are held">{(['all', 'first'] as const).map((k) => <button key={k} type="button" className={hold === k ? 'active' : ''} aria-pressed={hold === k} disabled={k === 'all' && !later} title={k === 'all' && !later ? `${m?.short} knows no picture but the one it begins with` : undefined} onClick={() => void edit(n.id, { hold: k === 'all' ? null : k })}>
       {k === 'all' ? 'each at its moment' : 'only the first'}</button>)}</span></div>
   </>
 }
@@ -256,7 +267,7 @@ function Rest({ its, unused }: { its: Its; unused: Set<string> }) {
 }
 const RATE = 'LTX makes the movement for whatever rate it is told, and is told the shot’s. The others were made for one rate: more images a second there only hurry what moves.'
 function ModelPart({ its, m, models }: { its: Its; m: I2vModelCaps | undefined; models: [string, I2vModelCaps][] }) {
-  const { n, of } = its, mid = String(of('model_id') ?? ''), caps = useSession((s) => s.capabilities?.i2v?.models), preset = String(of('preset') ?? ''), presets = Object.keys(m?.presets ?? {})
+  const { n, of } = its, mid = String(of('model_id') ?? ''), caps = Object.fromEntries(models), preset = String(of('preset') ?? ''), presets = Object.keys(m?.presets ?? {})
   const cards = models.map(([x, c]) => ({ id: x, label: c.short, hint: c.hint, license: c.license, health: c.health, seconds: (its.way === 'clay' && (presetFor(c, preset) ?? 'draft') === 'draft' ? c.recipes.guide_seconds : null) ?? c.preset_params[presetFor(c, preset) ?? 'draft']?.seconds ?? null }))
   return <>
     <label>Model</label>
@@ -275,15 +286,15 @@ export function StepPictures({ b, n }: { b: BoardShot; n: GraphNode }) {
 
 // ---- the form ----------------------------------------------------------------------------------------------------------------------------------
 export function ClipForm({ b }: { b: BoardShot }) {
-  const { graph, plan, kinds, error } = useShotGraph(), id = useClips((s) => s.node), asking = useClips((s) => s.asking), jobs = useSession((s) => s.jobs), i2v = useSession((s) => s.capabilities?.i2v), along = useSession((s) => s.capabilities?.stage?.clip), caps = i2v?.models
+  const { graph, plan, kinds, error } = useShotGraph(), id = useClips((s) => s.node), asking = useClips((s) => s.asking), jobs = useSession((s) => s.jobs), i2v = useSession((s) => s.capabilities?.i2v), caps = i2v?.models
   const n = graph?.nodes.find((x) => x.id === id) as GraphNode | undefined, p = plan?.nodes.find((x) => x.id === id), way = n ? wayOf(n, graph) : null
   if (!n || !way) return <div className="st-panel st-none">{error ?? (b.fixed ? 'It is finished in today’s loom2.' : 'Pick a way to a clip at the left.')}</div>
   const props = n.props as Record<string, unknown>, decl = kinds.find((k) => k.name === n.kind)?.props ?? [], of = (key: string) => props[key] ?? decl.find((d) => d.key === key)?.default, runs = (p?.runs ?? null) as Runs | null
-  const its: Its = { n, p, b, way, decl, of, runs }, m = caps?.[String(of('model_id') ?? '')], reads = i2v?.references, first = way === 'clay' && of('hold') === 'first'
+  const its: Its = { n, p, b, way, decl, of, runs }, m = (way === 'clay' ? i2v?.along : caps)?.[String(of('model_id') ?? '')], reads = i2v?.references, first = way === 'clay' && (of('hold') === 'first' || (!!m && !m.recipes.beats))
   const secs = Number((p?.cost as { seconds?: number } | null | undefined)?.seconds ?? n.takes.at(-1)?.seconds ?? 0), making = makingOf(jobs, graph?.id)
   const sent = way === 'cast' ? runs?.words ?? '' : way === 'film' ? null : joinGapWords(String(props[wordsIn(n)] ?? ''), (props.gap_words as string[] | undefined) ?? [])
   const strong = Number(of('key_strength') ?? 1) !== 1 || b.time.moments.some((x) => (x.strength ?? 1) !== 1)                          // only then it matters that a model takes none
-  const waits = way === 'cast' && reads ? (!reads.confirmed ? `${readerName(reads)}’s licence has to be ticked in the Settings first.` : reads.missing.length ? `${readerName(reads)} is not on this machine yet: the Models page fetches it.` : null) : way === 'clay' && along?.missing.length ? `${m?.short ?? 'The model'} cannot follow clay on this machine yet: the Models page fetches what it needs for it.` : null
+  const waits = way === 'cast' && reads ? (!reads.confirmed ? `${readerName(reads)}’s licence has to be ticked in the Settings first.` : reads.missing.length ? `${readerName(reads)} is not on this machine yet: the Models page fetches it.` : null) : way === 'clay' && m?.missing?.length ? `${m.short} is not on this machine yet: the Models page fetches it.` : null
   return (
     <div key={n.id} className="st-panel st-clip-form" data-testid="clip-form" data-node={n.id} data-way={way}>
       <div className="st-row"><h3>{WAYS.find((x) => x.way === way)?.label}</h3><span className="spacer" /><CommandButton id="studio.clip.another" /><CommandButton id="studio.clip.remove" /></div>
@@ -294,18 +305,18 @@ export function ClipForm({ b }: { b: BoardShot }) {
           <Between n={n} b={b} holds={m?.recipes.beat_strength !== false} />
           <ModelPart its={its} m={m} models={byOrder(caps).filter(([, x]) => x.recipes.beats && x.recipes.i2v)} /></>}
         {way === 'clay' && <>
-          <ClayPart its={its} />
+          <ClayPart its={its} m={m} />
           <Words its={its} label="In the whole clip" help="What holds from its beginning to its end: the mood, the light, how things look. The camera and who goes where come from the clay." placeholder="the mood, the light" />
           <label>From one keyframe to the next <Help text="Each line begins as what happens in its keyframe on the board. The clay says where everybody goes; words say what they do there." /></label>
           <Between n={n} b={b} holds={m?.recipes.beat_strength !== false} only={first} />
-          <ModelPart its={its} m={m} models={byOrder(caps).filter(([, x]) => !!x.recipes.guide_lora)} />{waits && <p className="st-facts st-note" role="alert">{waits}</p>}</>}
+          <ModelPart its={its} m={m} models={following(i2v?.along, followsOf(n, graph))} />{waits && <p className="st-facts st-note" role="alert">{waits}</p>}</>}
         {way === 'one' && <><OnePart its={its} m={m} /><ModelPart its={its} m={m} models={byOrder(caps).filter(([, x]) => x.recipes.i2v)} /></>}
         {way === 'cast' && <><CastPart its={its} />
           <label>Model</label><p className="st-facts" title={[reads?.hint, reads?.license].filter(Boolean).join(' · ')}>{reads ? `${readerName(reads)}, the one that reads pictures of who is in it` : 'None in this build reads pictures of who is in it.'}</p>{waits && <p className="st-facts st-note" role="alert">{waits}</p>}
           <SizePart its={its} sizes={sizesOf(reads)} mult={reads?.size_mult ?? 32} /></>}
         {way === 'film' && <><FilmPart its={its} /><RatePart its={its} help="As usual is the shot’s. The film’s speed stays: at another rate images are left out or shown twice." /></>}
         <SeedPart its={its} />
-        {way !== 'film' && <Rest its={its} unused={way === 'cast' ? new Set() : first ? new Set([...unusedOn(m), 'key_strength']) : unusedOn(m)} />}
+        {way !== 'film' && <Rest its={its} unused={way === 'cast' ? new Set() : new Set([...unusedOn(m), ...(first ? ['key_strength'] : []), ...(way === 'clay' && m?.recipes.guide_lora ? ['negative'] : [])])} />}
         {sent != null && <Fold label="As the model gets it" id="clip-sent"><p className="st-words">{sent || '(no words)'}</p></Fold>}
       </fieldset>
       {runs && <p className="st-facts" data-testid="clip-runs">{way === 'film' ? 'The clip' : 'As long as the shot'}: {runs.seconds.toFixed(1)} s, {runs.frames} images at {runs.fps} a second, {runs.width} × {runs.height}{runs.steps ? `, ${runs.steps} steps` : ''}.</p>}

@@ -36,6 +36,23 @@ describe('the spline and the turns (spline.ts)', () => {
     const mid = squadDeg([0, 170, 0], [0, -170, 0], null, null, 0.5, 'XYZ')  // the short way round, read near the blend (180), not -180
     expect(mid[1]).toBeCloseTo(180, 4)
   })
+  it('a large turn and back goes there, at every size and weight: an arm raised over the head does not jump to the other side', () => {
+    for (const order of ['XYZ', 'YXZ'] as const) for (const axis of [0, 1, 2]) for (const top of [60, 120, 150, 175, -60, -120, -150, -175]) for (const w of [0, 1, 1.5]) {
+      const on = (x: number) => [0, 1, 2].map((i) => (i === axis ? x : 0)), up = (s: number) => squadDeg(on(0), on(top), null, on(0), s, order, w, w)
+      // about one axis the turn is a number, and squad's own formula on numbers says where it has to be: control points a quarter of the way beyond
+      const c0 = -top / 4 * w, c1 = top + top / 2 * w, want = (s: number) => { const k = 2 * s * (1 - s); return top * s * (1 - k) + (c0 + (c1 - c0) * s) * k }
+      const at = (q: number[]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...q.map(THREE.MathUtils.degToRad) as [number, number, number], order))
+      for (let i = 0; i <= 20; i++) expect(THREE.MathUtils.radToDeg(at(up(i / 20)).angleTo(at(on(want(i / 20)))))).toBeLessThan(0.01)
+    }
+  })
+  it('and about more than one axis it goes on without a jump', () => {
+    const at = (q: number[]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...q.map(THREE.MathUtils.degToRad) as [number, number, number], 'YXZ'))
+    for (const [a, b, c] of [[[0, 0, -8], [-150, 0, -20], [4.42, 26.12, -6.91]], [[10, 30, 0], [-140, -50, 35], [20, 10, -60]], [[0, 0, 0], [-90, 80, 0], [0, 0, 0]], [[30, 0, 0], [-145, 20, 10], [30, 0, 0]]]) {
+      const way = Array.from({ length: 101 }, (_, i) => at(squadDeg(a, b, null, c, i / 100, 'YXZ'))), whole = THREE.MathUtils.radToDeg(way[0].angleTo(way[100]))
+      const steps = way.slice(1).map((q, i) => THREE.MathUtils.radToDeg(q.angleTo(way[i])))
+      expect(Math.max(...steps)).toBeLessThan(whole / 100 * 2.5); expect(steps.reduce((x, y) => x + y)).toBeLessThan(whole * 1.35)
+    }
+  })
 })
 
 describe("Clay's keys reached four ways (anim.ts)", () => {

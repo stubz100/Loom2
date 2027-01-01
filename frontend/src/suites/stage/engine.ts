@@ -13,7 +13,9 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { api } from '../../api/client'
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
-import { applyPose, clay, JOINTS, mannequin, POSES, prop, set as buildSet, setMaterial, vfovFor, type Body, type Joint, type Mannequin } from './builders'
+import { applyPose, clay, JOINTS, mannequin, MORE_JOINTS, POSES, prop, set as buildSet, setMaterial, vfovFor, type Body, type Mannequin, type TreeJoint } from './builders'
+import { jointOfOld } from './jointNames'
+import { inOrder, type Turns } from './jointTurns'
 import { HAND_MARKER, heldWorld, onHand, ownTraverse, transformOf } from './held'
 import { CHAINS, eulerDeg, figureChain, solveTwoBone, type Chain } from './ik'
 import { aimHead, chainOf, holdPins, type Pins } from './motion/contact'
@@ -57,7 +59,7 @@ export interface EngineHooks {
   onCameraTurned?: (id: string, target: number[], roll: number) => void     // the camera's body turned with the rotate tool: a new target at the old distance, the roll about it
 }
 const HANDLE_PX = 7                                                                  // D285: a point's handle, from its middle to its edge, on the screen
-export interface Pick { id: string | null; joint?: Joint; ik?: Chain; camera?: string; pathPoint?: number; path?: string; finger?: string; trailKey?: number }   // CV2 (D243): a trail's key dot (its frame)   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
+export interface Pick { id: string | null; joint?: TreeJoint; ik?: Chain; camera?: string; pathPoint?: number; path?: string; finger?: string; trailKey?: number }   // CV2 (D243): a trail's key dot (its frame)   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
 
 interface Entry { holder: THREE.Group; body: THREE.Object3D; doc: StageObject; figure?: Mannequin; pickers?: THREE.Object3D[]; detailed?: Detailed; proxy?: Proxy; unmark?: () => void; pinKey?: string }
 
@@ -152,7 +154,9 @@ export class StageEngine {
   activeCam: StageCamera | null = null
   // ST2: posing — pickers show on the selected figure in pose mode; a joint takes the rotate gizmo, a hand / foot a translate proxy
   private poseMode = false
-  private posing: { id: string; joint: Joint } | null = null
+  private posing: { id: string; joint: TreeJoint } | null = null
+  /** S2 (D315): every joint of the skeleton can be picked, not the twelve alone (the new version's clay). */
+  allJoints = false
   private fingering: { id: string; bone: string } | null = null       // D240: a finger joint under the rotate rings
   private fingerMat = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, depthTest: false, transparent: true, opacity: 0.95 })
   private ik: { id: string; chain: Chain; proxy: THREE.Object3D } | null = null
@@ -492,13 +496,27 @@ export class StageEngine {
   // ---- ST2: posing ----------------------------------------------------------------------------------------------------------------
   setPoseMode(on: boolean): void { this.poseMode = on; if (!on) this.endPosing(); this.showPickers(); this.refreshGizmo() }
   private showPickers(): void {
+    const sel = this.allJoints && this.poseMode && this.selectedId ? this.entries.get(this.selectedId) : undefined
+    if (sel?.figure && sel.pickers && !sel.pickers.some((p) => p.userData.more)) this.morePickers(sel.figure, sel.pickers)
     for (const [id, e] of this.entries) e.pickers?.forEach((p) => { p.visible = this.poseMode && id === this.selectedId && e.doc.visible })
   }
+  /** S2: a smaller sphere on each joint beyond the twelve — a wrist's in the hand and an ankle's on the instep, beside the cube that drags them. */
+  private morePickers(fig: Mannequin, into: THREE.Object3D[]): void {
+    for (const j of MORE_JOINTS) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), this.pickerMat), at = j.endsWith('_wrist') ? [0, -0.1, 0] : j.endsWith('_ankle') ? [0, -0.03, 0.09] : [0, 0, 0]
+      m.position.set(at[0], at[1], at[2]); m.userData.joint = j; m.userData.more = true; m.renderOrder = 10; m.visible = false
+      fig.joints[j].add(m); into.push(m)
+    }
+  }
   /** The rotate gizmo on one joint (local space): dragging it is FK; the commit writes every joint back. */
-  selectJoint(id: string, joint: Joint | null): void {
+  selectJoint(id: string, joint: TreeJoint | null): void {
     if (!joint && this.ik?.id === id) return                       // clearing the joint while a hand / foot handle is live keeps that handle
     this.endIk()
     const e = this.entries.get(id)
+    if (e?.figure && joint && !(JOINTS as readonly string[]).includes(joint) && !e.doc.pose?.joints?.[joint]) {   // S2: one still kept under an old name is turned on from where it is
+      const was = e.detailed?.named(e.doc.pose?.extra, false)[joint]
+      if (was) e.figure.joints[joint].rotation.set(rad(was[0]), rad(was[1]), rad(was[2]), 'YXZ')
+    }
     this.posing = e?.figure && joint ? { id, joint } : null        // C2: pose mode over — the figure's gizmo only under a transform tool (refreshGizmo)
     this.refreshGizmo()
   }
@@ -568,7 +586,13 @@ export class StageEngine {
     if (!e?.figure) return null
     const out: Record<string, number[]> = {}
     for (const j of JOINTS) out[j] = eulerDeg(e.figure.joints[j].quaternion)
-    return out
+    const was = e.doc.pose?.joints ?? {}
+    for (const j of MORE_JOINTS) {                                                        // S2: one nobody turned keeps the angles it had, to the last digit
+      const now = eulerDeg(e.figure.joints[j].quaternion), own = was[j]
+      if (own ? now.every((v, i) => Math.abs(v - own[i]) < 0.011) : now.every((v) => !v)) { if (own) out[j] = own } else out[j] = now
+    }
+    for (const [j, v] of Object.entries(was)) out[j] ??= v                                // the fingers: their rings write them (commitFinger)
+    return inOrder(out)
   }
   /** AP1b (D141): while a joint turns, the figure's pinned hands and feet stay on their pins (the turned joint's own limb aside). */
   private lastDoc: StageDoc | null = null
@@ -677,12 +701,12 @@ export class StageEngine {
     b.rotateX(THREE.MathUtils.degToRad(deg)); this.followAll(); this.commitFinger(); this.dirty = true
     return true
   }
-  screenOf(at: Joint | Chain): { x: number; y: number } | null {
+  screenOf(at: TreeJoint | Chain): { x: number; y: number } | null {
     const e = this.selectedId ? this.entries.get(this.selectedId) : undefined
     if (!e?.figure) return null
     e.holder.updateWorldMatrix(true, true)
     const c = at in CHAINS ? figureChain(e.figure.limbs, at as Chain) : undefined
-    const p = c ? e.figure.joints[c.lower].localToWorld(new THREE.Vector3(0, -c.b, 0)) : e.figure.joints[at as Joint].getWorldPosition(new THREE.Vector3())
+    const p = c ? e.figure.joints[c.lower].localToWorld(new THREE.Vector3(0, -c.b, 0)) : (e.pickers?.find((m) => m.userData.more && m.userData.joint === at) ?? e.figure.joints[at as TreeJoint]).getWorldPosition(new THREE.Vector3())
     p.project(this.camera())
     const r = this.canvas.getBoundingClientRect()
     const f = this.view === 'camera' ? this.frameRect() : { x: 0, y: 0, w: this.w, h: this.h }
@@ -700,7 +724,7 @@ export class StageEngine {
       const fingers = sel.pickers.filter((p) => p.visible && p.userData.finger)          // D240: the small finger joints before the wrist's sphere around them
       const fh = fingers.length ? this.ray.intersectObjects(fingers, false)[0] : undefined
       if (fh) return { id: this.selectedId, finger: fh.object.userData.finger as string }
-      if (hit) return hit.object.userData.joint ? { id: this.selectedId, joint: hit.object.userData.joint as Joint } : { id: this.selectedId, ik: hit.object.userData.ik as Chain }
+      if (hit) return hit.object.userData.joint ? { id: this.selectedId, joint: hit.object.userData.joint as TreeJoint } : { id: this.selectedId, ik: hit.object.userData.ik as Chain }
     }
     const tk = this.trail?.group.visible ? this.ray.intersectObjects(this.trail.dots, false)[0] : undefined   // CV2 (D243): a trail's key dot first — it is small
     if (tk && this.trail) return { id: this.trail.id, trailKey: tk.object.userData.trailKey as number }
@@ -1229,7 +1253,7 @@ export class StageEngine {
     const list: Landmark[] = FACE_LANDMARKS.map(([k, ray]) => ({ m: fig.markers[k], ray }))
     e.detailed?.wholebody?.feet.forEach((m, i) => list.push({ m, ray: FEET_LANDMARKS[i] }))
     const d = e.detailed
-    e.unmark = e.proxy.landmark(list, e.doc.pose ?? null, d ? () => d.follow(fig.joints, e.doc.pose?.extra) : undefined)
+    e.unmark = e.proxy.landmark(list, e.doc.pose ?? null, d ? () => d.follow(fig.joints, e.doc.pose?.extra, e.doc.pose?.joints) : undefined)
     if (d) { d.handsOnly(true, e.proxy.stub ?? 0, e.proxy.stub === null); d.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.castShadow = true; if (m.material === this.ghostMat) m.material = this.clayMat } }) }   // D183: the shell is here — the hands in clay
   }
   /** CA1: the Detailed level — the starter set's mannequin, loaded once and cloned, follows the figure's joints; the Simple shapes hide
@@ -1246,7 +1270,7 @@ export class StageEngine {
       const inside = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === d.object) return true; return false }
       e.figure.root.traverse((c) => { const mesh = c as THREE.Mesh; if (mesh.isMesh && !mesh.userData.joint && !mesh.userData.ik && !mesh.userData.pin && !inside(mesh)) mesh.visible = false })
       e.detailed = d
-      d.follow(e.figure.joints, e.doc.pose?.extra)
+      d.follow(e.figure.joints, e.doc.pose?.extra, e.doc.pose?.joints)
       // D240: a small picker on every finger joint (pose mode, the selected figure), its size the same in the world whatever the rig's scale
       d.object.updateMatrixWorld(true)
       const ws = new THREE.Vector3()
@@ -1262,6 +1286,10 @@ export class StageEngine {
       this.dirty = true
     }).catch((err) => this.hooks.onDetailError?.(id, err instanceof Error ? err.message : String(err))))
   }
+  /** S2 (D315): a figure's old turns under the joints' own names (Detailed.named); null while it is Simple or its mannequin still loads. */
+  namedTurns(id: string): ((extra?: Record<string, number[]> | null, all?: boolean) => Turns) | null { return this.entries.get(id)?.detailed?.named ?? null }
+  /** S2: the bone that is a finger joint of the figure — what the rotate rings go on. */
+  boneOf(id: string, joint: string): string | null { return this.entries.get(id)?.detailed?.fingerJoints.find((f) => jointOfOld(f.name) === joint)?.name ?? null }
   /** CA1: a hand preset as the figure's `extra` bone turns — null while the figure is Simple (or its mannequin is still loading). */
   handPreset(id: string, side: 'r' | 'l', preset: HandPreset): Record<string, number[]> | null {
     return this.entries.get(id)?.detailed?.handPreset(side, preset) ?? null
@@ -1715,8 +1743,9 @@ export class StageEngine {
     for (const e of this.entries.values()) {
       if (!e.figure || (!e.detailed && !e.proxy)) continue
       e.holder.updateMatrixWorld(true)
-      e.detailed?.follow(e.figure.joints, e.doc.pose?.extra)
-      e.proxy?.feet(e.doc.pose?.extra)                                           // RG2b: the shell's shoe turns at its ankle and ball
+      e.detailed?.follow(e.figure.joints, e.doc.pose?.extra, e.doc.pose?.joints)
+      e.proxy?.back()                                                             // S2: a bend in the waist or the chest
+      e.proxy?.feet(e.doc.pose?.extra, e.doc.pose?.joints)                                           // RG2b: the shell's shoe turns at its ankle and ball
     }
   }
 

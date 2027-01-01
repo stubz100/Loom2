@@ -1,30 +1,13 @@
 // P13 / ST1 (D81): the things a stage is made of, as three.js objects — the procedural mannequin of E10 (a joint tree with COCO-18
 // markers; no licence question, proven to carry a blocking), the three E10 sets, primitive props, and image planes from Catalogue
-// assets. Pure builders: no DOM, no store. Lifted from frontend/src/spikes/e10Stage.ts; the pose presets are the ones E10 scored.
+// assets. Pure builders: no DOM, no store. Lifted from frontend/src/spikes/e10Stage.ts.
 import * as THREE from 'three'
 import { BUILD_WIDTH, DEFAULT_BODY, bodyDims, type Body, type Limbs } from './body'
+import { JOINTS, MORE_JOINTS, POSES, type Euler3, type Joint, type Pose, type TreeJoint } from './presetPoses'
 
 export { bodyDims, type Body, type Limbs } from './body'
 
-export const JOINTS = ['root', 'spine', 'neck', 'head', 'r_shoulder', 'r_elbow', 'l_shoulder', 'l_elbow', 'r_hip', 'r_knee', 'l_hip', 'l_knee'] as const
-export type Joint = (typeof JOINTS)[number]
-type Euler3 = [number, number, number]
-export interface Pose { rootY?: number; j: Partial<Record<Joint, Euler3>> }
-
-// presets in degrees (x pitches a limb forward when negative for arms / legs; z swings an arm outwards: − right, + left)
-export const POSES: Record<string, Pose> = {
-  stand: { j: { r_shoulder: [0, 0, -8], l_shoulder: [0, 0, 8] } },
-  point: { j: { r_shoulder: [-88, 0, -4], l_shoulder: [0, 0, 8], head: [0, -10, 0] } },
-  arms_crossed: { j: { r_shoulder: [-25, 35, -8], r_elbow: [-110, 0, 0], l_shoulder: [-25, -35, 8], l_elbow: [-110, 0, 0] } },
-  walk: { j: { r_hip: [-25, 0, 0], r_knee: [15, 0, 0], l_hip: [20, 0, 0], l_knee: [25, 0, 0], r_shoulder: [22, 0, -6], l_shoulder: [-22, 0, 6], l_elbow: [-20, 0, 0] } },
-  run: { j: { spine: [14, 0, 0], r_hip: [-60, 0, 0], r_knee: [75, 0, 0], l_hip: [35, 0, 0], l_knee: [60, 0, 0], r_shoulder: [45, 0, -8], r_elbow: [-85, 0, 0], l_shoulder: [-55, 0, 8], l_elbow: [-85, 0, 0] } },
-  reach: { j: { r_shoulder: [-165, 0, -10], l_shoulder: [-160, 0, 12], head: [-20, 0, 0] } },
-  sit: { rootY: 0.5, j: { r_hip: [-88, 0, 0], r_knee: [88, 0, 0], l_hip: [-88, 0, 0], l_knee: [88, 0, 0], r_shoulder: [-40, 0, -4], r_elbow: [-35, 0, 0], l_shoulder: [-40, 0, 4], l_elbow: [-35, 0, 0] } },
-  crouch: { rootY: 0.52, j: { spine: [35, 0, 0], r_hip: [-105, 0, 0], r_knee: [130, 0, 0], l_hip: [-95, 0, 0], l_knee: [125, 0, 0], r_shoulder: [-70, 0, -6], r_elbow: [-35, 0, 0], l_shoulder: [-55, 0, 6], l_elbow: [-40, 0, 0], head: [20, 0, 0] } },
-  wave: { j: { r_shoulder: [0, 0, -150], r_elbow: [0, 0, 35], l_shoulder: [0, 0, 8], head: [0, -15, 0] } },
-  look_left: { j: { neck: [0, 20, 0], head: [0, 45, 0], r_shoulder: [0, 0, -6], l_shoulder: [0, 0, 6] } },
-}
-export const POSE_NAMES = Object.keys(POSES)
+export { JOINTS, MORE_JOINTS, POSES, POSE_NAMES, type Joint, type Pose, type TreeJoint } from './presetPoses'
 
 const rad = THREE.MathUtils.degToRad
 function limb(parent: THREE.Object3D, length: number, radius: number, mat: THREE.Material): void {
@@ -63,17 +46,39 @@ export function applyPose(J: Record<Joint, THREE.Object3D>, pose: Pose, joints?:
     const e = (joints?.[n] as Euler3 | undefined) ?? pose.j[n] ?? [0, 0, 0]
     J[n].rotation.set(rad(e[0]), rad(e[1]), rad(e[2]), 'YXZ')
   }
+  for (const n of MORE_JOINTS) {                                                    // S2 (D315): at rest unless the pose turns them; a tree without them has no more
+    const o = (J as Partial<Record<TreeJoint, THREE.Object3D>>)[n], e = joints?.[n]
+    if (o) o.rotation.set(rad(e?.[0] ?? 0), rad(e?.[1] ?? 0), rad(e?.[2] ?? 0), 'YXZ')
+  }
   const hip = (J.root.userData.hip as number | undefined) ?? 0.95
   J.root.position.y = (pose.rootY ?? 0.95) * (hip / 0.95) - ground                 // AP1 (D141): the drop that stands it on its feet
 }
 
-export interface Mannequin { root: THREE.Object3D; joints: Record<Joint, THREE.Object3D>; markers: THREE.Object3D[]; limbs: Limbs }
+/** S2: how far out towards the shoulder a collar begins, from the middle of the body (the collarbone's inner end). */
+const COLLAR_FROM = 0.15
+
+export interface Mannequin { root: THREE.Object3D; joints: Record<TreeJoint, THREE.Object3D>; markers: THREE.Object3D[]; limbs: Limbs }
+
+/** S2 (D315): a joint put between two others without moving anything: `turn` stands at `at` in `parent`'s frame, and what it carries hangs in
+ *  `carry`, which at rest is `parent`'s frame again — so a joint below keeps the place it always had under `parent`, to the last digit, and
+ *  whoever reads that place (the binder, the retargeter, a joint placed by hand) reads what they read before. */
+function pivot(turn: THREE.Object3D, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Object3D {
+  const carry = new THREE.Object3D()
+  carry.userData.carry = true
+  turn.add(carry); parent.add(turn); pivotAt(turn, new THREE.Vector3(x, y, z))
+  return carry
+}
+/** S2: such a joint turned about another place — what it carries stays where it is (the skinned figure's own bones, detailed.ts). */
+export function pivotAt(turn: THREE.Object3D, at: THREE.Vector3): void {
+  turn.position.copy(at)
+  turn.children.find((c) => c.userData.carry)?.position.copy(at).negate()
+}
 
 /** One posed mannequin and its COCO-18 marker objects (nose, neck, shoulders, elbows, wrists, hips, knees, ankles, eyes, ears). Without a
  *  body it is E10's 1.75 m dummy, unchanged; with one (CA0) its lengths, widths and height follow the Cast sheet, and its attachments
  *  ride on their joints (in the clay, depth and mask passes; never in the pose pass — they carry no marker). */
 export function mannequin(mat: THREE.Material, pose: Pose = POSES.stand, joints?: Record<string, number[]>, b?: Body | null, ground = 0): Mannequin {
-  const J = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Object3D()])) as Record<Joint, THREE.Object3D>
+  const J = Object.fromEntries([...JOINTS, ...MORE_JOINTS].map((n) => [n, new THREE.Object3D()])) as Record<TreeJoint, THREE.Object3D>
   const x = b ?? DEFAULT_BODY
   const { limbs, hip, scale } = bodyDims(b)
   const w = BUILD_WIDTH[x.build] ?? 1, t = x.torso, hd = x.head
@@ -88,16 +93,19 @@ export function mannequin(mat: THREE.Material, pose: Pose = POSES.stand, joints?
   // it than before (the nose 0.02 over the pivot), so a body of before (neck′ = (neck + head) / 2, body.py rebase_body) stands where it stood
   const nk = 0.12 * (x.neck ?? 1), lean = THREE.MathUtils.degToRad(x.head_forward ?? 0)   // CS2: the head carried forward of the neck
   const shY = 0.44 * t - 0.04 * t * (x.shoulder_drop ?? 1)                 // CS2: the shoulders under the neck joint (×1: 0.4 · torso)
-  J.spine.add(J.neck); J.neck.position.set(0, 0.44 * t, 0)
+  // S2 (D315): the one straight spine bends in two more places, a third and two thirds of the way from its foot to the neck; the arms and the
+  // neck hang from the upper one, each arm from a collar that begins beside the neck's foot
+  const waist = pivot(J.waist, J.spine, 0, 0.44 * t / 3, 0), chest = pivot(J.chest, waist, 0, 0.88 * t / 3, 0)
+  chest.add(J.neck); J.neck.position.set(0, 0.44 * t, 0)
   J.neck.add(J.head); J.head.position.set(0, nk * Math.cos(lean), nk * Math.sin(lean))
   limb(J.head, nk + 0.04 * t, 0.045 * w, mat)                        // CB6: the neck, from the shoulders' line to the pivot (the Simple level drew none)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.11 * hd, 20, 14), mat); head.position.y = 0.04 * hd; head.scale.set(0.9, 1.1, 1); J.head.add(head)
-  const neckMarker = marker(J.spine, 0, shY, 0)                       // CA1b (D104): OpenPose's neck is the shoulders' midpoint, as SDPose and DWPose read people
+  const neckMarker = marker(chest, 0, shY, 0)                       // CA1b (D104): OpenPose's neck is the shoulders' midpoint, as SDPose and DWPose read people
   const nose = marker(J.head, 0, 0.02 * hd, 0.11 * hd), rEye = marker(J.head, -0.035 * hd, 0.06 * hd, 0.09 * hd), lEye = marker(J.head, 0.035 * hd, 0.06 * hd, 0.09 * hd)
   const rEar = marker(J.head, -0.095 * hd, 0.04 * hd, 0), lEar = marker(J.head, 0.095 * hd, 0.04 * hd, 0)
   const sx = 0.21 * x.shoulders * (b ? 0.5 + 0.5 * w : 1)
   const arm = (shoulder: Joint, elbow: Joint, side: number) => {
-    J.spine.add(J[shoulder]); J[shoulder].position.set(side * sx, shY, 0)
+    pivot(J[side < 0 ? 'r_collar' : 'l_collar'], chest, side * COLLAR_FROM * sx, shY, 0).add(J[shoulder]); J[shoulder].position.set(side * sx, shY, 0)
     limb(J[shoulder], limbs.upper_arm, 0.055 * w, mat)
     J[shoulder].add(J[elbow]); J[elbow].position.set(0, -limbs.upper_arm, 0)
     limb(J[elbow], limbs.forearm, 0.045 * w, mat)
@@ -114,6 +122,8 @@ export function mannequin(mat: THREE.Material, pose: Pose = POSES.stand, joints?
     return [marker(J[hipJ], 0, 0, 0), marker(J[knee], 0, 0, 0), marker(J[knee], 0, -limbs.shin, 0)]
   }
   const [rH, rK, rA] = leg('r_hip', 'r_knee', -1), [lH, lK, lA] = leg('l_hip', 'l_knee', 1)
+  Object.assign(J, { r_wrist: rW, l_wrist: lW, r_ankle: rA, l_ankle: lA })    // S2: the points at the ends of the arms and legs are joints themselves
+  for (const a of ['r', 'l'] as const) { J[`${a}_ankle`].add(J[`${a}_ball`]); J[`${a}_ball`].position.set(0, -0.06 - (x.sole ?? 0), 0.13 * (x.feet ?? 1)) }
   placeJoints(J, { rW, lW, rA, lA }, limbs, b?.joint_offsets)                 // D183 (C2c): the joints a hand placed on the shell
   if (b) for (const a of b.attachments) attach(J, a, mat, x)
   applyPose(J, pose, joints, ground)

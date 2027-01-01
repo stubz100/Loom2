@@ -54,7 +54,7 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | Word | Means | Not |
 | --- | --- | --- |
 | **Shot** | one or more neighbouring keyframes with time | |
-| **Key** | a mark on a track: at this moment, this value | a picture |
+| **Key** | a mark on a track: at this moment, this value. Somebody's key holds the joints that were moved, a part of the body, or everything (D315) | a picture |
 | **Track** | one line of the timeline: a camera, a figure, the clip, a finishing step | |
 | **Motion** | a recorded or drawn movement of a figure, such as a walk | |
 | **Openpose** | the joints of everybody in the clay drawn as coloured lines and dots, body, hands and feet: what the models that follow poses are shown. One look of the same clay, never a skeleton of its own (D313, D315) | a *pose*, which is how somebody in the clay stands |

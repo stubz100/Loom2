@@ -64,7 +64,8 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 16 | [Moving by hand, and fingers](16-moving-by-hand.md) | a proposal, answered by D313: nobody follows the mouse; fingers that bend on the models' own hands stay wanted |
 | 17 | [Moving a skeleton: a study](17-moving-a-skeleton.md) | how joints, curves and movements laid over one another could work; what Blender does, which AI models fit, and in which order; its eight questions are answered (D315) |
 | 18 | [The movement trials](18-the-movement-trials.md) | step S0: a model that fills the way between two poses, films read as movements, and which model follows openpose, with one and with two people; the marks and the results |
-| 19 | [One skeleton](19-one-skeleton.md) | step S2: the 52 joints, keys that hold only what was moved, and what an old scene is promised |
+| 19 | [One skeleton](19-one-skeleton.md) | step S2, built: the 52 joints, keys that hold only what was moved, what an old scene is promised, and how that was checked |
+| 20 | [The skeleton in the model](20-the-skeleton-in-the-model.md) | step S3: why the openpose lies beside the clay, the joints read from many sides of the model, and the place where they are set by hand |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

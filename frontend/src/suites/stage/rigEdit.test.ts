@@ -9,6 +9,9 @@ import type { HandShapes } from './clayHand'
 import { A_POSE, bindProxy, type FootShapes } from './proxy'
 import { footOf, handOf, humanHand, linkFeet, linkHands, linked, moveAnkle, placeOffset, plainFoot, setClaw, setCount, setFinger, setFoot, unlinkFeet, unlinkHands } from './rigEdit'
 
+/** The bones a shell hangs on without its feet: the twelve, the waist and the chest (S2). */
+const BOUND = 14
+
 describe('RG3: the hands\' edits', () => {
   it('a count, a claw and a finger\'s length (its segments scaled together) on the right while linked', () => {
     let h: HandShapes = { right: humanHand(), left: null }
@@ -58,7 +61,7 @@ describe('RG3: the feet\'s edits', () => {
     expect([r.rigged, l.rigged]).toEqual([true, true])
     expect(r.toe.clone().sub(r.ankle).toArray().map((x) => +x.toFixed(3))).toEqual([0.01, -0.03, 0.2])
     expect(l.toe.clone().sub(l.ankle).toArray().map((x) => +x.toFixed(3))).toEqual([-0.01, -0.03, 0.2])   // mirrored
-    expect(px.meshes[0].skeleton.bones.length).toBe(12 + 4)
+    expect(px.meshes[0].skeleton.bones.length).toBe(BOUND + 4)
     px.dispose()
   })
 })

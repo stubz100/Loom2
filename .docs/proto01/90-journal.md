@@ -21907,3 +21907,35 @@ only), build, CSP and the audits clean. No model ran.
 **Found beside it,** in `.docs/current/05-open.md`: two sentences with today's words in the new version, and the row with the keys breaking into two in a narrow window.
 
 **The checks,** in a checkout of its own that holds S0 and S1 and nothing after them, for S2 is built already and waits: offline 1562, Vitest 1445 and 4 skipped, browser 220/220, types, build, lint (warnings only) and the audits clean. No API changed.
+
+## 2027-01-01 15:17 — One skeleton of 52 joints, and keys that hold only what was moved (D315: S2)
+
+Built by 14:57, after S1; what was built stands in `.docs/proto05/19-one-skeleton.md` §7.
+
+**S2.** Twelve joints became 52, with the waist, the chest, the collars, wrists, every finger, ankles and the balls of the feet. A key holds the joints that were moved, the part of the body, or everything, chosen beside *Key*. The parts that have keys get rows of their own, and a part's keys are moved, copied, eased and taken away by themselves. Today's version plays such keys and goes on writing whole ones.
+
+- **Old scenes play as they did.** 90 scenes with 126 figures at every picture, and the 89 free movements on three bodies (16 560 pictures): no difference in any joint. 78 drawn pictures of seven scenes: every openpose joint on the same dot, 51 pictures the same in every dot, the rest by one step of 255 in fewer than 1 dot of 1000. A scene opened and saved without a change is the same file.
+- **One thing looks different:** where an old scene had a finger turned in one key and not in the next, the finger jumped. Once somebody's hands, feet or back are changed in it, it goes there evenly.
+- Somebody's own 3D body still has stiff hands (D296); a turned finger shows in the openpose only. That is S3.
+
+**Found by looking at a real figure, and mended:** an arm raised over the head between two smooth keys did not rise, it jumped to the other side. What carries a turn smoothly through its keys (D242, December) took the shorter way between two points of its own reckoning that may lie further apart than half a circle. Today's version had it too. The tests of S2 had passed, for none turned a joint so far; now three do, and they fail without the repair. 162 scenes worked out both ways: no turn differs.
+
+**The checks,** at 14:54 on S0, S1 and S2 together: offline 1567, Vitest 1489 and 4 skipped, browser 221/221, types, build, lint (warnings only), the audits, the API contract and the security policy of the build clean. Of the author's projects only the scenes were read, for the comparison of the turns; nothing in them was written.
+
+## 2027-01-01 15:17 — The skeleton found in the model: the trial of S3, and the clay and its skeleton as two things (D316, D317)
+
+**The author saw it in the pictures:** the openpose does not lie on the clay, and the fingers not even near the hands. The joints come from one flat picture, which cannot say how far in front something is, and the fingers from nowhere. D316: the skeleton is found in the model itself and set right by hand.
+
+**The trial (S3a),** `.docs/proto05/20-the-skeleton-in-the-model.md` §3, marks set before. Two models drawn from 56 sides each without the card, read by SDPose (61 and 54 s, no fault), and the joints put where all the sides meet:
+
+- **Fingertips 20 of 20** within 1.5 cm, in the middle 0.6. Wrists and elbows nearer than today's in 8 of 8: Walter's wrists 21 cm off today, 4.3 and 2.8 then. Steady in 20 of 22.
+- **The body misses its mark:** 12 of 22 joints within 3 cm of where Claude put them by eye, 20 were wanted. Shoulders 4 to 6.5 cm further forward than the eye has them, Walter's hips and knees 3 to 5. Which of the two is right shows only when an arm is raised.
+- The first count said 0 of 20 fingertips: the engine's reader calls the right hand left. The same mistake had made the hands of trial (c) look as if they followed nothing (the entry of 15:16).
+
+**D317,** the author's words: characters always need a skeleton, only humanoids the general one, props may have none, skeletons of one's own for monsters, chests and car doors later. Claude's suggestion, open: the model and its skeleton are separate things, joined by one tick.
+
+**A suggestion for the way between two keys** (`19` §8, not built): a joint's turn counted from the middle of what it can reach, and the joint following its curves. Worked out for five movements: an arm raised forwards makes today's curves jump by 180° in one picture, 360 times as fast as the arm; counted from the middle 1.3 times.
+
+## 2027-01-01 15:33 — Three answers about the skeleton (D317, D318)
+
+The author said yes to all three: the model and its skeleton are separate things, joined by a tick in *Make the 3D model*; a new skeleton is made by reading the model and then corrected by hand, although the reading missed its mark for the body; the calm curves are built, before movements are laid over one another (D318, step S3c). S2 is to be committed, then S3 begins.

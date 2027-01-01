@@ -7,6 +7,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { MenuItem } from '../../frame/commands'
 import type { TLBar, TLKey, TLRow } from '../animate/Timeline'
 import { keyframesOf, type Keyframes } from './anim'
+import { partGone, type KeyPart } from './partKeys'
 import { propKeysOf } from './propKeys'
 
 export interface Lanes { hidden: string[]; collapsed: string[]; added: string[] }
@@ -79,6 +80,10 @@ export function withoutLane(d: StageDoc, id: string): StageDoc {
   else if (kind === 'obj' || kind === 'cor') {
     const keep = (k.objects[rest] ?? []).filter((x) => (kind === 'obj' ? !!(x as { correction?: boolean }).correction : !(x as { correction?: boolean }).correction))
     const objs = { ...k.objects }; if (keep.length) objs[rest] = keep; else delete objs[rest]
+    setK({ ...k, objects: objs })
+  } else if (kind === 'prt') {                                                    // S2 (D315): a part of a figure's body — its keys' share of it
+    const [oid, part] = rest.split('|'), left = partGone(k.objects[oid] ?? [], part as KeyPart), objs = { ...k.objects }
+    if (left.length) objs[oid] = left; else delete objs[oid]
     setK({ ...k, objects: objs })
   } else if (kind === 'skl') { const s = { ...(k.skeleton ?? {}) }; delete s[rest]; setK({ ...k, skeleton: s }) }
   else if (kind === 'prp') {

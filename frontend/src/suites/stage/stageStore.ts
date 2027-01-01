@@ -14,6 +14,10 @@ import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
 import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, mixObjects, sampleCamera, sampleDoc, withKey, withoutKey, type CameraKey, type Ease, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
+import { PLACE, type Held } from './jointKeys'
+import { isJoint, jointOfOld, partOf, SKELETON, type SkeletonJoint } from './jointNames'
+import { handsOf, inOrder, isFinger, namedFigure, namedPose, TWELVE, type Named } from './jointTurns'
+import { jointRemoved, only, partKey, partMoved, partRemoved, touched, type KeyPart, type KeyWay } from './partKeys'
 import { layerPatched, SKETCH_WIDTH, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer } from './sketch'
 import { mirrorJoints, type Chain } from './ik'
 import { lensGuess } from './lens'
@@ -165,6 +169,8 @@ export const NEW_KEY_WAY: Ease = 'smooth'
 const keepWay = <T extends { frame: number; ease: Ease }>(ks: T[] | undefined, key: T): T => { const old = ks?.find((x) => x.frame === key.frame); return old ? { ...key, ease: old.ease } : key }
 const withCameraKey = (d: StageDoc, camId: string, key: CameraKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, camera: { ...k.camera, [camId]: withKey(k.camera[camId], keepWay(k.camera[camId], key)) } } } }
 const withObjectKey = (d: StageDoc, id: string, key: ObjectKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(k.objects[id], keepWay(k.objects[id], key)) } } } }
+const HOLDS_KEY = 'loom2.keyHolds'
+const heldWay = (): KeyWay => { try { const w = localStorage.getItem(HOLDS_KEY); return w === 'part' || w === 'all' ? w : 'moved' } catch { return 'moved' } }
 const WAY_LABEL: Record<Ease, string> = { linear: 'straight into the key', ease: 'eased into the key', smooth: 'smooth through the key', hold: 'held until the key' }
 /** CV2 (D243): what a motion trail follows — a figure's end, or a camera's place. */
 export type TrailEnd = 'picked' | 'r_hand' | 'l_hand' | 'r_foot' | 'l_foot' | 'hips' | 'head'
@@ -172,6 +178,9 @@ export type Trail = { kind: 'figure'; id: string; end: TrailEnd } | { kind: 'cam
 /** The end a joint picked in pose mode stands for: an arm's joints the hand, a leg's the foot, the neck the head, the trunk the hips. */
 export function endOfJoint(j: string | null | undefined): Exclude<TrailEnd, 'picked'> {
   if (!j) return 'hips'
+  const part = isJoint(j) ? partOf(j) : null                                        // S2: the joints beyond the twelve too
+  if (part && /_(arm|hand)$/.test(part)) return part[0] === 'r' ? 'r_hand' : 'l_hand'
+  if (part && /_leg$/.test(part)) return part[0] === 'r' ? 'r_foot' : 'l_foot'
   if (j.startsWith('r_shoulder') || j.startsWith('r_elbow') || j === 'r_hand') return 'r_hand'
   if (j.startsWith('l_shoulder') || j.startsWith('l_elbow') || j === 'l_hand') return 'l_hand'
   if (j.startsWith('r_hip') || j.startsWith('r_knee') || j === 'r_foot') return 'r_foot'
@@ -188,7 +197,7 @@ export function effectiveJoints(o: StageObject): Record<string, number[]> {
   const preset = POSES[o.pose?.preset ?? 'stand'] ?? POSES.stand
   const out: Record<string, number[]> = {}
   for (const j of JOINTS) out[j] = [...(o.pose?.joints?.[j] ?? preset.j[j] ?? [0, 0, 0])]
-  return out
+  return inOrder({ ...out, ...Object.fromEntries(Object.entries(o.pose?.joints ?? {}).filter(([j]) => !TWELVE.has(j)).map(([j, v]) => [j, [...v]])) })   // S2: and the joints beyond the twelve that were turned
 }
 
 /** D304: a shot keeps one history of its times and its clay: while its clay is open, Undo and Redo of the scene are the shot's. */
@@ -337,7 +346,8 @@ interface StageState {
   /** CA1: the figure's level — Simple (null) or Detailed (the starter set's male / female mannequin follows its joints). */
   setDetail: (id: string, detail: 'male' | 'female') => void
   /** CA1: turns of the Detailed level's own bones (fingers, wrists, feet …) merged into the figure's pose. */
-  setExtra: (id: string, extra: Record<string, number[]>, label?: string) => void
+  /** S2 (D315): finger and wrist turns as the hand on screen has them (bone → its turn on its rest), kept under the joints' own names. */
+  setBones: (id: string, extra: Record<string, number[]>, label?: string) => void
   /** CA1: a library clip's baked keys on a figure — the figure's keys in their frames replaced, the range grown to hold them (one undo step). */
   applyMotion: (id: string, keys: ObjectKey[], label: string) => void
   /** U5 (G8): a clip block on a figure's track (one undo step); its fields patched; removed. */
@@ -385,6 +395,13 @@ interface StageState {
   insertPathPoint: (id: string, index: number, path?: string) => void
   removePathPoint: (id: string, index: number, path?: string) => void
   removeKeyAt: (frame: number) => void
+  /** S2c (D315): what a key of a figure gets — the joints that were moved, their part of the body, or everything (the new version's choice). */
+  keyHolds: KeyWay
+  setKeyHolds: (way: KeyWay) => void
+  /** S2c: those joints of a figure (or its place) keyed at the playhead as they are. */
+  keyHeld: (id: string, what: Held[], way?: KeyWay, on?: StageDoc) => void
+  /** S2c: the picked joint taken out of the key at a frame — by the same choice, its part, or the whole key. */
+  removeHeld: (id: string, frame: number, joint: SkeletonJoint) => void
   /** CV1 (D242): how a camera's or an object's key is reached (`cam:<id>` / `obj:<id>` at `frame`): straight, eased, smooth or held. */
   setKeyEase: (row: string, frame: number, ease: Ease) => void
   /** CV1: *Key between* — a key at the playhead on `row`, its state the blend of the keys before and after at `share` (0..1); it is reached
@@ -397,6 +414,8 @@ interface StageState {
   setSkeletonKeys: (id: string, keys: SkeletonKey[], label: string) => void
   /** D121 (AW2): one row's key moved on the timeline (`cam:<id>` / `obj:<id>`; CS3 `skl:<id>`) — the key's values kept, a key already there replaced. */
   moveKey: (row: string, from: number, to: number) => void
+  /** S2d (D315, 19 §3): the same key once more at another moment — the camera's, somebody's, or one part of theirs. */
+  copyKey: (row: string, from: number, to: number) => void
   /** D121 (AW2): one row's key removed (its right-click on the timeline). */
   removeRowKey: (row: string, frame: number) => void
   setGuideKind: (k: GuideKind) => void
@@ -495,6 +514,8 @@ interface StageState {
   hold: (id: string, figureId: string, hand: 'r_hand' | 'l_hand') => void
   letGo: (id: string) => void
   setParent: (id: string, parentId: string | null) => void
+  /** S2 (D315): a figure's old turns read into the joints' names, by the hands it has on screen; null while nothing shows it or it has none. */
+  namedOf: ((id: string) => Named | null) | null
   worldOf: ((id: string) => Transform | null) | null                    // D129: the mounted viewport registers it (an object's world transform now)
   /** D110 (PS4): the sky light's strength (null = the default: 0.85 under lights, 1.1 without). */
   setAmbient: (v: number | null) => void
@@ -654,11 +675,12 @@ export function keyedPose(p: StageObject['pose'] | null | undefined): ObjectKey[
 }
 /** AP1b, the rest: a pose edit that leaves the contacts and the gaze as they are. */
 const rest = (p: StageObject['pose']) => ({ contacts: p?.contacts ?? {}, gaze: p?.gaze ?? null })
-function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']) => NonNullable<StageObject['pose']>, label: string): void {
-  const cur = get().current
+/** `on` (S2): the scene the edit is made in when it is not the one open — the same with the figure told in the joints' names (jointTurns.ts). */
+function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']) => NonNullable<StageObject['pose']>, label: string, on?: StageDoc, what?: Held[]): void {
+  const cur = on ?? get().current
   if (!cur) return
   if (animated(cur, id)) {
-    const o = get().sampledDoc()?.objects.find((x) => x.id === id)
+    const o = sampleDoc(cur, get().frame).objects.find((x) => x.id === id)
     if (!o) return
     const pose = fn(o.pose)
     const frame = get().frame, layer = keyframesOf(cur).objects[id], runs = blockRuns(cur, id, layer)
@@ -667,14 +689,24 @@ function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']
       const base = sampleFigure(raw, (layer ?? []).filter((k) => !k.correction), runs, frame)
       const joints = diffJoints(effectiveJoints(base), { ...effectiveJoints(base), ...(pose.joints ?? {}) })
       const extra = diffJoints(base.pose?.extra ?? {}, pose.extra ?? {})
-      get().apply((d) => withObjectKey(d, id, correctionKey(frame, base, joints, extra, (layer ?? []).find((k) => k.frame === frame), { pins: pose.pins, contacts: pose.contacts, gaze: pose.gaze })), `${label} · a correction`)
+      get().apply((d) => withObjectKey(on ?? d, id, correctionKey(frame, base, joints, extra, (layer ?? []).find((k) => k.frame === frame), { pins: pose.pins, contacts: pose.contacts, gaze: pose.gaze })), `${label} · a correction`)
       return
     }
-    get().apply((d) => withObjectKey(d, id, { frame, ease: NEW_KEY_WAY, transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose }), label)
+    const held = what ?? touched(o, { transform: o.transform, pose })
+    if (!held.length && keyWay(get) !== 'all') return                                          // nothing moved: no key for it
+    get().apply((d) => withObjectKey(on ?? d, id, partKey(keyWay(get), frame, NEW_KEY_WAY, { transform: o.transform, pose }, held, (layer ?? []).find((k) => k.frame === frame))), label)   // S2c: what was moved, its part, or everything
     return
   }
-  get().apply((d) => ({ ...d, objects: d.objects.map((x) => (x.id === id ? { ...x, pose: fn(x.pose) } : x)) }), label)
+  get().apply((e) => { const d = on ?? e; return { ...d, objects: d.objects.map((x) => (x.id === id ? { ...x, pose: fn(x.pose) } : x)) } }, label)
 }
+/** S2c (D315): what the keys an edit writes hold — the new version's choice; today's keys hold everything. */
+const keyWay = (get: () => StageState): KeyWay => (plainly() ? get().keyHolds : 'all')
+/** What a preset pose turns: all of the body but its hands. */
+const BODY: Held[] = SKELETON.filter((j) => !isFinger(j) && !/_wrist$/.test(j))
+/** S2c: the picked joint of a figure, a finger's too. */
+export const pickedJoint = (s: Pick<StageState, 'selectedJoint' | 'selectedFinger'>): SkeletonJoint | null => (s.selectedJoint && isJoint(s.selectedJoint) ? s.selectedJoint : s.selectedFinger ? jointOfOld(s.selectedFinger) : null)
+/** S2: the open scene with a figure told in the joints' names, by the hands it has on screen. */
+export const named = (get: () => StageState, id: string): StageDoc | undefined => { const d = get().current; return d ? namedFigure(d, id, get().namedOf?.(id)) : undefined }
 
 /** V84: a render's reply (the passes, the album page, the revision) onto the document as it is *now* — an edit made during the render
  *  stays, and is saved on the new revision; before, the reply replaced the document wholesale and the edit was dropped silently. */
@@ -754,7 +786,7 @@ async function putPoses(poses: Record<string, PoseDef>, set: (p: Partial<StageSt
 export const useStage = create<StageState>()((set, get) => ({
   stages: [], current: null, selected: null, also: [], selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], edits: 0, saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, selectedFinger: null, trail: null, trailSpan: 0, trailEvery: 1, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
-  shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
+  shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null, namedOf: null, keyHolds: heldWay(),
   sketchLayer: null, sketchWidth: SKETCH_WIDTH,
   frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', clipPreset: 'draft', clipStrength: 1, clipSeed: 0, shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
   meshes: [],
@@ -811,8 +843,21 @@ export const useStage = create<StageState>()((set, get) => ({
     }
     const o = get().sampledDoc()?.objects.find((x) => x.id === id)
     if (!o) return
+    const joint = pickedJoint(get()), part = o.kind === 'mannequin' && joint && get().selected === id && (layer ?? []).length ? joint : null     // S2c: a joint is picked — that one, or its part; the figure's first key has all of it
+    if (part && keyWay(get) !== 'all') { const on = TWELVE.has(part) ? undefined : named(get, id); get().keyHeld(id, [part], undefined, on); return }
     get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: NEW_KEY_WAY, transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose: keyedPose(o.pose) }), 'key object')   // review K56
   },
+  keyHeld: (id, what, way, on) => {
+    const cur = on ?? get().current, frame = get().frame, o = cur && sampleDoc(cur, frame).objects.find((x) => x.id === id)
+    if (!cur || o?.kind !== 'mannequin') return
+    get().apply((d) => withObjectKey(on ?? d, id, partKey(way ?? keyWay(get), frame, NEW_KEY_WAY, { transform: o.transform, pose: keyedPose(o.pose) as never }, what, (keyframesOf(cur).objects[id] ?? []).find((k) => k.frame === frame))), 'key a part')
+  },
+  setKeyHolds: (way) => { set({ keyHolds: way }); try { localStorage.setItem(HOLDS_KEY, way) } catch { /* kept for this session only */ } },
+  removeHeld: (id, frame, joint) => get().apply((d) => {
+    const k = keyframesOf(d), ks = k.objects[id] ?? [], left = keyWay(get) === 'part' ? partRemoved(ks, partOf(joint), frame) : keyWay(get) === 'all' ? withoutKey(ks, frame) : jointRemoved(ks, joint, frame)
+    const objects = { ...k.objects, [id]: left }; if (!left.length) delete objects[id]
+    return { ...d, keyframes: { ...k, objects } }
+  }, 'take a key out'),
   addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
     const q = [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
     if (o.id !== id) return o
@@ -915,7 +960,10 @@ export const useStage = create<StageState>()((set, get) => ({
   insertPathPoint: (id, index, path) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? inserted(o, path, index) : o)) }), 'path point added'),
   removePathPoint: (id, index, path) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => { const pts = o.id === id ? pointsOf(o, path) : null; return pts ? withPoints(o, path, pts.filter((_q, i) => i !== index)) : o }) }), 'path point removed'),
   setDetail: (id, detail) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mannequin' ? { ...o, detail } : o)) }), detail === 'male' ? 'figure ♂' : 'figure ♀'),
-  setExtra: (id, extra, label = 'hand') => editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: p?.joints ?? {}, extra: { ...(p?.extra ?? {}), ...extra }, ground: p?.ground ?? 0, pins: p?.pins ?? {}, ...rest(p) }), label),
+  setBones: (id, extra, label = 'hand') => {
+    const turns = get().namedOf?.(id)?.(extra, false)
+    if (turns) editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: inOrder({ ...(p?.joints ?? {}), ...turns }), extra: p?.extra ?? {}, ground: p?.ground ?? 0, pins: p?.pins ?? {}, ...rest(p) }), label, named(get, id))
+  },
   applyMotion: (id, keys, label) => {
     if (!keys.length) return
     const o = get().sampledDoc()?.objects.find((x) => x.id === id) ?? get().object(id)                      // AP1b, the rest: the contacts and the gaze ride the clip
@@ -962,6 +1010,10 @@ export const useStage = create<StageState>()((set, get) => ({
   setSkeletonKeys: (id, keys, label) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: [...keys].sort((a, b) => a.frame - b.frame) } } } }, label),
   moveKey: (row, from, to) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    if (kind === 'prt' && from !== to && to >= 0) {                                                  // S2c: one part of the body, the rest of the key stays
+      const [oid, part] = id.split('|')
+      get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [oid]: partMoved(k.objects[oid] ?? [], part as KeyPart, from, to) } } } }, 'move key'); return
+    }
     if (from === to || to < 0 || (kind !== 'cam' && kind !== 'obj' && kind !== 'skl' && kind !== 'skt' && kind !== 'prp')) return
     if (kind === 'prp') { const [oid, path] = id.split('|'); get().apply((d) => withPropKeyMoved(d, oid, path, from, to), 'move key'); return }   // K7c
     if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withKeyMoved(sketchOf(d), id, from, to) } as StageDoc), 'move key'); return }   // K5c
@@ -973,8 +1025,17 @@ export const useStage = create<StageState>()((set, get) => ({
       return key ? { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(withoutKey(ks, from), { ...key, frame: to }) } } } : d
     }, 'move key')
   },
+  copyKey: (row, from, to) => {
+    const at = row.indexOf(':'), kind = row.slice(0, at), [id, part] = row.slice(at + 1).split('|')
+    if (from === to || to < 0 || !['cam', 'obj', 'prt'].includes(kind)) return
+    get().apply((d) => {
+      const k = keyframesOf(d), again = <T extends { frame: number }>(ks: T[]) => { const key = ks.find((x) => x.frame === from); return key ? withKey(ks, JSON.parse(JSON.stringify({ ...key, frame: to })) as T) : ks }
+      if (kind === 'cam') return { ...d, keyframes: { ...k, camera: { ...k.camera, [id]: again(k.camera[id] ?? []) } } }
+      return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: kind === 'prt' ? partMoved(k.objects[id] ?? [], part as KeyPart, from, to, true) : again(k.objects[id] ?? []) } } }
+    }, 'copy key')
+  },
   setKeyEase: (row, frame, ease) => {
-    const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    const at = row.indexOf(':'), part = row.startsWith('prt:'), kind = part ? 'obj' : row.slice(0, at), id = part ? row.slice(4).split('|')[0] : row.slice(at + 1)   // S2c: a moment's key is reached one way, whatever it holds
     if (kind !== 'cam' && kind !== 'obj') return
     get().apply((d) => {
       const k = keyframesOf(d)
@@ -997,13 +1058,17 @@ export const useStage = create<StageState>()((set, get) => ({
     const raw = cur.objects.find((x) => x.id === id), pair = keysAround(k.objects[id], frame)
     if (kind !== 'obj' || !raw || !pair) return
     const [a, b] = pair.map((x) => sampleDoc(cur, x.frame).objects.find((o) => o.id === id)!)
-    const m = mixObjects(raw, a, b, w)
-    get().apply((d) => withObjectKey(d, id, { frame, ease: pair[1].ease, transform: { pos: [...m.transform.pos], rot: [...m.transform.rot], scale: [...m.transform.scale] }, pose: keyedPose(m.pose) }), lab)
+    const m = mixObjects(raw, a, b, w), held = pair.every((x) => x.holds) ? [PLACE, ...SKELETON].filter((h) => pair.some((x) => x.holds!.includes(h))) as Held[] : null   // S2c: between two keys for parts, one for those parts
+    get().apply((d) => withObjectKey(d, id, (held ? (q: ObjectKey) => only(q, held) : (q: ObjectKey) => q)({ frame, ease: pair[1].ease, transform: { pos: [...m.transform.pos], rot: [...m.transform.rot], scale: [...m.transform.scale] }, pose: keyedPose(m.pose) })), lab)
   },
   removeRowKey: (row, frame) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
     if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withoutKeyAt(sketchOf(d), id, frame) } as StageDoc), 'remove key'); return }   // K5c
     if (kind === 'prp') { const [oid, path] = id.split('|'); get().apply((d) => withoutPropKey(d, oid, path, frame), 'remove key'); return }   // K7c
+    if (kind === 'prt') {                                                                            // S2c: that part's share of the key
+      const [oid, part] = id.split('|')
+      get().apply((d) => { const k = keyframesOf(d), left = partRemoved(k.objects[oid] ?? [], part as KeyPart, frame), objects = { ...k.objects, [oid]: left }; if (!left.length) delete objects[oid]; return { ...d, keyframes: { ...k, objects } } }, 'remove key'); return
+    }
     get().apply((d) => {
       const k = keyframesOf(d)
       const drop = <T extends { frame: number }>(rec: Record<string, T[]>) => { const ks = withoutKey(rec[id], frame); const out = { ...rec }; if (ks.length) out[id] = ks; else delete out[id]; return out }
@@ -1372,7 +1437,8 @@ export const useStage = create<StageState>()((set, get) => ({
   selectFinger: (bone) => set(bone ? { selectedFinger: bone, selectedJoint: null, posing: true } : { selectedFinger: null }),   // D240
   setTrail: (trail) => set({ trail }),
   setTrailLook: (p) => set({ ...(p.span != null ? { trailSpan: Math.max(0, Math.round(p.span)) } : {}), ...(p.every != null ? { trailEvery: Math.max(1, Math.round(p.every)) } : {}) }),
-  editKeyChannel: (id, from, to, channel, value) => get().apply((d) => {
+  editKeyChannel: (id, from, to, channel, value) => get().apply((d0) => {
+    const finger = isFinger(channel.split('.')[1] ?? ''), d = finger ? named(get, id) ?? d0 : d0                // S2: a finger's curve is read in the joints' names, and written so
     const k = keyframesOf(d), ks = k.objects[id] ?? [], key = ks.find((x) => x.frame === from)
     if (!key || key.correction) return d
     const next = { ...(value == null ? key : withChannel(key, channel, Math.round(value * 1000) / 1000)), frame: Math.max(0, Math.round(to)) }
@@ -1401,13 +1467,17 @@ export const useStage = create<StageState>()((set, get) => ({
       if (kind !== 'obj' || !key || key.correction) return d
       const pose = key.pose ? { ...key.pose, joints: { ...(key.pose.joints ?? {}), ...(change.joints ?? {}) } } : key.pose
       const transform = change.pos ? { ...key.transform, pos: change.pos.map((v) => Math.round(v * 1000) / 1000) } : key.transform
+      if (key.holds) {                                                                              // S2c: dragged on its trail, the limb's joints are held from then on
+        const add = [...(change.pos ? [PLACE] : []), ...Object.keys(change.joints ?? {})], shown = sampleDoc(d, frame).objects.find((x) => x.id === id)!
+        return withObjectKey(d, id, partKey('moved', frame, key.ease, { transform, pose: { ...shown.pose!, joints: { ...(shown.pose?.joints ?? {}), ...(change.joints ?? {}) } } }, add as Held[], key))
+      }
       return withObjectKey(d, id, { ...key, transform, pose })
     }, 'move along the trail')
   },   // D121: a joint picked by name enters pose mode
   setPosing: (on) => set(on && get().object(get().selected)?.kind === 'mannequin' ? { posing: true } : { posing: false, selectedJoint: null, selectedFinger: null }),
   setJoints: (id, joints, moved) => {
     const o = get().sampledDoc()?.objects.find((x) => x.id === id) ?? get().object(id)
-    if (!o || JSON.stringify(effectiveJoints(o)) === JSON.stringify(joints)) return        // a gizmo click without a turn commits nothing (no undo entry)
+    if (!o || JSON.stringify(effectiveJoints(o)) === JSON.stringify(inOrder(joints))) return        // a gizmo click without a turn commits nothing (no undo entry)
     // AP1b (D141): the pinned limbs bent back onto their pins; the one the author worked takes its pin along
     const pins = (o.pose?.pins ?? {}) as Pins, contacts = (o.pose?.contacts ?? {}) as Contacts
     const frames = Object.keys(contacts).length ? docFrames(get().sampledDoc() ?? get().current!, id) : null
@@ -1418,7 +1488,8 @@ export const useStage = create<StageState>()((set, get) => ({
       if (!held.pins[end] || !c) continue
       held.pins[end] = (frames && toContact(held.pins[end]!, c, frames)) ?? pins[end] ?? held.pins[end]
     }
-    editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: held.joints, extra: p?.extra ?? {}, ground: p?.ground ?? 0, pins: held.pins, ...rest(p) }), 'pose')
+    const had = o.pose?.joints ?? {}, more = Object.entries(joints).some(([j, v]) => !TWELVE.has(j) && JSON.stringify(v) !== JSON.stringify(had[j]))   // S2: a joint beyond the twelve — the figure in the joints' names
+    editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: inOrder({ ...(p?.joints ?? {}), ...held.joints }), extra: p?.extra ?? {}, ground: p?.ground ?? 0, pins: held.pins, ...rest(p) }), 'pose', more ? named(get, id) : undefined)
   },
   applyPose: (id, preset, joints = {}) => {
     const name = preset ?? 'stand'
@@ -1431,15 +1502,16 @@ export const useStage = create<StageState>()((set, get) => ({
     const o = get().object(id)
     const on = name !== 'run' && o?.kind === 'mannequin' ? poseContact(name, full, o.body as never) : { ground: 0, joints: full }
     const joints2 = o?.kind === 'mannequin' && o.body ? clearArms(name, on.joints, on.ground, o.body as never) : on.joints   // AP1b, the rest: the arms clear of a broad torso
-    editPose(get, id, (p) => ({ preset: name, joints: joints2, extra: p?.extra ?? {}, ground: on.ground, pins: {}, contacts: {}, gaze: p?.gaze ?? null }), 'pose preset'); set({ selectedJoint: null })
+    editPose(get, id, (p) => ({ preset: name, joints: { ...joints2, ...handsOf(p?.joints) }, extra: p?.extra ?? {}, ground: on.ground, pins: {}, contacts: {}, gaze: p?.gaze ?? null }), 'pose preset', undefined, BODY); set({ selectedJoint: null })
   },
   applyCharacterPose: (id, name) => {
-    const own = castPoses(get().object(id))[name]
-    if (!own) return
+    const saved = castPoses(get().object(id))[name], turned = Object.keys(saved?.extra ?? {}).length ? get().namedOf?.(id) : null
+    if (!saved) return
+    const own = turned ? namedPose(saved, turned, false) : saved                 // S2: hands it was saved with, under the joints' names
     const keyed = animated(get().current, id)
     const preset = own.preset ?? 'stand'
     const joints = keyed ? { ...Object.fromEntries(JOINTS.map((j) => [j, [...(POSES[preset]?.j[j] ?? [0, 0, 0])]])), ...own.joints } : { ...own.joints }
-    editPose(get, id, (p) => ({ preset, joints, extra: { ...(p?.extra ?? {}), ...(own.extra ?? {}) }, ground: own.ground ?? 0, pins: { ...(own.pins ?? {}) }, contacts: { ...(own.contacts ?? {}) }, gaze: own.gaze ?? p?.gaze ?? null }), 'pose'); set({ selectedJoint: null })
+    editPose(get, id, (p) => ({ preset, joints: { ...joints, ...(Object.keys(own.extra ?? {}).length ? {} : handsOf(p?.joints)), ...handsOf(own.joints) }, extra: { ...(p?.extra ?? {}), ...(own.extra ?? {}) }, ground: own.ground ?? 0, pins: { ...(own.pins ?? {}) }, contacts: { ...(own.contacts ?? {}) }, gaze: own.gaze ?? p?.gaze ?? null }), 'pose', turned ? named(get, id) : undefined, turned || Object.keys(handsOf(own.joints)).length ? [...SKELETON] : BODY); set({ selectedJoint: null })
   },
   pinEnds: (id, ends, to = null) => {
     const o = get().sampledDoc()?.objects.find((x) => x.id === id) ?? get().object(id)
@@ -1472,7 +1544,7 @@ export const useStage = create<StageState>()((set, get) => ({
     if (await useStory.getState().saveCharacterPose(p.id, o.version ?? p.current, name.trim(), pose)) useSession.getState().toast(`"${name.trim()}" saved for ${p.name}${POSES[name.trim()] ? ` — the ${name.trim()} preset takes it on ${p.name}'s figures` : ''}`, 'success')
   },
   // AP1b: the pins mirrored with the joints (not re-solved: the mirrored ends are where the mirrored pins are)
-  mirrorPose: (id) => editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: mirrorJoints(effectiveJoints({ pose: p } as StageObject)), extra: p?.extra ?? {}, ground: p?.ground ?? 0, pins: mirrorPins(p?.pins as Pins), contacts: mirrorContacts(p?.contacts as Contacts), gaze: p?.gaze ?? null }), 'mirror pose'),
+  mirrorPose: (id) => { const o = get().object(id), hands = Object.keys(o?.pose?.extra ?? {}).length || Object.keys(handsOf(o?.pose?.joints)).length; editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: mirrorJoints(effectiveJoints({ pose: p } as StageObject)), extra: p?.extra ?? {}, ground: p?.ground ?? 0, pins: mirrorPins(p?.pins as Pins), contacts: mirrorContacts(p?.contacts as Contacts), gaze: p?.gaze ?? null }), 'mirror pose', hands ? named(get, id) : undefined) },     // S2: the hands swap sides with the arms
   resetPose: (id) => get().applyPose(id, 'stand', {}),
   loadPoses: async () => {
     try { const lib = await unwrap(http.GET('/stages/poses')); set({ userPoses: lib.poses as unknown as Record<string, PoseDef>, posesRevision: lib.revision }) }
@@ -1749,6 +1821,10 @@ export const useStage = create<StageState>()((set, get) => ({
     const cur = get().current
     if (cur && animated(cur, id)) {                   // ST4: a keyed object takes the edit as a key at this frame
       const o = get().sampledDoc()?.objects.find((x) => x.id === id)
+      if (o?.kind === 'mannequin' && keyWay(get) !== 'all') {                                            // S2c: it was moved — its place alone
+        get().apply((d) => withObjectKey(d, id, partKey(keyWay(get), get().frame, NEW_KEY_WAY, { transform: t, pose: keyedPose(o.pose) as never }, [PLACE], (keyframesOf(d).objects[id] ?? []).find((k) => k.frame === get().frame))), 'key object')
+        return
+      }
       get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: NEW_KEY_WAY, transform: t, pose: keyedPose(o?.pose) }), 'key object')   // review K56: its holds and gaze kept
       return
     }

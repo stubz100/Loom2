@@ -13,7 +13,7 @@
 // Unseen: its material writes no colour and no depth (the viewport shows only its shadow); the passes, which override every material,
 // render twice — once with the proxies for the shadow map, once without them and that map kept (engine.shotWith).
 import * as THREE from 'three'
-import { applyPose, JOINTS, POSES, type Joint, type Limbs } from './builders'
+import { applyPose, JOINTS, POSES, type Joint, type Limbs, type TreeJoint } from './builders'
 import { armFits, cutHands, holdCuffs, holdHands, type ArmFit } from './shellArms'
 import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visibleHeatWeights, type TransferOptions, type WeightSource } from './shellWeights'
 
@@ -71,6 +71,18 @@ export const shellPoints = (assetId: string) => pointsOfShell(assetId) as BindOp
 
 /** The hand's length past the wrist on the forearm's segment (segmentEnd: the hand rides on the forearm). */
 export const HAND_M = 0.18
+
+/** One bone's share of a vertex dealt out to others; a vertex has four places, so the least of its bones gives way where they are all taken. */
+function share(idx: THREE.BufferAttribute, wts: THREE.BufferAttribute, n: number, from: number, to: [number, number][]): void {
+  const have = new Map<number, number>()
+  for (let k = 0; k < 4; k++) { const w = wts.getComponent(n, k); if (w > 0) have.set(idx.getComponent(n, k), (have.get(idx.getComponent(n, k)) ?? 0) + w) }
+  const w = have.get(from)
+  if (!w) return
+  have.delete(from)
+  for (const [b, part] of to) if (part > 1e-6) have.set(b, (have.get(b) ?? 0) + w * part)
+  const best = [...have].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = best.reduce((a, [, x]) => a + x, 0)
+  for (let k = 0; k < 4; k++) { idx.setComponent(n, k, best[k]?.[0] ?? 0); wts.setComponent(n, k, (best[k]?.[1] ?? 0) / sum) }
+}
 
 /** Each joint's segment, from the joint to where its part ends, in the joint's own frame (−Y down the limb). */
 function segmentEnd(j: Joint, limbs: Limbs): THREE.Vector3 {
@@ -131,7 +143,10 @@ export interface Proxy {
   depth: number
   /** RG2b: the shoe's ankle and ball turned by a pose's extra (r_ankle, r_ball, l_ankle, l_ball; degrees, toes down + at the ankle, up + at
    *  the ball); nothing without a rigged foot. `points` the rig's ankle, ball and toe a foot (world, at bind) for the tests and the bench. */
-  feet: (extra?: Record<string, number[]> | null) => void
+  feet: (extra?: Record<string, number[]> | null, joints?: Record<string, number[]> | null) => void
+  /** S2 (D315): the back bent where the tree's waist and chest are turned — what the shell gives its one spine is then shared out among the three
+   *  by height. While neither is turned the shell's weights are what they were. */
+  back: () => void
   footPoints: Partial<Record<'r' | 'l', { ankle: THREE.Vector3; ball: THREE.Vector3 | null; toe: THREE.Vector3; heel: THREE.Vector3; rigged: boolean; missed: number }>>
   /** CS3 (06 §2.5): the pose pass's points as landmarks on the shell — each marker moved, in the bind pose, onto the shell's outermost
    *  surface along its ray within 25 cm (`front`: the nose, the eyes, the toes; `back`: the heels; `right` / `left`: the ears), where it
@@ -499,7 +514,8 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     }
   }
   const footBones = footRig.flatMap((f) => (f.ball ? [f.ankle, f.ball] : [f.ankle]))
-  const bones = [...JOINTS.map((j) => J[j]), ...footBones]
+  const tree = J as Partial<Record<TreeJoint, THREE.Object3D>>, backJoints = tree.waist && tree.chest ? [tree.waist, tree.chest] : []
+  const bones = [...JOINTS.map((j) => J[j]), ...footBones, ...backJoints]
   const skeleton = new THREE.Skeleton(bones as unknown as THREE.Bone[])
   skeleton.calculateInverses()                                             // the bind pose: the stance, now
   for (const a of arms) for (const [j, m] of [[`${a.side}_shoulder`, a.upper], [`${a.side}_elbow`, a.fore]] as [Joint, THREE.Matrix4][]) skeleton.boneInverses[JOINTS.indexOf(j)].multiply(m.clone().invert())   // … with the arms where the shell has them
@@ -562,12 +578,38 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     return () => list.forEach(({ m }, i) => { m.position.copy(before[i]) })
   }
   const rad = THREE.MathUtils.degToRad
-  const feet = (extra?: Record<string, number[]> | null) => {
+  const feet = (extra?: Record<string, number[]> | null, joints?: Record<string, number[]> | null) => {
     for (const f of footRig) {
-      f.ankle.quaternion.setFromAxisAngle(f.axis, rad(extra?.[`${f.side}_ankle`]?.[0] ?? 0))
-      f.ball?.quaternion.setFromAxisAngle(f.axis.clone().negate(), rad(extra?.[`${f.side}_ball`]?.[0] ?? 0))   // toes up +
+      const a = joints?.[`${f.side}_ankle`], b = joints?.[`${f.side}_ball`]                        // S2 (D315): the joint's own angles, in the shin's axes, win over the old pitch
+      if (a) f.ankle.rotation.set(rad(a[0]), rad(a[1]), rad(a[2]), 'YXZ')
+      else f.ankle.quaternion.setFromAxisAngle(f.axis, rad(extra?.[`${f.side}_ankle`]?.[0] ?? 0))
+      if (b) f.ball?.rotation.set(rad(b[0]), rad(b[1]), rad(b[2]), 'YXZ')
+      else f.ball?.quaternion.setFromAxisAngle(f.axis.clone().negate(), rad(extra?.[`${f.side}_ball`]?.[0] ?? 0))   // toes up +
     }
   }
-  return { meshes, segments: segs, ms, stub: ownHands ? null : opts.place?.stub_m ?? STUB_M, landmark, feet, footPoints, depth, own, handUvs,
+  const SPINE = JOINTS.indexOf('spine'), WAIST = bones.length - 2, CHEST = bones.length - 1
+  const straight = meshes.map((m) => ({ i: m.geometry.attributes.skinIndex as THREE.BufferAttribute, w: m.geometry.attributes.skinWeight as THREE.BufferAttribute }))
+  let shared: { at: string; skins: typeof straight } | null = null, bent = false
+  const back = () => {
+    if (!backJoints.length) return
+    const now = backJoints.some((o) => Math.abs(o.quaternion.x) + Math.abs(o.quaternion.y) + Math.abs(o.quaternion.z) > 1e-9), at = backJoints.map((o) => o.position.toArray().join()).join(';')
+    if (now && shared?.at !== at) {
+      const up = skeleton.boneInverses[SPINE], [waist, chest] = backJoints.map((o) => o.position.y), d = Math.max(0.02, (chest - waist) / 2), v = new THREE.Vector3()
+      backJoints.forEach((o, k) => skeleton.boneInverses[WAIST + k].copy(new THREE.Matrix4().makeTranslation(-o.position.x, -o.position.y, -o.position.z).multiply(up)))   // at rest they stand in the spine's frame
+      shared = { at, skins: meshes.map((m, k) => {
+        const i = straight[k].i.clone(), w = straight[k].w.clone(), p = m.geometry.attributes.position
+        for (let n = 0; n < p.count; n++) {
+          const y = v.fromBufferAttribute(p, n).applyMatrix4(up).y, c = THREE.MathUtils.smoothstep(y, chest - d, chest + d), s = 1 - THREE.MathUtils.smoothstep(y, waist - d, waist + d)
+          share(i, w, n, SPINE, [[SPINE, s], [WAIST, 1 - s - c], [CHEST, c]])
+        }
+        return { i, w }
+      }) }
+      bent = false
+    }
+    if (now === bent) return
+    bent = now
+    meshes.forEach((m, k) => { const s = now ? shared!.skins[k] : straight[k]; m.geometry.setAttribute('skinIndex', s.i); m.geometry.setAttribute('skinWeight', s.w) })
+  }
+  return { meshes, back, segments: segs, ms, stub: ownHands ? null : opts.place?.stub_m ?? STUB_M, landmark, feet, footPoints, depth, own, handUvs,
     dispose: () => { for (const m of meshes) { m.geometry.dispose(); m.removeFromParent() } for (const f of footRig) f.ankle.removeFromParent(); material.dispose(); for (const o of own) { (o as THREE.MeshStandardMaterial | null)?.map?.dispose(); o?.dispose() } } }
 }

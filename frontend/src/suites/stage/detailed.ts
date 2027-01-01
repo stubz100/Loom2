@@ -7,16 +7,22 @@
 // proto01_UIcast CS1 (S1, CB5): one body — the mannequin follows the whole fit (torso, shoulders, hips, neck, head, forearms, shins), so the
 // hand and foot points it carries start at the figure's wrist and ankle points; (S2) its fingers rest as the character's hands do.
 import * as THREE from 'three'
-import type { Joint, Limbs } from './builders'
+import { pivotAt, type Joint, type Limbs, type TreeJoint } from './builders'
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { buildClayHand, fingerPoints, PALM_DEPTH, shapeOf, shownFingers, type HandShapes, type PalmFrame } from './clayHand'
+import { jointOfOld, type SkeletonJoint } from './jointNames'
 import { LINKS, RIGS, norm, type Part, type RigName } from './motion/retarget'
 
 export interface Detailed {
   object: THREE.Object3D                              // the mannequin, placed beside the figure's joint tree (the same parent)
   bones: Map<string, THREE.Object3D>                  // by normalised name
   /** Pose the mannequin after the figure's joints (world transforms read from them); `extra`: bone name → Euler degrees YXZ on its rest. */
-  follow: (J: Record<Joint, THREE.Object3D>, extra?: Record<string, number[]> | null) => void
+  /** S2 (D315): `joints` — the pose's named joints, for the fingers: the others are turned in `J` itself. A named joint wins over `extra`. */
+  follow: (J: Record<Joint, THREE.Object3D>, extra?: Record<string, number[]> | null, joints?: Record<string, number[]> | null) => void
+  /** S2 (D315): what the joints this rig has as bones of its own (collars, wrists, fingers, feet) are turned to by `extra`, under their names
+   *  and in the skeleton's axes — a finger's bend, roll and spread; what `extra` does not name stands at rest (the fingers in the hand's own
+   *  resting curl). With `all` off only what `extra` names. */
+  named: (extra?: Record<string, number[]> | null, all?: boolean) => Partial<Record<SkeletonJoint, number[]>>
   /** A hand preset as `extra` turns of that hand's finger bones (by the rig's own bone names); `curl` scales it (S2's rest hand), `spread`
    *  fans the fingers at their knuckles and `thumb` opens the thumb from the palm, in degrees (CS2). */
   handPreset: (side: 'r' | 'l', preset: HandPreset, curl?: number, spread?: number, thumb?: number) => Record<string, number[]>
@@ -231,8 +237,19 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     b.updateMatrixWorld(true)
   }
 
+  // S2 (D315): the joints of the skeleton that are bones of this rig's own: `to` turns a turn on the bone's rest into the axes the joint's angles
+  // are kept in (the tree's for collar, wrist and foot; across, along and off the finger for a finger), filled below; `rest`: what the bone rests in
+  const jointBones = new Map<string, { joint: SkeletonJoint; to: THREE.Quaternion; from: THREE.Quaternion; rest: THREE.Quaternion }>()
+  const byId = new Map<string, THREE.Object3D>(); mannequin.traverse((o) => { byId.set(o.uuid, o) })
+  const ONE = new THREE.Quaternion(), still = (q: THREE.Quaternion) => Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) < 1e-12
+  const quat = (e: number[]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(e[0]), rad(e[1]), rad(e[2]), 'YXZ'))
+  const SPINE: TreeJoint[] = ['spine', 'waist', 'chest']
+  const spineOf = (i: number) => (spineChain.length < 2 ? 'chest' : SPINE[Math.round((i * 2) / (spineChain.length - 1))])
+
   let held: string | null = null                                                   // D240: the finger bone under the rotate rings
-  const follow = (Jt: Record<Joint, THREE.Object3D>, extra?: Record<string, number[]> | null) => {
+  const follow = (Jt: Record<Joint, THREE.Object3D>, extra?: Record<string, number[]> | null, joints?: Record<string, number[]> | null) => {
+    const tree = Jt as Partial<Record<SkeletonJoint, THREE.Object3D>>
+    const turned = new Set<string>()                                                // the joints that have their own turn: `extra` has no say there
     // the bones of their own first (they sit between and below the mapped ones): rest, or rest × the keyed turn
     mannequin.traverse((o) => {
       const k = norm(o.name)
@@ -240,6 +257,15 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       const r = restLocal.get(o.uuid)
       if (!r) return
       if (held === o.name) return                                            // D240: under the rotate rings
+      const own = jointBones.get(o.uuid)
+      if (own) {
+        const e = joints?.[own.joint], t = tree[own.joint]
+        if (t ? !!e || !still(t.quaternion) : !!e) {
+          turned.add(own.joint)
+          o.quaternion.copy(r).multiply(own.rest).multiply(own.from).multiply(t ? t.quaternion : quat(e!)).multiply(own.to)
+          return
+        }
+      }
       const e = extra?.[o.name] ?? extra?.[k] ?? restHand[o.name]
       o.quaternion.copy(r)
       if (e) o.quaternion.multiply(tmp.setFromEuler(new THREE.Euler(rad(e[0]), rad(e[1]), rad(e[2]), 'YXZ')))
@@ -247,7 +273,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     for (const side of ['r', 'l'] as const) {                               // RG2b: the feet's own turns, on their rest (and their turn out)
       const fa = footAxes[side]
       if (!fa) continue
-      const a = extra?.[`${side}_ankle`]?.[0], b = extra?.[`${side}_ball`]?.[0]
+      const a = turned.has(`${side}_ankle`) ? 0 : extra?.[`${side}_ankle`]?.[0], b = turned.has(`${side}_ball`) ? 0 : extra?.[`${side}_ball`]?.[0]
       if (a) fa.foot.quaternion.multiply(tmp.setFromAxisAngle(fa.ankle, rad(a)))
       if (b && fa.ball && fa.toe) fa.ball.quaternion.multiply(tmp.setFromAxisAngle(fa.toe, rad(b)))
     }
@@ -260,8 +286,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     hips.position.copy(hips.parent!.worldToLocal(rootW))
     hips.updateMatrixWorld(true)
     // each mapped bone along its figure limb, parents first
-    const spineTurn = rotIn(Jt.spine).multiply(alignInv.get('spine')!)
-    for (const b of spineChain) setWorld(b, spineTurn.clone().multiply(spineRest.get(b.uuid)!))
+    spineChain.forEach((b, i) => setWorld(b, rotIn(tree[spineOf(i)] ?? Jt.spine).multiply(alignInv.get('spine')!).multiply(spineRest.get(b.uuid)!)))
     for (const l of LINKS) if (l.joint !== 'spine') setWorld(part(l.bone), rotIn(Jt[l.joint]).multiply(alignInv.get(l.joint)!).multiply(restRot.get(l.bone)!))
   }
   // the curl axis of each finger joint, in its own rest frame: across the finger, square to the palm's side (the palm's normal, turned per
@@ -269,6 +294,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
   // way, which for a thumb read spread wide (char01's 61°) lies along the palm and curled the thumb back toward the wrist; the thumb now
   // curls toward the palm, across it and toward the fingers (THUMB_ACROSS, THUMB_UP)
   const curlAxis = new Map<string, THREE.Vector3>()
+  const along = new Map<string, THREE.Vector3>()                            // S2: the way the finger points from that joint, in its rest frame
   const fanAxis = new Map<string, THREE.Vector3>()                          // CS2: the palm's normal in each knuckle's rest frame (the fingers' spread)
   for (const side of ['r', 'l'] as const) {
     const hand = part(side === 'r' ? 'r_hand' : 'l_hand')
@@ -289,6 +315,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       const axisFig = d.clone().cross(palm.normalize()).normalize()
       const restQ = rotIn(bone)
       curlAxis.set(bone.name, axisFig.applyQuaternion(restQ.clone().invert()))
+      along.set(bone.name, d.clone().applyQuaternion(restQ.clone().invert()))
       if (k === 1) fanAxis.set(bone.name, normal.clone().addScaledVector(d, -normal.dot(d)).normalize().applyQuaternion(restQ.clone().invert()))   // spread about the palm's normal
     }
   }
@@ -375,6 +402,43 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     if (fwd.lengthSq() < 1e-10) fwd.set(0, 0, 1)
     const across = fwd.normalize().clone().cross(new THREE.Vector3(0, -1, 0)).normalize()   // turning about it takes the forward down
     footAxes[side] = { foot, ankle: across.clone().applyQuaternion(rotIn(foot).invert()), ball, toe: ball ? across.clone().negate().applyQuaternion(rotIn(ball).invert()) : null }
+  }
+  // S2 (D315): the skeleton's joints that are bones of this rig, with the axes their angles are kept in. Collars, wrists and feet turn in the
+  // figure's own axes as every joint of the tree does (so a turn of the tree's joint is the bone's); a finger's are its own: x bends it to the
+  // palm, y rolls it, z spreads it, the same on any hand. The tree's waist, chest and collars turn where this rig's bones do.
+  const own = (joint: SkeletonJoint, bone: THREE.Object3D, to: THREE.Quaternion, rest = ONE) => { jointBones.set(bone.uuid, { joint, to, from: to.clone().invert(), rest }) }
+  const tree = J as Partial<Record<SkeletonJoint, THREE.Object3D>>, top = inFig(part('neck'))
+  const upright = (o: THREE.Object3D) => inFig(o).sub(top).applyQuaternion(alignInv.get('spine')!).add(off('neck'))   // a bone of the back as the figure's straight spine has it, measured from the neck, where the two meet
+  for (const j of ['waist', 'chest'] as const) { const b = spineChain.find((_, i) => spineOf(i) === j), o = tree[j]; if (b && o && b !== spineChain[0]) pivotAt(o, upright(b)) }
+  for (const side of ['r', 'l'] as const) {
+    const upper = part(side === 'r' ? 'r_upper' : 'l_upper'), hand = part(side === 'r' ? 'r_hand' : 'l_hand'), fa = footAxes[side]!, foot = fa.foot
+    const clav = upper.parent && jointOfOld(upper.parent.name) === `${side}_collar` ? upper.parent : null, collar = tree[`${side}_collar`]
+    if (clav) own(`${side}_collar`, clav, alignInv.get('spine')!.clone().multiply(rotIn(clav)))
+    if (clav && collar) pivotAt(collar, inFig(clav).sub(inFig(upper)).applyQuaternion(alignInv.get('spine')!).add(J[`${side}_shoulder`].position))
+    own(`${side}_wrist`, hand, alignInv.get(`${side}_elbow`)!.clone().multiply(rotIn(hand)))
+    const out = restHand[foot.name] ? quat(restHand[foot.name]) : ONE, toFoot = alignInv.get(`${side}_knee`)!.clone().multiply(rotIn(foot)).multiply(out)
+    own(`${side}_ankle`, foot, toFoot, out)
+    if (fa.ball) own(`${side}_ball`, fa.ball, toFoot.clone().multiply(rotIn(foot).invert()).multiply(rotIn(fa.ball)))
+    for (const f of FINGER_NAMES) for (const k of [1, 2, 3] as const) {
+      const bone = bones.get(norm(fingerBone(rig, side, f, k))), x = bone && curlAxis.get(bone.name), y = bone && along.get(bone.name)
+      if (bone && x && y) own(`${side}_${f}${k}`, bone, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))).invert())
+    }
+  }
+  const named: Detailed['named'] = (extra, all = true) => {
+    const out: Partial<Record<SkeletonJoint, number[]>> = {}
+    for (const [uuid, w] of jointBones) {
+      const bone = byId.get(uuid)!, side = w.joint[0] as 'r' | 'l', fa = footAxes[side], foot = w.joint.endsWith('_ankle') ? fa?.ankle : w.joint.endsWith('_ball') ? fa?.toe : null
+      if (w.joint.endsWith('_collar')) { if (all) out[w.joint] = [0, 0, 0]; continue }                  // nothing ever kept a collar: its arm did not hang from it
+      const e = extra?.[bone.name] ?? extra?.[norm(bone.name)], a = foot ? extra?.[w.joint]?.[0] : undefined
+      if (!all && !e && !a) continue
+      const on = e ?? restHand[bone.name], q = w.rest.clone().invert().multiply(on ? quat(on) : ONE)
+      if (foot && a) q.multiply(new THREE.Quaternion().setFromAxisAngle(foot, rad(a)))
+      const t = new THREE.Euler().setFromQuaternion(w.to.clone().multiply(q).multiply(w.from), 'YXZ')
+      // the same turn in two ways; the one that says least of roll and spread, so a finger bent past a right angle is a bend of 95, and is gone through
+      const e1 = [t.x, t.y, t.z].map(THREE.MathUtils.radToDeg), turnOver = (v: number) => (v > 0 ? v - 180 : v + 180), e2 = [turnOver(-e1[0]), turnOver(e1[1]), turnOver(e1[2])]
+      out[w.joint] = (Math.abs(e2[1]) + Math.abs(e2[2]) < Math.abs(e1[1]) + Math.abs(e1[2]) ? e2 : e1).map((v) => Math.round(v * 1e6) / 1e6 || 0)
+    }
+    return out
   }
   let wholebody: Detailed['wholebody'] = null
   const hasFingers = (['r', 'l'] as const).every((s) => FINGER_NAMES.every((f) => bones.get(norm(fingerBone(rig, s, f, 3)))))
@@ -506,5 +570,5 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     return [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)
   }
   const hold = (name: string | null) => { held = name }
-  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands, skinJoints, fingerJoints, turnOf, hold }
+  return { object, bones, follow, named, handPreset, handPose, wholebody, handsOnly, clayHands, skinJoints, fingerJoints, turnOf, hold }
 }

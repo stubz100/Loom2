@@ -7,7 +7,10 @@ import type { StageDoc } from '../../api/types'
 import { showMenu } from '../../frame/ContextMenu'
 import { sep } from '../../frame/commands'
 import { keyframesOf, objectSampler, sampleObject, type ObjectKey } from './anim'
-import { channelsOf, keyChannel, readChannel, type Channel } from './figureChannels'
+import { plainly } from '../../frame/say'
+import { channelsOf, keyChannel, keySays, readChannel, type Channel } from './figureChannels'
+import { jointOfOld } from './jointNames'
+import { isFinger, namedFigure } from './jointTurns'
 import { WAYS } from './stageCommands'
 import { st, useStage } from './stageStore'
 
@@ -15,8 +18,10 @@ const BAND = 56, PAD = 8, HANDLE_PX = 30
 type Drag = { kind: 'key'; ch: Channel; from: number; frame: number; value: number } | { kind: 'tan'; ch: Channel; frame: number; side: 'in' | 'out'; py: number }
 const flows = (k: ObjectKey | undefined) => !!k && (k.ease === 'smooth' || k.ease === 'linear')
 
-export function FigureCurves({ doc, span, frame, focus, w, gutter }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null; w: number; gutter: number }) {
-  const joint = useStage((s) => s.selectedJoint)
+export function FigureCurves({ doc: open, span, frame, focus, w, gutter }: { doc: StageDoc; span: readonly [number, number]; frame: number; focus: string | null; w: number; gutter: number }) {
+  const picked = useStage((s) => s.selectedJoint), bone = useStage((s) => s.selectedFinger), all = plainly()
+  const joint = picked ?? (all && bone ? jointOfOld(bone) : null)                               // S2: a finger's joint has its curves too
+  const doc = useMemo(() => (focus && joint && isFinger(joint) ? namedFigure(open, focus, st().namedOf?.(focus)) : open), [open, focus, joint])
   const o = focus ? doc.objects.find((x) => x.id === focus) : undefined
   const keys = useMemo(() => (o ? (keyframesOf(doc).objects[o.id] ?? []).filter((k) => !k.correction) : []), [doc, o])
   const [a, b] = span
@@ -26,17 +31,17 @@ export function FigureCurves({ doc, span, frame, focus, w, gutter }: { doc: Stag
     if (!sample) return []
     const n = Math.max(2, Math.min(400, b - a + 1)), frames = Array.from({ length: n }, (_, j) => a + ((b - a) * j) / (n - 1))
     const shown = frames.map((f) => sample(f))
-    return channelsOf(o.kind === 'mannequin' ? joint : null).map(({ ch, label }) => {
-      const vals = shown.map((s) => readChannel(s, ch)), at = keys.map((k) => keyChannel(k, ch))
+    return channelsOf(o.kind === 'mannequin' ? joint : null, all).map(({ ch, label }) => {
+      const own = keys.filter((k) => keySays(k, ch)), vals = shown.map((s) => readChannel(s, ch)), at = own.map((k) => keyChannel(k, ch))
       const lo0 = Math.min(...vals, ...at), hi0 = Math.max(...vals, ...at), pad = hi0 > lo0 ? (hi0 - lo0) * 0.12 : 1
-      return { ch, label, frames, vals, lo: lo0 - pad, hi: hi0 + pad }
+      return { ch, label, keys: own, frames, vals, lo: lo0 - pad, hi: hi0 + pad }
     })
-  }, [doc, o, keys, joint, a, b])
-  return o && bands.length ? <Bands raw={o} keys={keys} bands={bands} span={span} frame={frame} w={w} gutter={gutter} /> : null
+  }, [doc, o, keys, joint, a, b, all])
+  return o && bands.length ? <Bands raw={o} bands={bands} span={span} frame={frame} w={w} gutter={gutter} /> : null
 }
 
-type BandData = { ch: Channel; label: string; frames: number[]; vals: number[]; lo: number; hi: number }
-function Bands({ raw, keys, bands, span, frame, w, gutter }: { raw: StageObject; keys: ObjectKey[]; bands: BandData[]; span: readonly [number, number]; frame: number; w: number; gutter: number }) {
+type BandData = { ch: Channel; label: string; keys: ObjectKey[]; frames: number[]; vals: number[]; lo: number; hi: number }
+function Bands({ raw, bands, span, frame, w, gutter }: { raw: StageObject; bands: BandData[]; span: readonly [number, number]; frame: number; w: number; gutter: number }) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [a, b] = span
   const x = (f: number) => gutter + ((f - a) / Math.max(1, b - a)) * w
@@ -49,7 +54,7 @@ function Bands({ raw, keys, bands, span, frame, w, gutter }: { raw: StageObject;
     const v = (t: number) => readChannel(sampleObject(raw, ks, t), ch)
     return side === 'in' ? (v(f) - v(f - 0.5)) * 2 : (v(f + 0.5) - v(f)) * 2
   }
-  const handles = (k: ObjectKey, i: number) => {
+  const handles = (keys: ObjectKey[], k: ObjectKey, i: number) => {
     const n = keys[i + 1], p = keys[i - 1]
     return { in: k.ease === 'smooth' && !!p && flows(n), out: n?.ease === 'smooth' && !!p && flows(k) }
   }
@@ -66,7 +71,7 @@ function Bands({ raw, keys, bands, span, frame, w, gutter }: { raw: StageObject;
     if (!drag) return
     if (drag.kind === 'key') st().editKeyChannel(raw.id, drag.from, drag.frame, drag.ch, drag.value)
     else {                                                                    // the weight that gives the dragged slope (the spline's own slope ×1)
-      const i = bandIndex(drag.ch), band = bands[i], k = keys.find((kk) => kk.frame === drag.frame)
+      const i = bandIndex(drag.ch), band = bands[i], keys = band.keys, k = keys.find((kk) => kk.frame === drag.frame)
       if (k) {
         const v0 = keyChannel(k, drag.ch), dv = drag.side === 'out' ? vOf(band, drag.py, i) - v0 : v0 - vOf(band, drag.py, i)
         const base = slope(keys.map((kk) => (kk.frame === k.frame ? { ...kk, tangents: { in: kk.tangents?.in ?? 1, out: kk.tangents?.out ?? 1, [drag.side]: 1 } } : kk)), k.frame, drag.ch, drag.side)
@@ -94,14 +99,14 @@ function Bands({ raw, keys, bands, span, frame, w, gutter }: { raw: StageObject;
           <text x={8} y={i * BAND + 22} className="curves-name">{raw.name}</text>
           <text x={8} y={i * BAND + 38} className="curves-label">{band.label}</text>
           <polyline className="curves-line" fill="none" points={band.frames.map((f, j) => `${x(f)},${y(band, band.vals[j], i)}`).join(' ')} />
-          {keys.map((k, ki) => {
+          {band.keys.map((k, ki) => {
             const moving = drag?.kind === 'key' && drag.ch === band.ch && drag.from === k.frame
             const f = moving ? drag.frame : k.frame, v = moving ? drag.value : keyChannel(k, band.ch)
-            const hs = handles(k, ki)
+            const hs = handles(band.keys, k, ki)
             const tan = (side: 'in' | 'out') => {
               const live = drag?.kind === 'tan' && drag.ch === band.ch && drag.frame === k.frame && drag.side === side
               const hx = x(k.frame) + (side === 'out' ? HANDLE_PX : -HANDLE_PX)
-              const hy = live ? drag.py : y(band, v + (side === 'out' ? 1 : -1) * slope(keys, k.frame, band.ch, side) * framesPerHandle, i)
+              const hy = live ? drag.py : y(band, v + (side === 'out' ? 1 : -1) * slope(band.keys, k.frame, band.ch, side) * framesPerHandle, i)
               return (<g key={side}>
                 <line x1={x(k.frame)} y1={y(band, v, i)} x2={hx} y2={hy} className="curves-tangent" />
                 <rect x={hx - 4} y={hy - 4} width={8} height={8} className="curves-tangent-handle" data-tangent={`${k.frame}:${side}`}

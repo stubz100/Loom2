@@ -1,8 +1,12 @@
 // proto05 wave 4d (D304): the commands of a shot's clay — shown in the middle, begun, taken from the keyframes again, recorded, taken away.
 // What is done inside it are the 3D view's own commands (stageCommands.ts), named in the menu *Motion ▸ Clay* and *Keys* (menus.ts).
-import { ArrowDownToLine, Box, Circle, Eraser, ListRestart, SquareStack, SquareArrowOutUpRight } from 'lucide-react'
+import { ArrowDownToLine, Box, Circle, Diamond, DiamondMinus, Eraser, ListRestart, SquareStack, SquareArrowOutUpRight } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { useSession } from '../store/session'
+import { keyframesOf } from '../suites/stage/anim'
+import { jointWord } from '../suites/stage/jointNames'
+import { KEY_WAYS } from '../suites/stage/partKeys'
+import { pickedJoint, useStage } from '../suites/stage/stageStore'
 import { useOwnClay } from './ownClay'
 import { openItsClay, recordShotClay, standingOf, takeClayOf, takeShotClayAway, useShotScene, withOwn } from './shotScene'
 import { clayOf, keyframeNow, openShot, useShots } from './shotStore'
@@ -17,6 +21,10 @@ const has = () => here() && !!clayOf()
 /** Of the keyframe at the playhead: what taking its clay would change. */
 const taking = () => { const k = has() ? keyframeNow() : null; return k ? standingOf(clayOf(), k.id) : null }
 
+/** The joint of a figure that is picked, and the key at the playhead that holds it. */
+const picked = () => { const s = useStage.getState(); return has() && s.object(s.selected)?.kind === 'mannequin' ? pickedJoint(s) : null }
+const keyedHere = () => { const s = useStage.getState(), j = picked(); return j && s.selected ? keyframesOf(s.current!).objects[s.selected]?.find((k) => k.frame === s.frame && !k.correction && (!k.holds || k.holds.includes(j))) : undefined }
+
 const C = (c: Omit<Command, 'scope' | 'placement'> & { placement?: Command['placement'] }): Command => ({ scope: 'studio', placement: ['toolbar', 'topbar'], ...c })
 registerCommands([
   C({ id: 'studio.shot.showClay', label: 'Show the clay', icon: Box, when: here, why: noShot, hint: 'who and what stands where, and how it moves; without any yet, the ways to begin it', run: () => useShots.setState({ shows: 'clay', beginning: false, graph: false }) }),
@@ -29,4 +37,8 @@ registerCommands([
     hint: 'as it is now, each at its moment; what was keyed there by hand goes', run: () => { const b = openShot(); if (b) void takeClayOf(withOwn(b)) } }),
   C({ id: 'studio.shot.clay.open', label: 'Open this keyframe’s own clay', icon: SquareArrowOutUpRight, when: () => here() && !!keyframeNow(), why: noShot, hint: 'or the ways to begin it', run: () => { const k = keyframeNow(); if (k) void openItsClay(k.id) } }),
   C({ id: 'studio.shot.clay.record', label: 'Record the clay', icon: Circle, when: () => has() && useShotScene.getState().recording === null, why: () => (has() ? 'it is being recorded' : noClay()), hint: 'as a film, through its camera, over the whole shot; no model runs', run: () => void recordShotClay() }),
+  // S2c (D315, 19 §3): what a key of somebody gets, and the key of one joint taken out
+  ...KEY_WAYS.map(({ way, holds, text }) => C({ id: `studio.shot.clay.keys.${way}`, label: `A key holds ${holds}`, icon: Diamond, when: has, why: noClay, hint: text, run: () => useStage.getState().setKeyHolds(way) })),
+  C({ id: 'studio.shot.clay.keyOut', label: 'Take the key of the picked joint out', icon: DiamondMinus, when: () => !!keyedHere(), why: () => (!has() ? noClay() : !picked() ? 'pick a joint of somebody in the clay' : `no key at the playhead holds the ${jointWord(picked()!)}`),
+    hint: 'or its part of the body, or the whole key, by what a key holds', run: () => { const s = useStage.getState(), j = picked(); if (s.selected && j) s.removeHeld(s.selected, s.frame, j) } }),
 ])

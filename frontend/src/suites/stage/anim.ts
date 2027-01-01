@@ -5,6 +5,9 @@
 // CS3 (proto01_UIcast 06 §2.10, D136 U19): `keyframes.skeleton[objId]` — skeleton keys: from a key's frame the figure's body is the key's
 // (or, with none, the figure's own: Cast's), reached over the key's transition from the body before it; before the first key its own.
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
+import { isJoint, jointOfOld, type SkeletonJoint } from './jointNames'
+import { sampleHeld } from './jointKeys'
+import { JOINTS, POSES, type Joint } from './presetPoses'
 import { expanded } from './scatter'
 import { sampleProps, type PropKeys } from './propKeys'
 import { hermite, hermiteV, squadDeg, type Near } from './spline'
@@ -15,7 +18,7 @@ export type Ease = 'linear' | 'ease' | 'smooth' | 'hold'
 /** CV3 (D244): a smooth key's tangent weights — how steeply the motion arrives (`in`) and leaves (`out`), 1 the spline's own, 0 flat. */
 export interface Tangents { in: number; out: number }
 export interface CameraKey { frame: number; ease: Ease; pos: number[]; target: number[]; focal_mm: number; tangents?: Tangents }
-export interface ObjectKey { correction?: boolean; frame: number; ease: Ease; tangents?: Tangents; transform: { pos: number[]; rot: number[]; scale: number[] }; pose?: { preset?: string | null; joints: Record<string, number[]>; extra?: Record<string, number[]>; ground?: number; pins?: Record<string, number[]>;
+export interface ObjectKey { correction?: boolean; /** S2 (D315): what the key holds (jointKeys.ts); none: everything */ holds?: string[]; frame: number; ease: Ease; tangents?: Tangents; transform: { pos: number[]; rot: number[]; scale: number[] }; pose?: { preset?: string | null; joints: Record<string, number[]>; extra?: Record<string, number[]>; ground?: number; pins?: Record<string, number[]>;
   contacts?: NonNullable<StageObject['pose']>['contacts']; gaze?: NonNullable<StageObject['pose']>['gaze'] } | null }
 /** CS3: from `frame` the figure's body is `body` (null: the figure's own — its Cast version's, whatever it is now), reached over
  *  `transition` frames from the body before it (0: a cut). */
@@ -75,7 +78,30 @@ export function sampleCamera(cam: StageCamera, keys: CameraKey[] | undefined, fr
   return { ...cam, pos: lerpV(a.pos, b.pos, w), target: lerpV(a.target, b.target, w), focal_mm: lerp(a.focal_mm, b.focal_mm, w) }
 }
 
-export function sampleObject(o: StageObject, keys: ObjectKey[] | undefined, frame: number): StageObject {
+/** A joint's angles in a pose, whichever way the pose keeps them: under the joint's name, in `extra` under an old one, or not at all — then its
+ *  preset's. (An old name's angles are the bone's own; motion between two of them is what it was.) */
+export function angleOf(pose: StageObject['pose'] | undefined, j: SkeletonJoint): number[] {
+  return saidOf(pose, j) ?? (POSES[pose?.preset ?? 'stand'] ?? POSES.stand).j[j as Joint] ?? [0, 0, 0]
+}
+/** What a pose itself says of a joint; null: nothing. A foot's old pitch counts toes up at the ball, the joint's angle toes down. */
+function saidOf(pose: { joints?: Record<string, number[]>; extra?: Record<string, number[]> } | null | undefined, j: SkeletonJoint): number[] | null {
+  const own = pose?.joints?.[j], foot = pose?.extra?.[j]
+  if (own) return own
+  if (foot) return j.endsWith('_ball') ? foot.map((v) => -v || 0) : foot
+  for (const [n, v] of Object.entries(pose?.extra ?? {})) if (jointOfOld(n) === j) return v
+  return null
+}
+const TWELVE: ReadonlySet<string> = new Set(JOINTS)
+const finger = (j: string) => /_(thumb|index|middle|ring|pinky)[123]$/.test(j)
+/** S2: a joint beyond the twelve that one of two poses says nothing of: a finger rests as the figure's own pose has it, all else at nothing.
+ *  Null: nobody knows (a hand whose resting curl was never written down), and the one that does speak holds, as the old turns did. */
+const restOf = (o: StageObject, j: string): number[] | null => (finger(j) ? o.pose?.joints?.[j] ?? null : [0, 0, 0])
+
+/** A figure or a thing at a frame, by its keys: whole ones as `sampleWhole` has it, and over them the joints (or the place) that some keys hold
+ *  by themselves (S2, jointKeys.ts). */
+export const sampleObject = (o: StageObject, keys: ObjectKey[] | undefined, frame: number): StageObject => sampleHeld(o, keys, frame, sampleWhole, angleOf)
+
+function sampleWhole(o: StageObject, keys: ObjectKey[] | undefined, frame: number): StageObject {
   const br = keys ? gapAt(keys, frame) : null
   if (!br) return o
   const { a, b, w, t, p0, p3 } = br
@@ -92,13 +118,18 @@ export function sampleObject(o: StageObject, keys: ObjectKey[] | undefined, fram
   if (pa || pb) {
     const near = w < 0.5 ? pa : pb
     const ja = pa?.joints ?? {}, jb = pb?.joints ?? {}
-    const names = Object.keys(ja).filter((n) => n in jb)
+    const names = Object.keys(ja).filter((n) => n in jb && TWELVE.has(n))
     // CA1: two keys that both carry every joint (a library clip's, a preset keyed on a keyed figure) interpolate across a preset change too
     const full = names.length >= 12
     const j0 = smooth ? (p0?.pose ?? o.pose)?.joints ?? {} : {}, j3 = smooth ? (p3?.pose ?? o.pose)?.joints ?? {} : {}
     const turn = (u: number[], v: number[], n: string, x0: Record<string, number[]>, x3: Record<string, number[]>) =>
       smooth ? squadDeg(u, v, p0 ? x0[n] ?? null : null, p3 ? x3[n] ?? null : null, t, 'YXZ', wa, wb) : lerpDeg(u, v, w)   // CV1: a joint turns whole
-    const joints = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, turn(ja[n], jb[n], n, j0, j3)])) : (near?.joints ?? {})
+    let joints: Record<string, number[]> = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, turn(ja[n], jb[n], n, j0, j3)])) : (near?.joints ?? {})
+    const more = [...new Set([...Object.keys(ja), ...Object.keys(jb)])].filter((n) => !TWELVE.has(n))   // S2: the joints beyond the twelve, whatever the presets are
+    if (more.length) joints = { ...joints, ...Object.fromEntries(more.map((n) => {
+      const u = (isJoint(n) ? saidOf(pa, n) : ja[n]) ?? restOf(o, n), v = (isJoint(n) ? saidOf(pb, n) : jb[n]) ?? restOf(o, n)
+      return [n, u && v ? turn(u, v, n, j0, j3) : (u ?? v)!]
+    })) }
     // CA1: the Detailed level's own bones interpolate the same way (a bone only one key has holds that key's turn)
     const xa = pa?.extra ?? {}, xb = pb?.extra ?? {}
     const x0 = smooth ? (p0?.pose ?? o.pose)?.extra ?? {} : {}, x3 = smooth ? (p3?.pose ?? o.pose)?.extra ?? {} : {}
@@ -130,10 +161,10 @@ export function sampleFigure(o: StageObject, layer: ObjectKey[] | undefined, run
   if (!runs.length) return sampleObject(o, layer, frame)
   const inBlock = (f: number) => runs.some((r) => f >= r.start && f <= r.end)
   const outside = [...(layer ?? []).filter((k) => !inBlock(k.frame)),
-    ...runs.flatMap((r) => [{ ...r.keys[0], frame: r.start, ease: 'ease' as Ease }, { ...r.keys[r.keys.length - 1], frame: r.end }])].sort((a, b) => a.frame - b.frame)
+    ...runs.flatMap((r) => [{ ...withHands(o, r.keys[0]), frame: r.start, ease: 'ease' as Ease }, { ...withHands(o, r.keys[r.keys.length - 1]), frame: r.end }])].sort((a, b) => a.frame - b.frame)
   const run = [...runs].sort((a, b) => a.start - b.start).filter((r) => frame >= r.start && frame <= r.end).pop()
   if (!run) return sampleObject(o, outside, frame)
-  let at = sampleObject(o, run.keys, frame)
+  let at = withHands(o, sampleObject(o, run.keys, frame))
   if (run.blendIn > 0 && frame < run.start + run.blendIn) {
     const before = sampleObject(o, outside.filter((k) => k.frame < run.start), run.start)
     at = mixObjects(o, before, at, smoothstep((frame - run.start) / run.blendIn))
@@ -144,9 +175,17 @@ export function sampleFigure(o: StageObject, layer: ObjectKey[] | undefined, run
     const w = smoothstep(1 - d / CORRECTION_FRAMES)
     // C2 (P8): a correction key holds only the joints the author changed — they go over the block's pose, which keeps moving the figure;
     // a key from before C2 (the whole pose) mixes in whole, as it did
-    at = mixObjects(o, at, k.correction ? corrected(at, k) : sampleObject(o, [k], k.frame), w)
+    at = mixObjects(o, at, k.correction || k.holds ? corrected(at, k) : sampleObject(o, [k], k.frame), w)
   }
   return at
+}
+
+/** S2: a movement that says nothing of the hands leaves them as the figure's own pose has them: a fist goes on through a walk. */
+function withHands<T extends { pose?: unknown }>(o: StageObject, at: T): T {
+  const own = Object.entries(o.pose?.joints ?? {}).filter(([j]) => finger(j) || j.endsWith('_wrist')), pose = at.pose as StageObject['pose']
+  if (!own.length || !pose) return at
+  const said = new Set([...Object.keys(pose.joints ?? {}), ...Object.keys(pose.extra ?? {}).map(jointOfOld)]), add = own.filter(([j]) => !said.has(j))
+  return add.length ? { ...at, pose: { ...pose, joints: { ...pose.joints, ...Object.fromEntries(add) } } } : at
 }
 
 /** The block's pose at a frame with a correction's joints (and the Detailed level's bones) laid over it; everything else the block's. */

@@ -24,6 +24,8 @@ STAGE_SCHEMA_VERSION = 5                           # 2 (D108): a set is architec
                                                    # 3 (proto01_UIcast CS1, S3): a figure's body is of the adult dummy (body.rebase_body);
                                                    # 4 (U5, D157 G8): clip blocks on the figures' tracks — today's baked keys stay as key layers
                                                    # 5 (RS8, G1): the preset sets and stand-ins retired — blocks of their bounds in their place
+PART_KEYS_VERSION = 6                              # 6 (D315, proto05/19): a key that says what it holds — only a scene that has one is written as 6, for a
+                                                   # loom2 before it would read such a key as one for the whole body
 # D108: the blocks schema 1's set presets carried, now props of their own — (size w h d, foot x y z) in the set's frame (builders.ts)
 SET_BLOCKS_V1: dict[str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]] = {
     "room": [((1.2, 0.8, 0.8), (1.9, 0.0, -1.8)), ((0.45, 0.48, 0.45), (0.0, 0.0, 0.0))],
@@ -926,6 +928,20 @@ def scene_length(st: Stage) -> int:
     return st.length or max(st.range.end + 1, SCENE_SECONDS_DEFAULT * fps)
 
 
+def part_keys(keyframes: dict[str, Any]) -> bool:
+    """D315 (proto05/19 §3): is there a key that holds only a part of what it is on — some joints, the place? ValueError: one that says it wrongly."""
+    found = False
+    for keys in (keyframes.get("objects") or {}).values():
+        for k in keys or []:
+            held = k.get("holds") if isinstance(k, dict) else None
+            if held is None:
+                continue
+            if not isinstance(held, list) or not all(isinstance(h, str) for h in held):
+                raise ValueError(f"the key at frame {k.get('frame')}: what it holds is a list of names")
+            found = True
+    return found
+
+
 def check(st: Stage) -> None:
     """The invariants a saved document keeps: unique ids, parents that exist and never cycle, the active camera present, a 36 mm
     sensor is the default but any positive one is allowed, focal lengths in the lens range; C3 (Q4): the length within the cap and the
@@ -937,6 +953,7 @@ def check(st: Stage) -> None:
         raise ValueError(f"the range runs to frame {st.range.end} but the scene is {st.length} frames long — lengthen the scene first (F37: its length never grows by itself)")
     if st.purpose == "keyframe" and (any(st.tracks.values()) or any(any(rows.values()) for rows in st.keyframes.values() if isinstance(rows, dict))):
         raise ValueError("a keyframe's arrangement does not move")           # D300: movement is the Shot room's
+    part_keys(st.keyframes)
     for o in st.objects:
         if o.kind == "set" and o.preset == "built" and o.place_set is None and not (o.pieces or o.pieces_out or o.profile_id):
             raise ValueError(f"object {o.id}: a built set needs its place_set (CW6), or its pieces (D275)")
@@ -1017,6 +1034,7 @@ class StageStore:
         return sorted(out, key=lambda t: t.updated_at, reverse=True)
 
     def save(self, st: Stage) -> None:
+        st.schema_version = PART_KEYS_VERSION if part_keys(st.keyframes) else STAGE_SCHEMA_VERSION
         atomic_write_json(self.path(st.id), st.model_dump())
 
     def revision(self, st_id: str) -> int | None:

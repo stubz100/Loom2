@@ -29,6 +29,9 @@ function rig() {
 const about = (axis: THREE.Vector3, deg: number) => new THREE.Quaternion().setFromAxisAngle(axis, rad(deg))
 const X = new THREE.Vector3(1, 0, 0)
 
+/** The bones a shell hangs on without its feet: the twelve, the waist and the chest (S2). */
+const BOUND = 14
+
 describe('RG2b: a clip\'s foot turns', () => {
   it('the ankle against the shin (toes down +) and the ball against the foot (toes up +), whatever the knee does', () => {
     const root = rig()
@@ -110,7 +113,7 @@ describe('RG2b: the feet turn on the figure', () => {
     expect(stiff.px.footPoints.r!.ball).toBeNull()
     stiff.px.feet(null)
     const before = stiff.px.meshes.map((m) => m.skeleton.bones.length)
-    expect(before.every((n) => n === 12 + 2)).toBe(true)                        // the twelve and an ankle a foot (the left the right mirrored, stiff too)
+    expect(before.every((n) => n === BOUND + 2)).toBe(true)                     // the body's and an ankle a foot (the left the right mirrored, stiff too)
     px.dispose(); stiff.px.dispose()
   })
 
@@ -124,7 +127,7 @@ describe('RG2b: the feet turn on the figure', () => {
     const shape: FootShape = { pitch: 6, ankle_up: 0.44, ankle_at: 0.2, heel_up: 0.05, toe_up: 0.05, ball_at: 0.72, length_leg: null }
     const px = bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible: true, markers: fig.markers, feet: { shape: { right: shape } }, place: { own_feet: false } })
     expect(px.footPoints.r!.rigged).toBe(false); expect(px.footPoints.r!.missed).toBeGreaterThan(0.06)
-    expect(px.meshes[0].skeleton.bones.length).toBe(12)                         // the twelve alone
+    expect(px.meshes[0].skeleton.bones.length).toBe(BOUND)                      // the body's alone
     px.feet({ r_ankle: [30, 0, 0] })                                             // a turn does nothing
     px.dispose()
   })

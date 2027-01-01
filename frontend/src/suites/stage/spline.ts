@@ -84,6 +84,16 @@ function inner(before: Q, q: Q, after: Q): Q {
   return mul(q, exp([-(la[0] + lb[0]) / 4, -(la[1] + lb[1]) / 4, -(la[2] + lb[2]) / 4]))
 }
 const near = (ref: Q, q: Q): Q => (dot(ref, q) < 0 ? neg(q) : q)
+const half = (v: [number, number, number], t: number): [number, number, number] => [v[0] * t, v[1] * t, v[2] * t]
+/** From one control point to the other, by way of `m`, the middle of the turn they shape. Where they are more than half a turn apart (an arm
+ *  raised over the head and let down again: 260°) the shortest way is the wrong one, and the turn jumped to the other side. */
+const across = (sa: Q, m: Q, sb: Q, s: number): Q => {
+  if (dot(sa, sb) >= 0) return slerp(sa, sb, s)
+  const mi = inv(m), la = log(mul(mi, sa)), lb = log(mul(mi, sb))
+  return mul(m, exp([la[0] * (1 - s) + lb[0] * s, la[1] * (1 - s) + lb[1] * s, la[2] * (1 - s) + lb[2] * s]))
+}
+/** A blend that stays on the side it is on, for two turns that belong together. */
+const along = (a: Q, b: Q, t: number): Q => (dot(a, b) >= 0 ? slerp(a, b, t) : mul(a, exp(half(log(mul(inv(a), b)), t))))
 
 /** A turn on a smooth gap, in Euler degrees: `a` to `b` through the neighbours `p0` (before `a`) and `p3` (after `b`), null a stop. With
  *  no neighbour on either side the gap eases as an `ease` key does (a slerp on smoothstep). The angles returned are unwrapped to lie
@@ -95,7 +105,7 @@ export function squadDeg(a: number[], b: number[], p0: number[] | null, p3: numb
   else {
     const q0 = p0 ? near(qa, quatOf(p0, order)) : qa, q3 = p3 ? near(qb, quatOf(p3, order)) : qb
     const sa = slerp(qa, inner(q0, qa, qb), wa), sb = slerp(qb, inner(qa, qb, q3), wb)   // CV3: a weight pulls the control toward its key (0: flat)
-    q = slerp(slerp(qa, qb, s), slerp(sa, sb, s), 2 * s * (1 - s))
+    q = along(slerp(qa, qb, s), across(sa, slerp(qa, qb, 0.5), sb, s), 2 * s * (1 - s))
   }
   const plain = [0, 1, 2].map((i) => {
     const ai = a[i] ?? 0, bi = b[i] ?? 0

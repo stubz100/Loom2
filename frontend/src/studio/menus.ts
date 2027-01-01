@@ -29,6 +29,7 @@ import { KINDS } from './kinds'
 import { bandOpen, sideNow, useStudio } from './studioStore'
 import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
 import { POSES, useOwnClay } from './ownClay'
+import { KEY_WAYS } from '../suites/stage/partKeys'
 import { useStage } from '../suites/stage/stageStore'
 import type { GraphMenus } from '../ui2/clay/draftMenus'
 import { useWall } from './wallStore'
@@ -77,7 +78,9 @@ const fromPicture = (): MenuItem[] => { const items = clayPoses.items?.() ?? [];
 const clayAdd = (): MenuItem[] => [...list(['stage.add.prop.block', 'stage.add.ground', 'stage.add.sky', 'stage.add.scatter', 'stage.add.light', 'stage.camera.add', '']), { label: 'The cast, pictures and 3D models…', run: () => useStudio.setState({ clayTab: 'add', beside: null }) }]
 const clayPose = (): MenuItem[] => [...fromPicture(), ...list(['stage.pose.mode', 'stage.pose.mirror', 'stage.pose.reset', 'stage.pose.save', 'stage.pose.saveForCharacter', '', 'stage.pose.pinFeet', 'stage.pose.pinHands', 'stage.pose.release', 'stage.pose.unpin', '', 'stage.pose.lookAtCamera', 'stage.pose.lookAway', 'stage.pose.finger.straighten'])]
 /** What a shot's clay has beside a keyframe's (D304): the keys at the playhead, how they are reached, trails, the lanes, ways to walk and motions. */
-const keyItems = (): MenuItem[] => [...list(['stage.anim.keyCamera', 'stage.anim.keyObject', 'stage.anim.removeKey', '']), { label: 'How it is reached', items: list(EASES.map((x) => `stage.anim.way.${x}`)) }, { label: 'One between two', items: list([25, 50, 75].map((n) => `stage.anim.between.${n}`)) },
+/** S2c (D315): what a key of somebody holds: what was moved, its part of the body, or everything. */
+export const keyHoldItems = (): MenuItem[] => KEY_WAYS.map(({ way, label }) => ({ cmd: `studio.shot.clay.keys.${way}`, label, checked: useStage.getState().keyHolds === way }))
+const keyItems = (): MenuItem[] => [...list(['stage.anim.keyCamera', 'stage.anim.keyObject', 'stage.anim.removeKey', 'studio.shot.clay.keyOut', '']), { label: 'What a key holds', items: keyHoldItems() }, { label: 'How it is reached', items: list(EASES.map((x) => `stage.anim.way.${x}`)) }, { label: 'One between two', items: list([25, 50, 75].map((n) => `stage.anim.between.${n}`)) },
   { label: 'Trail', items: list([...TRAILS.map((x) => `stage.trail.${x}`), 'stage.trail.camera', '', 'stage.trail.hide']) }]
 const keysPart = (): MenuItem[] => (!clayOpen() || !clayShows() ? [{ label: 'They are here while the clay of a shot shows', disabled: true, run: () => {} }] : clay([...keyItems(), { label: 'Lanes', items: list(['stage.lanes.collapseAll', 'stage.lanes.expandAll', 'stage.lanes.showHidden', '', 'stage.timeline.curves']) }, sep,
   ...list(['stage.tool.path', 'stage.path.clear', '']), { label: 'Motions…', run: () => useStudio.setState({ clayTab: 'motions', beside: null }) }, ...list(['stage.motion.apply', 'stage.motion.applyHere', 'stage.motion.refresh'])]))
@@ -171,6 +174,7 @@ const keyframeLookPart = (): MenuItem[] => [...lookItems(act.keyframes), ...usab
 
 /** Picture commands the new version's menus leave out, each with its reason (the menu test reads it). */
 export const LEFT_OUT: Record<string, string> = {
+  'studio.shot.clay.keys.moved': 'in Keys, while the clay of a shot shows', 'studio.shot.clay.keys.part': 'the same', 'studio.shot.clay.keys.all': 'the same', 'studio.shot.clay.keyOut': 'the same',
   'edit.ai.select': 'Pick a thing looks for the outline (Look for it), and says so on the picture',
   'edit.close': 'Back to where it was opened leaves the picture; its layers are kept',
   'edit.saveForShot': 'a shot takes keyframes, in the Shot room',

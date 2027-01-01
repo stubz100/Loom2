@@ -7,6 +7,7 @@ import type { Clip } from '../api/types'
 import { CommandButton, MenuButton } from '../frame/CommandButton'
 import { MotionLibrary } from '../suites/stage/motion/MotionLibrary'
 import { CurvesView, KeyWays, useSceneTimeline, useStageLoad, Viewport, type ViewOwn } from '../suites/stage/StageParts'
+import { KEY_WAYS } from '../suites/stage/partKeys'
 import { useStage } from '../suites/stage/stageStore'
 import { profilesForMentions } from '../suites/story/storyStore'
 import { Add, CameraPart, InIt, Picked, PictureThere, PosesPart, Tools } from './BesideClay'
@@ -15,7 +16,7 @@ import { numberOf, type BoardView } from './boardStore'
 import { clayNow, look as drawAgain } from './clay'
 import { HowTaken } from './ClayOfShot'
 import { Way } from './ClayWays'
-import { clayCameraMenu, clayFloorMenu, clayThingMenu } from './menus'
+import { clayCameraMenu, clayFloorMenu, clayThingMenu, keyHoldItems } from './menus'
 import { drawnHere, posesNow, useOwnClay } from './ownClay'
 import { beginShotClay, openItsClay, withOwn } from './shotScene'
 import { keyframeIn, keyframeNow, useShots, type BoardShot } from './shotStore'
@@ -24,12 +25,17 @@ import { useStudio, type ClayTab } from './studioStore'
 
 const TABS: [ClayTab, string][] = [['about', 'shot'], ['picked', 'picked'], ['in', 'in it'], ['add', 'add'], ['motions', 'motions']]
 
+/** S2c (D315): what a key of somebody gets when a joint is turned or *Key* is pressed. */
+function KeyHolds() {
+  const way = useStage((s) => s.keyHolds)
+  return <MenuButton label={`A key holds ${KEY_WAYS.find((x) => x.way === way)!.holds}`} text items={keyHoldItems} />
+}
 /** What plays it, the keys, and its lanes under the keyframes. */
 function Times({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | null }) {
   const t = useSceneTimeline(true), keyed = t.keyed.includes(t.frame), curves = t.timelineView === 'curves'
   return <>
     <Transport b={b}><i className="st-bar" />
-      <CommandButton id="stage.anim.keyCamera" text label="Key the camera" /><CommandButton id="stage.anim.keyObject" text label="Key what is picked" /><CommandButton id="stage.anim.removeKey" label="Take the keys at this frame out" active={keyed} /><KeyWays />
+      <CommandButton id="stage.anim.keyCamera" text label="Key the camera" /><CommandButton id="stage.anim.keyObject" text label="Key what is picked" /><KeyHolds /><CommandButton id="stage.anim.removeKey" label="Take the keys at this frame out" active={keyed} /><CommandButton id="studio.shot.clay.keyOut" /><KeyWays />
       <i className="st-bar" /><MenuButton label={t.hiddenIds.length ? `Lanes · ${t.hiddenIds.length} hidden` : 'Lanes'} icon={Rows3} text items={t.lanesMenu} /><CommandButton id="stage.timeline.curves" text active={curves} /></Transport>
     <ShotTimeline b={b} view={view} clip={clip} lanes={{ rows: curves ? [] : t.rows, span: t.span, onKeyDrag: t.onKeyDrag, onKeyMenu: t.onKeyMenu, onBarDrag: t.onBarDrag, acceptDrop: t.acceptDrop, onDrop: t.onDrop }} />
     {curves && <div className="st-curves"><CurvesView doc={t.current} span={spanOf(b, t.span[1])} frame={t.frame} focus={t.selected} gutter={120} right={8} /></div>}

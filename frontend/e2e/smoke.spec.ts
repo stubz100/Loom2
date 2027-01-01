@@ -3415,7 +3415,7 @@ test('the motion library (CA1, 01 step 5; U5b G8): the starter folder\'s clips l
 test('the Detailed level (CA1, 01 §9a; U18 every figure): a figure switched to ♂ follows its joints with the starter set\'s mannequin, a fist is keyed as its own bones, and the passes still render (Shots, B2a)', async ({ page }) => {
   await clayShot(page, 'Detail test')
   await addCharacter(page)                                                                       // D183: a character's figure
-  type Doc = { name: string; objects: { detail: string | null; pose: { extra: Record<string, number[]> } | null }[] }
+  type Doc = { name: string; objects: { detail: string | null; pose: { joints: Record<string, number[]>; extra: Record<string, number[]> } | null }[] }
   const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Detail test')!
   await expect.poll(async () => (await doc())?.objects[0]?.detail ?? null, { timeout: 10_000 }).toBe('female')   // U18 (proto01_UIcast): a new figure is the Detailed ♀
   await section(page, 'motion')
@@ -3425,8 +3425,10 @@ test('the Detailed level (CA1, 01 §9a; U18 every figure): a figure switched to 
   // the mannequin loads from the starter folder (the e2e tree's test rig carries a skinned mesh); then the fist is the finger bones' turns
   await expect.poll(async () => {
     await page.locator('.detail-level .kv', { hasText: 'right hand' }).locator('button', { hasText: /^fist$/ }).click()
-    return Object.keys((await doc())?.objects[0]?.pose?.extra ?? {}).sort().join(',')
-  }, { timeout: 15_000 }).toBe('index_01_r,index_02_r,index_03_r,pinky_01_r')
+    const js = (await doc())?.objects[0]?.pose?.joints ?? {}                                     // S2 (D315): under the joints' own names, a bend by its degrees (CURL.fist)
+    return ['r_index1', 'r_index2', 'r_index3', 'r_pinky1'].map((j) => Math.round(js[j]?.[0] ?? 0))
+  }, { timeout: 15_000 }).toEqual([85, 95, 60, 85])
+  expect((await doc()).objects[0].pose!.extra).toEqual({})
   // the passes render with the mannequin in them (D121: the Clay level's foot)
   await toLevel(page, 'clay')
   await propsTab(page, 'render')                                                                             // K9b: the passes are Properties' Render tab
@@ -3438,7 +3440,7 @@ test('the Detailed level (CA1, 01 §9a; U18 every figure): a figure switched to 
 test("fingers as joints (D240, proto02 04 Q23 (a)): in pose mode a finger joint's dot takes the rotate rings, its turn is kept with the pose as a hand preset's is, Straighten lays it flat (Clay)", async ({ page }) => {
   await clayShot(page, 'Finger test')
   await addCharacter(page)                                                                       // a Detailed ♀ figure, selected (U18)
-  type Doc = { name: string; objects: { pose: { extra: Record<string, number[]> } | null }[] }
+  type Doc = { name: string; objects: { pose: { joints: Record<string, number[]> } | null }[] }
   const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Finger test')
   type Hooks = { fingerAt: (b: string) => { x: number; y: number } | null; turnHeldFinger: (d: number) => boolean; gizmoMode: () => string }
   await section(page, 'motion')
@@ -3454,14 +3456,14 @@ test("fingers as joints (D240, proto02 04 Q23 (a)): in pose mode a finger joint'
   await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.gizmoMode())).toBe('rotate')
   // the rings turned (the hook turns the held joint as a drag of the rings would) — kept with the pose, one undo step
   expect(await page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.turnHeldFinger(40))).toBe(true)
-  await expect.poll(async () => (await doc())?.objects[0]?.pose?.extra?.index_02_r ?? null, { timeout: 10_000 }).not.toBeNull()
-  const turned = (await doc())!.objects[0].pose!.extra.index_02_r
+  await expect.poll(async () => (await doc())?.objects[0]?.pose?.joints?.r_index2 ?? null, { timeout: 10_000 }).not.toBeNull()   // S2 (D315): the joint's own name
+  const turned = (await doc())!.objects[0].pose!.joints.r_index2
   expect(turned.some((v) => Math.abs(v) > 5)).toBe(true)
   await expect(row).toContainText('°')
   await page.screenshot({ path: 'node_modules/.e2e/d240-finger.png' })
   // Straighten (the row's button; also the figure's right-click): flat on its rest
   await page.locator('button.cmd-btn', { hasText: /^Straighten$/ }).first().click()
-  await expect.poll(async () => (await doc())?.objects[0]?.pose?.extra?.index_02_r ?? null, { timeout: 10_000 }).toEqual([0, 0, 0])
+  await expect.poll(async () => (await doc())?.objects[0]?.pose?.joints?.r_index2 ?? null, { timeout: 10_000 }).toEqual([0, 0, 0])
 })
 
 test("groups in a final (D239): a block parented to another block is on the plate with it — the inspector says how each is drawn in a final (Clay)", async ({ page }) => {
@@ -11664,6 +11666,67 @@ test('proto05: the openpose of everybody in the clay, over it, on black and over
   const row = page.locator('.st-clay-row'), tops = await row.locator('> *:not(.spacer)').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 }))
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(12)                                                    // all of it stands in one row
   await page.locator('.st-clay-row button', { hasText: 'Openpose' }).click(); await expect(pose).toHaveCount(0)
+})
+
+test('proto05: an arm turned over somebody who is keyed holds the arm alone, a finger is keyed like any other joint, each part of the body has its row, and what a key holds is chosen beside it', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 2), tiles = page.locator('.st-board .st-tile')
+  const scene = (id: string, x: number) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: 'Somebody', preset: 'adult', detail: 'female', profile_id: null, version: null, body: null, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null }],
+    cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.2, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: `cam_${id}`, ambient: null } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a', -1)); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b', 1))
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] }); await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  const ways = page.getByTestId('shot-clay-ways')
+  await ways.locator('.st-begin-way[data-way="keyframes"] summary').click()
+  await page.getByTestId('shot-clay-settings').locator('[data-field="line_up"] button', { hasText: 'nothing, as they are' }).click()
+  await ways.locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  type Pose = { joints: Record<string, number[]> }
+  type Scene = { schema_version: number; keyframes: { objects: Record<string, { frame: number; holds?: string[] | null; pose?: Pose }[]> } }
+  const its = async () => api<Scene>('GET', `/stages/${((await shotsNow()).shots.at(-1) as unknown as { scene: string }).scene}`)
+  const keys = async () => Object.values((await its()).keyframes.objects).flat(), holds = async () => (await keys()).map((k) => [k.frame, k.holds ?? null])
+  const at = (f: number) => page.evaluate((fr) => (window as unknown as { __loom2Stage: { sampleAt: (f: number) => Promise<{ objects: { transform: { pos: number[] }; pose: Pose }[] }> } }).__loom2Stage.sampleAt(fr), f).then((d) => d.objects[0])
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  const frame = async (f: number) => { await page.locator('.st-frame input').fill(String(f)); await page.locator('.st-frame input').blur() }
+  const joint = page.getByTestId('pose-joint'), part = (name: string) => page.locator('.st-timeline .tl-part', { hasText: name })
+  const bend = async (x: number) => { await page.getByLabel('x · y · z ° x').fill(String(x)); await page.getByLabel('x · y · z ° x').press('Enter') }
+  const choose = async (label: string) => { await page.locator('.st-transport button', { hasText: 'A key holds' }).click(); await page.locator('.ctx-menu .item', { hasText: label }).click() }
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: 'Somebody' }).click(); await tab('picked')
+  expect(await holds()).toEqual([[0, null], [48, null]])                                                                  // out of the keyframes: everything
+  await expect(page.locator('.st-timeline .tl-part')).toHaveCount(0)
+  // ---- an arm, half way: the key holds it alone, and she goes on walking across as she did
+  const before = (await at(24)).transform.pos[0]
+  await frame(24); await joint.selectOption('r_elbow'); await bend(-70)
+  await expect.poll(holds).toEqual([[0, null], [24, ['r_elbow']], [48, null]])
+  expect((await its()).schema_version).toBeGreaterThanOrEqual(6)
+  expect((await at(24)).transform.pos[0]).toBeCloseTo(before, 5)
+  expect((await at(24)).pose.joints.r_elbow[0]).toBeCloseTo(-70, 3); const half = (await at(12)).pose.joints.r_elbow[0]; expect(half).toBeLessThan(-25); expect(half).toBeGreaterThan(-55)
+  await expect(part('right arm').locator('.tl-key:not(.whole)')).toHaveCount(1); await expect(part('right arm').locator('.tl-key.whole')).toHaveCount(2)
+  // ---- a finger, with its whole hand: the choice beside Key
+  await choose('This part')
+  await expect(page.locator('.st-transport button', { hasText: 'A key holds this part' })).toBeVisible()
+  await frame(30); await joint.selectOption('r_index2'); await bend(60)
+  await expect.poll(async () => (await holds())[2]).toEqual([30, ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((n) => `r_${f}${n}`))])
+  await expect(part('right hand').locator('.tl-key:not(.whole)')).toHaveCount(1)
+  await page.screenshot({ path: 'node_modules/.e2e/s2-parts.png' })
+  // ---- the picked joint out of its key; Undo brings it back; and a part's key goes by its own row, the others stay
+  await choose('What I moved')
+  await frame(24); await joint.selectOption('r_elbow')
+  await page.locator('.st-transport').getByRole('button', { name: /Take the key of the picked joint out/ }).click()
+  await expect.poll(async () => (await keys()).map((k) => k.frame)).toEqual([0, 30, 48])
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await keys()).map((k) => k.frame)).toEqual([0, 24, 30, 48])
+  await frame(36); await part('right hand').locator('.tl-key:not(.whole)').click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'Copy this key to the playhead (frame 36)' }).click()
+  await expect.poll(async () => (await holds()).map(([f, h]) => [f, (h as string[] | null)?.length ?? 'all'])).toEqual([[0, 'all'], [24, 1], [30, 15], [36, 15], [48, 'all']])
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await keys()).map((k) => k.frame)).toEqual([0, 24, 30, 48])
+  await part('right hand').locator('.tl-key:not(.whole)').click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'Remove this key' }).click()
+  await expect.poll(async () => (await keys()).map((k) => k.frame)).toEqual([0, 24, 48])
+  await expect(part('right hand')).toHaveCount(0); await expect(part('right arm')).toHaveCount(1)
+  // ---- everything: the key that was the elbow's is for all of her now
+  await choose('Everything'); await frame(24); await page.getByRole('button', { name: 'Key what is picked' }).click()
+  await expect.poll(holds).toEqual([[0, null], [24, null], [48, null]])
+  await expect(page.locator('.st-timeline .tl-part')).toHaveCount(0)
+  expect.soft(await oldWords(page)).toEqual([])
 })
 
 /** How much of a picture is nearly black and nearly white. */

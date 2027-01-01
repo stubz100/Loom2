@@ -4,6 +4,7 @@
 // toward −Z. `CCDIKSolver` is the fallback the plan names; this solver covers every two-bone case the mannequin has.
 import * as THREE from 'three'
 import { JOINTS, type Joint } from './builders'
+import { SKELETON } from './jointNames'
 
 export const LIMB = { upper_arm: 0.29, forearm: 0.27, thigh: 0.44, shin: 0.43 } as const
 export type Chain = 'r_arm' | 'l_arm' | 'r_leg' | 'l_leg'
@@ -68,8 +69,8 @@ export function solveTwoBone(root: THREE.Vector3, target: THREE.Vector3, a: numb
 /** The pose seen in a mirror: left and right joints swap, Y and Z rotations change sign (the X pitch keeps). */
 export function mirrorJoints(joints: Record<string, number[]>): Record<string, number[]> {
   const out: Record<string, number[]> = {}
-  for (const j of JOINTS) {
-    const src = j.startsWith('r_') ? ('l_' + j.slice(2)) as Joint : j.startsWith('l_') ? ('r_' + j.slice(2)) as Joint : j
+  for (const j of [...JOINTS, ...SKELETON.filter((n) => !(JOINTS as readonly string[]).includes(n))]) {            // S2: the others mirror the same way, a finger in its own axes too
+    const src = j.startsWith('r_') ? 'l_' + j.slice(2) : j.startsWith('l_') ? 'r_' + j.slice(2) : j
     const v = joints[src]
     if (!v) continue
     out[j] = [v[0], -v[1] || 0, -v[2] || 0]

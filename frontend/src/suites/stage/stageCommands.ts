@@ -64,6 +64,8 @@ const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.o
 export const viewport: { alone?: boolean; centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; drawnModel?: DrawnModel; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; freeView?: () => { pos: number[]; target: number[]; mm: number; aspect: number }; settled?: () => Promise<void>; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
+  /** S2 (D315): the bone that is a finger joint of a figure on screen. */
+  boneOf?: (id: string, joint: string) => string | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
 
 /** C1 (F35, P7): where ＋ puts a thing — on the floor in the active camera's frame, beside what stands there; else the viewport's centre. */
@@ -316,7 +318,7 @@ registerCommands([
   // D240: a finger joint turned by hand (its rings in the viewport) — straightened back to flat
   { id: 'stage.pose.finger.straighten', scope: 'stage', label: 'Straighten the finger joint', icon: LockOpen, placement: ['panel', 'context'],
     when: () => sel()?.kind === 'mannequin' && !!st().selectedFinger, hint: 'the picked finger joint flat on its rest (the hand preset no longer curls it)',
-    run: () => { const b = st().selectedFinger; if (b) st().setExtra(st().selected!, { [b]: [0, 0, 0] }, 'finger straightened') } },
+    run: () => { const b = st().selectedFinger; if (b) st().setBones(st().selected!, { [b]: [0, 0, 0] }, 'finger straightened') } },
   { id: 'stage.pose.reset', scope: 'stage', label: 'Reset the pose (stand)', icon: LockOpen, placement: ['panel', 'inspector', 'context'], when: () => sel()?.kind === 'mannequin', run: () => st().resetPose(st().selected!) },
   { id: 'stage.pose.save', scope: 'stage', label: 'Save pose…', icon: Plus, placement: ['panel', 'context'], when: () => sel()?.kind === 'mannequin',
     run: () => void askText({ title: 'Save pose', text: "The figure's joints, as a preset of this project.", placeholder: 'pose name' }).then((n) => { if (n?.trim()) void st().savePose(n.trim(), st().selected!) }) },

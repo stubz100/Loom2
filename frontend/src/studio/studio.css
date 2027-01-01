@@ -10,7 +10,9 @@
 .st-rooms button { background: none; border: none; padding: 5px 12px; border-radius: 4px; color: var(--fg2); font-weight: 600; }
 .st-rooms button.active { background: var(--bg4); color: var(--fg); }
 .st-rooms button.beside { margin-left: 12px; font-weight: 400; }
-.st-project { color: var(--fg3); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-project { color: var(--fg3); max-width: 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-top .chip { white-space: nowrap; flex: none; }
+.st-top .st-missing { flex: none; color: var(--warn); gap: 4px; font-variant-numeric: tabular-nums; }
 .st-main { flex: 1; min-height: 0; position: relative; display: flex; }
 .st-main > * { flex: 1; min-width: 0; min-height: 0; }
 .st-room { display: flex; flex-direction: column; min-height: 0; }
@@ -44,6 +46,8 @@
 .st-piles { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
 .st-piles button { background: none; border: none; color: var(--fg2); padding: 3px 8px; white-space: nowrap; border-radius: 4px; }
 .st-piles button.active { color: var(--fg); background: var(--bg3); }
+/* the gutter is always kept: the rows are laid out by the width, and a scrollbar that comes and goes with their height would change that width again, without end */
+.st-wall-body, .st-board { scrollbar-gutter: stable; }
 .st-wall-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; outline: none; background: var(--canvas-bg); }
 .st-wall-body.over { box-shadow: inset 0 0 0 2px var(--accent); }
 .st-wall-row { display: flex; }
@@ -198,7 +202,10 @@
 .st-run-large small { padding: 0 8px; color: var(--fg3); }
 .st-first { margin: 4px 0; }
 .st-told, .st-seed { font-size: 12px; color: var(--fg3); min-height: 0; padding: 0 4px; }
-.st-seed { display: inline-flex; align-items: center; gap: 4px; }
+.st-seed { display: inline-flex; align-items: center; gap: 4px; justify-self: start; align-self: start; width: fit-content; }
+.st-seed.on { color: var(--accent); }
+.st-its-words { font-size: 12px; min-height: 0; padding: 2px 6px; border: 2px solid var(--accent); border-radius: 4px; }
+.st-its-words.out { border-color: transparent; color: var(--fg3); text-decoration: line-through; }
 .st-columns { height: var(--band); display: grid; grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr) minmax(300px, 1.1fr); border-top: 1px solid var(--line); }
 .st-room:has(.st-columns) .st-strip { display: none; }
 .st-col-part { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -316,6 +323,8 @@
 .st-add-form input[type=number] { width: 64px; }
 .st-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; position: relative; }
 .st-pick-words { width: 210px; }
+.st-pick-most { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.st-pick-most input { width: 60px; }
 .st-pick-fold { position: absolute; top: calc(100% + 5px); left: 0; z-index: 8; width: 420px; max-width: 100%; max-height: 60vh; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: 0 4px 14px var(--shadow); }
 .st-options .st-pick-fold .tool-opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
 .st-options:has(.st-pick-fold) { overflow: visible; }

@@ -18170,6 +18170,11 @@ export interface components {
              */
             subject?: number | null;
             /**
+             * Unsaid
+             * @default false
+             */
+            unsaid?: boolean;
+            /**
              * Version
              * @default null
              */
@@ -23031,6 +23036,12 @@ export interface components {
              */
             model_id?: string;
             /**
+             * Most
+             * @description How many of what the words say are picked: 1 is the likeliest one alone. A number after a word (person:3) goes before this one.
+             * @default 1
+             */
+            most?: number;
+            /**
              * Op
              * @default replace
              * @enum {string}
@@ -23050,7 +23061,7 @@ export interface components {
             seeds?: number[];
             /**
              * Text
-             * @description What to select, in words (SAM 3) — empty: the main subject. One thing is found; person:3 finds up to three, a comma separates several things.
+             * @description What to select, in words (SAM 3) — empty: the main subject. A comma separates several things; person:3 says how many of one of them.
              * @default
              */
             text?: string;

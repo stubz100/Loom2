@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../api/client'
 import type { EventFrame, Job } from '../api/types'
-import { applyEvent, onEvents, useSession } from './session'
+import { applyEvent, onEvents, selectMissingWeights, useSession } from './session'
 
 const spies = vi.hoisted(() => {
   const album = { load: vi.fn(async () => undefined) }
@@ -143,5 +143,11 @@ describe('banners', () => {
     const ids = useSession.getState().banners().map((b) => b.id)
     expect(ids).toContain('paused')
     expect(ids).not.toContain('halted')
+  })
+  it('weights that are missing are no bar (D312): the top line counts them, without the retired ones', () => {
+    const model = (id: string, health: string, retired = false) => ({ id, health, retired })
+    useSession.setState({ project: { open: true, name: 'Fixture', free_space_gb: 400 } as never, models: [model('a', 'missing'), model('b', 'present'), model('c', 'missing', true)] as never })
+    expect(useSession.getState().banners()).toEqual([])
+    expect(selectMissingWeights(useSession.getState()).map((m) => m.id)).toEqual(['a'])
   })
 })

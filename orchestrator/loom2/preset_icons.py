@@ -24,7 +24,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
 from .config import SWATCH_PROMPTS
-from .fsio import StateError, atomic_write_bytes, atomic_write_json, read_json_or, utc_now
+from .fsio import StateError, atomic_write_bytes, atomic_write_json, read_json_or, unlink, utc_now
 from .models import registry
 
 PRESET_ICONS_SCHEMA_VERSION = 1
@@ -136,5 +136,5 @@ class PresetIconStore:
             found = items.pop(key, None) is not None or p.is_file()
             if found:
                 self._write(items)                      # the index first: a leftover file without an entry is not listed
-                p.unlink(missing_ok=True)
+                unlink(p, missing_ok=True)
         return found

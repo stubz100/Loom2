@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import type { Profile, ProfileVersion, StageDoc, StageObject } from '../../api/types'
+import { messages } from '../../store/session'
 import { useStory } from '../story/storyStore'
 import { st, useStage } from './stageStore'
 
@@ -67,6 +68,7 @@ describe("Cast's things in Clay (CW3–CW5)", () => {
     expect(objects()).toHaveLength(1)
     expect(objects()[0]).toMatchObject({ id, kind: 'set', preset: 'built', name: 'Kitchen', profile_id: 'prf_k', locked: true })
     expect(objects()[0].place_set?.sizes.width).toBe(5)
+    expect(objects()[0].walls_open).toBe(false)                                                             // D308: left out from the start in the new version alone
     st().select(null)
     expect(st().placePlace('prf_k')).toBe(id)
     expect(objects()).toHaveLength(1)
@@ -79,6 +81,14 @@ describe("Cast's things in Clay (CW3–CW5)", () => {
     const { hasBuiltSet, hasPictureSet } = await import('./finalShot')
     expect(hasBuiltSet(useStage.getState().current!)).toBe(true)
     expect(hasPictureSet(useStage.getState().current!)).toBe(false)
+  })
+  it("leaves out a placed room's walls seen from behind from the start, in the new version (D308)", () => {
+    const room = prof('prf_k', 'Kitchen', 'place', { place_set: { kind: 'room', sizes: { width: 5, depth: 6, height: 2.8 }, parts: {}, faces: [], sources: [] } as unknown as NonNullable<ProfileVersion['place_set']> })
+    useStory.setState({ profiles: [room] })
+    useStage.setState({ current: DOC([]), selected: null, undo: [], redo: [] })
+    messages.plain = true
+    try { st().placePlace('prf_k') } finally { messages.plain = false }
+    expect(objects()[0].walls_open).toBe(true)
   })
   it('poses every figure at once (the line-up)', () => {
     useStage.setState({ current: DOC([obj('fig_1', 'mannequin'), obj('fig_2', 'mannequin'), obj('set_1', 'set', { preset: 'lineup' })]), undo: [], redo: [] })

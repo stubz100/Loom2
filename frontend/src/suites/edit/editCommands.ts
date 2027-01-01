@@ -10,6 +10,7 @@ import { ADJUSTMENT_DEFAULTS, FILTER_DEFAULTS, findNode, useEditor, type Node, t
 import { magnetic } from './smartselect/magnetic'
 import { typeLabel } from './labels'
 import { flattenBlocker } from './flatten'
+import { greyMask } from './plainGrey'
 import { DEV_HOOKS } from '../../devHooks'
 import { useAiPanel, type AiOp } from './aiPanelStore'
 import { aiReason, aiRecipe, opCandidates, rerunRecipe, subjectPlan, type AiCtx } from './aiRecipes'
@@ -194,6 +195,10 @@ registerCommands([
   { id: 'edit.layer.inkFromWhite', scope: 'edit', label: 'Ink from white', icon: Sparkles, placement: ['inspector', 'context'], when: activeRaster, hint: 'Colour to Alpha with white: line art on paper becomes transparent ink', run: () => ed().inkFromWhite() },
   { id: 'edit.sel.refine', scope: 'edit', label: 'Refine edge', icon: Sparkles, placement: ['panel', 'context'], when: () => !ed().transform && (hasSel)(), hint: 'soft, image-aware edges with the Selection panel\'s settings', run: () => void ed().refineSelection() },
   { id: 'edit.sel.fromLayer', scope: 'edit', label: 'Select layer transparency', icon: SquareDashed, placement: ['panel', 'context'], when: () => !ed().transform && (activeRaster)(), hint: 'or Ctrl-click the layer thumbnail', run: () => ed().selectLayerAlpha(ed().activeId!) },
+  // D311: the clay no picture lies on, and the ground behind it, for painting there
+  { id: 'edit.sel.grey', scope: 'edit', label: 'Select the plain grey', icon: PaintBucket, placement: ['panel', 'context'], when: () => !ed().transform && (hasDoc)(), hint: 'every part of one even grey, as clay is where no picture lies on it',
+    run: () => { const c = ed().extractor?.(), d = c?.getContext('2d', { willReadFrequently: true })?.getImageData(0, 0, c.width, c.height), m = c && d ? greyMask(d.data, c.width, c.height) : null
+      if (m) ed().applySelectionShape(m, ed().selectionMode, 'the plain grey'); else useSession.getState().toast(d ? 'There is no plain grey in it' : 'The composite is not available yet', 'info') } },
   { id: 'edit.sel.polyClose', scope: 'edit', label: 'Close the shape', icon: Check, keys: 'Enter', placement: ['panel', 'strip', 'context'], when: () => magnetic.active || (ed().lassoPoly?.length ?? 0) >= 3, hint: 'or click the first corner, or double-click', run: () => magnetic.active ? void magnetic.close() : ed().closeLassoPoly() },
   { id: 'edit.sel.polyCancel', scope: 'edit', label: 'Cancel polygon', icon: X, keys: 'Escape', placement: ['panel', 'strip', 'context'], when: () => !!ed().lassoPoly || magnetic.active, run: () => { if (magnetic.active) magnetic.cancel(); else ed().setLassoPoly(null) } },
   { id: 'edit.sel.quickMask', scope: 'edit', label: 'Quick mask', icon: QuickMaskIcon, keys: 'Q', placement: ['toolbar', 'strip', 'panel', 'context'], when: hasDoc, run: () => ed().setView({ quickMask: !ed().quickMask }) },
@@ -306,7 +311,7 @@ export function canvasMenu(folded = false): MenuItem[] {
   const st = ed()
   const px = st.selModifyPx
   const modify: MenuItem[] = (['expand', 'contract', 'border', 'smooth', 'feather'] as const).map((op) => ({ cmd: `edit.sel.${op}`, label: `${op[0].toUpperCase()}${op.slice(1)} by ${px} px` }))
-  const selection: MenuItem[] = [{ cmd: 'edit.sel.all' }, { cmd: 'edit.sel.none' }, { cmd: 'edit.sel.invert' }, { label: 'Modify', icon: SquareDashed, items: modify }, { cmd: 'edit.sel.refine' }, { cmd: 'edit.sel.fromLayer' }, { cmd: 'edit.sel.quickMask', label: st.quickMask ? 'Leave quick mask' : 'Quick mask' }, ...(st.quickMask ? [{ cmd: 'edit.mask.invert' }, { cmd: 'edit.sel.quickToLayer' }] : []), { cmd: 'edit.sel.clear', label: st.quickMask ? 'Start the quick mask again' : undefined }, { cmd: 'edit.sel.crop' }, { cmd: 'edit.mask.fromSelection' }]
+  const selection: MenuItem[] = [{ cmd: 'edit.sel.all' }, { cmd: 'edit.sel.none' }, { cmd: 'edit.sel.invert' }, { label: 'Modify', icon: SquareDashed, items: modify }, { cmd: 'edit.sel.refine' }, { cmd: 'edit.sel.fromLayer' }, { cmd: 'edit.sel.grey' }, { cmd: 'edit.sel.quickMask', label: st.quickMask ? 'Leave quick mask' : 'Quick mask' }, ...(st.quickMask ? [{ cmd: 'edit.mask.invert' }, { cmd: 'edit.sel.quickToLayer' }] : []), { cmd: 'edit.sel.clear', label: st.quickMask ? 'Start the quick mask again' : undefined }, { cmd: 'edit.sel.crop' }, { cmd: 'edit.mask.fromSelection' }]
   const layer: MenuItem[] = [{ cmd: 'edit.layer.new' }, { cmd: 'edit.layer.newGroup' }, { cmd: 'edit.layer.duplicate' }, { cmd: 'edit.layer.mergeDown' }, { cmd: 'edit.layer.mergeVisible' }, { cmd: 'edit.layer.flatten' }, { cmd: 'edit.layer.group' }, { label: 'Add adjustment', icon: SlidersHorizontal, items: adjustmentMenu() }, { label: 'Add filter', icon: Sparkles, items: filterMenu() }, { label: 'Transform', icon: Scan, items: transformItems() }, { cmd: 'edit.layer.delete' }]
   const view: MenuItem[] = [{ cmd: 'edit.view.zoomIn' }, { cmd: 'edit.view.zoomOut' }, { cmd: 'edit.view.fit' }, { cmd: 'edit.view.100' }, { cmd: 'edit.view.200' }, sep, { cmd: 'edit.view.grid', checked: st.pixelGrid }, { cmd: 'edit.view.overlay', checked: st.overlay }, { cmd: 'edit.view.before', checked: st.before }]
   const files: MenuItem[] = [{ cmd: 'edit.save' }, { cmd: 'edit.saveForShot' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'edit.close' }]   // D90 (01 §11.6): Compare moved to Info › Diagnostics

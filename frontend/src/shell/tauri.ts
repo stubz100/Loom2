@@ -53,7 +53,7 @@ export async function pickFolder(title: string, defaultPath?: string): Promise<s
 }
 
 /** OS file picker for imports; returns [] when cancelled or in a browser. U5: `filters` for another kind of file (motion files). */
-export async function pickFiles(title: string, filters: { name: string; extensions: string[] }[] = [{ name: 'Images and clips', extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'webm'] }]): Promise<string[]> {
+export async function pickFiles(title: string, filters: { name: string; extensions: string[] }[] = [{ name: 'Images and clips', extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'webm', 'mov'] }]): Promise<string[]> {
   if (!isTauri()) return []
   const { open } = await import('@tauri-apps/plugin-dialog')
   const picked = await open({ multiple: true, title, filters })

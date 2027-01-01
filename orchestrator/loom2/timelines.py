@@ -18,7 +18,7 @@ from typing import Any, Callable
 from pydantic import BaseModel, ConfigDict, Field
 
 from .clips import ClipRecord
-from .fsio import atomic_write_json, atomic_write_text, new_id, plain_name, read_json, slugify, utc_now
+from .fsio import atomic_write_json, atomic_write_text, new_id, plain_name, read_json, slugify, unlink, utc_now
 from .workspace import Workspace
 
 log = logging.getLogger("loom2.timelines")
@@ -460,7 +460,7 @@ class TimelineStore:
             self.cuts.forget(tl_id)                             # CE1: the session lets go of the cut's project first
         if d.is_dir():
             shutil.rmtree(d)                                    # its exports, the Resolve folder (D125) and the cut's project among them
-        p.unlink()                                              # review K90: the record last — a folder that cannot go leaves the cut listed
+        unlink(p)                                               # review K90: the record last — a folder that cannot go leaves the cut listed
         return True
 
     def export(self, tl: Timeline, fmt: str, clips: dict[str, ClipRecord], name_of: Callable[[TimelineClip], str | None] | None = None,

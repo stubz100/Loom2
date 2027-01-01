@@ -198,6 +198,8 @@ export const useCast = create<CastState>()((set, get) => {
 })
 
 export const memberOf = (id: string | null | undefined): Member | null => (id ? useCast.getState().view?.members.find((m) => m.id === id) ?? null : null)
+/** Whether anything is written about them; without it their words are their name. */
+export const wordsOf = (v: MemberVersion): boolean => !!(v.appearance.trim() || v.outfit.trim() || v.marks.trim() || v.colours.length)
 export const versionOf = (m: Member | null | undefined, vid?: string | null): MemberVersion | null => m?.versions.find((v) => v.id === (vid ?? m.current)) ?? null
 /** The member and version on the screen. */
 export const shown = (): { m: Member; v: MemberVersion } | null => { const s = useCast.getState(), m = s.onLook ? null : memberOf(s.member), v = versionOf(m, s.version); return m && v ? { m, v } : null }

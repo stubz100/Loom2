@@ -1,7 +1,7 @@
 import { Boxes, ChevronDown, FolderOpen, Menu } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { requestAppExit } from '../shell/tauri'
-import { selectRunningJob, useSession } from '../store/session'
+import { selectMissingWeights, selectRunningJob, useSession } from '../store/session'
 import { runCommand } from './commands'
 import { CommandSearch } from './CommandSearch'
 import { THEMES } from './theme'
@@ -28,7 +28,7 @@ export function TopBar({ tabs }: { tabs: ReactNode }) {
   const engineText = !engine ? '…' : !engine.running ? (engine.last_error ? 'down' : 'off') : running ? `busy ${Math.round((running.progress ?? 0) * 100)}%` : `idle${engine.vram_free_gb !== undefined ? ` · ${engine.vram_free_gb} GB free` : ''}`
   const counts = s.queue?.counts ?? {}
   const jobsText = `${counts.running ?? 0} running · ${counts.queued ?? 0} queued`
-  const missing = s.models.filter((m) => m.health === 'missing' && !m.retired).length
+  const missing = selectMissingWeights(s).length
   const disk = s.project?.open ? `disk ${s.project.free_space_gb} GB free` : 'no project'
   return (
     <header className="top" ref={ref}>

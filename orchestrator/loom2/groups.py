@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .catalogue import AssetQuery, Catalogue, culled_filter
-from .fsio import StateError, atomic_write_json, new_id, plain_name, read_json, utc_now
+from .fsio import StateError, atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
 from .workspace import Workspace
 
 log = logging.getLogger(__name__)
@@ -483,7 +483,7 @@ class GroupStore:
                 parent.items.append(GroupItem(kind=it.kind, id=it.id, x=cx + it.x - x0, y=cy + it.y - y0, w=it.w, z=z))
                 self.parent[(it.kind, it.id)] = pid
             del self.groups[gid]
-            self._path(gid).unlink(missing_ok=True)
+            unlink(self._path(gid), missing_ok=True)
             self._write(parent, bump=True)
             self._reindex()
             return pid
@@ -502,7 +502,7 @@ class GroupStore:
                     self.parent.pop((it.kind, it.id), None)
             for sub in [gid, *self._descendants(gid)]:
                 self.groups.pop(sub, None)
-                self._path(sub).unlink(missing_ok=True)
+                unlink(self._path(sub), missing_ok=True)
             self._write(self.groups[pid], bump=True)
             self._reindex()
             return freed

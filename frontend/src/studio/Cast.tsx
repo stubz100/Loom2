@@ -17,7 +17,7 @@ import { numberOf, useBoard, type BoardView } from './boardStore'
 import { memberPicture, toBasis, versionItems } from './castActions'
 import { goingOn, newest, openForm, takeNew, useRedo } from './redo'
 import { FindForm, RedoForm } from './RedoForm'
-import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
+import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, wordsOf, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
 import { LookHead, LookList, LookPage, LookPanel } from './LookPage'
 import { useLooks } from './looks'
 import { InfoPanel, Tabs } from './InfoPanel'
@@ -228,7 +228,6 @@ function CastInfo({ clay }: { clay: boolean }) {
 
 // ---- the words --------------------------------------------------------------------------------------------------------------------------
 const LOOKS: Record<Member['cls'], string> = { character: 'the face, the hair, the build', prop: 'what it is made of, its shape, its age', place: 'what is there, the light, the weather' }
-const wordsOf = (v: MemberVersion): boolean => !!(v.appearance.trim() || v.outfit.trim() || v.marks.trim() || v.colours.length)
 export function MemberPanel() {
   const { view, member, version } = useCast()
   const voices = useStory((s) => s.voices), loaded = useStory((s) => s.profilesLoaded)

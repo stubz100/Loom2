@@ -106,6 +106,12 @@ describe('a place as its picture has it', () => {
     useSession.getState().toasts.at(-1)!.action!.run()
     expect(now()).toMatchObject({ text: 'Tom in the yard', model_id: 'klein', width: 1280, height: 720, steps: 30, seed_mode: 'random', count: 4 })
   })
+  it('is not offered by a model that burns a picture going on from one of its own seed (D305)', async () => {
+    asset({ model_id: 'q' }); const was = structuredClone(now()), caps = useSession.getState().capabilities
+    useSession.setState({ capabilities: { ...caps, models: { ...caps?.models, q: { label: 'Q', inputs: { own_seed: true } } } } as never })
+    try { await asItsPicture('image 1', 'ast_yard', 'image 1') } finally { useSession.setState({ capabilities: caps }) }
+    expect(now()).toEqual(was); expect(useSession.getState().toasts.at(-1)!.text).toBe('Image 1 was made with Q: with the same seed the next one would burn, harder in its edges and colours')
+  })
   it('needs a picture that was made from words here', async () => {
     asset({ seed: null, params: {} }); const was = structuredClone(now())
     await asItsPicture('Yard', 'ast_yard')

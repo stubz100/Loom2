@@ -24,7 +24,7 @@ from typing import Any
 
 from .config import AppState
 from .engine.supervisor import _assign_to_job
-from .fsio import atomic_write_json, read_json_or
+from .fsio import atomic_write_json, read_json_or, unlink
 from .mcp_session import cli_head
 
 SCAN_CACHE = "vst-scan.json"
@@ -149,4 +149,4 @@ class VstHost:
         try:
             return self._run(["render", str(tsv), str(wav_in), str(wav_out)], self.settings.render_timeout_s)
         finally:
-            tsv.unlink(missing_ok=True)
+            unlink(tsv, missing_ok=True)

@@ -2017,6 +2017,14 @@ def build_upscale(recipe: Upscale, roster: Roster, out_prefix: str, image_name: 
     return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=prompt)
 
 
+def how_many(words: str, most: int) -> str:
+    """The words SAM 3 is told: it gives back one of each unless a number follows (chair:8). A number the author wrote stays."""
+    words = words.strip()
+    if most <= 1:
+        return words
+    return ", ".join(w if re.search(r":\s*[\d.]+$", w) else f"{w}:{most}" for w in (x.strip() for x in words.split(",")) if w)
+
+
 def build_segment(recipe: Segment, roster: Roster, out_prefix: str, image_name: str, points: list[dict] | None = None, box: list[int] | None = None,
                   w: int = 0, h: int = 0) -> Compiled:
     """AI Select → a mask image (MaskToImage → SaveImage). `points` / `box` are already in engine pixels; `w`×`h` is the engine image."""
@@ -2035,7 +2043,7 @@ def build_segment(recipe: Segment, roster: Roster, out_prefix: str, image_name: 
         if recipe.mode == "text":
             if not recipe.text.strip():
                 raise CompileError("SAM 3 text mode needs a prompt")
-            g["2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.text.strip(), "clip": ["1", 1]}}
+            g["2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": how_many(recipe.text, recipe.most), "clip": ["1", 1]}}
             inputs["conditioning"] = ["2", 0]
         elif recipe.mode == "points":
             pos = [{"x": int(p["x"]), "y": int(p["y"])} for p in (points or []) if int(p.get("label", 1)) == 1]

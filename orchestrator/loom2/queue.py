@@ -25,7 +25,7 @@ from .models import registry
 from .engine.pipeline import JobCancelled, finalize, plan, quiet_nodes
 from .engine.supervisor import EngineSupervisor
 from .events import EventHub
-from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
+from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, unlink, utc_now
 from .people import plainly
 from .recipes import T2I, I2V, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, Inpaint, Instruct, Render, Segment, StageShot, TTS, TrainLora, ReadPeople, inpaint_model_id, parse_recipe, stage_spec, warm_group
 from . import look
@@ -273,7 +273,7 @@ class JobQueue:
         except OSError:
             old = []
         for p in old:
-            p.unlink(missing_ok=True)
+            unlink(p, missing_ok=True)
             n += 1
         blobs, now = self.ws.temp_dir / "blobs", time.time()
         for p in (list(blobs.iterdir()) if blobs.is_dir() else []):
@@ -295,7 +295,7 @@ class JobQueue:
         if out.is_dir():
             for p in out.iterdir():
                 if p.is_file() and not any(p.name.startswith(j) for j in live):
-                    p.unlink(missing_ok=True)
+                    unlink(p, missing_ok=True)
                     removed += 1
         for sub in self.JOB_TEMP_SUBDIRS:
             root = self.ws.temp_dir / sub
@@ -827,7 +827,7 @@ class JobQueue:
             out = self.app.state_dir / "engine_out" / "loom2"
             if out.is_dir():
                 for p in out.glob(f"{job.id}*"):
-                    p.unlink(missing_ok=True)
+                    unlink(p, missing_ok=True)
             tmp = self.ws.temp_dir / "ai" / job.id
             if tmp.is_dir():
                 shutil.rmtree(tmp, ignore_errors=True)

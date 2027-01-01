@@ -18,7 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .fsio import atomic_write_json, plain_name, read_json, utc_now
+from .fsio import atomic_write_json, plain_name, read_json, unlink, utc_now
 from .models import registry
 from .recipes import LoraRef
 from .roster import ROSTER, ROSTER_BY_ID, Roster, RosterEntry
@@ -85,7 +85,7 @@ class LoraRegistry:
 
     def delete(self, lid: str) -> None:
         for p in (self.path(lid), self.file(lid)):
-            p.unlink(missing_ok=True)
+            unlink(p, missing_ok=True)
 
 
 def cache_name(project_id: str, lid: str) -> str:
@@ -118,7 +118,7 @@ def publish(roster: Roster, reg: LoraRegistry, models_root: Path, project_id: st
 
 def unpublish(roster: Roster, models_root: Path, project_id: str, lid: str) -> None:
     roster.trained.pop(lid, None)
-    (Path(models_root) / "loras" / cache_name(project_id, lid)).unlink(missing_ok=True)
+    unlink(Path(models_root) / "loras" / cache_name(project_id, lid), missing_ok=True)
 
 PRESET_OWNERS = {"turbo": "the Turbo toggle", "lightning": "the Lightning preset", "angles": "the angles method", "stage": "the Stage pose method",
                  "guide": "the guided clip", "style_reference": "Krea 2's style reference (CR+)"}

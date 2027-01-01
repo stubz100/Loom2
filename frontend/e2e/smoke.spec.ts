@@ -8,7 +8,8 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Locator } from '@playwright/test'
+import { chromium, type Locator } from '@playwright/test'
+import { edgeUse } from '../playwright.config'
 import { api, appUrl, binTiles, centre, contextChoose, contextSub, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
 
 interface AssetLite { id: string; job_id: string | null }
@@ -2481,6 +2482,7 @@ test('Flatten image (D90 · UI6): the canvas menu\'s Layer ▸ folds a group, a 
   await page.locator('.ctx-menu .item.sub', { hasText: /^Document/ }).hover()
   await page.locator('.ctx-menu .ctx-menu button.item', { has: page.locator('.lbl', { hasText: /^Save$/ }) }).click()
   await expect(page.locator('.toast', { hasText: /^Saved · a new version in the Bin/ })).toBeVisible()
+  await expect(page.locator('.toast', { hasText: /^Saved · a new version in the Bin/ })).not.toContainText(/[0-9(]/)                 // no file number in it
   await expect.poll(last).not.toBe(a0)
   expect((await api<{ params: { layers: number } }>('GET', `/assets/${await last()}`)).params.layers).toBe(1)                // flattened from the one-layer document
   // Undo (the layers footer's More ▾ has it too): the three layers again
@@ -4774,6 +4776,22 @@ test("the sketch layer (K5b–K5c, proto03 15): Draw drags a stroke over the sce
   expect(sk.keys[0].strokes[0].points.length).toBeLessThan(21)
   await expect(page.locator('[data-testid="sketch-bar"] .chip[data-layer="sk1"]')).toBeVisible()
   await page.screenshot({ path: 'node_modules/.e2e/k5b-sketch.png' })
+  // the bar lies over the view: a line drawn towards it goes on under it, and it can stand at the foot instead
+  const bar = page.locator('[data-testid="sketch-bar"]'), barAt = async () => { const r = (await bar.boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
+  const over = async () => { const p = await barAt(); return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="sketch-bar"]'), [p.x, p.y]) }
+  const under = await barAt()
+  expect(await over()).toBe(true)
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(under.x, under.y, { steps: 8 })
+  expect(await over()).toBe(false)
+  await page.mouse.up()
+  await expect.poll(strokes, { timeout: 10_000 }).toBe(2)
+  expect(await over()).toBe(true)
+  await page.locator('.gizmo-bar').getByRole('button', { name: /^Undo/ }).click()
+  await expect.poll(strokes, { timeout: 10_000 }).toBe(1)
+  await bar.locator('[data-bar-to="foot"]').click()
+  expect((await barAt()).y).toBeGreaterThan(cy)
+  await bar.locator('[data-bar-to="top"]').click()
+  expect((await barAt()).y).toBeLessThan(cy)
   // Erase: a drag across the stroke
   await page.locator('.gizmo-bar').getByRole('button', { name: /^Erase/ }).click()
   await page.mouse.move(at(10).x, at(10).y - 40)
@@ -5205,6 +5223,10 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   // PO2b (D204, S2): layers by hand — an adjustment layer above the picked one, then a black solid above that (the new one is picked)
   const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
   const n0 = await lanes.count()
+  await page.locator('[data-testid="post-strip"] button[data-add-layer]').click()
+  await expect(page.locator('.ctx-menu')).toHaveCount(1)
+  await page.locator('[data-testid="post-strip"] button[data-add-layer]').click()                                          // pressed again: its menu goes
+  await expect(page.locator('.ctx-menu')).toHaveCount(0)
   await page.locator('[data-testid="post-strip"] button[data-add-layer]').click()
   await page.locator('.ctx-menu button', { hasText: /^Adjustment layer/ }).click()
   await expect(lanes).toHaveCount(n0 + 1, { timeout: 15_000 })
@@ -8467,7 +8489,7 @@ test("a place all round (D279): made from words with the settings shown, painted
   await expect(page.locator('[data-testid="round-pictures"] .round-tile')).toHaveCount(2)
   // dragged: a quarter of the strip to the left brings 90° to the middle; the band taken there
   const strip = page.locator('[data-testid="round-strip"]')
-  await expect(strip).toHaveAttribute('style', new RegExp((await ver()).pano!.picture_asset_id!))                  // the list has the new picture first; the strip is built anew with it, and a drag begun before that is lost
+  await expect(strip).toHaveAttribute('style', new RegExp((await ver()).pano!.picture_asset_id!))
   const b = (await strip.boundingBox())!
   await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2)
   await page.mouse.down()
@@ -8475,6 +8497,17 @@ test("a place all round (D279): made from words with the settings shown, painted
   await page.mouse.up()
   const at = Number(await strip.getAttribute('data-heading'))
   expect(Math.abs(at - 90)).toBeLessThan(1)
+  // another picture lands while it is being dragged: the drag goes on
+  const other = async () => { await page.locator('[data-testid="round-pictures"] .round-tile:not(.active)').evaluate((el) => (el as HTMLElement).click()); return expect.poll(async () => (await ver()).pano?.picture_asset_id) }
+  const newest = (await ver()).pano!.picture_asset_id!
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height / 2, { steps: 3 })
+  await (await other()).toBe(words)
+  await expect(strip).toHaveAttribute('style', new RegExp(words))
+  const held = Number(await strip.getAttribute('data-heading'))
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2, { steps: 3 }); await page.mouse.up()
+  expect(Math.abs(held - at)).toBeGreaterThan(20)
+  await expect(strip).toHaveAttribute('data-heading', String(at))
+  await (await other()).toBe(newest)
   await page.screenshot({ path: 'node_modules/.e2e/d279-round.png' })
   await fold('seam').locator('summary').first().click()
   await fold('seam').getByRole('button', { name: /Take the middle/ }).click()
@@ -9217,13 +9250,21 @@ test('proto05: a picture is edited from its pencil or from the large look; the t
   await inSketches(page, b).locator('.eye.pen').click()
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
   await expect(page.locator('.st-side .tabs2 button').first()).toHaveText('info')
-  for (const [height, columns] of [[900, '1'], [620, '2'], [420, '3']] as const) {                                      // every icon whole and inside, no scrollbar
+  // the picture is on its canvas again before a new size is shown (it was empty for one frame): read after the editor's own observer, in the same frame
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.edit-canvas canvas, .st-stage canvas')!, seen: number[] = []; let first = true
+    ;(window as unknown as { __sizes: number[] }).__sizes = seen
+    new ResizeObserver(() => { if (first) { first = false; return } const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1); seen.push(x.getImageData(0, 0, 1, 1).data[3]) }).observe(canvas.parentElement!)
+  })
+  for (const [height, columns] of [[900, '1'], [620, '2'], [380, '3']] as const) {                                      // every icon whole and inside, no scrollbar
     await page.setViewportSize({ width: 1500, height })
     await expect(tools).toHaveAttribute('data-columns', columns)
     expect(await tools.evaluate((el) => { const o = el.getBoundingClientRect(); return [...el.querySelectorAll('.tool')].filter((t) => { const r = t.getBoundingClientRect(); return r.width < 30 || r.right > o.right || r.bottom > o.bottom }).length + (el.scrollHeight > el.clientHeight ? 1 : 0) })).toBe(0)
   }
   await page.setViewportSize({ width: 1500, height: 900 })
   await expect(tools).toHaveAttribute('data-columns', '1')
+  const sizes = await page.evaluate(() => (window as unknown as { __sizes: number[] }).__sizes)
+  expect(sizes.length).toBeGreaterThan(1); expect(sizes.filter((alpha) => alpha !== 255)).toEqual([])
   await expect(page.locator('#crash')).toHaveCount(0)
   await tools.locator('[data-tool="wand"]').click()                                                                // was behind More tools
   await expect(page.locator('.st-tool-name')).toHaveText('Magic wand')
@@ -9236,6 +9277,7 @@ test('proto05: a picture is edited from its pencil or from the large look; the t
   if ((await change.locator(`button[data-id="${c}"]`).count()) === 0) await imports.click()
   await change.locator(`.st-bin-one button[data-id="${c}"]`).click()
   await expect(change.locator('.st-chosen .st-ref')).toHaveCount(1)
+  expect.soft(await oldWords(page)).toEqual([])
   await page.locator('#st-change-words').fill('a red door in it')
   await change.locator('button', { hasText: /▶ Inpaint/ }).click()
   await expect.poll(async () => (await jobsOf('ai')).filter((j) => j.recipe.prompt_text === 'a red door in it').map((j) => j.recipe.refs?.map((r) => r.asset_id))).toContainEqual([c])
@@ -9516,6 +9558,89 @@ test('proto05: somebody comes into the cast from a sketch, gets a basis, a secon
 /** Where the open keyframe's framing stands, once the next frame is drawn: a tool with a lower option bar moves the canvas up, and the editor puts
  *  the picture back in the frame after it (a box read before that was 15 px too high, 2026-12-30). */
 async function framingBox(page: Page) { await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); return (await page.locator('.st-framing-box').boundingBox())! }
+// The author's own picture, 2027-01-01: a click with Move put an AI fill's corner where the click was, between two pixels, and every save after it was refused.
+test('proto05: a click with the move tool leaves a layer where it is, a drag moves it by whole pixels, and a layer between two pixels is saved all the same', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await keptAndOpen(page, [a])
+  await expect(page.locator('.st-stage canvas').first()).toBeVisible()
+  type Layer = { id: string; kind: string; name: string; x?: number; y?: number; children?: Layer[] }
+  const ed = <T,>(f: string) => page.evaluate(`(() => { const s = window.__loom2Editor.getState(); return (${f}) })()`) as Promise<T>
+  await expect.poll(() => ed<boolean>('!!s.doc && !s.loading')).toBe(true)
+  // a part filled by a model: its layer stands in a group, as every result does
+  await page.locator('.st-tools [data-tool="marquee"]').click()
+  const whole = await framingBox(page), on = async (x: number, y: number) => page.mouse.move(whole.x + whole.width * x, whole.y + whole.height * y, { steps: 4 })
+  await on(0.3, 0.3); await page.mouse.down(); await on(0.6, 0.7); await page.mouse.up()
+  await page.evaluate(() => { const s = (window as unknown as { __loom2Editor: { getState(): { doc: { id: string }; runAi(r: unknown): Promise<void> } } }).__loom2Editor.getState(); return s.runAi({ kind: 'inpaint', mode: 'fill', document_id: s.doc.id, prompt_text: 'somebody turns her head', seeds: [7] }) })
+  const fill = () => ed<Layer | null>("s.doc.layers.find((n) => n.kind === 'group')?.children?.[0] ?? null")
+  await expect.poll(async () => !!(await fill()), { timeout: 30_000 }).toBe(true)
+  const was = (await fill())!
+  expect(await ed<string>('s.activeId')).toBe(was.id)
+  // a click, nothing dragged
+  await page.locator('.st-tools [data-tool="move"]').click()
+  const steps = await ed<number>('s.history.length')
+  await on(0.713, 0.377); await page.mouse.down(); await page.mouse.up()
+  expect(await fill()).toMatchObject({ x: was.x, y: was.y }); expect(await ed<number>('s.history.length')).toBe(steps)
+  // dragged: by whole pixels, whatever the zoom
+  await on(0.41, 0.41); await page.mouse.down(); await on(0.4731, 0.4517); await page.mouse.up()
+  const there = (await fill())!
+  expect(there.x).toBeGreaterThan(was.x!); expect(Number.isInteger(there.x) && Number.isInteger(there.y)).toBe(true)
+  // and whatever else brings a layer between two pixels: it is put on the nearest one, and the picture can be saved
+  await page.evaluate((id) => (window as unknown as { __loom2Editor: { getState(): { updateNode(id: string, p: unknown, l: string): void } } }).__loom2Editor.getState().updateNode(id, { x: 41.37, y: 20.81 }, 'move layer'), was.id)
+  expect(await fill()).toMatchObject({ x: 41, y: 21 })
+  await page.locator('.st-over button.primary', { hasText: 'Save' }).click()
+  await expect(page.locator('.toast.error')).toHaveCount(0)
+  const id = await ed<string>('s.doc.id')
+  await expect.poll(async () => (await api<{ layers: Layer[] }>('GET', `/documents/${id}`)).layers.find((n) => n.kind === 'group')?.children?.[0]).toMatchObject({ x: 41, y: 21 })
+})
+
+test('proto05: missing weights are a small icon with their number at the right end, not a bar; a click shows them', async ({ page }) => {
+  await studio(page, 1)
+  const gone = (await api<{ items: { name: string; health: string; retired?: boolean }[] }>('GET', '/models')).items.filter((m) => m.health === 'missing' && !m.retired)
+  expect(gone.length).toBeGreaterThan(0)
+  await expect(page.locator('.banner')).toHaveCount(0)
+  const icon = page.locator('.st-top .st-missing')
+  await expect(icon).toHaveText(String(gone.length))
+  const at = (await icon.boundingBox())!, top = (await page.locator('.st-top').boundingBox())!
+  expect(top.x + top.width - (at.x + at.width)).toBeLessThan(16)
+  await page.screenshot({ path: 'node_modules/.e2e/d312-icon.png' })
+  await icon.click()
+  const rows = page.locator('.modal table.grid tbody tr')
+  await expect(rows).toHaveCount(gone.length)
+  await expect(page.locator('.modal .badge.present, .modal .badge.verified').filter({ hasNotText: /^\d/ })).toHaveCount(0)
+  await page.screenshot({ path: 'node_modules/.e2e/d312-missing.png' })
+})
+
+// The author's own Sketches, 2027-01-01: the pictures filled the width and were too high, a scrollbar came and took a strip of it, they fitted again, it
+// went, and so on. The browser of these tests hides its scrollbars, so this one has a browser of its own that shows them, as the window of loom2 does.
+test('proto05: the sketches and the board stand still at the height where a scrollbar only just comes', async () => {
+  const own = await chromium.launch({ channel: edgeUse.channel, headless: true, args: edgeUse.launchOptions.args, ignoreDefaultArgs: ['--hide-scrollbars'] })
+  try {
+    const page = await own.newPage({ viewport: edgeUse.viewport }), pics = await studio(page, 7)
+    for (const id of pics) { await inSketches(page, id).click(); await page.keyboard.press('k'); await expect(inSketches(page, id).locator('.st-number')).toBeVisible() }
+    for (const [view, body, rows] of [['Sketches', '.st-wall-body', '.st-wall-row'], ['Board', '.st-board', '.st-tile']] as const) {
+      await page.locator('.st-over .segmented button', { hasText: view }).click()
+      await expect(page.locator(rows).first()).toBeVisible()
+      const restless = await page.evaluate(async ([sel, one]) => {
+        const el = document.querySelector<HTMLElement>(sel)!, frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)) }, out: number[] = []
+        el.style.flex = 'none'; el.style.height = '60000px'; await frames(30)                                          // so high that nothing is cut: what it needs is known then
+        const whole = Math.max(...[...el.querySelectorAll(one)].map((x) => x.getBoundingClientRect().bottom)) - el.getBoundingClientRect().top
+        for (let h = Math.round(whole) + 24; h > whole - 60; h -= 3) {
+          el.style.height = `${h}px`; await frames(3)
+          const seen = new Set<number>()
+          for (let i = 0; i < 6; i++) { await frames(1); seen.add(el.clientWidth) }
+          if (seen.size > 1) out.push(h)
+        }
+        el.style.height = '200px'; await frames(3)
+        const bar = el.offsetWidth - el.clientWidth
+        el.style.flex = ''; el.style.height = ''
+        return { bar, whole: Math.round(whole), out }
+      }, [body, rows] as const)
+      expect(restless.bar, `${view}: a scrollbar that takes its place`).toBeGreaterThan(5)
+      expect.soft(restless.out, `${view}: heights at which it never rests (it needs ${restless.whole})`).toEqual([])
+    }
+  } finally { await own.close() }
+})
+
 test('proto05: a click finds the outline of a thing in an open picture; it goes into the cast, is somebody, or opens the settings for changing it', async ({ page }) => {
   const [a] = await studio(page, 1), stamp = Date.now().toString(36), name = `Mara ${stamp}`, joe = `Joe ${stamp}`
   await api('POST', '/story/profiles', { name: joe, cls: 'character' })
@@ -9561,6 +9686,17 @@ test('proto05: a click finds the outline of a thing in an open picture; it goes 
   // the Cast beside the layers: both are in it, and an outline can be taken again
   await page.locator('.st-side .tabs2 button', { hasText: 'cast' }).click()
   await expect(page.getByTestId('who-is-in').locator('> div')).toHaveCount(2)
+  await bar.getByLabel('let go of it').click()
+  await expect(bar).toBeHidden()
+  // in words: one of them, or as many as is said (D311)
+  const options = page.getByTestId('pick-options'), most = options.locator('input[aria-label="how many at most"]')
+  await expect(most).toHaveCount(0)
+  await options.locator('.st-pick-words').fill('chair'); await expect(most).toHaveValue('1'); await most.fill('8')
+  await page.screenshot({ path: 'node_modules/.e2e/d311-at-most.png' })
+  await options.getByTestId('pick-settings').click(); await expect(options.locator('[data-decl="segment.most"]').first()).toBeVisible(); await options.getByTestId('pick-settings').click()
+  await options.locator('.st-pick-words').press('Enter'); await found(4)
+  expect((await looks()).map((j) => (j.recipe as unknown as { text?: string; most?: number })).find((r) => r.text === 'chair')).toMatchObject({ most: 8 })
+  await options.locator('.st-pick-words').fill(''); await expect(most).toHaveCount(0)
   await bar.getByLabel('let go of it').click()
   await expect(bar).toBeHidden()
   await page.getByLabel(`select ${name}`).click()
@@ -9774,6 +9910,12 @@ test('proto05: a place is told to the model by its picture and not by its name; 
   await page.locator('#gen-sec-preview summary').click()
   await expect(sent).toContainText('waits by the place in image 2 , smoking'); await expect(sent).toContainText('Image 2 shows the place.')
   await expect(sent).not.toContainText(yard); await expect(sent).toContainText(`${tom}, steel blue coat`); await expect(sent).not.toContainText('#2F7192')
+  // the words about somebody left out of this picture, beside their pictures; the name and the pictures still go (D311)
+  const about = row(tom).locator('.st-its-words')
+  await expect(about).toHaveAttribute('aria-pressed', 'true'); await expect(row(yard).locator('.st-its-words')).toHaveCount(0)              // nothing is written about the yard
+  await about.click(); await expect(sent).not.toContainText('coat'); await expect(sent).toContainText(`${tom} waits by`); await expect(row(tom).locator('.st-with-one.goes')).toHaveCount(1)
+  await page.screenshot({ path: 'node_modules/.e2e/d311-words-out.png' })
+  await about.click(); await expect(sent).toContainText('steel blue coat')
   await row(yard).locator('.st-told').click(); await page.locator('.ctx-menu .item', { hasText: yard }).click()
   await expect(sent).toContainText(`waits by the ${yard} , smoking`); await expect(row(yard).locator('.st-told')).toHaveText(`told as “${yard}”`)
   const told = async (name: string, entry: string) => { await row(name).locator('button').first().click(); await page.locator('.ctx-menu .item.sub', { hasText: 'What the model is told' }).hover(); await page.locator('.ctx-menu .ctx-menu button.item', { hasText: entry }).click() }
@@ -9786,6 +9928,20 @@ test('proto05: a place is told to the model by its picture and not by its name; 
   await oneAtATime(page); await page.locator('.st-make button.primary').click()
   await expect.poll(async () => (await barJobs(yard)).map((j) => j.status), { timeout: 60_000 }).toEqual(['done'])
   expect(((await barJobs(yard))[0].recipe as unknown as { mentions: { name: string; called: string | null; colours: string }[] }).mentions.map((m) => [m.name, m.called, m.colours])).toEqual([[tom, null, 'codes'], [yard, 'the back yard of the bakery', 'words']])
+  // what was made, as the first basis picture: its seed, model and shape for the next one, and back again (D311)
+  const done = (await barJobs(yard))[0], made = (done as unknown as { result: { asset_ids?: string[]; asset_id?: string } }).result, id = made.asset_ids?.[0] ?? made.asset_id!
+  const own = await api<{ seed: number }>('GET', `/assets/${id}`), first = page.locator('.st-basis .st-seed', { hasText: 'with image 1’s seed' })
+  await expect(first).toHaveCount(0)
+  await contextChoose(page, inSketches(page, id), 'Change by words')
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  await words.fill('the same, at night'); await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(800); await page.mouse.move(5, 500)
+  await page.screenshot({ path: 'node_modules/.e2e/d311-first-seed.png' })
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await barJobs('the same, at night')).map((j) => (j.recipe as unknown as { seeds: number[] }).seeds), { timeout: 30_000 }).toEqual([[own.seed]])
+  await page.locator('.toast', { hasText: 'The seed, model and shape of image 1' }).locator('button', { hasText: 'Undo' }).click()
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
 })
 
 /** Somebody in two keyframes, said to be there by name only, with two versions: `v1` from the first picture, *red* from the other two. */
@@ -10738,6 +10894,10 @@ test('proto05: a keyframe’s picture is cast onto its place without whoever sta
   await page.locator('.st-side .tabs2 button', { hasText: /^in it$/i }).click(); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: yard }).click()
   await page.locator('.st-side .tabs2 button', { hasText: /^picked$/i }).click()
   const walls = page.getByRole('group', { name: 'walls seen from behind' })
+  await expect.poll(open).toBe(true)                                                                                   // D308: left out from the start
+  await expect(walls.getByRole('button', { name: 'left out' })).toHaveAttribute('aria-pressed', 'true')
+  await walls.getByRole('button', { name: 'there' }).click()
+  await expect.poll(open).toBe(false)
   await walls.getByRole('button', { name: 'left out' }).click()
   await expect.poll(open).toBe(true)
   await page.locator('.st-menus button', { hasText: /^Clay$/ }).click()
@@ -10781,8 +10941,23 @@ test('proto05: a keyframe’s picture is cast onto its place without whoever sta
   await page.locator('.st-clay-row button', { hasText: 'Draw over it' }).click()
   await expect(page.getByTestId('clay-bare')).toContainText(/About \d\d % of it is plain grey/, { timeout: 30_000 })
   await page.screenshot({ path: 'node_modules/.e2e/w3f-grey.png' })
+  // … and opens the place as this camera sees it with that grey picked, for painting there (D311)
+  await page.getByTestId('clay-form').locator('button', { hasText: `Open ${yard} with its grey picked` }).click()
+  await expect(page.getByTestId('pick-bar')).toContainText('Picked', { timeout: 30_000 })
+  const picked = () => page.evaluate(() => { const s = (window as unknown as { __loom2Editor: { getState(): { selection: { width: number; height: number; ctx: CanvasRenderingContext2D } } } }).__loom2Editor.getState().selection, d = s.ctx.getImageData(0, 0, s.width, s.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 127) n++; return n / (d.length / 4) })
+  const grey = await picked()
+  expect(grey).toBeGreaterThan(0.01); expect(grey).toBeLessThan(0.99)
+  await barMenu(page, 'Select', 'Deselect'); await barMenu(page, 'Select', 'Select the plain grey')                     // the same by the menu, in any picture
+  await expect.poll(picked).toBeCloseTo(grey, 2)
+  await page.screenshot({ path: 'node_modules/.e2e/d311-grey-picked.png' })
+  await page.locator('.toast', { hasText: `One more basis picture of ${yard}` }).locator('button', { hasText: 'Undo' }).click()
+  await page.locator('.st-over button', { hasText: 'Board' }).first().click()
+  await page.locator('.st-board .st-tile').first().dblclick()
+  await sideOf(page, 'Clay')
   await page.locator('.st-form-head', { hasText: 'Clay behind the picture' }).locator('button').click()
   await lens(24)
+  await page.locator('.st-side .tabs2 button', { hasText: /^in it$/i }).click(); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: yard }).click()   // opened anew: nothing is picked in it
+  await page.locator('.st-side .tabs2 button', { hasText: /^picked$/i }).click()
   await page.locator('.st-side').getByRole('button', { name: 'Show them in the Cast' }).click()
   await expect(page.locator('.st-over .segmented button', { hasText: 'Cast' })).toBeVisible()
   const clay = await theirClay(page, yard), rows = page.getByTestId('cast-row')
@@ -11047,6 +11222,20 @@ test('proto05: the menus say why an entry is grey; the board goes on paper; the 
   await expect(page.locator('.st-print')).toHaveCount(0)
   await page.locator('.st-rooms button', { hasText: 'Bin' }).click()
   await openHome(page, 'imports', 'pictures')
+  // a picture in a tile takes no pointer of its own (Edge enlarges one under Ctrl pressed twice, and the page gets no more clicks)
+  expect(await page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${a}"]`).evaluate((el) => { const r = el.querySelector('img')!.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)!; return el.contains(at) && at.tagName !== 'IMG' })).toBe(true)
+  // and it is looked at large from there (D299)
+  await page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${a}"]`).hover()
+  await page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${a}"] .eye`).click()
+  await expect(page.locator('.viewer')).toHaveAttribute('data-id', a)
+  await page.keyboard.press('Escape'); await expect(page.locator('.viewer')).toHaveCount(0)
+  // the bar on a narrow window: what runs is said on one line
+  const was = page.viewportSize()!
+  await page.setViewportSize({ width: 1180, height: 760 })
+  const run = page.locator('.st-top .chip', { hasText: /nothing running|%/ })
+  await expect(run).toBeVisible()
+  expect(await run.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter((x) => x.height > 9).map((x) => Math.round(x.bottom))).size })).toBe(1)
+  await page.setViewportSize(was)
   await page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${a}"]`).click()
   await page.locator('[data-testid="bin-uses"] button', { hasText: 'keyframe 1' }).click()
   await expect(page.locator('.st-board .st-tile.picked')).toHaveCount(1)

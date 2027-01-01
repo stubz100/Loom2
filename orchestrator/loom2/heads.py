@@ -12,6 +12,8 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from .fsio import unlink
+
 CROP = 512                                        # the head crop's side: Wan Animate's and S2V's working size for a face (E29b)
 SMOOTH = 9                                        # the box's centre and side smoothed over this many frames
 GROW = 0.06                                       # the paste mask grown by this fraction of the box side beyond the head's silhouette
@@ -117,7 +119,7 @@ def paste_take(take_dir: Path, heads: list[Path], base: list[Path], mattes: list
     for d in ([md, cd] if keep_heads else [hd, md, cd]):
         if d.exists():
             for old in d.glob("*.png"):
-                old.unlink()
+                unlink(old)
     hd.mkdir(parents=True, exist_ok=True)
     if len(mattes) == n:
         md.mkdir(exist_ok=True)

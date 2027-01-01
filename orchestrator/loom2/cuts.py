@@ -55,7 +55,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .clips import ClipRecord, ClipStore
 from .config import TRACK_ROLES, AudioSettings, TrackStrip
 from .filmcraft import TICK, TIMEBASES, FilmCraft, prefs, ticks
-from .fsio import atomic_copy, new_id, plain_name
+from .fsio import atomic_copy, new_id, plain_name, unlink
 from .strips import ShotOutput, newer
 from .timelines import Timeline, TimelineClip, duration, line_spans, starts
 from .timelines import ticks as lane_ticks
@@ -693,19 +693,19 @@ class Cuts:
         n = int(have[-1].stem) + 1 if have else 1
         atomic_copy(p, d / f"{n:06d}.fcproj")
         for old in self._stack(p, which)[:-UNDO_DEPTH]:
-            old.unlink()
+            unlink(old)
 
     def _snapshot(self, p: Path) -> None:
         self._push(p, "undo")
         for x in self._stack(p, "redo"):
-            x.unlink()
+            unlink(x)
 
     def _rollback(self, p: Path) -> None:
         """A change FilmCraft refused part-way: the project as it was before it, the snapshot taken for it dropped."""
         have = self._stack(p, "undo")
         if have:
             atomic_copy(have[-1], p)
-            have[-1].unlink()
+            unlink(have[-1])
         self.fc.open(p, reload=True)
 
     @_held
@@ -733,7 +733,7 @@ class Cuts:
             raise CutError(f"nothing to {'redo' if redo else 'undo'}")
         self._push(p, dst)
         atomic_copy(have[-1], p)
-        have[-1].unlink()
+        unlink(have[-1])
         self.fc.open(p, reload=True)
         return {"undo": len(self._stack(p, "undo")), "redo": len(self._stack(p, "redo"))}
 
@@ -1041,7 +1041,7 @@ class Cuts:
             keep()                                                     # a later track's failed print leaves this one's companion known
             companions = {v["track"] for v in pr.values()}
             if cur.get("file") and cur["file"] != str(wav):
-                Path(cur["file"]).unlink(missing_ok=True)
+                unlink(Path(cur["file"]), missing_ok=True)
             printed += 1
         keep()
         self._mirror_prints(p)
@@ -1298,7 +1298,7 @@ class Cuts:
         part.replace(out)
         for old in out.parent.glob("*.wav"):
             if old != out:
-                old.unlink(missing_ok=True)
+                unlink(old, missing_ok=True)
         return out
 
     @_held

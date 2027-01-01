@@ -247,9 +247,10 @@ export async function settingsOf(t: Taken): Promise<void> {
 
 /** A film from the disk, among what is brought in; its id. */
 export async function bringInFilm(): Promise<string | null> {
-  const path = isTauri() ? (await pickFiles('Bring in a film', [{ name: 'Films', extensions: ['mp4', 'webm'] }]))[0] : (await askText({ title: 'Bring in a film', text: 'The full path of the file (mp4 or webm).', okLabel: 'Bring in' }))?.trim()
+  const path = isTauri() ? (await pickFiles('Bring in a film', [{ name: 'Films', extensions: ['mp4', 'webm', 'mov'] }]))[0] : (await askText({ title: 'Bring in a film', text: 'The full path of the file (mp4, webm or mov).', okLabel: 'Bring in' }))?.trim()
   if (!path) return null
-  if (!/\.(mp4|webm)$/i.test(path)) { say('A film has to be an mp4 or a webm file', 'info'); return null }
+  if (!/\.(mp4|webm|mov)$/i.test(path)) { say('A film has to be an mp4, a webm or a mov file', 'info'); return null }
+  if (/\.mov$/i.test(path)) say('It is brought in as an mp4: a long one takes a while', 'info')
   try { return (await unwrap(http.POST('/assets/import', { body: { paths: [path] } }))).items[0]?.id ?? null } catch (e) { failed('Not brought in', e); return null }
 }
 

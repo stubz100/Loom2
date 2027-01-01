@@ -81,7 +81,7 @@ class RunChanges(BaseModel):
 
 
 # ---- which run a recipe is ---------------------------------------------------------------------------------------------------------------
-_MENTION = ("group_id", "profile_id", "version", "without", "asset_ids", "shot", "sheet", "lora", "subject", "held_by", "scene", "called", "colours")
+_MENTION = ("group_id", "profile_id", "version", "without", "asset_ids", "shot", "sheet", "lora", "subject", "held_by", "scene", "called", "colours", "unsaid")
 _NOT_ASKED = {"count_after"}                       # what is done with the picture afterwards
 
 

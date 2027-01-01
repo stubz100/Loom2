@@ -136,13 +136,14 @@ export function EditorCanvas() {
     if (!appRef.current) return
     if (renderPending.current) return
     if (!hostRef.current?.clientWidth) return                          // D69: hidden (kept alive): nothing to draw; the return renders
-    const run = () => {
-      renderPending.current = 0
-      const t0 = performance.now()
-      refreshDerived(); renderPasses(); appRef.current?.render()
-      ;(window as unknown as { __loom2RenderMs?: number }).__loom2RenderMs = performance.now() - t0    // read by edit_headed_check.py perf
-    }
-    renderPending.current = requestAnimationFrame(run)
+    renderPending.current = requestAnimationFrame(drawNow)
+  }
+  const drawNow = () => {
+    renderPending.current = 0
+    if (!appRef.current) return
+    const t0 = performance.now()
+    refreshDerived(); renderPasses(); appRef.current.render()
+    ;(window as unknown as { __loom2RenderMs?: number }).__loom2RenderMs = performance.now() - t0    // read by edit_headed_check.py perf
   }
   const cancelPendingRender = () => { if (renderPending.current) cancelAnimationFrame(renderPending.current); renderPending.current = 0 }
   const stageActive = useStageActive()
@@ -381,7 +382,7 @@ export function EditorCanvas() {
         const now = host.getBoundingClientRect().top, moved = now - top, st = useEditor.getState()
         top = now
         if (moved && st.doc && !fitPending.current) st.setView({ pan: { x: st.pan.x, y: st.pan.y - moved } })
-        requestRender()
+        queueMicrotask(() => { cancelPendingRender(); drawNow() })       // a new size clears the canvas: drawn before this frame is shown (it was black for one), after the view above took effect
       })
       unsubTheme = useSession.subscribe((s, p) => {                    // Settings › Theme while a document is open
         if (s.ui.theme === p.ui.theme) return
@@ -868,7 +869,8 @@ export function EditorCanvas() {
       if (tool === 'move') {
         const n = findNode(st.doc, st.activeId)
         if (!n || n.kind !== 'raster' || n.locked) return
-        drag = { kind: 'move', start: p, last: p, nodeStart: { x: n.x ?? 0, y: n.y ?? 0 } }
+        const at = { x: n.x ?? 0, y: n.y ?? 0 }
+        drag = { kind: 'move', start: p, last: at, nodeStart: at }   // `last` is where the layer stands, not the pointer: a click without a drag moves nothing
         return
       }
       if (tool === 'marquee') { drag = { kind: 'marquee', start: p, last: p }; return }
@@ -1027,10 +1029,9 @@ export function EditorCanvas() {
       if (!app || !layers) return
       renderPasses()
       const px = await app.renderer.extract.pixels({ target: layers, frame: new Rectangle(Math.floor(p.x), Math.floor(p.y), 1, 1) })   // B17: Pixi copies the frame with Rectangle.copyTo
-      const d = px.pixels
-      const a = d[3] || 255                                                  // C30: extract hands back premultiplied RGBA
-      const un = (v: number) => Math.min(255, Math.round((v * 255) / a))
-      const hex = '#' + [un(d[0]), un(d[1]), un(d[2])].map((v) => v.toString(16).padStart(2, '0')).join('')
+      const d = new Uint8ClampedArray(px.pixels)
+      if (app.renderer.type === RendererType.WEBGL) straighten(d)              // C30: the frame buffer's values, multiplied by alpha; WebGPU's come through a 2D canvas, straight already
+      const hex = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('')
       useEditor.getState().setBrush({ color: hex })
       useSession.getState().toast(`Picked ${hex}`, 'info')
     }

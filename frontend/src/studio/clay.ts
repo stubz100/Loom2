@@ -211,15 +211,17 @@ export function memberBehind(): void {
   useStudio.getState().set({ beside: 'clay', making: 'new' }); setBand(true, 'clay')
 }
 /** Their clay from there as a picture of their basis. True: it is one more. */
-async function intoBasis(c: { m: Member; v: MemberVersion }, view: Around | Record<string, number>, shows: string, size = { width: 832, height: 1024 }, stands: StageDoc | null = null): Promise<boolean> {
+async function intoBasis(...a: Parameters<typeof keptInBasis>): Promise<boolean> { const k = await keptInBasis(...a); if (k && !k.more) toast('It is in the basis already', 'info'); return !!k?.more }
+/** The same, with the picture: `more` false when they had it already; null: it could not be taken. */
+async function keptInBasis(c: { m: Member; v: MemberVersion }, view: Around | Record<string, number>, shows: string, size = { width: 832, height: 1024 }, stands: StageDoc | null = null): Promise<{ id: string; blob: Blob; more: boolean } | null> {
   const s = claySettings(), from: ClayFrom = { member: c.m.id, version: c.v.id, view: { ...view } }
   try {
-    const m = await draws(), at = { ground: s.ground!, behind: s.behind! }, a = await m.keepClay(await m.drawClay(from, size.width, size.height, at, stands), from, at)
+    const m = await draws(), at = { ground: s.ground!, behind: s.behind! }, drawn = await m.drawClay(from, size.width, size.height, at, stands), a = await m.keepClay(drawn, from, at)
     const v = versionOf(memberOf(c.m.id), c.v.id)
-    if (!v) return false
-    if (v.basis.some((b) => b.asset_id === a.id)) { toast('It is in the basis already', 'info'); return false }
-    return await useCast.getState().setBasis(c.m.id, c.v.id, basisWith(v.basis.map(plain), [a.id]).map((b) => (b.asset_id === a.id ? { ...b, shows } : b)))
-  } catch (e) { toast(`Not taken: ${says(e)}`, 'error'); return false }
+    if (!v) return null
+    if (v.basis.some((b) => b.asset_id === a.id)) return { id: a.id, blob: drawn.blob, more: false }
+    return (await useCast.getState().setBasis(c.m.id, c.v.id, basisWith(v.basis.map(plain), [a.id]).map((b) => (b.asset_id === a.id ? { ...b, shows } : b)))) ? { id: a.id, blob: drawn.blob, more: true } : null
+  } catch (e) { toast(`Not taken: ${says(e)}`, 'error'); return null }
 }
 /** The view as a picture of their basis, saying what it shows. */
 export async function memberIntoBasis(): Promise<void> {
@@ -256,8 +258,8 @@ export async function viewIntoBasis(): Promise<void> {
   if (objects.length && await intoBasis(c, m.cameraView({ ...at, roll: 0, focal_mm: at.mm, sensor_mm: 36 }), c.m.cls === 'place' ? '' : showsOf(roundFrom(at.pos, at.target)) ?? '', sizeFor(at.aspect), { ...doc, objects })) oneMore(c, had, chosen)
 }
 /** Somebody or something of an arrangement as its camera sees them, alone, into their basis: a place from where the camera stands in it, anybody
- *  else whole and from that side. */
-export async function cameraIntoBasis(member: string, version: string | null, at: ClayFrom): Promise<void> {
+ *  else whole and from that side. `grey` (D311): a place's picture is opened as well, with all that is plain grey in it picked, for painting there. */
+export async function cameraIntoBasis(member: string, version: string | null, at: ClayFrom, grey = false): Promise<void> {
   try {
     await first?.()
     const d = await draws(), doc = at.stage_id ? await d.arrangement(at.stage_id) : null, o = doc?.objects.find((x) => x.profile_id === member), cam = doc && d.cameraOf(doc, at.camera_id ?? null)
@@ -267,7 +269,9 @@ export async function cameraIntoBasis(member: string, version: string | null, at
     const mine = d.cameraIn(cam, o), had = v.basis, chosen = v.chosen, c = { m, v }
     if (m.cls === 'place') {
       if (!mine) { toast(`${m.name} is stretched here: give it one size in every direction first`, 'info'); return }
-      if (await intoBasis(c, d.cameraView(mine), '', sizeFor(doc.size.w / doc.size.h))) oneMore(c, had, chosen)
+      const kept = await keptInBasis(c, d.cameraView(mine), '', sizeFor(doc.size.w / doc.size.h))
+      if (kept?.more) oneMore(c, had, chosen); else if (kept && !grey) toast('It is in the basis already', 'info')
+      if (kept && grey) await withItsGrey(kept, { member: m.id, version: v.id })
       return
     }
     const seen = m.cls === 'character' ? (await d.drawClay(at, 320, Math.round((320 * doc.size.h) / doc.size.w), { ground: '#b8b8b8', behind: false })).who.find((w) => w.profile_id === member) : null
@@ -275,6 +279,22 @@ export async function cameraIntoBasis(member: string, version: string | null, at
     const view: Around = seen?.turn != null ? { ...FRONT, turn: seen.turn, tilt: seen.tilt ?? FRONT.tilt } : roundFrom(mine?.pos ?? cam.pos, mine ? [0, high / 2, 0] : cam.target)
     if (await intoBasis(c, view, showsOf(view) ?? '')) oneMore(c, had, chosen)
   } catch (e) { toast(`Not taken: ${says(e)}`, 'error') }
+}
+/** The picture opened, its plain grey picked: from there it is *Change it…*, saved, and cast on the place. */
+async function withItsGrey(kept: { id: string; blob: Blob }, of: { member: string; version: string }): Promise<void> {
+  const [{ openPicture }, { greyMask }, { useEditor }] = await Promise.all([import('./actions'), import('../suites/edit/plainGrey'), import('../suites/edit/editorStore')])
+  await openPicture(kept.id, null, of)
+  const doc = useEditor.getState().doc, im = await createImageBitmap(kept.blob), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true })
+  if (!doc || !c || doc.w !== im.width || doc.h !== im.height) { im.close(); return }                                    // another picture was opened meanwhile, or its layers have grown
+  c.drawImage(im, 0, 0); im.close()
+  const m = greyMask(c.getImageData(0, 0, doc.w, doc.h).data, doc.w, doc.h)
+  if (m) useEditor.getState().applySelectionShape(m, 'replace', 'the plain grey')
+  toast(m ? 'Its plain grey is picked: paint it with Change it…, save it, and cast the picture on the place' : 'There is no plain grey in it', 'info')
+}
+/** The places of the arrangement behind the picture that have a set, whoever the words name (D311). */
+export const placesThere = (p: Panel, all: Member[], arrangements = useClay.getState().arrangements): { m: Member; v: MemberVersion }[] => {
+  const t = clayNow(p)?.taken, a = t?.stage_id ? arrangements?.find((x) => x.id === t.stage_id) : null
+  return !a ? [] : all.flatMap((m) => { const v = versionOf(m, (p.mentions ?? []).find((r) => r.profile_id === m.id)?.version); return v && m.cls === 'place' && a.members.includes(m.id) && hasClay(m, v) ? [{ m, v }] : [] })
 }
 /** The places and props the words name that stand in the arrangement behind the picture: each can have a basis picture from there. */
 export const standThere = (p: Panel, all: Member[], arrangements = useClay.getState().arrangements): { m: Member; v: MemberVersion }[] => {

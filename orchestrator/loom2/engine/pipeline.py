@@ -25,6 +25,7 @@ from PIL import Image, ImageOps
 from .. import native, panorama, take_apart
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, in_steps, layer_plan, outpaint_inputs, outpaint_plan, plan_region, sized_plan, whole_plan
+from ..fsio import unlink
 from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..people import fov_of
@@ -1118,7 +1119,7 @@ async def render_stack(job: JobRecord, q: JobQueue, f: Any, c: Any, point: Any, 
     try:
         rc = await asyncio.to_thread(run)
     finally:
-        tmp_proj.unlink(missing_ok=True)
+        unlink(tmp_proj, missing_ok=True)
     if rc != 0:
         tail = log_path.read_text(encoding="utf-8", errors="replace").strip()[-400:]
         raise ValueError(f"effectcraft-cli render of the stack below failed ({rc}): {tail}")
@@ -1450,7 +1451,7 @@ async def prepare_panorama(job: JobRecord, recipe: Panorama, q: JobQueue) -> dic
         out["image"], out["mask_name"] = await q.engine.client.upload_image(ip), await q.engine.client.upload_image(mp)
     finally:
         for x in (ip, mp):
-            x.unlink(missing_ok=True)
+            unlink(x, missing_ok=True)
     job.log_tail.append(f"the {'photograph laid in' if recipe.step == 'around' else 'picture turned'}: {float(out['mask'].mean()) * 100:.0f} % of {recipe.width}×{recipe.width // 2} is painted")
     return out
 

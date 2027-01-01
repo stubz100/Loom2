@@ -35,6 +35,9 @@
 .gizmo-bar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; padding: 4px; background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); backdrop-filter: blur(4px); }
 /* K5b (proto03 15): the sketch bar — under the gizmo bar while Draw or Erase is on */
 .sketch-bar { position: absolute; left: 10px; top: 52px; z-index: 2; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 20px); padding: 4px 6px; font-size: 12px; background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); backdrop-filter: blur(4px); }
+.sketch-bar.foot { top: auto; bottom: 10px; }
+/* a line drawn towards the bar goes on under it: the bar steps back as long as the button is down in the view */
+.stage-host:active > .sketch-bar:not(:active) { opacity: .12; pointer-events: none; }
 .sketch-bar .label { color: var(--fg2); display: inline-flex; align-items: center; gap: 4px; }
 .sketch-bar .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); }
 .sketch-bar .chip.active { border-color: var(--accent); }

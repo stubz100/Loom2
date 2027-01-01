@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -19,7 +20,7 @@ from loom2.edit_ai import RegionPlan
 from loom2.engine import finishers
 from loom2.engine.graphs import Compiled, compile_recipe, effective_params, i2v_params, recipe_weights
 from loom2.engine.pipeline import Submission, placeholder_inputs, plan, preview_problems
-from loom2.recipes import I2V, Inpaint, RefImage, Segment, T2I, Upscale
+from loom2.recipes import I2V, Inpaint, RefImage, Segment, T2I, Upscale, parse_recipe
 from test_graph_parity_d64 import _pin_review
 
 
@@ -180,3 +181,13 @@ def test_preview_covers_edit_recipes(tmp_path: Path):
         assert s["estimate"]["seconds"] == 3.5
         t = c.post("/recipes/preview", json={"recipe": {"kind": "t2i", "prompt_text": "a cat"}}).json()
         assert "serialized_prompt" in t and "weights" in t and "problems" in t
+
+
+def test_words_look_for_as_many_as_asked():
+    """The engine gives back one of each thing unless a number follows it: *at most* adds it, and a number the author wrote stays."""
+    from loom2.engine.graphs import how_many
+    assert how_many(" a chair ", 1) == "a chair"                                                # as it was
+    assert how_many("a chair, lamp:2 ,, the red pump", 8) == "a chair:8, lamp:2, the red pump:8"
+    assert how_many("Louis XIV: chair", 3) == "Louis XIV: chair:3"
+    with pytest.raises(ValueError):
+        parse_recipe({"kind": "segment", "document_id": "d", "most": 0})

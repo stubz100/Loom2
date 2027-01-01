@@ -61,6 +61,7 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 13 | [Runs, and what the model is told for a name](13-runs-and-names.md) | every press of *Make* kept beside the selector, names and colours in the words, the trial on places that change |
 | 14 | [The shot](14-the-shot.md) | wave 4: what a shot of keyframes keeps, the Shot room, its seven steps, the marks of its runs and what came out |
 | 15 | [The Qwen picture models](15-the-qwen-family.md) | what the family offers, the trials T6 and T7 with their marks, and what came out |
+| 16 | [Moving by hand, and fingers](16-moving-by-hand.md) | a proposal: people, hands and cameras that follow the mouse while the clay plays, and fingers that bend on the models' own hands; what the author decides |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

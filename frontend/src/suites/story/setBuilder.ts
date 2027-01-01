@@ -49,13 +49,16 @@ export function setStatus(v: Version, jobs: Record<string, Job>, pid: string, ba
   if (cleanBusy(jobs, pid, v.id)) return { text: say('cleaning the set picture under its things…', 'taking the things out of its picture …') }
   const filling = ps.faces.filter((f) => f.fill_job_id).length
   if (filling || fillBusy(jobs, pid, v.id)) return { text: `${say('filling', 'painting')} ${ps.faces.filter((f) => f.filled).length + 1} of ${ps.faces.filter((f) => f.filled || (f.bad ?? 0) >= 0.002).length} faces…` }
-  if (plainly() && !ps.sources.length) { const blank = setFaces(ps as PlaceSetDoc).length - ps.faces.filter((f) => f.filled).length; return { text: blank > 0 ? `laid out of blocks; ${blank} face${blank === 1 ? ' is' : 's are'} blank` : 'laid out of blocks, its faces painted' } }
+  if (plainly() && !ps.sources.length) { const blank = blankFaces(ps); return { text: blank > 0 ? `laid out of blocks; ${blank} face${blank === 1 ? ' is' : 's are'} blank` : 'laid out of blocks, its faces painted' } }
   if (!ps.faces.some((f) => f.baked_asset_id)) return { text: say('fitted · not baked yet', 'fitted; its picture is not on it yet') }
   if (!bakedFresh(ps)) return { text: say('changed since the bake', 'changed since the picture was cast on it'), warn: true }
   const toFill = ps.faces.filter((f) => !f.filled && (f.bad ?? 0) >= 0.002)
   if (toFill.length) return { text: say(`${toFill.length} face${toFill.length === 1 ? '' : 's'} to fill · ${Math.round(100 * unseenShare(ps))} % of the set`, `the picture does not show ${Math.round(100 * unseenShare(ps))} % of it, on ${toFill.length} face${toFill.length === 1 ? '' : 's'}`) }
   return { text: ps.faces.some((f) => f.filled) ? say('baked and filled', 'its picture is on it, the rest is painted') : say('baked', 'its picture is on it') }
 }
+
+/** The faces of a set that show nothing yet: not painted, and nothing of their own laid on them (a colour, a picture, a picture cast on them). */
+export const blankFaces = (ps: PlaceSet): number => setFaces(ps as PlaceSetDoc).filter((f) => !ps.surfaces?.[f.id] && !ps.faces.some((x) => x.id === f.id && x.filled)).length
 
 /** The share of the set's area the picture did not see well and no Fill has painted yet. */
 export function unseenShare(ps: PlaceSet): number {
@@ -123,6 +126,14 @@ export function autoBake(pid: string, vid: string, ps: PlaceSet): void {
   void bakeSet()
 }
 
+/** The set was taken out while its faces were on their way: nothing is wrong, so nothing is said. */
+async function takenOut(pid: string, vid: string): Promise<boolean> {
+  try {
+    const p = await unwrap(http.GET('/story/profiles/{pid}', { params: { path: { pid } } }))
+    return !p.versions.find((v) => v.id === vid)?.place_set
+  } catch { return false }
+}
+
 /** The picture projected onto every face from its camera, at the kind's texel (D143), uploaded: the faces become the version's. */
 export async function bakeSet(): Promise<boolean> {
   const c = current(); const ps = c?.v.place_set; const cam = setCamera(ps)
@@ -144,7 +155,7 @@ export async function bakeSet(): Promise<boolean> {
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
     put(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/bake', { params: { path: { pid: c.p.id, vid: c.v.id } }, body })))
     return true
-  } catch (e) { toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
+  } catch (e) { if (!await takenOut(c.p.id, c.v.id)) toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
   finally { useSetBuilder.setState({ baking: false }) }
 }
 
@@ -192,7 +203,7 @@ export async function bakeBlankSet(): Promise<boolean> {
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
     put(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/bake', { params: { path: { pid: c.p.id, vid: c.v.id } }, body })))
     return true
-  } catch (e) { toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
+  } catch (e) { if (!await takenOut(c.p.id, c.v.id)) toast(`${say('Bake the set', 'Casting its picture on it')}: ${detail(e)}`); return false }
   finally { useSetBuilder.setState({ baking: false }) }
 }
 

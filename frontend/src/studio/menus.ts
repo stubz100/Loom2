@@ -125,7 +125,7 @@ export const MENUS: Menu[] = [
     { label: 'Mask', items: list(['edit.mask.add', 'edit.mask.hideAll', 'edit.mask.fromSelection', 'edit.mask.hideSelection', 'edit.mask.fromTransparency', '', 'edit.mask.edit', 'edit.mask.view', 'edit.mask.invert', 'edit.mask.toggle', 'edit.mask.link', 'edit.mask.load', 'edit.mask.apply', 'edit.mask.remove']) },
     { label: 'Text', items: list(['edit.text.edit', 'edit.text.apply', 'edit.text.cancel', 'edit.text.rasterize']) }, { cmd: 'edit.layer.inkFromWhite' }, sep,
     ...list(['edit.layer.group', 'edit.layer.ungroup', 'edit.layer.mergeDown', 'edit.layer.mergeVisible', 'edit.layer.flatten'])] },
-  { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '']), { cmd: 'edit.tool.ai', label: TOOL_NAMES.ai }, { cmd: 'studio.pick.look' }, ...list(['edit.ai.subject', 'edit.sel.fromLayer', '']),
+  { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '']), { cmd: 'edit.tool.ai', label: TOOL_NAMES.ai }, { cmd: 'studio.pick.look' }, ...list(['edit.ai.subject', 'edit.sel.fromLayer', 'edit.sel.grey', '']),
     { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add' }, { label: 'Make this one', items: makeThisItems() }, ...list(['studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
@@ -154,7 +154,7 @@ export const MENUS: Menu[] = [
     { label: 'Play', items: list(['studio.shot.play', 'studio.shot.loop', '', 'studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end']) }] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.shot', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, { cmd: 'studio.info', checked: S().column === 'info' }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
-  { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models']) },
+  { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models', 'global.models.missing']) },
 ]
 
 /** The Cast menu's own part for the looks. */

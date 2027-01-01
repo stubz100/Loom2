@@ -1,7 +1,8 @@
 // 3f (D300): how much of a clay picture is plain grey, which a model can paint just as it is.
 import { describe, expect, it } from 'vitest'
 import type { StageDoc, StageObject } from '../../api/types'
-import { pictured, plainGrey, stood } from './clayPicture'
+import { greyMask, plainGrey } from '../edit/plainGrey'
+import { pictured, stood } from './clayPicture'
 
 const W = 40, H = 20
 /** A picture of `W` by `H`, its colour asked for each pixel. */
@@ -15,6 +16,16 @@ describe('plain grey in a clay picture', () => {
     expect(plainGrey(picture((x, y) => (x < 10 ? [154, 154, 154] : wood(x, y))), W, H)).toBeCloseTo(0.25, 1)
   })
   it('counts the ground behind it too, whatever grey it has', () => expect(plainGrey(picture(() => [184, 184, 184]), W, H)).toBe(1))
+  it('is picked whole, to its last row and column, and nothing of the photograph beside it (D311)', () => {
+    const m = greyMask(picture((x, y) => (x < 10 ? [154, 154, 154] : wood(x, y))), W, H)!
+    for (let i = 0; i < W * H; i++) expect(m[i], `${i % W}, ${Math.floor(i / W)}`).toBe(i % W < 10 ? 255 : 0)
+    expect(greyMask(picture(wood), W, H)).toBeNull()
+  })
+  it('is not picked where two colours only meet: a line of grey a few pixels wide is no clay', () => {
+    expect(greyMask(picture((x, y) => (x > 20 && x < 25 ? [154, 154, 154] : wood(x, y))), W, H)).toBeNull()
+    expect(greyMask(picture((x, y) => (x > 20 && x < 27 ? [154, 154, 154] : wood(x, y))), W, H)![23]).toBe(255)
+    expect(greyMask(picture((x) => [134 + x, 154, 174 - x]), W, H)).toBeNull()                                             // from teal to pink, slowly
+  })
   it('leaves a black coat, white paper, a coloured wall and a grey that has a texture alone', () => {
     for (const c of [[4, 4, 4], [250, 250, 250], [150, 158, 146]]) expect(plainGrey(picture(() => c), W, H)).toBe(0)
     expect(plainGrey(picture((x, y) => { const g = 130 + ((x * 7 + y * 13) % 40); return [g, g, g] }), W, H)).toBe(0)

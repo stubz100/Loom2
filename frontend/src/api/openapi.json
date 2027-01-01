@@ -26489,6 +26489,11 @@
             "default": null,
             "title": "Subject"
           },
+          "unsaid": {
+            "default": false,
+            "title": "Unsaid",
+            "type": "boolean"
+          },
           "version": {
             "anyOf": [
               {
@@ -38806,6 +38811,18 @@
             "title": "Model Id",
             "type": "string"
           },
+          "most": {
+            "default": 1,
+            "description": "How many of what the words say are picked: 1 is the likeliest one alone. A number after a word (person:3) goes before this one.",
+            "loom": {
+              "label": "at most",
+              "step": 1
+            },
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Most",
+            "type": "integer"
+          },
           "op": {
             "default": "replace",
             "enum": [
@@ -38849,7 +38866,7 @@
           },
           "text": {
             "default": "",
-            "description": "What to select, in words (SAM 3) — empty: the main subject. One thing is found; person:3 finds up to three, a comma separates several things.",
+            "description": "What to select, in words (SAM 3) — empty: the main subject. A comma separates several things; person:3 says how many of one of them.",
             "loom": {
               "label": "find"
             },

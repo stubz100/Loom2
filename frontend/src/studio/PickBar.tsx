@@ -74,7 +74,7 @@ export function PickBar() {
 /** Above the picture while *Pick a thing* is in hand: what a click does, the words to look for, and every setting behind the fold. */
 export function PickOptions() {
   const atOnce = usePick((s) => s.atOnce), away = useEditor((s) => s.latched.alt), points = useEditor((s) => s.aiPrompt.points.length + (s.aiPrompt.box ? 1 : 0))
-  const words = useAiPanel((s) => s.selText), caps = useSession((s) => s.capabilities), byWords = segmentTool('text', caps)
+  const words = useAiPanel((s) => s.selText), most = useAiPanel((s) => s.selMost), caps = useSession((s) => s.capabilities), byWords = segmentTool('text', caps)
   const [fold, setFold] = useState(false)
   useEffect(() => () => { if (ed().latched.alt) runCommand('edit.latch.alt') }, [])                       // it goes with the tool
   const say = (t: string) => useAiPanel.getState().set({ selText: t, ...(byWords ? { selModel: byWords, selMode: 'text' as const } : {}) })
@@ -84,10 +84,11 @@ export function PickOptions() {
         <button className={away ? 'active' : ''} aria-pressed={away} onClick={() => { if (!away) runCommand('edit.latch.alt') }} title="a click leaves that part out (Alt)">click leaves it out</button></span>
       <label className="chk" title="off: click first, then look"><input type="checkbox" checked={atOnce} onChange={(e) => usePick.setState({ atOnce: e.target.checked })} /> at every click</label>
       {byWords && <input type="text" className="st-pick-words" aria-label="what to look for" value={words} placeholder="or in words: the red pump" onChange={(e) => say(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && words.trim()) { e.preventDefault(); say(words); void look() } }} />}
+      {byWords && words.trim() && <label className="st-pick-most" title="How many of what the words say are picked: 1 is the likeliest one alone">at most <input type="number" min={1} max={50} value={most ?? 1} aria-label="how many at most" onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 50) useAiPanel.getState().set({ selMost: n === 1 ? null : n }) }} /></label>}
       <CommandButton id="studio.pick.look" text />
       {points > 0 && <button className="quiet" onClick={() => ed().setAiPrompt({ points: [], box: null })} title="the next click picks another thing">another thing</button>}
       <button className="quiet" aria-expanded={fold} data-testid="pick-settings" onClick={() => setFold(!fold)} title="every setting of the looking">settings {fold ? <ChevronUp size={12} /> : <ChevronDown size={12} />}</button>
-      <Help text="Click a thing in the picture and its outline is found. A click on a jumper may find the jumper only: click the rest as well, or drag a box around the whole person. In words one thing is found; person:3 finds up to three, a comma separates several things. The lasso, the brush and the quick mask lead to the same bar below the picture." />
+      <Help text="Click a thing in the picture and its outline is found. A click on a jumper may find the jumper only: click the rest as well, or drag a box around the whole person. In words the likeliest one is found; at most says how many. A comma separates several things, and person:3 says it for one of them. The lasso, the brush and the quick mask lead to the same bar below the picture." />
       {fold && <div className="st-pick-fold" data-testid="pick-fold"><EditParts.SelectControls compact settings /></div>}
     </div>
   )

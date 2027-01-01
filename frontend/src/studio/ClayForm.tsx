@@ -15,7 +15,7 @@ import { itsWords } from './actions'
 import { useBoard } from './boardStore'
 import { inOrder, showsWords, useCast, type Basis, type Member, type MemberVersion } from './castStore'
 import { startWith } from './castActions'
-import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, givenAs, hasClay, linesIn, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, readArrangements, saysPictures, sentenceOf, setClay, showOf, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
+import { aroundFrom, behind, cameraIntoBasis, cannot, claySettings, clayNow, drawAgain, drawingOf, givenAs, hasClay, linesIn, look, noClay, notNamed, ofArrangement, onlyTheir, openClay, placesThere, readArrangements, saysPictures, sentenceOf, setClay, showOf, sideIntoBasis, standThere, takeFrom, seenFrom, useClay, type Clay, type Turned } from './clay'
 import { Head } from './RedoForm'
 import { seenWords } from './sides'
 import { show } from './studioStore'
@@ -112,7 +112,8 @@ function InIt({ c }: { c: Clay }) {
     {away.map((x) => <Away key={x.m.id} x={x} />)}
     {there.map(({ m, v }) => <div key={m.id} className="st-away" data-member={m.name}><p className="st-facts">{m.name}: {v.basis.length === 1 ? 'one basis picture' : `${v.basis.length || 'no'} basis pictures`}{m.cls === 'place' && <> <Help text="A model takes over the camera of a place’s picture, whatever the clay shows. Take one from this camera and leave the others out of this picture, over the basis pictures: then it is the same place, seen from here." /></>}</p>
       <div className="st-row"><button type="button" disabled={v.final} title={v.final ? 'the look of this version is fixed: its basis stays as it is' : `${m.name} alone, ${m.cls === 'place' ? 'from where this camera stands in it' : 'whole, from the side this camera sees'}, goes into the basis`} aria-label={`take one of ${m.name} from this camera`} onClick={() => void cameraIntoBasis(m.id, v.id, c.taken!)}>Take one from this camera</button></div></div>)}
-    {bare >= 0.01 && <p className="st-older" data-testid="clay-bare">About {Math.round(bare * 100)} % of it is plain grey: no picture lies there yet. <Help text="A model can paint that grey just as it is. Take one of the place from this camera and open it, pick the grey with the wand, paint it with Inpaint, and cast that picture on the place. Every keyframe has it from then on." /></p>}
+    {bare >= 0.01 && <p className="st-older" data-testid="clay-bare">About {Math.round(bare * 100)} % of it is plain grey: no picture lies there yet. <Help text="A model can paint that grey just as it is. Open the place as this camera sees it with its grey picked, paint it with Change it…, save it, and cast that picture on the place. Every keyframe has it from then on." /></p>}
+    {bare >= 0.01 && placesThere(p, all).map(({ m, v }) => <div key={m.id} className="st-row"><button type="button" disabled={v.final} title={v.final ? 'the look of this version is fixed: its basis stays as it is' : `${m.name} alone, from where this camera stands in it, goes into the basis and opens with all that is plain grey picked`} onClick={() => void cameraIntoBasis(m.id, v.id, c.taken!, true)}>Open {m.name} with its grey picked</button></div>)}
   </>
 }
 

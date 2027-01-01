@@ -27,7 +27,7 @@ from .. import matting, native, preset_icons, set_things
 from ..clips import ClipStore, compute_identity, name_colours
 from ..documents import GroupLayer, RasterLayer
 from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mask_from_engine, plan_region, strip_alpha
-from ..fsio import StateError, new_id
+from ..fsio import StateError, new_id, unlink
 from ..models import registry
 from ..origin import JobOrigin
 from ..recipes import I2I, I2V, T2I, TTS, CountPeople, ReadPeople, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TakeApart, TrainLora, Upscale, node_folder, stage_model_id
@@ -1001,7 +1001,7 @@ class SidesFinisher:
             done = await asyncio.to_thread(frame)
         finally:
             for x in paths:
-                x.unlink(missing_ok=True)
+                unlink(x, missing_ok=True)
         made: dict[str, str] = {}
         for k, path in done.items():
             rec = await asyncio.to_thread(q.catalogue.ingest_file, path, kind="image", move=True, job_id=job.id, batch_id=job.batch_id, suite="story", model_id=recipe.model_id, seed=job.seed,
@@ -1036,7 +1036,7 @@ class SetFinisher:
             lens = await asyncio.to_thread(lens_of_glb, glb)
             for x in (glb, depth):
                 if x is not None:
-                    x.unlink(missing_ok=True)
+                    unlink(x, missing_ok=True)
             if not lens:
                 raise ValueError("the photograph's lens could not be read: type it")
             job.result["lens_deg"] = lens["fov_x"]
@@ -1311,7 +1311,7 @@ class MatteFinisher:
             d = store.pass_dir(f.id, recipe.layer_id, name)
             if d.exists():
                 for old in d.glob("*.png"):
-                    old.unlink()
+                    unlink(old)
             d.mkdir(parents=True, exist_ok=True)
             return d
 
@@ -1910,7 +1910,7 @@ def _clip_matte(q: JobQueue, clip_id: str, paths: list[Path]) -> Any:
     d = clips.dir(rec.id) / "matte"
     d.mkdir(parents=True, exist_ok=True)
     for old in d.glob("*.png"):
-        old.unlink()
+        unlink(old)
     for i, src in enumerate(paths):
         with Image.open(src) as im:
             im = im.convert("L")
@@ -2162,7 +2162,7 @@ async def run_comp_render(job: JobRecord, recipe: CompRender, q: JobQueue) -> bo
     render_s = round(time.time() - t0, 1)
     fps = f.rate
     for stray in (x for x in (tmp / "f16").iterdir() if x.suffix.lower() != ".png"):   # a render log or the like: RIFE reads every file in the folder
-        stray.unlink()
+        unlink(stray)
     conform = conform_24_alpha if rs.alpha else conform_24
     target = out_rate(q.ws, f)                                                                      # RS6e: the shot's rate, else the Output's
     kw = {} if (f.rate, target) == (16, 24) else {"rate_in": f.rate, "rate_out": target}

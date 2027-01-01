@@ -12,6 +12,7 @@ import { cameraThrough } from './cameraThrough'
 import { withHidden } from './headless'
 import { matrixOf } from './held'
 import { drawingAt, type SketchLayer } from './sketch'
+import { plainGrey } from '../edit/plainGrey'
 import type { SourceCam } from './setOverlay'
 import { alone, synced } from './stageStore'
 
@@ -55,17 +56,6 @@ export const cameraView = (c: { pos: number[]; target: number[]; roll: number; f
 export const cameraIn = (cam: StageCamera, o: Pick<StageObject, 'transform'>): SourceCam | null =>
   cameraThrough({ pos: [...cam.pos], target: [...cam.target], roll: cam.roll, focal_mm: cam.focal_mm, sensor_mm: cam.sensor_mm }, matrixOf(o.transform).invert())
 
-/** The share of a picture that is plain grey: clay no picture lies on, and the ground behind it. A photograph has no grey that is the same from one
- *  pixel to the next. */
-export function plainGrey(px: ArrayLike<number>, w: number, h: number): number {
-  let n = 0
-  const flat = (i: number, j: number) => Math.abs(px[i] - px[j]) <= 1 && Math.abs(px[i + 1] - px[j + 1]) <= 1 && Math.abs(px[i + 2] - px[j + 2]) <= 1
-  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
-    const i = (y * w + x) * 4, r = px[i], g = px[i + 1], b = px[i + 2]
-    if (r >= 100 && r <= 235 && Math.max(r, g, b) - Math.min(r, g, b) <= 2 && flat(i, i + 4) && flat(i, i + w * 4)) n++
-  }
-  return n / Math.max(1, (w - 1) * (h - 1))
-}
 /** Whether a picture lies on it: cast on a block or a model, on a face of a place's own set or a piece of it, or the picture its set was built from. */
 export const pictured = (o: Pick<StageObject, 'surfaces' | 'pieces' | 'place_set'>): boolean => [...Object.values(o.surfaces ?? {}), ...Object.values(o.place_set?.surfaces ?? {})].some((s) => s.kind === 'projected')
   || !!o.place_set?.sources?.length || !!o.pieces?.some((x) => pictured(x as StageObject))

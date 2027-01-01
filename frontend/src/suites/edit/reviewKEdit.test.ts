@@ -191,6 +191,18 @@ describe('K116 a layer under an open free transform moves with the box only', ()
   })
 })
 
+describe('a layer stands on whole pixels', () => {
+  it('a place between two goes to the nearest, one that is no number leaves the layer where it is', () => {
+    open([raster('a')], 'a')
+    ed().updateNode('a', { x: 41.37, y: 20.81 }, 'move layer')
+    expect(findNode(ed().doc, 'a')).toMatchObject({ x: 41, y: 21 })
+    ed().updateNode('a', { x: NaN, y: 12 }, 'move layer')
+    expect(findNode(ed().doc, 'a')).toMatchObject({ x: 41, y: 12 })
+    ed().updateNode('a', { opacity: 0.35 })
+    expect(findNode(ed().doc, 'a')!.opacity).toBe(0.35)
+  })
+})
+
 describe('K66 the histogram and the thumbnails are keyed on what they are made of', () => {
   it('the histogram below a Levels layer keeps its key through the layer\'s own scrub; a stroke below changes it', () => {
     open([{ kind: 'adjustment', id: 'lv', name: 'Levels', opacity: 1, blend: 'normal', visible: true, locked: false, clip: false, mask: null, type: 'levels', params: { gamma: 1 } } as Node, raster('a')], 'lv')

@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import REPO_ROOT
 from .effectcraft import EffectCraft
 from .finals import Final, FinalStore
-from .fsio import atomic_write_json, atomic_write_text, plain_name, read_json, utc_now
+from .fsio import atomic_write_json, atomic_write_text, plain_name, read_json, unlink, utc_now
 from .tools.outline import outline, resample
 from .workspace import Workspace
 
@@ -708,7 +708,7 @@ class CompositionStore:
             ec.save_copy(tmp)
         text = relativise(tmp.read_text(encoding="utf-8"), root, self.ws.path)
         atomic_write_text(final, text)
-        tmp.unlink(missing_ok=True)
+        unlink(tmp, missing_ok=True)
         if save_as:
             ec.project = None                                             # the session saved the temp name: hold the real file instead
             ec.open(final)

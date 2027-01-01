@@ -13,8 +13,10 @@ import { beside, look, lookNoMore, step, useViewer } from './viewer'
 import './viewer.css'
 
 /** `edit`: how a picture that stands here is edited; with it a pencil stands beside the icon (D301), unless the picture is too small for two (`pen`). */
-export function Eye({ id, among, edit, pen = true }: { id: string; among?: string[] | (() => string[]); edit?: (id: string) => void; pen?: boolean }) {
+export function Eye({ id, among, edit, pen = true, inside = false }: { id: string; among?: string[] | (() => string[]); edit?: (id: string) => void; pen?: boolean; /** The tile it stands in is a button itself (the Bin's). */ inside?: boolean }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  if (inside) return <span role="button" tabIndex={-1} className="eye" title="Look at it large" aria-label="look at it large" onPointerDown={stop} onDoubleClick={stop}
+    onClick={(e) => { e.stopPropagation(); look(id, typeof among === 'function' ? among() : among, edit) }}><Expand size={13} /></span>
   return <><button type="button" className="eye" title="Look at it large" aria-label="look at it large" onPointerDown={stop} onDoubleClick={stop}
     onClick={(e) => { e.stopPropagation(); look(id, typeof among === 'function' ? among() : among, edit) }}><Expand size={13} /></button>
     {edit && pen && <button type="button" className="eye pen" title="Edit the picture (double-click)" aria-label="edit the picture" onPointerDown={stop} onDoubleClick={stop} onClick={(e) => { e.stopPropagation(); edit(id) }}><PenLine size={13} /></button>}</>

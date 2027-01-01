@@ -4,7 +4,7 @@ id = "flux2-dev-fp8mixed"
 family = "flux2"
 label = "FLUX.2 dev · JSON"
 short = "dev"
-hint = "slow, best adherence"
+hint = "slow; follows the words and the clay closest; with many basis pictures somebody can stand there twice"
 order = 0
 graph = "flux2"
 roles.te = { default = "mistral3-small-flux2-fp8" }

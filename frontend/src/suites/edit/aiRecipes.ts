@@ -84,7 +84,7 @@ export function selectPlan(c: AiCtx) {
     : sam && p.selMode === 'text' && !p.selText.trim() ? 'type what to select in find' : sam && p.selMode === 'points' && !pos ? 'click the subject on the canvas (Alt-click excludes)'
     : sam && p.selMode === 'box' && !aiPrompt.box ? 'drag a box on the canvas' : null
   const recipe = (): DocumentRecipe => ({ kind: 'segment', model_id: toolId, mode: sam ? p.selMode : 'subject', text: p.selText, points: aiPrompt.points, box: aiPrompt.box,
-    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0], ...segTuning(p) }) as DocumentRecipe
+    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0], ...segTuning(p), most: sam && p.selMode === 'text' ? set(p.selMost) : undefined }) as DocumentRecipe
   return { subjectId, promptId, toolId, toolModes, sam, reason, recipe }
 }
 

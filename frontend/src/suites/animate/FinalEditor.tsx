@@ -456,7 +456,7 @@ export function LayerVerbs() {
   return (
     <div className="verbs comp-verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut', 'gap', 'anim.final.grade']} />
       <button type="button" className="quiet" data-add-layer title="Add a layer right above the picked one (the top when none): an adjustment layer, a solid, a still or a clip of the Bin, a duplicate — not a part of the draft"
-        onClick={(e) => showMenu({ clientX: e.clientX, clientY: e.clientY }, addLayerMenu())}>Add layer ▾</button>
+        onClick={(e) => { const m = useMenu.getState(); if (m.open?.opener === e.currentTarget) m.hide(); else m.show(e.clientX, e.clientY, addLayerMenu(), e.currentTarget) }}>Add layer ▾</button>
       <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"
         onClick={(e) => { const m = useMenu.getState(); if (m.open?.opener === e.currentTarget) m.hide(); else void pickLine({ x: e.clientX, y: e.clientY }, e.currentTarget) }}>Attach a line…</button>
       <Help text="The timeline under the viewer is the layer stack, top to bottom as composited: a lane's switches show, solo or lock it; a click picks it for the Inspector (Layer · Properties · Masks · Effects · Passes); its right-click orders it. A line attached here is an audio layer: it plays where its bar sits, and the lip-sync pass reads it." /></div>

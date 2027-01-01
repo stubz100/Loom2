@@ -21786,3 +21786,58 @@ After deaef9d5 the author said "Then we can continue". This is what was owed: th
 - The second rough drawing went in black on white by mistake; made again as loom2 sends it, with the same outcome.
 
 **Checks**: offline 1550, Vitest 1429 and 4 skipped, browser 215/215, build, lint, CSP, the API contract and the audits clean. After the full run only the time that *Take apart* says was changed; the offline tests ran once more.
+
+## 2027-01-01 01:13 — The small things owed: twelve repairs, six small tools, and how moving by hand could work (D308–D311)
+
+The author on the results of D305: every model stays (D310); a keyframe's clay begins with the walls seen from behind left out (D308); moving somebody by mouse while the clay plays is wanted, the how to be decided, and fingers with it (D309). Then the list of small things in current/05, which they had put before wave 5. No model ran; nothing was drawn on the graphics card.
+
+**Proposed, nothing built:** proto05/16, fingers and moving by hand, with five questions (MQ1–MQ5) and four steps.
+Fingers were tried on the processor: the five fingertips of a model's own hand are found from its shape on 4 of 4 hands (Walter, char01), in about a second. Flat and pointing look right on all four; the grip has creases; a full fist goes into the palm and looks crumpled from close by. On char01's left hand the roots of the ring finger and the little finger lie too close together. The fitted hands do not come back (D296).
+
+**Repairs**
+- A place's set taken out while its faces were still on their way no longer shows an error.
+- What runs stands on one line in the top bar of a narrow window.
+- *Add layer* in Post closes at the second press.
+- The bar for drawing over the clay lay over what one draws: it can be put at the foot of the view, and fades as long as a line is drawn.
+- Saving a picture is said without a file number; the forms for changing one use the new version's words.
+- A place laid out of blocks counts only the faces that show nothing as blank; a face with a colour or a picture laid on it was counted too.
+- The editor no longer shows one black frame while its window changes size: it is drawn in the same frame now.
+- *Pick colour* reads what is see-through right where the picture is drawn by WebGPU.
+- The strip of a picture all round keeps being dragged when a new picture arrives meanwhile.
+- Ctrl pressed twice over a picture in the Bin made Edge enlarge it, and the page got no more clicks.
+- 32 places in the server deleted files without waiting when Windows still held them; all go through `fsio.unlink` now.
+
+**Small tools (D311)**
+- *At most* beside the words that look for a thing: 1, the likeliest, up to 50.
+- *Words* beside a name's basis pictures leaves what is written about somebody out of one picture; the name and the pictures still go.
+- *With image 1's seed* in a change by words. Not for a model that burns on the same seed.
+- *Select the plain grey*, and *Open … with its grey picked* in the form of the clay behind a picture.
+- A .mov is taken in: put into an .mp4 as it is where that plays, made anew and upright otherwise.
+- The large look on the Bin's pictures, in the new version only.
+- FLUX.2 dev and Qwen-Image-Edit 2509 say in their tooltip what the trials showed them to be good at.
+
+**Found on the way**
+- The plain grey was first taken from any two neighbours that are alike, and picked the seams where two colours blend. A patch of five by five of one grey has to be there now. In real clay views the share stayed (76.3 to 76.5 %, 84.2 to 84.4); in 24 finished pictures it is 0 but for one where the model had painted the grey itself (7.5 %, as before) and for plain grey studio grounds, which are picked as what they are.
+- I told the author of a picture that these seams were gone in it. They were not, in that one; the picture is right now.
+- The first rule for the walls asked for a copy of the set that an arrangement does not always carry; the browser scenario found it. Every built set now.
+
+**Checks:** offline 1559, Vitest 1436 and 4 skipped, browser 215/215, build, lint, CSP, the API contract and the audits clean. After the full run the grey's rule was changed: all unit tests and the two scenarios that use it ran again. Not committed; the second half of D305 is staged, this entry's work is beside it.
+
+## 2027-01-01 10:07 — From the author's own work: a layer that could not be saved, Sketches that never stood still, and missing weights as an icon (D312)
+
+The author, this morning: a crash in Edit, *Save failed: 8 validation errors for Document*, and the AI fill gone; then the Sketches zooming in and out without end; and the bar about missing weights is annoying. loom2 was closed; their project was only read.
+
+**The refused save.** A click with *Move* that dragged nothing took the place of the pointer for the place of the layer: its corner jumped there, to a fraction of a pixel. The server takes whole pixels only, so this save and every later one was refused. The count fits exactly: one layer in a group with a fraction in x and y gives eight errors, for the server tries it as every kind of layer. In loom2 since 2026-10-05; no test ever clicked with *Move* without dragging.
+- A click moves nothing now and is no step in the history.
+- The editor puts whatever comes between two pixels on the nearest one, and so does the server, so that a fraction can never cost the save of a picture again.
+- A save that is refused all the same names the layer and the value instead of counting errors.
+
+**The fill.** The document saved at 09:52 holds its group, empty. The layer was taken out between the fill's end and that save; by what cannot be told from the files. Its pixels as a layer are gone. The picture with the fill in it is kept: saved as a picture of its own at 09:47, in the Sketches. The fill's settings and its seed are in its record.
+
+**The Sketches.** The rows fill the width, and their height follows from it. Where they were just too high a scrollbar came, took a strip of the width, the rows became lower, it went, they grew, and so on. Shown in a browser with real scrollbars: over the whole stretch of heights just under what the Sketches need, and at one height on the board. The place of the scrollbar is kept free all the time now, on the Sketches, the board and the Bin. **Why no test ever saw it:** the browser of the tests hides its scrollbars. The new scenario has a browser of its own that shows them.
+
+**Missing weights (D312).** The bar is gone in both versions. In the new one a small icon with the number stands at the right end of the top line, only while some are missing; a click opens the list of them; also in *Help*. Today's version has always had such a mark there.
+
+Each new scenario failed before its repair (the click, the scrollbars) or shows something new (the icon). Found beside it and written into 05: the list of missing weights is cut at its right edge; a document's own notes go back to an older state with the next change of its layers.
+
+**Checks:** offline 1562, Vitest 1438 and 4 skipped, browser 217 of 218 at first. The one that failed asks for three columns of tools in a window 420 px high: without the bar the tools have some 40 px more there, and two columns hold them, every icon whole. The scenario asks for three at 380 px now and ran again. Build, lint, CSP, the API contract (unchanged) and the audits clean. No model ran; the author's project was only read. Not committed; it lies with the small things owed, beside the staged second half of D305.

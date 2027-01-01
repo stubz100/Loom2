@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_PANEL, recipeFromPanel, useGenerate, type Panel, type Preview } from '../suites/generate/generateStore'
 import { startWith } from './castActions'
 import { useCast, type CastView, type Member } from './castStore'
-import { along, asking, asMade, calledAs, coloursAs, follow, followWords, inVersion, leaveOut, matching, namedAs, namesIn, POINTED, saysCalled, stateWords, take, useNames } from './names'
+import { along, asking, asMade, calledAs, coloursAs, follow, followWords, inVersion, leaveOut, leaveWords, matching, namedAs, namesIn, POINTED, saysCalled, stateWords, take, useNames, type Made } from './names'
 
 const pic = (asset_id: string, shows = 'front') => ({ asset_id, shows, cut_from: null, w: 10, h: 10, state: 'here', copy_of_basis: false })
 const who = (id: string, name: string, versions: [string, string, string[]][], cls = 'character') => ({ id, name, cls, current: versions[0][0], versions: versions.map(([v, label, basis]) => ({ id: v, label, group: `grp_${id}_${v}`, final: false, chosen: true, basis: basis.map((b) => pic(b)), words: '' })) }) as unknown as Member
@@ -33,6 +33,16 @@ describe('names in the words', () => {
     expect(recipeFromPanel(now()).mentions).toEqual([{ colours: 'words', group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', without: ['d'] }])
     leaveOut('m1', 'd', false); inVersion('m1', 'v1')
     expect(recipeFromPanel(now()).mentions).toEqual([{ colours: 'words', group_id: 'grp_m1_v1', name: 'Mara', profile_id: 'm1' }])
+  })
+  it('goes without the words about them when those are left out, whatever version, and comes back so with a picture', () => {
+    useGenerate.getState().set({ text: '@Mara waits' }); followWords()
+    leaveWords('m1', true); inVersion('m1', 'v2'); followWords()
+    expect(recipeFromPanel(now()).mentions).toEqual([{ colours: 'words', group_id: 'grp_m1_v2', name: 'Mara', profile_id: 'm1', version: 'v2', unsaid: true }])
+    const made = recipeFromPanel(now()).mentions!
+    leaveWords('m1', false)
+    expect(recipeFromPanel(now()).mentions![0]).not.toHaveProperty('unsaid')
+    expect(asMade(now().mentions!, made as Made[], all)[0]).toMatchObject({ unsaid: true, version: 'v2' })
+    expect(asMade(asMade(now().mentions!, made as Made[], all), [{ profile_id: 'm1', version: 'v1' }], all)[0]).not.toHaveProperty('unsaid')
   })
   it('makes a picture with somebody in the version on the screen, and keeps the words there are', () => {
     useGenerate.getState().set({ text: 'by the window' })

@@ -207,6 +207,20 @@ def test_the_name_of_a_place_is_nowhere_in_what_the_model_reads(rig):
     assert serialize_prompt(resolve_mentions(r, rig.svc.groups, rig.svc.catalogue, 8, StoryStore(rig.svc.ws)))[0] == text
 
 
+def test_the_words_about_somebody_can_be_left_out_of_one_picture(rig):
+    """D311: a long description can pull a picture out of shape; his name and his pictures still go."""
+    M, resolved = cast(rig, called=IN)
+    r = resolved(said("@Peter is waiting by the @BlockEntrance , smoking", mentions=[M[0].model_copy(update={"unsaid": True}), M[1]]))
+    assert serialize_prompt(r)[0] == "Peter is waiting by the place in image 2 , smoking. Image 1 shows Peter. Image 2 shows the place."
+    assert r.mentions[0].unsaid and r.mentions[0].sheet is None and len(r.mentions[0].asset_ids) == 1       # no words to be older than
+    unnamed = resolved(said("A man waits", mentions=[M[0].model_copy(update={"unsaid": True})]))             # not said in the words: the note beside his picture has none either
+    assert "stocky" not in serialize_prompt(unnamed)[0] and "stocky" in serialize_prompt(resolved(said("A man waits", mentions=[M[0]])))[0]
+    from loom2.runs import key
+    d = said("@Peter waits", mentions=[M[0]]).model_dump(mode="json")
+    old = {**d, "mentions": [{k: v for k, v in m.items() if k != "unsaid"} for m in d["mentions"]]}
+    assert key(d, "picture") == key(old, "picture") != key({**d, "mentions": [{**d["mentions"][0], "unsaid": True}]}, "picture")
+
+
 def test_the_same_from_the_fields_in_a_masked_change_and_with_the_clay(rig):
     M, resolved = cast(rig, called="the entrance of the tower block")
     tree = resolved(T2I(model_id=DEV, prompt_mode="tree", prompt_json={"scene": "@BlockEntrance in the rain", "subjects": [{"description": "@Peter, smoking"}]}, mentions=M))

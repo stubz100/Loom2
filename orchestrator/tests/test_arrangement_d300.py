@@ -177,6 +177,26 @@ def test_a_place_is_seen_by_its_own_camera(rig):
     assert st["cameras"][0]["pos"] == cam["pos"] and st["cameras"][0]["focal_mm"] == 24.0
 
 
+def test_walls_seen_from_behind_are_left_out_from_the_start(rig):
+    """D308: a camera outside the room looks in, whichever way the clay begins with a place; a copy keeps what the other one has."""
+    k, other = keyframe(rig, "one"), keyframe(rig, "two")
+    place = ok(rig.post("/story/profiles", json={"name": "Bookshop", "cls": "place"}))
+    ps = {"kind": "room", "sizes": {"width": 5, "depth": 6, "height": 2.8}, "parts": {}, "faces": [], "sources": []}
+    ok(rig.put(f"/story/profiles/{place['id']}/versions/v1/set", json={"revision": place["revision"], "place_set": ps}))
+    _, st = begin(rig, k, kind="place", member=place["id"])
+    assert [o["walls_open"] for o in st["objects"]] == [True]
+    room = {**st["objects"][0], "walls_open": False}
+    fig = {"id": "f1", "kind": "mannequin", "name": "Mara", "preset": "adult"}
+    _, bare = begin(rig, k, kind="scene", objects=[{**room, "place_set": None}, fig], cameras=[{"id": "c1", "name": "Wide"}], active_camera="c1")
+    assert [o["walls_open"] for o in bare["objects"]] == [True, False]                                     # its walls are read from the place itself
+    _, scene = begin(rig, k, kind="scene", objects=[room, fig], cameras=[{"id": "c1", "name": "Wide"}], active_camera="c1")
+    assert [o["walls_open"] for o in scene["objects"]] == [True, False]                                    # the place alone; nothing else has walls
+    scene["objects"][0]["walls_open"] = False                                                              # it stays a setting …
+    ok(rig.put(f"/stages/{scene['id']}", json=scene))
+    _, copy = begin(rig, other, kind="keyframe", keyframe=k["id"])
+    assert copy["objects"][0]["walls_open"] is False                                                       # … and a copy is a copy
+
+
 def test_a_place_of_pieces_is_a_set_too(rig):
     # a place all round, under a sky, or put together of things has no `place_set`, only its pieces
     k, has = keyframe(rig, "one"), lambda: [v["has_set"] for m in ok(rig.get("/cast"))["members"] for v in m["versions"]]

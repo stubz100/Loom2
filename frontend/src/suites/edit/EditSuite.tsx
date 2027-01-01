@@ -22,7 +22,8 @@ import type { SuiteParts } from '../../frame/suiteParts'
 import { useColumnSync } from '../../frame/columnSync'
 import { useMakeFor } from '../../store/origin'
 import { byOrder } from '../../store/modelCaps'
-import { askConfirm, messages, useSession } from '../../store/session'
+import { plainly, say } from '../../frame/say'
+import { askConfirm, useSession } from '../../store/session'
 import { adjustmentMenu, filterMenu, layerMenu, MORE_TOOLS, TOOLS as TOOL_TABLE } from './editCommands'
 import { AI_OP_LABEL, aiModels, aiReason, aiRecipe, aiSeeds, opCandidates, selectPlan, type AiCtx } from './aiRecipes'
 import { ModelCards } from '../../frame/ModelCards'
@@ -360,7 +361,7 @@ function SelectionTab() {
   useEditor((s) => `${!!s.selection}${s.activeId}${!!s.clipboard}${!!s.transform}`)   // D90: the buttons' enabled state follows what their commands read
   return (
     <div className="tool-opts">
-      <label>select</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', 'edit.sel.fromLayer'].map((id) => <CommandButton key={id} id={id} text />)}</div>
+      <label>select</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', 'edit.sel.fromLayer', 'edit.sel.grey'].map((id) => <CommandButton key={id} id={id} text />)}</div>
       <ValueField label="amount" value={px} min={1} max={500} step={1} unit="px" onChange={(v) => ed().setView({ selModifyPx: v })} />
       <label>modify</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['expand', 'contract', 'border', 'smooth', 'feather'].map((op) => <CommandButton key={op} id={`edit.sel.${op}`} text label={op[0].toUpperCase() + op.slice(1)} />)}</div>
       <label>Quick mask</label><button className={quickMask ? 'active' : ''} onClick={() => runCommand('edit.sel.quickMask')} title="Quick mask (Q)">{quickMask ? 'painting the selection' : 'paint the selection with the brush'}</button>
@@ -383,17 +384,17 @@ function RefSlotsAi({ model, most }: { model: string; most?: number }) {
   const { ref: dropRef, over } = useDropTarget((d) => onlyAssets(d) && refDrop(current, d, max).verdict.ok,
     (d) => { const { take, verdict } = refDrop(current, d, max); p.addRefs(take); if (verdict.ok && verdict.label?.includes(' · ')) useSession.getState().toast(verdict.label.replace(/^Add/, 'Added'), 'info') },
     (d) => refDrop(current, d, max).verdict)
-  if (!max) return p.refs.length ? <><label /><p className="hint">{caps?.models[model]?.label ?? model} takes no reference images — the {p.refs.length} in the deck are not sent <CommandButton id="edit.ai.clearRefs" text /></p></> : null
+  if (!max) return p.refs.length ? <><label /><p className="hint">{caps?.models[model]?.label ?? model} {say(`takes no reference images — the ${p.refs.length} in the deck are not sent`, `takes no basis pictures; the ${p.refs.length} picked are not sent`)} <CommandButton id="edit.ai.clearRefs" text /></p></> : null
   const slots = Array.from({ length: Math.min(10, Math.max(max, p.refs.length)) }, (_, i) => p.refs[i])
   const first = p.op === 'refine' ? 1 : 2                                       // D305: as the words call them; the picture itself is image 1, save in Refine, which hands over the deck alone
   return (
     <>
-      <label>references</label>
+      <label>{say('references', 'basis pictures')}</label>
       <div ref={dropRef} className="ref-slots ai-refs" data-max={max}>
         {slots.map((r, i) => (
-          <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `image ${i + first} in your words` : `drop a picture from the Bin here · reference ${i + 1} of ${max}`}
+          <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `image ${i + first} in your words` : `drop a picture from the Bin here · ${say('reference', 'basis picture')} ${i + 1} of ${max}`}
             onContextMenu={(e) => { if (!r) return; showMenu(e, [
-              { label: 'Remove reference', icon: X, run: () => p.removeRef(r.asset_id) },
+              { label: say('Remove reference', 'Take it out'), icon: X, run: () => p.removeRef(r.asset_id) },
               { label: 'Move first', disabled: i === 0, run: () => p.moveRef(i, 0) },
               { label: 'Move left', disabled: i === 0, run: () => p.moveRef(i, i - 1) },
               { label: 'Move right', disabled: i >= p.refs.length - 1, run: () => p.moveRef(i, i + 1) },
@@ -478,6 +479,7 @@ function SelectControls({ compact = false, settings = false }: { compact?: boole
         <label>prompt</label><div className="segmented">{promptModes.map((m) => <button key={m} className={p.selMode === m ? 'active' : ''} onClick={() => setP({ selMode: m })}>{m}</button>)}</div>
         {p.selMode === 'points' && !settings && <><label>points</label><div>{pos} include · {neg} exclude <button className="quiet" disabled={!aiPrompt.points.length} onClick={() => ed().setAiPrompt({ points: [] })}>Clear</button></div></>}
         {p.selMode === 'box' && <><label>box</label><div>{aiPrompt.box ? `${aiPrompt.box[2] - aiPrompt.box[0]}×${aiPrompt.box[3] - aiPrompt.box[1]} at ${aiPrompt.box[0]},${aiPrompt.box[1]}` : 'none'} <button className="quiet" disabled={!aiPrompt.box} onClick={() => ed().setAiPrompt({ box: null })}>clear</button></div></>}
+        {p.selMode === 'text' && <DeclField kind="segment" k="most" value={p.selMost} onChange={(v) => setP({ selMost: v as number | null })} />}
         <DeclField plain kind="segment" k="threshold" value={p.selThreshold} min={0.05} max={0.95} onChange={(v) => setP({ selThreshold: Number(v) })} />
       </>}
       <label>combine</label><div className="segmented">{(['replace', 'add', 'subtract', 'intersect'] as const).map((m) => <button key={m} className={p.selOp === m ? 'active' : ''} onClick={() => setP({ selOp: m })}>{m}</button>)}</div>
@@ -722,9 +724,9 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
       </div>}
       {reason && <p className="hint" style={{ marginTop: 6 }}>{reason}</p>}
       {p.op !== 'select' && typeof preview?.params?.refs === 'number' && ((preview.params.refs as number) > 0 || (preview.params.refs_dropped as number) > 0) && (
-        <p className={`hint${(preview.params.refs_dropped as number) > 0 ? ' warn' : ''}`} style={{ marginTop: 6 }}>{messages.plain ? 'basis pictures' : 'references'} {preview.params.refs as number} of {preview.params.max_refs as number}{(preview.params.refs_dropped as number) > 0 ? ` — ${preview.params.refs_dropped as number} over the limit left out` : ''}</p>)}   {/* D152 */}
+        <p className={`hint${(preview.params.refs_dropped as number) > 0 ? ' warn' : ''}`} style={{ marginTop: 6 }}>{say('references', 'basis pictures')} {preview.params.refs as number} of {preview.params.max_refs as number}{(preview.params.refs_dropped as number) > 0 ? ` — ${preview.params.refs_dropped as number} over the limit left out` : ''}</p>)}   {/* D152 */}
       {engineSize && <p className="hint" style={{ marginTop: 6 }}>engine image ≈ {engineSize.w}×{engineSize.h} ({engineSize.scale > 1.01 ? `upscaled ×${engineSize.scale.toFixed(2)}` : engineSize.scale < 0.99 ? `downscaled ×${engineSize.scale.toFixed(2)} to stay within 1 MP` : '1:1'})</p>}
-      {p.op !== 'select' && <p className="hint" style={{ marginTop: 8 }}><Help text={"Runs on the saved document; results come back as layers in " + (p.op === 'apart' ? "a group of their own" : "an \"AI\" group") + " with the recipe attached."} />{preview?.estimate?.seconds != null ? ` ≈ ${fmtSeconds(preview.estimate.seconds)} per ${p.op === 'upscale' ? 'run' : 'candidate'} — ${preview.estimate.source}.` : ''}</p>}
+      {p.op !== 'select' && <p className="hint" style={{ marginTop: 8 }}><Help text={"Runs on the saved document; results come back as layers in " + (p.op === 'apart' ? "a group of their own" : "an \"AI\" group") + " with the recipe attached."} />{preview?.estimate?.seconds != null ? ` ≈ ${fmtSeconds(preview.estimate.seconds)} per ${p.op === 'upscale' ? 'run' : say('candidate', 'picture')} — ${preview.estimate.source}.` : ''}</p>}
       {p.op !== 'select' && preview && preview.missing.length > 0 && <p className="hint warn" style={{ marginTop: 6 }}>weights not fetched: {preview.missing.map((m) => m.model_id).join(', ')} — fetch them in Models</p>}
       {p.op !== 'select' && preview?.problems && preview.problems.length > 0 && <p className="hint warn" style={{ marginTop: 6 }} title={preview.problems.join('\n')}>the engine would refuse this recipe: {preview.problems[0]}{preview.problems.length > 1 ? ` (+${preview.problems.length - 1} more)` : ''}</p>}
     </div>
@@ -742,16 +744,16 @@ function CandidateStrip() {
   const g = findNode(doc, cands.group)
   return (
     <div className="cand-strip">
-      <span className="muted">{g?.name ?? 'candidates'} — use one (1–4, Enter uses the one shown) or use all:</span>
+      <span className="muted">{g?.name ?? say('candidates', 'what was made')} — use one (1–4, Enter uses the one shown) or use all:</span>
       {cands.ids.map((id, i) => { const n = findNode(doc, id), cid = `edit.cand.${i + 1}`, c = command(cid), on = preview ? preview === id : !!n?.visible; if (c) markUsed(cid); return (
         // D90 (B18): hovering previews through `candPreview` (view only: no history, nothing dirty); a click runs the command (1–4, remappable)
-        <button key={id} className={`cand${on ? ' on' : ''}`} title={`${c ? titleFor(c) : `Use candidate ${i + 1}`} · seed ${(n?.recipe as { seed?: number } | undefined)?.seed ?? '?'}`}
+        <button key={id} className={`cand${on ? ' on' : ''}`} title={`${plainly() ? `Use number ${i + 1}` : c ? titleFor(c) : `Use candidate ${i + 1}`} · seed ${(n?.recipe as { seed?: number } | undefined)?.seed ?? '?'}`}
           onMouseEnter={() => ed().previewCandidate(id)} onMouseLeave={() => ed().previewCandidate(null)} onClick={() => { if (c) runCommand(cid); else ed().pickCandidate(id) }}>
           {thumbs.get(id) ? <img src={thumbs.get(id)} alt="" /> : <span className="muted">…</span>}<b>{i + 1}</b>
         </button>
       ) })}
       <CommandButton id="edit.cand.keep" text label="Use shown" />
-      <button className="quiet" title="Use all: keep every candidate as a layer (the others hidden)" onClick={() => ed().pickCandidate(null)}>Use all</button>
+      <button className="quiet" title={say('Use all: keep every candidate as a layer (the others hidden)', 'Use all: each stays as a layer, the others hidden')} onClick={() => ed().pickCandidate(null)}>Use all</button>
     </div>
   )
 }

@@ -262,8 +262,6 @@ export const useSession = create<SessionState>()(
         else if (s.queue?.paused && s.queue.resumed_unclean) out.push({ id: 'resumed', kind: 'warn', text: 'Queue paused — resumed from last session with the interrupted job re-queued.', action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
         else if (s.queue?.paused) out.push({ id: 'paused', text: 'Queue paused.', action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
         if (s.engine && !s.engine.running && s.engine.last_error) out.push({ id: 'engine', kind: 'error', text: `Engine down: ${s.engine.last_error}`, action: { label: 'Restart', run: () => void s.engineAction('restart') } })
-        const missing = s.models.filter((m) => m.health === 'missing' && !m.retired)
-        if (missing.length && s.project?.open) out.push({ id: 'weights', kind: 'warn', text: `${missing.length} roster weight${missing.length > 1 ? 's' : ''} missing on disk.`, action: { label: 'Show the missing weights', run: () => s.openModels({ missing: true }) } })
         const free = s.project?.open ? s.project.free_space_gb : null
         if (free != null && free < 20) out.push({ id: 'disk', kind: free < 8 ? 'error' : 'warn', text: `Disk: ${free} GB free on the project drive.` })
         return out.filter((b) => !s.ui.dismissedBanners.includes(b.id) || b.kind === 'error')
@@ -349,6 +347,8 @@ export function applyEvent(f: EventFrame, set: (p: Partial<SessionState>) => voi
   }
 }
 
+/** D312: the model files loom2 knows of and does not find on the disk. */
+export const selectMissingWeights = (s: Pick<SessionState, 'models'>) => s.models.filter((m) => m.health === 'missing' && !m.retired)
 export const selectRunningJob = (s: SessionState): Job | null => (s.queue?.running ? s.jobs[s.queue.running] ?? null : null)
 export const selectJobsByStatus = (s: SessionState) => {
   const all = Object.values(s.jobs).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))

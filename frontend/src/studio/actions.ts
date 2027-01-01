@@ -42,7 +42,7 @@ export const picture = (): string | null => pictures().at(-1) ?? null
 /** The keyframe a command acts on: the open one or the picked one; in the Shot room the one at the playhead. */
 export const keyframe = (): Keyframe | null => (st().room === 'shot' ? keyframeNow() : st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : st().view === 'cast' ? keyframeOf(useCast.getState().tiles.at(-1)) : null)
 export const keyframes = (): string[] => (st().room === 'shot' ? (keyframe() ? [keyframe()!.id] : []) : st().view === 'board' ? useBoard.getState().picked : st().view === 'cast' ? useCast.getState().tiles : keyframe() ? [keyframe()!.id] : [])
-const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
+export const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
 
 // ---- the making panel ------------------------------------------------------------------------------------------------------------------
 /** The band open, and the caret in its words: after them when the field is new (a browser begins before them) or something was just added at their `end`, else where it was left. */
@@ -109,15 +109,21 @@ export async function itsWords(id: string): Promise<void> {
   } catch (e) { failed('Not read', e) }
 }
 const SEEDED: (keyof Panel)[] = ['model_id', 'width', 'height', 'tier', 'steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'turbo', 'turbo_strength', 'loras', 'base_shift', 'max_shift', 'weight_dtype']
+/** The seed a picture was made with from words here, and whether its model burns a picture that goes on from it with the same one (D305). */
+export function seedOf(a: { seed?: number | null; model_id?: string | null; params?: unknown }): { seed: number; label: string; burns: boolean } | null {
+  const r = (a.params as { recipe?: { kind?: string } } | null)?.recipe, m = useSession.getState().capabilities?.models[a.model_id ?? '']
+  return r?.kind === 't2i' && a.seed ? { seed: a.seed, label: m?.label.replace(/ · JSON$/, '') ?? 'this model', burns: !!m?.inputs?.own_seed } : null
+}
 /** D302: a place as its picture has it — made with that picture's seed, model, shape and sampling, it stays where it is there (the trial: 3 of 3).
  *  One seed is one picture, so one is made. Words, names and basis pictures stay as they are. */
-export async function asItsPicture(name: string, id: string): Promise<void> {
+export async function asItsPicture(name: string, id: string, called = `the picture of ${name}`): Promise<void> {
   try {
-    const a = await assetOf(id), r = (a.params as { recipe?: Record<string, unknown> } | null)?.recipe, g = useGenerate.getState()
-    if (r?.kind !== 't2i' || !a.seed) { toast(`The picture of ${name} was not made from words here, so it has no seed to use`, 'info'); return }
-    const was = g.panel, back: (keyof Panel)[] = [...SEEDED, 'seed_mode', 'seed', 'count'], of = panelFromRecipe(r)
-    g.set({ ...Object.fromEntries(SEEDED.filter((k) => k in of).map((k) => [k, of[k]])), seed_mode: 'fixed', seed: a.seed, count: 1 })
-    toast(`The seed, model and shape of ${name}’s picture`, 'success', { label: 'Undo', run: () => useGenerate.getState().set(Object.fromEntries(back.map((k) => [k, was[k]]))) })
+    const a = await assetOf(id), of = seedOf(a), r = (a.params as { recipe?: Record<string, unknown> } | null)?.recipe, g = useGenerate.getState(), Called = called[0].toUpperCase() + called.slice(1)
+    if (!of || !r) { toast(`${Called} was not made from words here, so it has no seed to use`, 'info'); return }
+    if (of.burns) { toast(`${Called} was made with ${of.label}: with the same seed the next one would burn, harder in its edges and colours`, 'info'); return }
+    const was = g.panel, back: (keyof Panel)[] = [...SEEDED, 'seed_mode', 'seed', 'count'], had = panelFromRecipe(r)
+    g.set({ ...Object.fromEntries(SEEDED.filter((k) => k in had).map((k) => [k, had[k]])), seed_mode: 'fixed', seed: of.seed, count: 1 })
+    toast(`The seed, model and shape of ${called}`, 'success', { label: 'Undo', run: () => useGenerate.getState().set(Object.fromEntries(back.map((k) => [k, was[k]]))) })
   } catch (e) { failed('Not read', e) }
 }
 /** The picture as the only basis, in its shape, and the words empty for what should be different. */

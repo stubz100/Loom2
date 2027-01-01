@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .fsio import atomic_write_json, new_id, plain_name, read_json, utc_now
+from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
 from .recipes import TTS
 
 _LOCK = threading.RLock()                          # review K90: a voice's read-modify-writes take turns (the TTS job, a rename, a delete)
@@ -124,7 +124,7 @@ class VoiceStore:
             p = self.path(vid)
             if not p.is_file():
                 return False
-            p.unlink()
+            unlink(p)
             return True
 
     def change(self, vid: str, fn: Any) -> VoiceRecord | None:

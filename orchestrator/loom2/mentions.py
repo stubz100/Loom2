@@ -105,9 +105,9 @@ def resolve_mentions(recipe: T2I | Inpaint | Instruct, groups: GroupStore | None
         elif m.scene and isinstance(getattr(recipe, "prompt_json", None), dict) and recipe.prompt_mode in ("tree", "json") and scene is None:
             text = scene = compose_sheet(v, m.shot, p.name, p.cls)              # D93 (C6): the place's sheet + this shot's line is the scene
         pinned[i] = Mention(group_id=v.group_id, name=m.name or p.name, profile_id=p.id, version=v.id, lora=added, lora_available=v.lora if v.lora in trained else None,
-                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, sheet=compose_sheet(v, None, "", p.cls), called=m.called, colours=m.colours)
+                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, unsaid=m.unsaid, sheet=None if m.unsaid else compose_sheet(v, None, "", p.cls), called=m.called, colours=m.colours)
         own[v.group_id] = shown(v, groups, catalogue, m.without)
-        sheet = compose_sheet(v, None, "", p.cls)                               # D85: the clause the references' note carries (the sheet, no shot)
+        sheet = "" if m.unsaid else compose_sheet(v, None, "", p.cls)           # D85: the clause the references' note carries (the sheet, no shot); D311: none when its words are left out
         if sheet and sheet.lower() != (m.name or p.name).strip().lower():
             if (m.name or p.name) in said:
                 pinned[i] = pinned[i].model_copy(update={"in_words": True})

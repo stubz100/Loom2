@@ -8,9 +8,9 @@ import { openPressMenu } from '../frame/ContextMenu'
 import { askText, useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import { useAiPanel } from '../suites/edit/aiPanelStore'
-import { useCast, versionOf } from './castStore'
+import { useCast, versionOf, wordsOf } from './castStore'
 import { asItsPicture } from './actions'
-import { allWords, along, bareName, calledAs, CHANGE, coloursAs, POINTED, saysCalled, changeTakes, follow, followWords, hush, inVersion, leaveOut, leaveOutOnly, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
+import { allWords, along, bareName, calledAs, CHANGE, coloursAs, POINTED, saysCalled, changeTakes, follow, followWords, hush, inVersion, leaveOut, leaveOutOnly, leaveWords, MAKING, matching, shareOut, stateWords, take, takes, useChangeNames, useNames, type Along as Who, type Bar } from './names'
 import { sideItems } from './sides'
 import { show } from './studioStore'
 
@@ -81,6 +81,7 @@ const menuOf = (w: Who, bar: Bar): MenuItem[] => [
   { label: 'Take all their pictures along', disabled: !w.ref.without?.length, run: () => leaveOutOnly(w.m.id, [], bar) },
   { label: 'Only those that show them', items: sideItems(w.v.basis, w.ref.without ?? [], (out) => leaveOutOnly(w.m.id, out, bar)) },
   { label: 'Only the name, without them', run: () => bareName(w.ref, bar) },
+  ...(wordsOf(w.v) ? [{ label: 'The words about them', items: [{ label: 'Said with the name', checked: !w.ref.unsaid, run: () => leaveWords(w.m.id, false, bar) }, { label: 'Left out of this picture', checked: !!w.ref.unsaid, run: () => leaveWords(w.m.id, true, bar) }] } as MenuItem] : []),
   { label: 'What the model is told', items: toldItems(w, bar) },
   ...(placePicture(w, bar) ? [{ label: 'With its picture’s seed', run: () => void asItsPicture(w.m.name, placePicture(w, bar)!) } as MenuItem] : []),
   sep, { label: 'Show in the Cast', run: () => { useCast.getState().show(w.m.id, w.v.id); show('cast') } }]
@@ -103,7 +104,8 @@ function Along({ bar, who, model, max, look = 0 }: { bar: Bar; who: Who[]; model
             <b>{w.m.name}</b>{w.m.versions.length > 1 ? <span> · {w.v.label}</span> : null}<ChevronDown size={11} /></button>
           {w.pictures.map((x) => <button key={x.id} type="button" className={`st-with-one ${x.state}`} data-id={x.id} aria-pressed={x.state === 'goes'} disabled={x.state === 'there'} aria-label={`${w.m.name}${x.shows ? `, ${x.shows}` : ''}`}
             title={`${x.shows ? `${x.shows} · ` : ''}${stateWords(x.state, model, max)}`} onClick={() => leaveOut(w.m.id, x.id, x.state !== 'out', bar)}><img src={api.thumbUrl(x.id, 256)} alt="" /></button>)}
-          {!w.pictures.length && <small>no basis picture yet: the words only</small>}
+          {wordsOf(w.v) && <button type="button" className={`quiet st-its-words${w.ref.unsaid ? ' out' : ''}`} aria-pressed={!w.ref.unsaid} title={w.ref.unsaid ? `Left out of this picture; click to say them again: ${w.v.words}` : `Said with the name: ${w.v.words}. Click to leave them out of this picture; the name and the pictures still go`} onClick={() => leaveWords(w.m.id, !w.ref.unsaid, bar)}>words</button>}
+          {!w.pictures.length && <small>{w.ref.unsaid || !wordsOf(w.v) ? 'no basis picture yet: the name only' : 'no basis picture yet: the words only'}</small>}
           {(!!w.ref.called || w.m.cls === 'place') && w.pictures.some((x) => x.state === 'goes') && <button type="button" className="quiet st-told" title={w.ref.called ? 'What the model is told instead of the name; click to choose' : 'The model reads the name: it may paint it as a sign. Click to choose'} onPointerDown={(e) => openPressMenu(e, () => toldItems(w, bar))}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openPressMenu({ button: 0, currentTarget: e.currentTarget, preventDefault: () => e.preventDefault() }, () => toldItems(w, bar), true) }}>told as “{w.ref.called ? saysCalled(w.ref.called) : w.m.name}”</button>}
           {placePicture(w, bar) && <button type="button" className="quiet st-seed" title={`Made with the seed, the model and the shape of this picture, ${w.m.name} stays as it is there. One seed is one picture; other words give another. For another side of it, use its clay.`} onClick={() => void asItsPicture(w.m.name, placePicture(w, bar)!)}><Sprout size={12} /> with its picture’s seed</button>}

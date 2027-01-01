@@ -302,11 +302,21 @@ def _in_place(ws: "Workspace", start: InPlace) -> dict[str, Any]:
         raise KeyError(f"no place {start.member!r}")
     v = p.version(start.version)
     cam = StageCamera(id=new_id("cam"), name="Camera 1", **(place_view(v) or {}))
-    return {"objects": [o for o in bench_objects(p, v)[0] if o.kind == "set"], "cameras": [cam], "active_camera": cam.id}
+    return {"objects": _look_in([o for o in bench_objects(p, v)[0] if o.kind == "set"]), "cameras": [cam], "active_camera": cam.id}
 
 
 def _from_scene(start: FromScene) -> dict[str, Any]:
-    return {"objects": [{**o, "path": None} for o in start.objects], "cameras": start.cameras, "active_camera": start.active_camera or start.cameras[0].get("id"), "ambient": start.ambient}
+    return {"objects": _look_in([{**o, "path": None} for o in start.objects]), "cameras": start.cameras, "active_camera": start.active_camera or start.cameras[0].get("id"), "ambient": start.ambient}
+
+
+def _look_in(objects: list[Any]) -> list[Any]:
+    """D308: a place's walls seen from behind are left out from the start, so a camera outside its room looks in. A setting of the place, to be changed.
+    A place that carries no walls here has it too: they may be read from the place itself, or be built later."""
+    out = []
+    for o in objects:
+        d = o if isinstance(o, dict) else o.model_dump()
+        out.append({**d, "walls_open": True} if d.get("kind") == "set" and d.get("preset") == "built" else o)
+    return out
 
 
 def begin(ws: "Workspace", cat: "Catalogue", kid: str, start: Start) -> tuple[Keyframe, Begun]:

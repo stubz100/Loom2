@@ -438,7 +438,7 @@ def _save(ws: Any, ec: Any, s: FrameSession, save_as: bool) -> None:
     else:
         ec.save_copy(tmp)
     atomic_write_text(d / PROJECT, relativise(tmp.read_text(encoding="utf-8"), d, ws.path))
-    tmp.unlink(missing_ok=True)
+    unlink(tmp, missing_ok=True)
     if save_as:
         ec.project = None                                             # the session saved the temp name: hold the real file
         ec.open(d / PROJECT)

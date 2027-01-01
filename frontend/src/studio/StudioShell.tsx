@@ -1,11 +1,12 @@
 // proto05 (D288–D292): the new version's window — a menu bar, the rooms with the Bin beside them, one thing in the middle, the making bar at
 // the foot. The Storyboard and the Shot are here; the Episode says what will be there and leads to where the work is done today.
 import { lazy, Suspense, useEffect } from 'react'
+import { HardDriveDownload } from 'lucide-react'
 import { AngleSheet } from '../suites/generate/AngleTab'
 import { AskDialog } from '../frame/AskDialog'
 import { Banner } from '../frame/Banner'
 import { CommandSearch } from '../frame/CommandSearch'
-import { answersTo, handleKeyFor, runCommand } from '../frame/commands'
+import { answersTo, handleKeyFor, markUsed, runCommand } from '../frame/commands'
 import { CommandButton } from '../frame/CommandButton'
 import { ContextMenuHost } from '../frame/ContextMenu'
 import { Dock } from '../frame/Dock'
@@ -22,7 +23,7 @@ import { applyTheme } from '../frame/theme'
 import { Toasts } from '../frame/Toasts'
 import { useKeyboardMap } from '../frame/useKeyboardMap'
 import { useViewer } from '../frame/viewer'
-import { messages, selectRunningJob, useSession } from '../store/session'
+import { messages, selectMissingWeights, selectRunningJob, useSession } from '../store/session'
 import { BinLayer } from '../ui2/bin/BinLayer'
 import { FilmClipSheet } from '../ui2/bin/FilmClipSheet'
 import { MeshSheet } from '../ui2/bin/MeshSheet'
@@ -106,6 +107,15 @@ function follow(p: Place): void {
   else if (p.suite !== 'models') useSession.getState().toast('That is in today’s loom2', 'info', { label: 'Go there', run: () => { s.set({ on: false }); requestAnimationFrame(() => void import('../frame/router').then((m) => m.navigate(p))) } })
 }
 
+/** D312: the weights that are not on the disk, as an icon with their number at the right end of the top line; a click shows them. */
+function MissingWeights() {
+  const n = useSession((s) => selectMissingWeights(s).length)
+  if (!n) return null
+  markUsed('global.models.missing')
+  const say = `${n === 1 ? '1 weight is' : `${n} weights are`} missing on the disk. Show ${n === 1 ? 'it' : 'them'}`
+  return <button type="button" className="cmd-btn st-missing" title={say} aria-label={say} onClick={() => runCommand('global.models.missing')}><HardDriveDownload size={16} /> {n}</button>
+}
+
 export function StudioShell() {
   const ui = useSession((s) => s.ui), project = useSession((s) => s.project), init = useSession((s) => s.init)
   const settingsOpen = useSession((s) => s.settingsOpen), projectDialog = useSession((s) => s.projectDialog), helpOpen = useSession((s) => s.helpOpen)
@@ -157,6 +167,7 @@ export function StudioShell() {
         <span className="spacer" />
         <button className="chip" title="What is being made and what waits" onClick={() => useSession.getState().setUi({ dockOpen: !ui.dockOpen })}><i className={`dot ${running ? 'busy' : ''}`} /> {running ? `${Math.round((running.progress ?? 0) * 100)} %` : 'nothing running'}{counts?.queued ? ` · ${counts.queued} waiting` : ''}</button>
         {running && <button className="quiet" title="Stop what is being made now; what waits goes on" onClick={() => void useSession.getState().cancelJob(running.id)}>Stop</button>}
+        <MissingWeights />
       </header>
       <Banner />
       <main className="st-main" aria-label={ROOMS.find(([r]) => r === room)![1]}>

@@ -15,21 +15,22 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import threading
 import zipfile
 from pathlib import Path
-from typing import Any, Literal, Union
+from typing import Annotated, Any, Literal, Union
 from xml.etree import ElementTree as ET
 
 ET.register_namespace("loom2", "loom2")
 
 import numpy as np
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 from .compose import BLEND_MODES, COMPOSE_VERSION, Renderer
-from .fsio import StateError, _tmp_for, new_id, plain_name, replace, utc_now
+from .fsio import StateError, _tmp_for, new_id, plain_name, replace, unlink, utc_now
 from .workspace import Workspace
 
 DOC_SCHEMA_VERSION = 3          # 2 (D52): masks carry density and feather; 3 (D54): masks carry their default value (older documents load with the defaults)
@@ -53,12 +54,20 @@ SVG_OPS = {"normal": "svg:src-over", "multiply": "svg:multiply", "screen": "svg:
 SVG_TO_MODE = {v: k for k, v in SVG_OPS.items()}
 
 
+def _nearest_pixel(v: Any) -> Any:
+    """A place between two pixels goes to the nearest one: a fraction must never cost somebody the save of a whole picture."""
+    return round(v) if isinstance(v, float) and math.isfinite(v) else v
+
+
+Pixel = Annotated[int, BeforeValidator(_nearest_pixel)]
+
+
 class Mask(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)   # D38: present in every reply → required in the schema
     enabled: bool = True
     linked: bool = True
-    x: int = 0
-    y: int = 0
+    x: Pixel = 0
+    y: Pixel = 0
     density: float = Field(1.0, ge=0.0, le=1.0)    # D52: 1 − density·(1 − v) — at 0 the mask hides nothing
     feather: float = Field(0.0, ge=0.0, le=250.0)   # D52: Gaussian σ in px (three box passes, the editor's own blur)
     default: int = Field(0, ge=0, le=255)          # D54: the value outside the mask's extent (PSD default colour) — reveal-all 255, else 0
@@ -101,10 +110,10 @@ class TextBlock(BaseModel):
 
 class RasterLayer(NodeBase):
     kind: Literal["raster"] = "raster"
-    x: int = 0
-    y: int = 0
-    w: int = 0
-    h: int = 0
+    x: Pixel = 0
+    y: Pixel = 0
+    w: Pixel = 0
+    h: Pixel = 0
     fill: float = 1.0
     lock_alpha: bool = False              # D50: painting keeps the layer's transparency (editor only; PSD: transparency lock)
     recipe: dict | None = None            # origin recipe for AI layers (10 §3)
@@ -160,6 +169,34 @@ class Document(BaseModel):
 
     def find(self, lid: str) -> Node | None:
         return next((n for n in self.walk() if n.id == lid), None)
+
+
+def why_refused(e: ValidationError, data: dict) -> str:
+    """A stack the model refuses, in words: which layer and which of its values. Pydantic tries a node as every kind of layer, so one
+    wrong number in a group came out as "8 validation errors"; only the errors of the kind the node says it is are told."""
+    kinds = {"RasterLayer": "raster", "GroupLayer": "group", "AdjustmentLayer": "adjustment", "FilterLayer": "filter"}
+    said: list[str] = []
+    for err in e.errors():
+        at: Any = data
+        name, field, mine = None, [], True
+        for step in err["loc"]:
+            if step in kinds:
+                mine = not isinstance(at, dict) or at.get("kind", "raster") == kinds[str(step)]
+                if not mine:
+                    break
+                name, field = at.get("name") if isinstance(at, dict) else None, []
+                continue
+            field.append(str(step))
+            try:
+                at = at[step]
+            except (KeyError, IndexError, TypeError):
+                at = None
+        if mine:
+            where = f"the layer \u201c{name}\u201d" if name else "the document"
+            line = f"{where}: {' '.join(field)} is {str(at)[:40]} \u2013 {err['msg']}"
+            if line not in said:
+                said.append(line)
+    return "; ".join(said[:3]) or str(e)[:600]
 
 
 def _validate_modes(doc: Document) -> None:
@@ -389,7 +426,7 @@ class DocumentStore:
         self.open.pop(doc_id, None)
         p = self.path_for(doc_id)
         if p.is_file():
-            p.unlink()
+            unlink(p)
             return True
         return False
 

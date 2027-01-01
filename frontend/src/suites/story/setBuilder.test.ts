@@ -6,7 +6,13 @@ import { useStory } from './storyStore'
 import type { Job, Profile } from '../../api/types'
 import { bakeKey, type SourceCam } from '../stage/setOverlay'
 import type { PlaceSetDoc } from '../stage/placeSet'
-import { bakeDue, bakedFresh, saveSet, setStatus, unseenShare, type PlaceSet } from './setBuilder'
+import { messages, useSession } from '../../store/session'
+import { setFaces } from '../stage/placeSet'
+import { bakeBlankSet, bakeDue, bakedFresh, blankFaces, saveSet, setStatus, unseenShare, type PlaceSet } from './setBuilder'
+
+// what draws the faces needs a browser's canvas; here it only fails or gives nothing, as each test says
+const bake = vi.hoisted(() => ({ blank: vi.fn() }))
+vi.mock('../stage/setBake', () => ({ bakeBlank: bake.blank, bakeSet: vi.fn(), texelOf: () => 0.01 }))
 
 type Version = Profile['versions'][number]
 const cam: SourceCam = { pos: [0.3, 1.6, 2], target: [0.1, 1.3, -3], roll: 0, focal_mm: 24, sensor_mm: 36 }
@@ -72,5 +78,34 @@ describe("K78: the set's edits one after another", () => {
     expect(await Promise.all([a, b])).toEqual([true, true])
     expect(puts.map((p) => p.revision)).toEqual([4, 5])
     expect(puts[1]).toMatchObject({ sizes: { width: 6 }, parts: { ceiling: false } })
+  })
+})
+
+describe('a place laid out of blocks, in the new version', () => {
+  afterEach(() => { messages.plain = false; vi.unstubAllGlobals(); useSession.setState({ toasts: [] }) })
+  const laid = (more: Partial<PlaceSet> = {}): PlaceSet => ({ ...set([]), sources: [], ...more })
+  it('counts as blank only a face with nothing on it: a painted one is not, nor one with a colour or a picture of its own', () => {
+    messages.plain = true
+    const ids = setFaces(laid() as PlaceSetDoc).map((f) => f.id), all = ids.length
+    expect(all).toBeGreaterThan(3)
+    expect(blankFaces(laid())).toBe(all)
+    const some = laid({ faces: [face(ids[0], 0, { filled: true }), face(ids[1], 1)], surfaces: { [ids[1]]: { colour: '#a05030' }, [ids[0]]: { colour: '#a05030' } } as unknown as PlaceSet['surfaces'] })
+    expect(blankFaces(some)).toBe(all - 2)                                                         // the painted one that also has a colour is counted once
+    expect(setStatus(ver(some), {}, 'prf_k', false).text).toBe(`laid out of blocks; ${all - 2} faces are blank`)
+    const every = laid({ surfaces: Object.fromEntries(ids.map((i) => [i, { colour: '#a05030' }])) as unknown as PlaceSet['surfaces'] })
+    expect(setStatus(ver(every), {}, 'prf_k', false).text).toBe('laid out of blocks, its faces painted')
+  })
+  const casting = async (left: PlaceSet | null) => {                                               // the faces fail on their way; `left` is the set the server still has
+    const prof = (ps: PlaceSet | null) => ({ id: 'prf_k', name: 'Quay', cls: 'place', current: 'v1', revision: 1, versions: [{ ...ver(ps), state: 'open' }] })
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(prof(left))))
+    setBackend({ host: '127.0.0.1', port: 8766, token: 't' })
+    useStory.setState({ profiles: [prof(laid()) as never], profileId: 'prf_k', versionId: 'v1' })
+    bake.blank.mockRejectedValueOnce(new Error('no such set'))
+    expect(await bakeBlankSet()).toBe(false)
+    return useSession.getState().toasts.map((t) => t.text)
+  }
+  it('says nothing when the set was taken out while its faces were on their way, and says it when the set is still there', async () => {
+    expect(await casting(null)).toEqual([])
+    expect(await casting(laid())).toEqual([expect.stringContaining('no such set')])
   })
 })

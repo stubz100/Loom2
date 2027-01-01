@@ -22,7 +22,7 @@ export function RoundCentre({ v, look }: { p: Profile; v: Version; look: ReactNo
         <button type="button" className={view === 'look' ? 'active' : ''} aria-pressed={view === 'look'} disabled={!stands} title={stands ? 'The place from its middle, at the eye height' : 'Stand it in the place first'} onClick={() => useRound.setState({ view: 'look' })}>3D</button>
       </div>
       {view === 'look' && look ? <div className="w-edit-stage w-look" data-testid="world-clay">{look}</div>
-        : pano?.picture_asset_id ? <Strip key={pano.picture_asset_id} asset={pano.picture_asset_id} band={{ at: pano.seam.band_at_deg, deg: (pano.seam.band_px / pano.seam.width) * 360 }} />
+        : pano?.picture_asset_id ? <Strip asset={pano.picture_asset_id} band={{ at: pano.seam.band_at_deg, deg: (pano.seam.band_px / pano.seam.width) * 360 }} />
         : <div className="w-empty">No picture all round yet: make it from words, paint round a photograph, or pick one.</div>}
     </div>
   )

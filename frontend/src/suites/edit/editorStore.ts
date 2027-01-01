@@ -405,6 +405,15 @@ export function viewDoc(doc: DocumentStack | null, blendPreview: EditorState['bl
   return { ...doc, layers: patch(doc.layers) }
 }
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
+/** A layer and its mask stand on whole pixels: a place between two goes to the nearest, and one that is no number is left as it was. */
+export function wholePixels(patch: Partial<Node>): Partial<Node> {
+  const out = { ...patch } as Record<string, unknown>
+  for (const k of ['x', 'y', 'w', 'h']) {
+    if (!(k in out) || Number.isInteger(out[k])) continue
+    if (typeof out[k] === 'number' && Number.isFinite(out[k])) out[k] = Math.round(out[k] as number); else delete out[k]
+  }
+  return out as Partial<Node>
+}
 const newId = (p: string) => `${p}_${Math.random().toString(16).slice(2, 10)}`
 /** D154: the open text gesture — the stack and the canvas before its first touch, kept until `end` pushes one history row. */
 let textGesture: { id: string; before: DocumentStack; lp0: LayerPixels | null } | null = null
@@ -1145,7 +1154,7 @@ export const useEditor = create<EditorState>()(
               const f = o.forShot
               await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/take', { params: { path: { sid: f.shot_id, vid: f.version } }, body: { kind: 'image', id, use: true } }))
               useSession.getState().toast(`Saved · ${r.reused ? 'unchanged, the same version' : 'a new version'} is ${f.name}'s frame now`, 'success')
-            } else useSession.getState().toast(r.reused ? 'Saved · unchanged since the last version (no new one in the Bin)' : `Saved · a new version in the Bin (${id})`, 'success')
+            } else useSession.getState().toast(r.reused ? 'Saved · unchanged since the last version (no new one in the Bin)' : 'Saved · a new version in the Bin', 'success')
             return id
           } catch (e) { useSession.getState().toast(`Save failed: ${(e as ApiError).detail ?? e}`, 'error'); return null }
         },
@@ -1413,7 +1422,7 @@ export const useEditor = create<EditorState>()(
           }
           const before = clone(doc)
           const next = clone(doc)
-          walk(next.layers, (n) => { if (n.id === id) { Object.assign(n, patch); return true } })
+          walk(next.layers, (n) => { if (n.id === id) { Object.assign(n, wholePixels(patch)); return true } })
           if (label) commit(next, before, label, id, {}, coalesce)
           else set({ doc: next, docDirty: true, revision: get().revision + 1 })
         },

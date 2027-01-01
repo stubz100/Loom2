@@ -99,6 +99,7 @@ class Mention(BaseModel):
     without: list[str] = Field(default_factory=list)   # D295: pictures of its basis left out of this one (the making bar's ×)
     called: str | None = Field(None, max_length=200)   # D302: what the model is told instead of the name ("the place in {pictures}"); None: the name
     colours: Literal["codes", "words"] = "codes"       # D302: the colours of its sheet as #2F7192 or as "steel blue"
+    unsaid: bool = False                          # D311: its sheet's words are left out of this picture (the making bar's *words*); its name and its pictures go. For names in the words, not for a linked subject
     sheet: str | None = None                      # D295: the version's words as they were when it was resolved (stamped) — *made with an older one* reads them
     in_words: bool = False                        # D295 (2f): `sheet` is said once, in the author's words after the name, and its pictures are only named (stamped)
     figure: str | None = None                     # D93 (C8): a Stage figure (its object id) bound to this character — StageShot's figures, left to right
@@ -426,7 +427,9 @@ class Segment(BaseModel):
     mode: Literal["subject", "text", "points", "box"] = Field("subject", json_schema_extra=p("prompt", choices={"subject": ("subject", "the main subject"),
         "text": ("text", "what you describe"), "points": ("points", "click includes, Alt-click excludes"), "box": ("box", "drag a box")}),
         description="What SAM 3 is told: the main subject, words, points clicked on the canvas or a box dragged on it.")
-    text: str = Field("", description="What to select, in words (SAM 3) — empty: the main subject. One thing is found; person:3 finds up to three, a comma separates several things.", json_schema_extra=p("find"))
+    text: str = Field("", description="What to select, in words (SAM 3) — empty: the main subject. A comma separates several things; person:3 says how many of one of them.", json_schema_extra=p("find"))
+    most: int = Field(1, ge=1, le=50, json_schema_extra=p("at most", step=1),
+                      description="How many of what the words say are picked: 1 is the likeliest one alone. A number after a word (person:3) goes before this one.")
     points: list[dict[str, int]] = Field(default_factory=list)   # {x, y, label}: label 1 = include, 0 = exclude
     box: list[int] | None = None                  # [x0, y0, x1, y1]
     threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p("threshold", step=0.05),

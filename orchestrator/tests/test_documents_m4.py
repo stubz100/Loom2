@@ -8,11 +8,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from pydantic import ValidationError
 
 from loom2 import compose
 from loom2.api import create_app
 from loom2.config import AppState
-from loom2.documents import AdjustmentLayer, Document, DocumentStore, FilterLayer, GroupLayer, Mask, OpenDocument, RasterLayer
+from loom2.documents import AdjustmentLayer, Document, DocumentStore, FilterLayer, GroupLayer, Mask, OpenDocument, RasterLayer, why_refused
 from loom2.workspace import Workspace
 
 
@@ -162,6 +163,8 @@ def test_documents_api(tmp_path: Path):
         new_layer = {"kind": "raster", "id": "lyr_new", "name": "paint", "blend": "screen", "opacity": 0.8, "x": 4, "y": 4, "w": 8, "h": 8}
         d2 = client.put(f"/documents/{d['id']}", json={**d, "layers": [new_layer, *d["layers"]], "name": "Edited"}, headers=H).json()
         assert d2["name"] == "Edited" and d2["layers"][0]["id"] == "lyr_new"
+        no = client.put(f"/documents/{d['id']}", json={**d2, "layers": [{**new_layer, "x": "left"}, *d["layers"]]}, headers=H)
+        assert no.status_code == 422 and no.json()["detail"].startswith("the layer \u201cpaint\u201d: x is left")
         body = solid(8, 8, (255, 255, 255, 255)).tobytes()
         r = client.put(f"/documents/{d['id']}/layers/lyr_new/pixels", params={"w": 8, "h": 8}, content=body, headers={**H, "Content-Type": "application/octet-stream"})
         assert r.status_code == 200 and r.json()["w"] == 8
@@ -182,3 +185,26 @@ def test_documents_api(tmp_path: Path):
         assert client.delete(f"/documents/{d['id']}", headers=H).status_code == 200
         assert client.get("/documents").json()["items"] == []
         client.post("/project/close", headers=H)
+
+
+@pytest.mark.parametrize("x, y, at", [(41.37, 20.81, (41, 21)), (-3.6, 7.0, (-4, 7))])
+def test_a_layer_between_two_pixels_is_saved_on_the_nearest(x, y, at):
+    """The author's own picture, 2027-01-01: one layer of a group stood at a fraction of a pixel and the whole picture could not be saved."""
+    layer = RasterLayer(id="lyr_a", name="Fill", w=8, h=8).model_dump() | {"x": x, "y": y, "mask": Mask().model_dump() | {"x": x, "y": y}}
+    doc = Document.model_validate({"name": "Shot", "w": 64, "h": 64, "layers": [GroupLayer(name="AI fill").model_dump() | {"children": [layer]}]})
+    kept = doc.find("lyr_a")
+    assert (kept.x, kept.y) == at == (kept.mask.x, kept.mask.y)
+
+
+def test_a_refused_stack_names_the_layer_and_the_value():
+    layer = RasterLayer(id="lyr_a", name="Fill", w=8, h=8).model_dump() | {"x": "left"}
+    data = {"name": "Shot", "w": 64, "h": 64, "layers": [GroupLayer(name="AI fill").model_dump() | {"children": [layer]}]}
+    with pytest.raises(ValidationError) as e:
+        Document.model_validate(data)
+    said = why_refused(e.value, data)
+    assert len(e.value.errors()) > 1                                      # pydantic tells every kind of layer it tried
+    assert said.startswith("the layer \u201cFill\u201d: x is left") and ";" not in said
+    wide = {"name": "Shot", "w": "wide", "h": 64, "layers": []}
+    with pytest.raises(ValidationError) as e:
+        Document.model_validate(wide)
+    assert why_refused(e.value, wide).startswith("the document: w is wide")

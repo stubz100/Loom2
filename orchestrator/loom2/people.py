@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from .cast import CastStore, PeopleRead, PersonRead
+from .fsio import unlink
 from .recipes import ReadPeople
 
 if TYPE_CHECKING:
@@ -108,7 +109,7 @@ def landed(q: "JobQueue", job: "JobRecord", recipe: ReadPeople, files: list[dict
     w, h = sub.inputs["size"]
     src: Path = output_path(q, f)
     rest, people = skeletons(src.read_bytes())
-    src.unlink(missing_ok=True)                                                 # what counts of it is kept; the file is large
+    unlink(src, missing_ok=True)                                                # what counts of it is kept; the file is large
     focal = 1 / (2 * math.tan(math.radians(sub.inputs["fov"]) / 2)) * h / w
     read = PeopleRead(model_id=recipe.model_id, lens_mm=round(focal * FILM_MM, 2), rest=rest, people=[PersonRead(box=box_in(p, focal, w / h), now=p) for p in people])
     c = CastStore(q.ws).keep_reading(rec, read)

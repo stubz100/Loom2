@@ -30,7 +30,7 @@ import { instancesOf } from './scatter'
 import { keyable, propKeysOf, withoutPropKey, withoutPropKeysAt, withPropEase, withPropKey, withPropKeyMoved, type PropEase, type PropValue } from './propKeys'
 import { clampLength, sceneLength, sceneSeconds } from './sceneLength'
 import { profilesForMentions, useStory, versionPointsOfShell, versionOfShell } from '../story/storyStore'
-import { say } from '../../frame/say'
+import { plainly, say } from '../../frame/say'
 import { navigate, type Layer } from '../../frame/router'
 import { contextSlot } from '../../store/contexts'
 import { blockRuns, blocksReady, type MotionBlock } from './blocks'
@@ -1678,7 +1678,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const p = useStory.getState().profiles.find((x) => x.id === profileId)
     const pv = p?.versions.find((x) => x.id === p.current), ps = pv?.place_set ?? null
     if (!p || (!ps && !pv?.pieces?.length)) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its page in World (Clay › Set)`, 'info'); return null }
-    const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps, pieces: (pv?.pieces ?? []) as StageObject[] }
+    const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps, pieces: (pv?.pieces ?? []) as StageObject[], walls_open: plainly() }   // D308: the new version looks into a room from outside, from the start
     const things = (ps?.things ?? []).map((t, k) => { const f = thingFields(t, o); return { ...newObject(cur, f.kind, null, f.transform?.pos, f.asset_id), ...f, colour_id: ((cur.objects.length + 1 + k) % 12) + 1 } })   // D180: its parts that move, each its own
     get().apply((d) => ({ ...d, objects: [...d.objects, o, ...things] }), 'place a World set')
     set({ selected: o.id })

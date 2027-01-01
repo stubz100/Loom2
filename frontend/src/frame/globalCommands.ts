@@ -1,8 +1,8 @@
 // Global commands (07 §4): the dock, settings, help, the command palette. The layer tabs (Ctrl+1–7) are registered here so the help
 // overlay lists them.
-import { Boxes, Clapperboard, FilePlus, Film, FolderOpen, FolderPlus, Images, Info, Keyboard, Layers, LayoutGrid, Menu, NotebookPen, PanelBottom, PenTool, RefreshCw, Rocket, Settings, Shapes } from 'lucide-react'
+import { Boxes, Clapperboard, FilePlus, Film, FolderOpen, FolderPlus, HardDriveDownload, Images, Info, Keyboard, Layers, LayoutGrid, Menu, NotebookPen, PanelBottom, PenTool, RefreshCw, Rocket, Settings, Shapes } from 'lucide-react'
 const CircleHelp = Info
-import { askText, useSession } from '../store/session'
+import { askText, selectMissingWeights, useSession } from '../store/session'
 import { registerCommands } from './commands'
 import { openWith } from './openWith'
 import { usePalette } from './CommandSearch'
@@ -34,6 +34,8 @@ registerCommands([
   { id: 'global.suite.catalogue', scope: 'global', label: 'Bin', icon: Images, keys: 'Ctrl+7', placement: ['topbar'], run: () => openLayer('bin') },
   { id: 'global.suite.stage', scope: 'global', label: 'Clay · the scene', icon: Shapes, placement: ['toolbar'], run: () => navigate({ suite: 'stage' }) },   // From a stage's *Edit the stage*: Clay's Scenes
   { id: 'global.suite.models', scope: 'global', label: 'Models & engine…', icon: Boxes, placement: ['topbar'], run: () => s().openModels() },
+  { id: 'global.models.missing', scope: 'global', label: 'Missing weights…', icon: HardDriveDownload, placement: ['topbar'], when: () => selectMissingWeights(s()).length > 0,   // D312: an icon, not a bar
+    why: () => 'every model file is on the disk', run: () => s().openModels({ missing: true }) },
   // D262 (proto04_UI UQ4): Start — the ways into a project as tiles (opened by itself on an empty project)
   { id: 'global.start.sheet', scope: 'global', label: 'Start…', icon: Rocket, placement: ['topbar'], when: () => !!s().project?.open,
     hint: 'the ways into the project: a picture, an entity, files, a shot from a scene, a picture or a clip',

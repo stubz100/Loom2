@@ -7,7 +7,9 @@ import type { BinThing } from '../../api/types'
 import { showMenu } from '../../frame/ContextMenu'
 import type { MenuItem } from '../../frame/commands'
 import { beginDrag, mediaOf } from '../../frame/drag'
-import { ROLE_LABEL, selectedThings, shelfLabel, TRASH, useBin } from './binStore'
+import { Eye } from '../../frame/PictureViewer'
+import { plainly } from '../../frame/say'
+import { ROLE_LABEL, selectedThings, shelfLabel, shownItems, TRASH, useBin } from './binStore'
 
 const badgeOf = (it: BinThing, searching: boolean): string | undefined => it.roles.map((r) => ROLE_LABEL[r]).find(Boolean) ?? (searching ? shelfLabel(it.shelf) : undefined)   // C6: the search names the kind
 
@@ -34,6 +36,7 @@ export function BinTile({ it, menu, onDouble, corner }: {
           label: list.length > 1 ? `${list.length} things` : undefined }
       })}>
       {it.asset.kind === 'audio' ? <span className="b-audio">♪ {it.asset.prompt_text || 'sound'}</span> : <img src={api.thumbUrl(id, 256)} alt="" draggable={false} />}
+      {it.asset.kind === 'image' && plainly() && <Eye inside id={id} among={() => shownItems(useBin.getState()).filter((x) => x.asset.kind === 'image').map((x) => x.asset.id)} />}{/* D299, D311: the large look, in the new version */}
       {badge && <span className="w-badge">{badge}</span>}
       {pin > 0 && <span className="b-pin" title="pinned for compare">{String.fromCharCode(64 + pin)}</span>}
       {corner && <span className="b-corner" role="button" tabIndex={-1} title={corner.label} aria-label={corner.label}

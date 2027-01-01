@@ -26,7 +26,7 @@ import { Help } from '../../frame/Help'
 import { plainly } from '../../frame/say'
 import { create } from 'zustand'
 import { PresetIcons, type PresetIcon } from '../../frame/PresetIcons'
-import { Aperture, DiamondPlus, Rows3, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
+import { Aperture, ArrowDownToLine, ArrowUpToLine, DiamondPlus, Rows3, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { loadShellRig } from './shellRig'
@@ -2049,7 +2049,9 @@ function CameraShotVerb({ text = true }: { text?: boolean }) {
 
 /** K5b (proto03 15): the sketch bar over the viewport while Draw or Erase is on — the layers (the one drawn on picked, each shown or hidden,
  *  added, renamed and removed from its right-click), the width a new stroke takes and the layer's colour. */
+const BAR_AT = 'loom2.stage.drawBar'
 function SketchBar() {
+  const [foot, setFoot] = useState(() => { try { return localStorage.getItem(BAR_AT) === 'foot' } catch { return false } })
   const current = useStage((s) => s.current)
   const active = useStage((s) => s.sketchLayer)
   const width = useStage((s) => s.sketchWidth)
@@ -2066,7 +2068,7 @@ function SketchBar() {
     ])
   }
   return (
-    <div className="sketch-bar" data-testid="sketch-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+    <div className={`sketch-bar${foot ? ' foot' : ''}`} data-testid="sketch-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
       <span className="label">Sketch <Help text="Drag over the scene to draw: each stroke lies on the plane facing the camera you look through, through the point the view turns about, and goes on the layer picked here, in its key at the playhead. Erase takes a stroke away with a click or a drag across it. The strokes are a pass of their own for a still." /></span>
       {layers.map((l) => (
         <span key={l.id} className={`chip${on?.id === l.id ? ' active' : ''}`} data-layer={l.id} onContextMenu={(e) => menu(e, l.id, l.name)}>
@@ -2084,6 +2086,8 @@ function SketchBar() {
         <input type="number" min={0.5} max={48} step={0.5} value={width} aria-label="stroke width" onChange={(e) => st().setSketchWidth(Number(e.target.value) || 3)} /></label>
       {on && <label title="The layer's colour (a new stroke takes it)">colour
         <input type="color" value={on.colour} aria-label="layer colour" onChange={(e) => st().patchSketchLayer(on.id, { colour: e.target.value })} /></label>}
+      <button type="button" className="quiet" data-bar-to={foot ? 'top' : 'foot'} title={`Put this bar at the ${foot ? 'top' : 'foot'} of the view, to see what lies under it (it steps back by itself while you draw)`} aria-label={foot ? 'bar to the top' : 'bar to the foot'}
+        onClick={() => { const next = !foot; setFoot(next); try { localStorage.setItem(BAR_AT, next ? 'foot' : 'top') } catch { /* kept for this view only */ } }}>{foot ? <ArrowUpToLine size={13} /> : <ArrowDownToLine size={13} />}</button>
     </div>
   )
 }

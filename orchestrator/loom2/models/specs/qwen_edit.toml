@@ -8,7 +8,7 @@ id = "qwen-edit-2509-fp8"
 family = "qwen_image"
 label = "Qwen-Image-Edit 2509"
 short = "Qwen edit"
-hint = "rotates the camera around the subject (Angle); edits the picture by instruction (Instruct)"
+hint = "changes a picture by words in a third of 2.1's time; turns the camera to the side asked for (Angle)"
 order = 50
 graph = "qwen_edit"
 roles.te = { default = "qwen25vl-7b-fp8" }

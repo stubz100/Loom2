@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 from PIL import Image
 
-from .fsio import new_id, utc_now
+from .fsio import new_id, unlink, utc_now
 from .loras import LoraRecord, LoraRegistry, model_base, publish
 from .models import registry
 from .recipes import TrainLora
@@ -128,9 +128,9 @@ def materialise(ws: Any, catalogue: Any, groups: Any, store: StoryStore, recipe:
         raise ValueError(f"the album has {len(refs)} images; training needs at least {MIN_REFS}")
     out.mkdir(parents=True, exist_ok=True)
     for stale in out.glob("*.png"):
-        stale.unlink()
+        unlink(stale)
     for stale in out.glob("*.txt"):
-        stale.unlink()
+        unlink(stale)
     h = hashlib.sha256()
     ids = []
     for i, a in enumerate(refs, 1):

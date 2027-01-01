@@ -100,6 +100,8 @@ export const leaveOut = (member: string, id: string, out: boolean, bar = MAKING)
 /** What the model is told for their name in this picture, and how it is told their colours. */
 export const calledAs = (member: string, called: string | null, bar = MAKING): void => change(bar, member, (r) => ({ ...r, called }))
 export const coloursAs = (member: string, colours: 'codes' | 'words', bar = MAKING): void => change(bar, member, (r) => ({ ...r, colours }))
+/** The words written about them left out of this picture, or said again (D311): the name and the pictures still go. */
+export const leaveWords = (member: string, out: boolean, bar = MAKING): void => change(bar, member, ({ unsaid: _u, ...r }) => ({ ...r, ...(out ? { unsaid: true } : {}) }))
 /** All that is left out of this picture of theirs, at once. */
 export const leaveOutOnly = (member: string, without: string[], bar = MAKING): void => change(bar, member, (r) => ({ ...bare(r), ...(r.version ? { version: r.version } : {}), ...(without.length ? { without } : {}) }))
 /** Another version of them in this picture; a picture both versions have stays left out. */
@@ -111,14 +113,15 @@ export const inVersion = (member: string, vid: string, bar = MAKING): void => ch
 })
 /** Only the name stays in the words, as a word: nobody comes along. */
 export const bareName = (r: MentionRef, bar = MAKING): void => { if (bar === MAKING) useGenerate.getState().removeMention(r.group_id); else bar.write(bar.text().split(`@${r.name}`).join(r.name)) }
-export interface Made { profile_id?: string | null; version?: string | null; without?: string[]; called?: string | null; colours?: string }
+export interface Made { profile_id?: string | null; version?: string | null; without?: string[]; called?: string | null; colours?: string; unsaid?: boolean }
 /** A picture's words in the bar again: its people in the version, without the pictures, and called what it was made with. */
 export function asMade(had: MentionRef[], made: Made[] | undefined, all: Member[] = members()): MentionRef[] {
   return had.map((r) => {
     const w = made?.find((x) => x.profile_id && x.profile_id === r.profile_id), m = all.find((x) => x.id === r.profile_id), v = versionOf(m, w?.version)
     if (!w || !m || !v) return r
     const without = (w.without ?? []).filter((x) => v.basis.some((b) => b.asset_id === x))
-    return { ...bare(r), called: w.called ?? null, colours: w.colours === 'words' ? 'words' : 'codes', group_id: v.group, ...(v.id !== m.current ? { version: v.id } : {}), ...(without.length ? { without } : {}) }
+    const { unsaid: _u, ...rest } = bare(r)
+    return { ...rest, ...(w.unsaid ? { unsaid: true } : {}), called: w.called ?? null, colours: w.colours === 'words' ? 'words' : 'codes', group_id: v.group, ...(v.id !== m.current ? { version: v.id } : {}), ...(without.length ? { without } : {}) }
   })
 }
 /** Why a picture does not go, or what a click on it does. */

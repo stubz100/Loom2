@@ -295,6 +295,8 @@ describe('K1e: the fields the AI tab owed, sent only when the author set them', 
     expect(ins.max_pixels).toBe(524_288)
     const seg = selectPlan(ctx({}, { selRefineIter: 4, selMaxSize: 2048 })).recipe() as unknown as Record<string, unknown>
     expect([seg.refine_iterations, seg.max_size]).toEqual([4, 2048])
+    const words = (mode: 'text' | 'points') => (selectPlan(ctx({}, { selModel: 'sam', selMode: mode, selText: 'chair', selMost: 8 })).recipe() as unknown as { most?: number }).most
+    expect([words('text'), words('points')]).toEqual([8, undefined])                                     // how many: by words alone
     const ca = { ...CAPS, content_aware: { available: true } } as unknown as Capabilities                 // Quick remove exists only with the content-aware tool
     expect(aiRecipe(ctx({ hasSel: true, caps: ca }, { mode: 'quick_remove', inpaintLoras: lora }), 'inpaint')).not.toHaveProperty('loras')   // no model: no LoRA
   })

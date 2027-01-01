@@ -58,7 +58,7 @@ export interface AiPanelState {
   refineSteps: number | null; upscaleSteps: number | null
   inpaintLoras: LoraRef[]; refineLoras: LoraRef[]
   inpaintMaxPx: number | null; instructMaxPx: number | null
-  selRefineIter: number | null; selMaxSize: number | null
+  selRefineIter: number | null; selMaxSize: number | null; selMost: number | null
   apart: ApartSet                            // D306
   change: ChangeSet; changeLoras: LoraRef[]; paint: PaintSet; refining: RefineSet  // D305
 }
@@ -78,7 +78,7 @@ export const AI_DEFAULT: AiPanelState = {
   refineTiled: false, tiledModel: '', tiledStrength: 0.25, tile: 1024, overlap: 128,
   pad: { left: 0, top: 0, right: 256, bottom: 0 }, teId: null,
   selModel: null, selMode: 'subject', selText: '', selThreshold: 0.5, selOp: 'replace', selExpand: 0, selFeather: 2, selRefine: false, blend: 'feather', matchColour: false, prefill: false, instructSource: 'visible', instructModel: null, refs: [], refMaxPx: 1024,
-  teDevice: null, refineSteps: null, upscaleSteps: null, inpaintLoras: [], refineLoras: [], inpaintMaxPx: null, instructMaxPx: null, selRefineIter: null, selMaxSize: null, apart: APART_DEFAULT, change: CHANGE_DEFAULT, changeLoras: [], paint: PAINT_DEFAULT, refining: REFINE_DEFAULT,
+  teDevice: null, refineSteps: null, upscaleSteps: null, inpaintLoras: [], refineLoras: [], inpaintMaxPx: null, instructMaxPx: null, selRefineIter: null, selMaxSize: null, selMost: null, apart: APART_DEFAULT, change: CHANGE_DEFAULT, changeLoras: [], paint: PAINT_DEFAULT, refining: REFINE_DEFAULT,
 }
 
 const OP_KEY = 'loom2.edit.aiOp'

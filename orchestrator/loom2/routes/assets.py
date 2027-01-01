@@ -16,12 +16,12 @@ from ..cast import CastStore
 from ..catalogue import AssetPage, AssetQuery, AssetRecord, Catalogue, GroupHeader
 from ..schemas import AssetList, Deleted, IdsReply, Lineage, LineageTree, Purged, RebuildReply, Restored, TagList, Trashed
 from ..tools.pngmeta import parse_image_metadata
-from ..fsio import unlink
+from ..fsio import new_id, unlink
 from .deps import Svc
 
 router = APIRouter(tags=["assets"])
 
-IMPORTABLE = (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".wav", ".flac", ".glb")   # CN2: a recorded reference clip; D128: a 3D model (GLB)
+IMPORTABLE = (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".mov", ".wav", ".flac", ".glb")   # CN2: a recorded reference clip; D128: a 3D model (GLB); D311: a camera's or a phone's film
 IMMUTABLE = {"Cache-Control": "private, max-age=31536000, immutable"}
 
 
@@ -277,6 +277,8 @@ def _ingest_import(cat: Catalogue, src: Path, suite: str):
     """One imported file → asset with the generation metadata its PNG carries (ComfyUI / A1111), then thumbnails."""
     meta = parse_image_metadata(src) if src.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") else {}
     suffix = src.suffix.lower()
+    if suffix == ".mov":
+        return _ingest_mov(cat, src, suite)
     kind = "video" if suffix in (".mp4", ".webm") else "audio" if suffix in (".wav", ".flac") else "mesh" if suffix == ".glb" else "image"
     if kind == "mesh":
         check_glb(src)
@@ -285,6 +287,22 @@ def _ingest_import(cat: Catalogue, src: Path, suite: str):
                           params={"imported_from": str(src), **({"format": "glb"} if kind == "mesh" else {}),
                                   **{k: v for k, v in meta.items() if k not in ("prompt_text", "prompt_json", "seed", "w", "h")}})
     return rec if kind == "mesh" else cat.make_thumbs(rec)          # D128: a mesh's thumbnail is drawn by the client's 3D view (P18)
+
+
+def _ingest_mov(cat: Catalogue, src: Path, suite: str):
+    """D311: a .mov becomes the .mp4 loom2 plays; what was done with it stands in its record."""
+    from av import FFmpegError
+
+    from ..films import to_mp4
+    made = cat.ws.temp_dir / "films" / f"{new_id('mov')}.mp4"
+    made.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        how = to_mp4(src, made)
+        return cat.make_thumbs(cat.ingest_file(made, kind="video", move=True, suite=suite, params={"imported_from": str(src), "film": how}))
+    except (FFmpegError, ValueError, IndexError) as e:
+        raise HTTPException(422, f"{src.name} is not a film loom2 can read") from e
+    finally:
+        unlink(made, missing_ok=True)
 
 
 def check_glb(src: Path) -> None:

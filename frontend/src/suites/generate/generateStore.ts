@@ -10,6 +10,7 @@ import { defaultModel, resolveModel } from '../../store/modelCaps'
 import type { DragPayload } from '../../frame/drag'
 import { runCommand, type OnItem } from '../../frame/commands'
 import { refDrop } from '../../frame/dropRules'
+import { say } from '../../frame/say'
 import { FOR_SHOT, forLabel, originFor, useMakeFor } from '../../store/origin'
 import { askConfirm, messages, useSession } from '../../store/session'
 import { profilesForMentions as profilesNow, styleFor } from '../story/storyStore'
@@ -328,7 +329,8 @@ export interface GenerateState {
   setAngle: (patch: Partial<AngleState>) => void
   refreshAnglePreview: () => Promise<void>
   /** P14: queue the new angle(s) of the source; results land in Generate's batch strip with lineage `reangle`. */
-  generateAngle: (origin?: JobOrigin) => Promise<Job[] | null>
+  /** `of`: of this picture instead of the sheet's (D314: the open one, as it was just saved); `stage`: for later. */
+  generateAngle: (origin?: JobOrigin, o?: { of?: string; stage?: boolean }) => Promise<Job[] | null>
   set: (patch: Partial<Panel>) => void
   setTree: (patch: Partial<Tree>) => void
   setSubject: (i: number, patch: Partial<Subject>) => void
@@ -503,16 +505,17 @@ export const useGenerate = create<GenerateState>()(
           if (seq === anglePreviewSeq) set({ anglePreview: null, anglePreviewError: (e as ApiError).detail ?? String(e) })
         }
       },
-      generateAngle: async (asked) => {
+      generateAngle: async (asked, { of, stage = false } = {}) => {
         const inImage = ['generate', 'edit'].includes(useSession.getState().ui.suite)   // D125 (I4): opened inside Image, the For chip's shot gets it
         const origin = asked ?? get().angleOrigin ?? (inImage ? originFor('generate', ANGLE_ORIGIN) : ANGLE_ORIGIN)
         const s = useSession.getState()
         try {
-          const jobs = await unwrap(http.POST('/jobs', { body: { recipe: reangleRecipe(get().angle), stage: false, origin } }))
+          const jobs = await unwrap(http.POST('/jobs', { body: { recipe: reangleRecipe(of ? { ...get().angle, asset_id: of } : get().angle), stage, origin } }))
           const batch = jobs.jobs[0] ? batchOf(jobs.jobs[0]) : null
           set({ lastBatch: batch, show: 'batch' })
           const f = origin.surface === FOR_SHOT ? useMakeFor.getState().generate : null
-          s.toast(`Queued ${jobs.jobs.length} new angle${jobs.jobs.length > 1 ? 's' : ''}${f ? ` for ${forLabel(f)} — they land as its takes` : ''}`, 'success')
+          const many = jobs.jobs.length > 1
+          s.toast(say(`Queued ${jobs.jobs.length} new angle${many ? 's' : ''}${f ? ` for ${forLabel(f)} — they land as its takes` : ''}`, `${many ? `${jobs.jobs.length} new angles` : 'One new angle'} asked for: ${many ? 'pictures of their own' : 'a picture of its own'}, in the Sketches`), 'success')
           await s.refreshAll()
           return jobs.jobs
         } catch (e) { s.toast(`New angle failed: ${(e as ApiError).detail ?? e}`, 'error'); return null }

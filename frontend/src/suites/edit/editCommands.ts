@@ -1,12 +1,13 @@
 // Edit commands (10 §4/§6/§10, 07 §3c): one definition each for the strip icons, the Layers toolbar, the
 // canvas and layer right-click menus, the keys and the help overlay.
-import { Type, ArrowDown, ArrowUp, Bandage, Check, Circle, CircleDashed, Clapperboard, ClipboardCopy, Contrast, Orbit, ClipboardPaste, Copy, Crop, Dices, Expand, Eraser, Eye, EyeOff, FileDown, FileImage, FlipHorizontal, FlipVertical, FolderPlus, Group, Hand, Hourglass, ImageUpscale, Lasso, Layers, Layers2, Link, Lock, LockOpen, Maximize, Merge, Minus, MousePointer2, Paintbrush, PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scan, ScanFace, Scissors, Shuffle, SlidersHorizontal, Sparkles, SquareStack, Square, SquareCheck, SquareDashed, SquareX, Trash, Undo2, Wand2, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Type, ArrowDown, ArrowUp, Bandage, Check, Circle, CircleDashed, Clapperboard, ClipboardCopy, Contrast, Orbit, ClipboardPaste, Copy, Crop, Dices, Expand, Eraser, Eye, EyeOff, FileDown, FileImage, FlipHorizontal, FlipVertical, FolderPlus, Group, Hand, Hourglass, Images, ImageUpscale, Lasso, Layers, Layers2, Link, Lock, LockOpen, Maximize, Merge, Minus, MousePointer2, Paintbrush, PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scan, ScanFace, Scissors, Shuffle, SlidersHorizontal, Sparkles, SquareStack, Square, SquareCheck, SquareDashed, SquareX, Trash, Undo2, Wand2, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { QuickMaskIcon } from './QuickMaskIcon'
 import { registerCommands, sep, type MenuItem } from '../../frame/commands'
 import { http, unwrap } from '../../api/client'
 import { askText, useSession } from '../../store/session'
 import { useMakeFor } from '../../store/origin'
-import { ADJUSTMENT_DEFAULTS, FILTER_DEFAULTS, findNode, useEditor, type Node, type Tool } from './editorStore'
+import type { JobOrigin } from '../../api/types'
+import { ADJUSTMENT_DEFAULTS, FILTER_DEFAULTS, findNode, madeNow, madeWith, useEditor, type Node, type Tool } from './editorStore'
 import { magnetic } from './smartselect/magnetic'
 import { typeLabel } from './labels'
 import { flattenBlocker } from './flatten'
@@ -27,6 +28,7 @@ const active = (): Node | null => findNode(ed().doc, ed().activeId)
 const textNode = (): Node | null => { const n = active(); return n && n.kind === 'raster' && n.text ? n : null }   // D154
 const activeRaster = () => { const n = active(); return !!n && n.kind === 'raster' }
 const hasSel = () => !!ed().selection
+const brushInHand = () => ['brush', 'eraser', 'heal'].includes(ed().tool)
 const setTool = (t: Tool) => () => ed().setTool(t)
 const cropOpen = () => ed().tool === 'crop' && hasSel() && !ed().transform && !ed().lassoPoly && !magnetic.active
 /** D90 (02 §9): the AI tab's inputs as they are now — what the `edit.ai.*` commands' `when`s and runs read (aiRecipes.ts). */
@@ -36,7 +38,16 @@ export const aiCtx = (): AiCtx => {
     activeId: st.activeId, activeKind: active()?.kind ?? null, aiPrompt: st.aiPrompt, refineParams: () => ({ ...st.refineParams() }) }
 }
 /** Run an AI operation with the AI tab's settings (or stage it: queued for later). */
-const runAiOp = (op: AiOp, stage = false) => { const c = aiCtx(); if (!aiReason(c, op)) void ed().runAi(aiRecipe(c, op), stage) }
+const runAiOp = (op: AiOp, stage = false) => { const c = aiCtx(); if (aiReason(c, op)) return; if (op === 'angle') void makeAngle(stage); else void ed().runAi(aiRecipe(c, op), stage) }
+/** D314: where a new angle of the open picture goes; the new version says so while a picture is open there (proto05), else where the New angle sheet's go. */
+export const angleGoes: { to: (() => JobOrigin) | null } = { to: null }
+/** D314: the picture as it shows, all its layers together, is saved as Save does, and the new angle is made of what was saved: a picture of its own, nothing here changes. */
+async function makeAngle(stage: boolean): Promise<void> {
+  const of = await ed().saveVersion()
+  if (!of) return
+  const { useGenerate } = await import('../generate/generateStore')
+  await useGenerate.getState().generateAngle(angleGoes.to?.(), { of, stage })
+}
 /** Panel › AI on an operation (the canvas menu's AI ▸ entries that need more input: a prompt, a model, the sides to grow). */
 let onShowAi: (() => void) | null = null
 /** proto05: where the new version has these settings, they are opened by this. */
@@ -54,10 +65,11 @@ const AI_RUNS: [AiOp, string, typeof Hand, string][] = [
   ['upscale', 'Upscale ▶', ImageUpscale, 'with the AI tab\'s upscaler (Upscale (detailed) when it is ticked)'],
   ['outpaint', 'Outpaint ▶', Expand, 'grows the canvas by the AI tab\'s sides; results arrive as candidate layers'],
   ['instruct', 'Instruct ▶', WandSparkles, 'the AI tab\'s instruction on the picture or the active layer (Qwen-Image-Edit); results arrive as candidate layers'],   // D151
+  ['angle', 'New angle ▶', Orbit, 'the picture as it shows, seen from elsewhere, with the AI tab\'s settings; it is saved first, and the new angle is a picture of its own'],   // D95, D314
   ['apart', 'Take apart ▶', SquareStack, 'the picture or the active layer into layers: the place, and each person or thing with what is behind them painted in'],   // D306
 ]
 const AI_SHOW: [Exclude<AiOp, 'select'>, string, typeof Hand][] = [['inpaint', 'Inpaint the selection…', Sparkles], ['refine', 'Refine…', Wand2], ['upscale', 'Upscale…', ImageUpscale], ['outpaint', 'Outpaint…', Expand],
-  ['instruct', 'Instruct…', WandSparkles], ['apart', 'Take apart…', SquareStack]]   // D151, D306
+  ['instruct', 'Instruct…', WandSparkles], ['angle', 'Angle…', Orbit], ['apart', 'Take apart…', SquareStack]]   // D151, D306
 /** D90 (02 §9, §10): the toolbox shows the storyboard essentials; these sit behind its More tools button (keys and Tool ▸ unchanged). */
 export const MORE_TOOLS: Tool[] = ['wand', 'heal', 'eyedropper']
 /** The tools: id, label, accelerator, icon — the toolbox (EditSuite) and the canvas menu's Tool submenu both read this. */
@@ -98,15 +110,17 @@ async function keyBack(): Promise<void> {
 }
 
 registerCommands([
-  // D72: keys that lived only in useEditKeys. While AI candidates show, 1–4 keep one and Enter keeps the visible one (10 §10); otherwise
-  // the digits set the brush opacity (0 = 100 %). Registered first so Enter keeps a candidate before it closes a polygon, as before.
-  ...([1, 2, 3, 4] as const).map((n) => ({ id: `edit.cand.${n}`, scope: 'edit' as const, label: `Use candidate ${n}`, keys: String(n), placement: ['strip'] as ['strip'],
-    hint: 'or click it in the candidate strip', when: () => !!ed().candidates?.ids[n - 1], run: () => { const id = ed().candidates?.ids[n - 1]; if (id) ed().pickCandidate(id) } })),
-  { id: 'edit.cand.keep', scope: 'edit', label: 'Use the shown candidate', icon: Check, keys: 'Enter', placement: ['strip'], when: () => !!ed().candidates && !ed().transform,
+  // D314: several results wait for no choice. 1–4 show one of them while they stand side by side, except with a brush in hand: then the digits set its
+  // opacity (0 = 100 %), as they always do otherwise. Nothing of it takes Enter.
+  ...([1, 2, 3, 4] as const).map((n) => ({ id: `edit.cand.${n}`, scope: 'edit' as const, label: `Show number ${n}`, keys: String(n), placement: ['strip'] as ['strip'],
+    hint: 'of what was made; the others stay in the layers, hidden', when: () => !!ed().candidates?.ids[n - 1] && !brushInHand(), run: () => { const id = ed().candidates?.ids[n - 1]; if (id) ed().showCandidate(id) } })),
+  { id: 'edit.cand.keep', scope: 'edit', label: 'Leave only the one shown', icon: Check, placement: ['strip'], when: () => !!ed().candidates && !ed().transform, hint: 'the others leave the picture; Undo brings them back',
     // D90 (B18): the one the canvas shows — the strip's hovered candidate first
     run: () => { const st = ed(); if (!st.candidates) return; st.pickCandidate(st.candPreview ?? st.candidates.ids.find((id) => findNode(st.doc, id)?.visible) ?? st.candidates.ids[0]) } },
+  { id: 'edit.cand.strip', scope: 'edit', label: 'What was made, side by side', icon: Images, placement: ['strip', 'context'], hint: 'small pictures over the picture, to compare them; again: closed. What shows counts, the others stay hidden in the layers',
+    when: () => !!ed().candidates || !!madeNow(ed().doc, ed().activeId), run: () => { if (ed().candidates) ed().pickCandidate(null); else ed().compareMade() } },
   ...OPACITY_DIGITS.map((n) => ({ id: `edit.brush.opacity.${n}`, scope: 'edit' as const, label: `Brush opacity ${n === 0 ? 100 : n * 10} %`, keys: String(n), placement: ['context'] as ['context'],
-    hint: 'the canvas menu\'s Opacity ▸ while painting, or the Opacity field in Tool options', when: () => !(n >= 1 && n <= 4 && ed().candidates), run: () => ed().setBrush({ opacity: n === 0 ? 1 : n / 10 }) })),
+    hint: 'the canvas menu\'s Opacity ▸ while painting, or the Opacity field in Tool options', when: () => !(n >= 1 && n <= 4 && ed().candidates?.ids[n - 1] && !brushInHand()), run: () => ed().setBrush({ opacity: n === 0 ? 1 : n / 10 }) })),
   // history / files
   { id: 'edit.undo', scope: 'edit', label: 'Undo', icon: Undo2, keys: 'Ctrl+Z', placement: ['strip', 'context'], when: () => ed().history.length > 0, run: () => ed().undo() },
   { id: 'edit.redo', scope: 'edit', label: 'Redo', icon: Redo2, keys: 'Ctrl+Shift+Z', alt: ['Ctrl+Y'], placement: ['strip', 'context'], when: () => ed().future.length > 0, run: () => ed().redo() },
@@ -116,9 +130,6 @@ registerCommands([
   { id: 'edit.frames.putBack', scope: 'edit', label: 'Put back into Frames', hint: 'this picture, flattened (the reference frames left out), stands for its frame in the Frames session it came from', icon: Undo2,
     placement: ['panel'], when: () => hasDoc() && framesOrigin() !== null, run: () => void putBack() },
   { id: 'edit.save', scope: 'edit', label: 'Save', icon: Save, keys: 'Ctrl+S', placement: ['panel', 'context'], when: hasDoc, hint: 'the document and a new version in the Bin, with lineage; unchanged since the last version: no second one', run: () => void ed().saveVersion() },
-  // D95 (IM1, UX0 #8): a new camera angle of what is in Edit — Save makes (or keeps) its Catalogue version, the New angle sheet opens on it
-  { id: 'edit.ai.angle', scope: 'edit', label: 'The picture from another angle…', icon: Orbit, placement: ['panel'], when: hasDoc, hint: 'save, then the New angle sheet with this image as its source',
-    run: () => void ed().saveVersion().then((id) => { if (id) void import('../../frame/openWith').then((m) => m.openWith(id, { suite: 'generate', slot: 'angle' })) }) },
   { id: 'edit.saveForShot', scope: 'edit', label: 'Save and use as the Shot\'s frame', icon: Clapperboard, keys: 'Ctrl+Shift+S', placement: ['panel', 'context'], when: () => hasDoc() && !!useMakeFor.getState().generate,
     hint: 'Image is making for a Shot (the For chip): save, and the new version becomes that Shot version\'s frame', run: () => { const f = useMakeFor.getState().generate; if (f) void ed().saveVersion({ forShot: f }) } },
   { id: 'edit.exportPng', scope: 'edit', label: 'Export PNG', icon: FileImage, keys: 'Ctrl+Shift+E', placement: ['panel', 'context'], when: hasDoc, run: () => void ed().exportPng() },
@@ -293,7 +304,7 @@ export function layerMenu(): MenuItem[] {
     { cmd: 'edit.sel.fromLayer' }, { cmd: 'edit.layer.inkFromWhite' }, { cmd: 'edit.layer.lockAlpha', label: active()?.lock_alpha ? 'Unlock transparency' : 'Lock transparency' },
     { label: 'Transform', icon: Scan, items: transformItems() },
     { label: 'Mask', icon: SquareDashed, items: maskItems() }, sep,
-    ...(n.recipe ? [{ cmd: 'edit.ai.rerun' }, { cmd: 'edit.ai.copyRecipe' }, sep] : []),
+    ...(n.recipe ? [{ cmd: 'edit.ai.rerun' }, { cmd: 'edit.ai.copyRecipe' }, ...(madeWith(ed().doc, n.id) ? [{ cmd: 'edit.cand.strip' }] : []), sep] : []),
     { cmd: 'edit.layer.delete', label: ed().editingMask && n.mask ? 'Delete layer mask' : many ? 'Delete layers' : undefined },
   ]
 }

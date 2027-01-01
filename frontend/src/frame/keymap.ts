@@ -18,13 +18,10 @@ export const SHARED_KEYS: { scope: Scope; chord: string; ids: [string, string]; 
   { scope: 'edit', chord: 'backspace', ids: ['edit.sel.clear', 'edit.sel.magBack'], why: 'as Delete: the magnetic lasso takes Backspace first while it is active (D59)' },
   // byDispatch: settled by which handler sees the key first, not by `when`
   // D72: keys that lived outside the registry until now
-  { scope: 'edit', chord: 'enter', ids: ['edit.cand.keep', 'edit.sel.polyClose'], why: 'with AI candidates showing, Enter keeps the visible one (it is registered first, as useEditKeys did before D72); else it closes an open polygon' },
-  { scope: 'edit', chord: 'enter', ids: ['edit.cand.keep', 'edit.transform.apply'], why: 'Use the shown candidate is disabled while a transform is open, Apply only while one is' },
   // D90 (B9): Apply crop needs the Crop tool and a selection, no open transform, polygon or magnetic border
-  { scope: 'edit', chord: 'enter', ids: ['edit.cand.keep', 'edit.crop.apply'], why: 'with AI candidates showing, Enter keeps the visible one first (registered first); the next Enter applies the crop' },
   { scope: 'edit', chord: 'enter', ids: ['edit.crop.apply', 'edit.sel.polyClose'], why: 'Apply crop is disabled while a polygon or magnetic border is open, and needs the Crop tool, which never has one' },
   { scope: 'edit', chord: 'enter', ids: ['edit.crop.apply', 'edit.transform.apply'], why: 'Apply crop is disabled while a transform is open, Apply transform only while one is' },
-  ...([1, 2, 3, 4] as const).map((n) => ({ scope: 'edit' as const, chord: String(n), ids: [`edit.brush.opacity.${n}`, `edit.cand.${n}`] as [string, string], why: `${n} keeps candidate ${n} while AI candidates show (10 §10), and sets the brush opacity otherwise — the two whens exclude each other` })),
+  ...([1, 2, 3, 4] as const).map((n) => ({ scope: 'edit' as const, chord: String(n), ids: [`edit.brush.opacity.${n}`, `edit.cand.${n}`] as [string, string], why: `${n} shows number ${n} of what was made while that stands side by side and no brush is in hand, and sets the brush opacity otherwise — the two whens exclude each other (D314)` })),
   { scope: 'story', chord: 'delete', ids: ['story.flow.deleteEdge', 'story.world.remove'], byDispatch: true, why: 'each Story tab dispatches only its own commands (storyKeys.ts, D90 B2): Delete removes a World row on World, a connection on Flow' },
   { scope: 'story', chord: 'ctrl+enter', ids: ['story.cast.expand', 'story.shot.next'], byDispatch: true, why: "each Story tab dispatches only its own commands (storyKeys.ts): Ctrl+Enter is Expand on the old Cast page and the shot's next step in Story (D125)" },
   { scope: 'studio', chord: 'delete', ids: ['studio.cast.basis.remove', 'studio.takeOff'], why: 'both `when`s guard and never hold together: Delete takes a keyframe off on the board, a basis picture out in the Cast (D295)' },

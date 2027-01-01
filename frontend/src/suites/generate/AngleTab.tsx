@@ -16,7 +16,14 @@ import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { angleDrop } from '../../frame/dropRules'
 import { useSession } from '../../store/session'
 import { DeclField } from '../edit/DeclField'
+import { AiRunButton } from '../edit/widgets'
+import { Help } from '../../frame/Help'
+import { say } from '../../frame/say'
 import { angleWith, MOVES, type AngleSettings, useGenerate, type AngleMethod } from './generateStore'
+
+type Angle = Pick<ReturnType<typeof useGenerate.getState>, 'anglePreview' | 'anglePreviewError'>
+/** Why no new angle can be made with these settings, or null; a source is asked for elsewhere. */
+const blocked = ({ anglePreview: pv, anglePreviewError: e }: Angle): string | null => e ? e : pv?.missing.length ? `weights missing: ${pv.missing.map((m) => m.model_id).join(', ')}` : pv?.estimate.vram_fit === 'over' ? 'VRAM estimate exceeds the budget' : null
 
 /** The Panel's pinned action on the Angle tab: the verb, the missing-weights fetch, the estimate with the method that will run. */
 export function AnglePrimary() {
@@ -25,8 +32,7 @@ export function AnglePrimary() {
   markUsed('gen.angle.generate'); for (const m of MOVES) markUsed(`gen.angle.${m.id}`)   // D90: the moves are icon tiles, not CommandButtons
   const pv = g.anglePreview
   const missing = pv?.missing ?? []
-  const reason = !s.project?.open ? 'no project' : !g.angle.asset_id ? 'pick a source image' : g.anglePreviewError ? g.anglePreviewError : !pv ? 'preparing…'
-    : missing.length ? `weights missing: ${missing.map((m) => m.model_id).join(', ')}` : pv.estimate.vram_fit === 'over' ? 'VRAM estimate exceeds the budget' : null
+  const reason = !s.project?.open ? 'no project' : !g.angle.asset_id ? 'pick a source image' : g.anglePreviewError ?? (!pv ? 'preparing…' : blocked(g))
   return (
     <div>
       <button className="primary" disabled={!!reason} onClick={() => runCommand('gen.angle.generate')} title="Queue the new angle">New angle{g.angle.count > 1 ? ` ×${g.angle.count}` : ''} ▶</button>
@@ -46,14 +52,15 @@ function Round({ turns, turn, onPick }: { turns: Record<string, string>; turn: n
   </div>
 }
 
-export function AngleTab() {
+/** `here`: of the open picture (D314), which needs no source to be picked. */
+export function AngleTab({ here = false }: { here?: boolean } = {}) {
   const g = useGenerate()
   const a = g.angle
   const caps = useSession((s) => s.capabilities)
   const rc = caps?.reangle
   const pv = g.anglePreview
   const { ref: dropRef, over } = useDropTarget((d) => onlyAssets(d) && angleDrop(d).ok, (d) => { const id = d.items.find((i) => i.kind === 'asset')?.id; if (id) g.setAngle({ asset_id: id }) }, angleDrop)
-  const method = pv?.params?.method as string | undefined
+  const method = (pv?.params?.method ?? (a.method === 'auto' ? rc?.auto[a.move] : a.method)) as string | undefined
   const methodCap = method && rc ? rc.methods[method] : undefined
   const seconds = pv?.estimate?.seconds ?? methodCap?.seconds ?? null
   const around = !!rc?.methods[a.method]?.around, said = rc?.views[a.move], runs = (pv?.params ?? {}) as Record<string, number | string | null>
@@ -62,12 +69,13 @@ export function AngleTab() {
   const turn = a.at.turn ?? said?.turn ?? 0
   return (
     <div className="angle-tab">
-      <div ref={dropRef} className={`ref-slot source${over ? ' over' : ''}`} title={a.asset_id ? 'the source image' : 'drop a picture from the Bin here, or use "New angle…" on a tile'}>
+      {here ? <div className="angle-of">{say('the picture as it shows', 'The picture as it shows')} <Help text={say('All its layers that show, together, as one picture. It is saved first, as Save does, and nothing in it changes: the new angle is a picture of its own in the Bin.', 'All its layers that show, together, as one picture. It is saved first, as Save does, and nothing in it changes: what is made is a picture of its own, in the Sketches. A whole room seen from elsewhere comes out as a room like it, not as the same one.')} /></div>
+      : <div ref={dropRef} className={`ref-slot source${over ? ' over' : ''}`} title={a.asset_id ? 'the source image' : 'drop a picture from the Bin here, or use "New angle…" on a tile'}>
         {a.asset_id ? <>
           <img src={api.thumbUrl(a.asset_id, 512)} alt="" />
           <CommandButton id="gen.angle.clear" className="quiet x" size={12} />
         </> : <span className="empty">source</span>}
-      </div>
+      </div>}
       {/* D90 (02 §6.3): the five moves as drawn icons; the words are the tooltip */}
       {around && rc ? <div className="angle-pad around"><Round turns={rc.turns} turn={turn} onPick={(deg) => put('turn', deg)} /><b>{rc.turns[turn]?.replace(/ view$/, '')}</b>
         <div className="gen-form"><DeclField {...decl('height')} value={a.at.height ?? said?.height ?? null} plain /><DeclField {...decl('close')} value={a.at.close ?? said?.close ?? false} plain /></div></div>
@@ -97,12 +105,23 @@ export function AngleTab() {
         <DeclField {...decl('sampler')} choices={caps?.samplers ?? []} own={runs.sampler} />
         <DeclField {...decl('scheduler')} choices={caps?.schedulers ?? []} own={runs.scheduler} />
       </div></details>
-      {!a.asset_id && <p className="disabled-why">Pick a source: right-click a picture in the Bin → New angle…, or drop one on the slot.</p>}
+      {!here && !a.asset_id && <p className="disabled-why">Pick a source: right-click a picture in the Bin → New angle…, or drop one on the slot.</p>}
       {g.anglePreviewError && <p className="disabled-why">{g.anglePreviewError}</p>}
       {pv && pv.missing.length > 0 && <p className="disabled-why">Weights missing for this method: {pv.missing.map((m) => m.model_id).join(', ')} — Models › Fetch.</p>}
       {pv && seconds != null && <p className="disabled-why">{pv.params?.label as string} · ≈ {Math.round(seconds)} s each</p>}
     </div>
   )
+}
+
+/** D314: *Angle* beside the other kinds of change of an open picture: the same settings, and a run that saves the picture first. `of`: what the open
+ *  picture was made from, for the time it takes; `reason`: why nothing can run on it. */
+export function AngleHere({ of, reason }: { of: string | null; reason: string | null }) {
+  const g = useGenerate(), sheet = g.angleOpen, now = g.angle.asset_id, n = g.angle.count
+  useEffect(() => { if (!sheet && now !== of) useGenerate.getState().setAngle({ asset_id: of }) }, [of, sheet, now])
+  const why = reason ?? blocked(g)
+  return <div className="angle-here" data-testid="angle-here"><AngleTab here />
+    <div className="angle-run"><AiRunButton id="edit.ai.angle" reason={why} className="primary">AI ▶ Angle{n > 1 ? ` ×${n}` : ''}</AiRunButton><AiRunButton id="edit.ai.stage" reason={why} title="add to the queue and run it later — Run now in the Dock">Queue</AiRunButton></div>
+    {why && <p className="hint" style={{ marginTop: 6 }}>{why}</p>}</div>
 }
 
 /** D90 (02 §6.1): New angle as a sheet over whatever is open — opened by "New angle…" on an image (the Catalogue's tile menu, Inspector

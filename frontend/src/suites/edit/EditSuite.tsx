@@ -22,12 +22,13 @@ import type { SuiteParts } from '../../frame/suiteParts'
 import { useColumnSync } from '../../frame/columnSync'
 import { useMakeFor } from '../../store/origin'
 import { byOrder } from '../../store/modelCaps'
-import { plainly, say } from '../../frame/say'
+import { say } from '../../frame/say'
 import { askConfirm, useSession } from '../../store/session'
 import { adjustmentMenu, filterMenu, layerMenu, MORE_TOOLS, TOOLS as TOOL_TABLE } from './editCommands'
 import { AI_OP_LABEL, aiModels, aiReason, aiRecipe, aiSeeds, opCandidates, selectPlan, type AiCtx } from './aiRecipes'
 import { ModelCards } from '../../frame/ModelCards'
 import type { ModelCardItem } from '../../frame/modelCardItems'
+import { AngleHere } from '../generate/AngleTab'
 import { AiRunButton, BlendSelect, LatchButton, RendererButton, ValueField } from './widgets'
 import { blendLabel, typeLabel } from './labels'
 import { AdjustmentControls, Section } from './propsEditors'
@@ -576,17 +577,16 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
   }, [selKey, docSize, p.op, p.margin, p.minSize, p.pad]) // eslint-disable-line react-hooks/exhaustive-deps
   const reason = p.op === 'select' ? (doc ? null : 'no document') : aiReason(c, p.op)      // Select shows its own reason (SelectControls)
   /** D64: the recipe the preview plans — the one the run command sends (aiRecipes.ts; its random seeds don't re-plan). */
-  const preview = useDocPreview(p.op === 'select' || !doc ? null : aiRecipe(c, p.op), p.seedMode === 'fixed', doc?.id)
+  const preview = useDocPreview(p.op === 'select' || p.op === 'angle' || !doc ? null : aiRecipe(c, p.op), p.seedMode === 'fixed', doc?.id)
   const twice = preview?.same_seed && doc && !preview.same_seed.includes(0) && layerHas(doc.layers, preview.model_id, aiSeeds(p)) ? [0, ...preview.same_seed] : preview?.same_seed   // D305: a layer of it that shows counts as the open picture
   const ops = Object.entries(AI_OP_LABEL) as [AiOp, string][]
   /** The tuning controls of an operation: a collapsible Advanced section (closed until opened; it remembers), its own label grid. */
   const advanced = (id: string, body: ReactNode) => <div className="full ai-advanced"><Section id={`ai-advanced-${id}`} title="Advanced" defaultOpen={false}><div className="tool-opts">{body}</div></Section></div>
+  const head = <div className="segmented" style={{ flexWrap: 'wrap', marginBottom: 10 }}>{ops.map(([k, l]) => <button key={k} className={p.op === k ? 'active' : ''} onClick={() => { if (k !== p.op) setP({ op: k, candidates: opCandidates(c, k) }) }}>{l}</button>)}</div>   // D151: they wrap in the narrow panel
+  if (p.op === 'angle') return <div>{head}<AngleHere of={doc?.source_asset_id ?? null} reason={reason} /></div>   // D314
   return (
     <div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-        <div className="segmented" style={{ flexWrap: 'wrap' }}>{ops.map(([k, l]) => <button key={k} className={p.op === k ? 'active' : ''} onClick={() => { if (k !== p.op) setP({ op: k, candidates: opCandidates(c, k) }) }}>{l}</button>)}</div>   {/* D151: six operations wrap in the narrow panel */}
-        <CommandButton id="edit.ai.angle" text label="Angle ▸" />{/* D95 (UX0 #8): the New angle sheet, one implementation */}
-      </div>
+      {head}
       {p.op === 'select' && <SelectControls />}
       {p.op !== 'select' && <div className="tool-opts">
         {p.op === 'inpaint' && <>
@@ -733,6 +733,7 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
   )
 }
 
+/** What was made in one go, side by side over the picture, to compare. Nothing waits for it (D314): the one that shows counts. */
 function CandidateStrip() {
   const cands = useEditor((s) => s.candidates)
   const preview = useEditor((s) => s.candPreview)
@@ -741,19 +742,16 @@ function CandidateStrip() {
   const doc = useEditor((s) => s.doc)
   const thumbs = useMemo(() => { const st = ed(); const m = new Map<string, string>(); cands?.ids.forEach((id) => { const lp = st.pixels.get(id); if (lp) m.set(id, cachedThumbnail(lp, 96)) }); return m }, [cands, revision]) // eslint-disable-line react-hooks/exhaustive-deps -- review K66: cached per canvas version
   if (!cands || !doc) return null
-  const g = findNode(doc, cands.group)
   return (
-    <div className="cand-strip">
-      <span className="muted">{g?.name ?? say('candidates', 'what was made')} — use one (1–4, Enter uses the one shown) or use all:</span>
+    <div className="cand-strip" role="group" aria-label="what was made">
       {cands.ids.map((id, i) => { const n = findNode(doc, id), cid = `edit.cand.${i + 1}`, c = command(cid), on = preview ? preview === id : !!n?.visible; if (c) markUsed(cid); return (
         // D90 (B18): hovering previews through `candPreview` (view only: no history, nothing dirty); a click runs the command (1–4, remappable)
-        <button key={id} className={`cand${on ? ' on' : ''}`} title={`${plainly() ? `Use number ${i + 1}` : c ? titleFor(c) : `Use candidate ${i + 1}`} · seed ${(n?.recipe as { seed?: number } | undefined)?.seed ?? '?'}`}
-          onMouseEnter={() => ed().previewCandidate(id)} onMouseLeave={() => ed().previewCandidate(null)} onClick={() => { if (c) runCommand(cid); else ed().pickCandidate(id) }}>
+        <button key={id} className={`cand${on ? ' on' : ''}`} title={`${c ? titleFor(c) : `Show number ${i + 1}`} · seed ${(n?.recipe as { seed?: number } | undefined)?.seed ?? '?'}`}
+          onMouseEnter={() => ed().previewCandidate(id)} onMouseLeave={() => ed().previewCandidate(null)} aria-pressed={!!n?.visible} onClick={(e) => { if (e.detail) e.currentTarget.blur(); ed().showCandidate(id) }}>{/* clicked, it does not take the next Enter */}
           {thumbs.get(id) ? <img src={thumbs.get(id)} alt="" /> : <span className="muted">…</span>}<b>{i + 1}</b>
         </button>
       ) })}
-      <CommandButton id="edit.cand.keep" text label="Use shown" />
-      <button className="quiet" title={say('Use all: keep every candidate as a layer (the others hidden)', 'Use all: each stays as a layer, the others hidden')} onClick={() => ed().pickCandidate(null)}>Use all</button>
+      <CommandButton id="edit.cand.keep" /><button type="button" className="quiet" title="Close: the one shown counts, the others stay hidden in the layers" aria-label="close what was made" onClick={() => runCommand('edit.cand.strip')}><X size={14} /></button>
     </div>
   )
 }

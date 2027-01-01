@@ -21841,3 +21841,51 @@ The author, this morning: a crash in Edit, *Save failed: 8 validation errors for
 Each new scenario failed before its repair (the click, the scrollbars) or shows something new (the icon). Found beside it and written into 05: the list of missing weights is cut at its right edge; a document's own notes go back to an older state with the next change of its layers.
 
 **Checks:** offline 1562, Vitest 1438 and 4 skipped, browser 217 of 218 at first. The one that failed asks for three columns of tools in a window 420 px high: without the bar the tools have some 40 px more there, and two columns hold them, every icon whole. The scenario asks for three at 380 px now and ran again. Build, lint, CSP, the API contract (unchanged) and the audits clean. No model ran; the author's project was only read. Not committed; it lies with the small things owed, beside the staged second half of D305.
+
+## 2027-01-01 11:22 — Both commits pushed, the list of missing weights whole, and a study of how a skeleton is moved (D313)
+
+At the author's word the second half of the Qwen work (1ecfd139) and the small things with this morning's repairs (45c7fa1b) went to main. The second message names this morning's entry as 10:09; it is the one of 10:07.
+
+**The list of missing weights.** Long file names could not break, so the table was wider than its column and *Fetch* lay half under the one beside it. Names break now, and the column with *Fetch* keeps its place at the right however narrow the window is; the labels at the left are whole too. Looking at it in a narrow window showed that the new icon itself was cut there: the top line fits down to the smallest window loom2 has (1100 wide).
+
+**The author's answers to MQ1 to MQ5 (D313).** Curves on a timeline, play both ways at full, half and quarter speed, no other player, a place for putting joints on the clay or a picture, movements added one by one and in relation to each other; and first a study. Moving by mouse while the clay plays is therefore not built.
+
+**The study** is `.docs/proto05/17-moving-a-skeleton.md`. Read for it: loom2's own code, Blender's manual, and the pages, licences and partly the code of the models. No model ran.
+- What stands in the way is how a pose is kept: twelve joints, a key that holds the whole body, one movement at a time. The free movements have 52 joints and a root; fingers move in 49 of the 87, and loom2 throws them away when it carries a movement over.
+- Kimodo (NVIDIA, March 2026) makes movement from words, poses at moments, hands, feet and paths; commercial use allowed, not trained on the data D185 keeps out. Its word part needs Meta's gated Llama 3; its code sets empty words to nothing, so poses alone should work. Not tried.
+- SAM 3D Body, here since wave 3 for pictures, reads films as well; the engine has the nodes.
+- HY-Motion's licence does not apply in the EU: out.
+
+Proposed: two trials without building, then the skeleton and its keys, the place for joints, movements over one another, the precise tools, the models last. Six questions for the author.
+
+## 2027-01-01 11:36 — Openpose: what the author meant by movement for the models, added to the study (D313)
+
+The author: a skeleton in 3D for the clay, openpose for the models, and could the two be one. Read for the answer: loom2's code, its own measurements, the two pages the author named, the pages of SCAIL-2. No model ran.
+
+- **Clay to openpose is there already.** loom2 draws it from the clay's joints through the clay's camera, hands and feet too; a clip in the *Shot* room can follow *its poses*. On the card that way ran in October (E11, 3 of 5 clips followed); in the new version only the depth has run.
+- **The models that follow poses best are not in the new version:** Wan 2.2 Animate (one person at a time) stands in today's, Wan 2.2 Fun Control (1.0 on one person in 118 s, E68c) lies on the disk and is wired nowhere.
+- **Openpose to clay is missing.** A flat drawing does not say whether a limb comes towards the camera; the bones' lengths and a switch for each limb, or a picture painted to it and read in 3D, would.
+- The OpenPose program is for non-commercial research only and is not needed. The pack on Civitai is free for any use and has single poses, no movements; its page refused to be read, its public data did not; the pack itself was not opened.
+
+In the study: §6.1, a third trial, *openpose* as a look of the clay beside the slower play, and two more questions (SQ7, SQ8).
+
+**The checks on the mended list of missing weights**, all on the processor: server 1562, unit 1438 and 4 skipped, browser 218 of 218. Lint, build, the security policy of the build, the audits and the versions clean.
+
+## 2027-01-01 12:15 — Angle is a kind of change of its own, and several results ask for nothing (D314)
+
+**From the author's work in Edit.** Two points: *Angle* stood above every kind of change though it runs its own job, and the strip over the
+picture asked for a choice between several results of one Inpaint. Both are decided in D314 and built, in both versions' editor.
+
+- **Angle** is a tab beside Select, Inpaint, Refine and the others. It takes the picture as it shows, all its layers together, saves it
+  first and makes a picture of its own; the open one and its layers stay as they are. It belonged to no layer before either. Turning one
+  layer alone is noted as a proposal (`.docs/current/05-open.md`).
+- **Several results** are small pictures without words: a click shows one, the tick leaves only the one shown, × closes the row, *Make* calls
+  it back. Only the result that shows comes into a saved or flattened picture; the others are hidden layers. The row no longer hides the
+  *Picked* bar, no longer takes Enter, and the digits only while no brush is in hand. It does not come back by itself with every opening.
+- **Found while testing:** the results could not be called back while another layer was active; mended.
+- **Skeletons from a storyboard picture** (the author's wish): loom2 reads them already, straight into the clay (D300). What is missing is
+  to see them as openpose over the picture; that stands in step S1 of the study now. CMU's program is not used: for research that is not
+  commercial only, and it reads flat points.
+
+**Checks, with the Fetch list's repair of this morning:** offline 1562, Vitest 1439 and 4 skipped, browser 219/219, types, lint (warnings
+only), build, CSP and the audits clean. No model ran.

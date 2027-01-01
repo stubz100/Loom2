@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import { useSession } from '../../store/session'
-import { countRasters, findNode, useEditor, viewDoc, walk, type DocumentStack, type Node } from './editorStore'
+import { countRasters, findNode, madeWith, useEditor, viewDoc, walk, type DocumentStack, type Node } from './editorStore'
 
 vi.mock('./layerPixels', async (importOriginal) => {
   const real = await importOriginal<typeof import('./layerPixels')>()
@@ -160,5 +160,22 @@ describe('candidate hover preview (D90 B18: view only)', () => {
     expect(findNode(st.doc, 'grp_ai')!.children!.map((n) => `${n.id}:${n.visible}`)).toEqual(['cand_2:true'])
     expect(st.history.map((h) => h.label)).toEqual(['pick candidate'])
     expect(st.docDirty).toBe(true)
+  })
+
+  it('D314: a click shows one and keeps the others; closed it stays closed, also over an undo, and it can be called back', () => {
+    const ed = () => useEditor.getState(), which = () => findNode(ed().doc, 'grp_ai')!.children!.map((n) => `${n.id}:${n.visible}`)
+    useEditor.setState({ doc: stack([{ ...group('grp_ai', [raster('cand_1'), raster('cand_2', { visible: false })]), name: 'AI inpaint' }, raster('lyr_a')]) })
+    ed().showCandidate('cand_2')
+    expect(which().filter((x) => x.endsWith('true'))).toEqual(['cand_2:true'])
+    expect(which().length).toBeGreaterThan(1)
+    expect([ed().activeId, ed().docDirty, ed().candidates?.ids.includes('cand_2')]).toEqual(['cand_2', true, true])
+    ed().pickCandidate(null)
+    expect(ed().candidates).toBeNull()
+    ed().undo()
+    expect(which()[0]).toBe('cand_1:true')
+    expect(ed().candidates).toBeNull()
+    ed().compareMade()
+    expect(ed().candidates).toEqual({ group: 'grp_ai', ids: findNode(ed().doc, 'grp_ai')!.children!.map((n) => n.id) })
+    expect([madeWith(ed().doc, 'lyr_a'), madeWith(ed().doc, null)]).toEqual([null, null])
   })
 })

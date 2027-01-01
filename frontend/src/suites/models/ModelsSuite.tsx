@@ -37,14 +37,14 @@ function ModelsPanel({ tab }: { tab: string }) {
   }
   const families = ['all', ...new Set(s.models.map((m) => m.family))]
   return (
-    <div className="form" style={{ gridTemplateColumns: '90px 1fr' }}>
+    <div className="form" style={{ gridTemplateColumns: '64px minmax(0, 1fr)' }}>
       <label>Family</label>
       <select value={ui.family} onChange={(e) => ui.set({ family: e.target.value })}>{families.map((f) => <option key={f}>{f}</option>)}</select>
       <label>Search</label><input type="text" value={ui.search} onChange={(e) => ui.set({ search: e.target.value })} placeholder="name, repo, role…" />
       <label>Missing</label><label className="chk" style={{ justifySelf: 'start' }}><input type="checkbox" checked={ui.missingOnly} onChange={(e) => ui.set({ missingOnly: e.target.checked })} /> only the missing weights</label>
       <label>Retired <Help text="Retired entries were struck by a spike and deleted (D30); they can be re-fetched." /></label>{/* review K95: rule 11 — the line was a block */}
       <input type="checkbox" checked={ui.showRetired} onChange={(e) => ui.set({ showRetired: e.target.checked })} style={{ justifySelf: 'start' }} />
-      <label>Root</label><span className="mono" style={{ fontSize: 11 }}>{s.settings?.models_root}</span>
+      <label>Root</label><span className="mono" style={{ fontSize: 11, overflowWrap: 'anywhere' }}>{s.settings?.models_root}</span>
       <label>Unlisted</label><span>{s.unlisted.length} file{s.unlisted.length === 1 ? '' : 's'} on disk without a roster entry</span>
     </div>
   )
@@ -75,8 +75,8 @@ function ModelsStage() {
   const fetchCmd = command('models.fetch'); markUsed('models.fetch')                // each row's Fetch runs the command on that row
   return (
     <div>
-    <table className="grid">
-      <thead><tr><th>Model</th><th>Family / role</th><th>Licence</th><th>Size</th><th>Where on disk</th><th>Health</th><th></th></tr></thead>
+    <table className="grid models">
+      <thead><tr><th>Model</th><th>Family / role</th><th>Licence</th><th>Size</th><th>Where on disk</th><th>Health</th><th className="act"></th></tr></thead>
       <tbody>
         {rows.map((m) => {
           const f = s.fetches[m.id]
@@ -86,20 +86,20 @@ function ModelsStage() {
               <td><div>{m.name}</div><div className="mono" style={{ color: 'var(--fg3)', fontSize: 11 }}>{m.id}</div></td>
               <td>{m.family} / {m.role}</td>
               <td>{m.license}{m.variants.includes('open') && <> <span className="badge open">open</span></>}</td>
-              <td>{m.size ? gb(m.size) : m.approx_gb ? `≈ ${m.approx_gb} GB` : '—'}</td>
+              <td className="size">{m.size ? gb(m.size) : m.approx_gb ? `≈ ${m.approx_gb} GB` : '—'}</td>
               <td className="mono where">{m.path ?? '—'}</td>
               <td>
                 <span className={`badge ${m.health}`}>{m.health}</span>
                 {fetching && <> <span className="meter"><i style={{ width: `${Math.round((f.progress ?? 0) * 100)}%` }} /></span> <span className="mono">{gb(f.bytes_done)} · {f.status}</span></>}
                 {f?.status === 'failed' && <span style={{ color: 'var(--error)' }}> {f.error}</span>}
               </td>
-              <td style={{ whiteSpace: 'nowrap' }}>
+              <td className="act">
                 {m.health !== 'present' && m.health !== 'verified' && m.repo && !fetching && <button title={fetchCmd ? titleFor(fetchCmd, `Fetch ${m.name}`) : undefined} onClick={(e) => { e.stopPropagation(); s.selectModel(m.id); runCommand('models.fetch') }}>Fetch{m.approx_gb ? ` ${m.approx_gb} GB` : ''}</button>}
               </td>
             </tr>
           )
         })}
-        {others.map((f) => <tr key={f.path} data-unlisted={f.name}><td>{f.name}</td><td>{f.folder}</td><td>—</td><td>{gb(f.size)}</td><td className="mono where">{f.path}</td><td><span className="badge">not on the list</span></td><td></td></tr>)}
+        {others.map((f) => <tr key={f.path} data-unlisted={f.name}><td>{f.name}</td><td>{f.folder}</td><td>—</td><td>{gb(f.size)}</td><td className="mono where">{f.path}</td><td><span className="badge">not on the list</span></td><td className="act"></td></tr>)}
       </tbody>
     </table>
     <TrainedTable />

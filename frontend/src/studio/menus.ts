@@ -3,6 +3,7 @@
 import { allCommands, command, isEnabled, sep, type MenuItem } from '../frame/commands'
 import { adjustmentMenu, canvasMenu, filterMenu, TOOLS } from '../suites/edit/editCommands'
 import { useSession } from '../store/session'
+import { useEditor } from '../suites/edit/editorStore'
 import * as act from './actions'
 import { addItems, versionItems, whoItems } from './castActions'
 import { shown } from './castStore'
@@ -130,10 +131,10 @@ export const MENUS: Menu[] = [
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
   { id: 'make', label: 'Make', items: () => [{ cmd: 'studio.make' }, { label: 'What to make', items: KINDS.map((k) => ({ cmd: `studio.kind.${k.id}`, checked: S().kind === k.id })) }, { cmd: 'studio.settings', checked: bandOpen() }, { label: 'Made before', items: [...runItems(), ...list(['studio.runs', '', 'studio.run.fill', 'studio.run.look', 'studio.run.name', 'studio.run.front', 'studio.run.off', 'studio.run.on'])] }, { cmd: 'studio.settings.first' }, ...list(['studio.name', 'studio.clay', 'studio.look', 'studio.look.show', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
-    { label: 'Change this picture', items: list(['edit.ai.inpaint', 'edit.ai.refine', 'edit.ai.instruct', 'edit.ai.outpaint', 'edit.ai.upscale', 'edit.ai.apart', '', 'edit.ai.stage', '', 'edit.ai.rerun', 'edit.ai.copyRecipe', 'edit.ai.angle']) },
+    { label: 'Change this picture', items: list(['edit.ai.inpaint', 'edit.ai.refine', 'edit.ai.instruct', 'edit.ai.outpaint', 'edit.ai.upscale', 'edit.ai.angle', 'edit.ai.apart', '', 'edit.ai.stage', '', 'edit.ai.rerun', 'edit.ai.copyRecipe']) },
     { cmd: 'edit.ai.clearRefs', label: 'Clear its basis pictures' },
-    { label: 'Its settings', items: list(['edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.instruct', 'edit.ai.show.outpaint', 'edit.ai.show.upscale', 'edit.ai.show.apart']) }, sep,
-    { label: 'What was made', items: [...[1, 2, 3, 4].map((n) => ({ cmd: `edit.cand.${n}`, label: `Use number ${n}` })), { cmd: 'edit.cand.keep', label: 'Use the one shown' }] }] },
+    { label: 'Its settings', items: list(['edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.instruct', 'edit.ai.show.outpaint', 'edit.ai.show.upscale', 'edit.ai.show.angle', 'edit.ai.show.apart']) }, sep,
+    { label: 'What was made', items: [{ cmd: 'edit.cand.strip', label: 'Side by side', checked: !!useEditor.getState().candidates }, sep, ...[1, 2, 3, 4].map((n) => ({ cmd: `edit.cand.${n}` })), sep, { cmd: 'edit.cand.keep' }] }] },
   { id: 'board', label: 'Board', items: () => [...list(['studio.earlier', 'studio.later', '', 'studio.size.small', 'studio.size.normal', 'studio.size.large', '', 'studio.chapter.start', 'studio.chapter.rename', 'studio.chapter.remove']), sep,
     { label: 'Piles of sketches', items: list(['studio.pile.new', 'studio.pile.rename', 'studio.pile.remove']) }] },
   { id: 'cast', label: 'Cast', items: () => [...list(['studio.cast', '', 'studio.cast.new.character', 'studio.cast.new.prop', 'studio.cast.new.place']), { label: 'Add what is picked', items: addItems() }, sep,

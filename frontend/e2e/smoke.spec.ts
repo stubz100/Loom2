@@ -8949,6 +8949,72 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await expect(page.locator('.st-board')).toBeVisible()
 })
 
+test('proto05: several results stand side by side and ask for nothing, and Angle is a kind of change of its own: the picture as it shows, saved first, becomes another picture (D314)', async ({ page }) => {
+  const [a] = await studio(page, 1), change = page.getByTestId('change-picture'), strip = page.locator('.cand-strip')
+  type Ed = { doc: { layers: { id: string; name: string; children?: { id: string; visible: boolean }[] }[] } | null; candidates: unknown; tool: string; brush: { opacity: number } }
+  const now = () => page.evaluate(() => { const g = (window as unknown as { __loom2Editor: { getState: () => Ed } }).__loom2Editor.getState(), k = g.doc?.layers.find((n) => n.name.startsWith('AI '))?.children ?? []
+    return { shown: k.map((c, i) => (c.visible ? i + 1 : 0)).filter(Boolean), many: k.length, opacity: g.brush.opacity } })
+  await page.locator(`.st-sketch[data-id="${a}"]`).dblclick()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await page.locator('.st-tools [data-tool="marquee"]').click()
+  const at = await centre(page.locator('.st-stage'))
+  await page.mouse.move(at.x - 70, at.y - 40); await page.mouse.down(); await page.mouse.move(at.x + 70, at.y + 50, { steps: 5 }); await page.mouse.up()
+  await page.locator('.st-side .tabs2 button', { hasText: 'change' }).click()
+  await change.locator('.segmented button', { hasText: 'Inpaint' }).click()
+  await page.locator('#st-change-words').fill('a red lamp')
+  await page.evaluate(() => (window as unknown as { __loom2AiPanel: { getState: () => { set: (p: object) => void } } }).__loom2AiPanel.getState().set({ candidates: 3 }))
+  await change.locator('button', { hasText: /▶ Inpaint/ }).click()
+  await expect(strip.locator('.cand')).toHaveCount(3, { timeout: 60_000 })
+  // nothing is asked, and nothing waits: what is picked keeps its bar, and the one that shows is the picture
+  await expect(strip).toHaveText('123')
+  await expect(page.getByTestId('pick-bar')).toBeVisible()
+  expect(await now()).toMatchObject({ shown: [1], many: 3 })
+  await strip.locator('.cand').nth(1).click()
+  expect(await now()).toMatchObject({ shown: [2], many: 3 })
+  await page.mouse.move(at.x, at.y + 120)
+  await page.keyboard.press('3')
+  expect(await now()).toMatchObject({ shown: [3], many: 3 })
+  await page.keyboard.press('Enter')
+  expect(await now()).toMatchObject({ shown: [3], many: 3 })                                                     // Enter takes none of them out
+  await page.screenshot({ path: 'node_modules/.e2e/d314-strip.png' })
+  await page.locator('.st-tools [data-tool="brush"]').click()
+  await page.keyboard.press('2')
+  expect(await now()).toMatchObject({ shown: [3], opacity: 0.2 })                                                // with a brush in hand a digit is its opacity
+  await strip.locator('button[aria-label="close what was made"]').click()
+  await expect(strip).toHaveCount(0)
+  expect(await now()).toMatchObject({ shown: [3], many: 3 })
+  // another angle: a kind like the others, no button above every one of them
+  await expect(change.locator('button', { hasText: 'Angle' })).toHaveCount(1)
+  await change.locator('.segmented button', { hasText: 'Angle' }).click()
+  const here = page.getByTestId('angle-here'), go = here.locator('button', { hasText: /▶ Angle/ })
+  await expect(here.locator('.ref-slot')).toHaveCount(0)
+  await here.locator('.angle-pad button[aria-label="Rotate left 90°"]').click()
+  await expect(here).toContainText(/≈ \d+ s each/, { timeout: 15_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/d314-angle.png' })
+  await go.click()
+  type J = { status: string; recipe: { kind: string; asset_id: string; move: string }; origin: { surface: string } | null; result: { asset_ids?: string[] } | null }
+  const mine = async () => { const all = (await api<{ items: J[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'reangle'), of = await Promise.all(all.map((j) => api<{ parents: string[] }>('GET', `/assets/${j.recipe.asset_id}`)))
+    return all.filter((_j, i) => of[i].parents.includes(a)) }
+  await expect.poll(async () => (await mine()).map((j) => [j.status, j.recipe.move, j.origin?.surface]), { timeout: 60_000 }).toEqual([['done', 'left90', 'sketch']])
+  const [j] = await mine()
+  expect(j.recipe.asset_id).not.toBe(a)                                                                         // the picture as it shows, saved first
+  expect(await now()).toMatchObject({ shown: [3], many: 3 })                                                     // nothing in the open picture changed
+  await expect(page.locator('.modal.angle-sheet')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.locator('.st-over button', { hasText: 'Sketches' }).first().click()
+  await expect(inSketches(page, j.result!.asset_ids![0])).toBeVisible()
+  // opened again: nothing stands over it until it is asked for
+  await inSketches(page, j.recipe.asset_id).dblclick()
+  await expect.poll(async () => (await now()).many, { timeout: 30_000 }).toBe(3)
+  await expect(strip).toHaveCount(0)
+  await barMenu(page, 'Make', 'What was made')
+  await page.locator('.ctx-menu .ctx-menu .item, .ctx-menu ~ .ctx-menu .item', { hasText: 'Side by side' }).first().click()
+  await expect(strip.locator('.cand')).toHaveCount(3)
+  await strip.locator('button[title^="Leave only the one shown"]').click()
+  expect(await now()).toMatchObject({ shown: [1], many: 1 })
+  await expect(strip).toHaveCount(0)
+})
+
 test('proto05: Extend the picture opens its settings with the sides its framing needs', async ({ page }) => {
   const [a] = await studio(page, 1)                                                                             // 640 × 360
   await page.locator(`.st-sketch[data-id="${a}"]`).click()
@@ -9607,7 +9673,22 @@ test('proto05: missing weights are a small icon with their number at the right e
   const rows = page.locator('.modal table.grid tbody tr')
   await expect(rows).toHaveCount(gone.length)
   await expect(page.locator('.modal .badge.present, .modal .badge.verified').filter({ hasNotText: /^\d/ })).toHaveCount(0)
+  // every button that fetches one is whole, beside the column at the right, in a narrow window too
+  const cut = () => page.evaluate(() => {
+    const list = document.querySelector('.models-sheet-table')!.getBoundingClientRect(), side = document.querySelector('.models-sheet-grid > aside')!
+    return [...document.querySelectorAll('.modal table.grid.models td.act button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 40 || r.right > list.right || r.left < list.left }).length + (side.scrollWidth > side.clientWidth ? 1 : 0)
+  })
+  await expect(page.locator('.modal table.grid.models td.act button').first()).toBeVisible()
   await page.screenshot({ path: 'node_modules/.e2e/d312-missing.png' })
+  expect(await cut()).toBe(0)
+  await page.setViewportSize({ width: 1180, height: 760 })
+  await page.screenshot({ path: 'node_modules/.e2e/d312-missing-narrow.png' })
+  expect(await cut()).toBe(0)
+  // and the top line is whole at the smallest window loom2 has
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await page.screenshot({ path: 'node_modules/.e2e/d312-icon-narrow.png' })
+  expect(await page.locator('.st-top').evaluate((el) => [...el.querySelectorAll('button, input')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth || r.width < 12 }).length)).toBe(0)
 })
 
 // The author's own Sketches, 2027-01-01: the pictures filled the width and were too high, a scrollbar came and took a strip of it, they fitted again, it

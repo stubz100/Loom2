@@ -155,7 +155,12 @@ export interface EditorState {
   awaitAi: (jobs: { id: string; batch_id?: string | null }[]) => void
   onDocumentChanged: (d: DocumentChangedData) => void
   mergeServerLayers: (added: string[], group?: string, shift?: { left: number; top: number }) => Promise<void>
+  /** One of them alone, the others taken out; null closes the strip and leaves everything as it is. */
   pickCandidate: (keepId: string | null) => void
+  /** D314: one of them shown, the others hidden in their group. */
+  showCandidate: (id: string) => void
+  /** D314: what was made with the active layer, or last, side by side again. */
+  compareMade: () => void
   // AI Select (10 §4, A tool): the prompt collected on the canvas, and the selection the segment job writes on the server
   aiPrompt: { points: { x: number; y: number; label: 1 | 0 }[]; box: [number, number, number, number] | null }
   setAiPrompt: (p: Partial<EditorState['aiPrompt']>) => void
@@ -378,10 +383,18 @@ function landGroup(next: DocumentStack, server: DocumentStack, group: Node): voi
 }
 /** An AI candidate group left unpicked: an "AI …" group of several layers, at most one of them visible. */
 const unpickedGroup = (n: Node | null | undefined): n is Node => !!n && n.kind === 'group' && n.name.startsWith('AI ') && (n.children?.length ?? 0) > 1 && n.children!.filter((c) => c.visible).length <= 1
+/** D314: what was made in one go with this layer, or under this group: several results of an AI run, whatever of them shows. */
+export function madeWith(doc: DocumentStack | null, id: string | null): { group: string; ids: string[] } | null {
+  const out: { g: Node | null } = { g: null }
+  if (doc && id) walk(doc.layers, (n) => { if (n.kind === 'group' && n.name.startsWith('AI ') && (n.children?.length ?? 0) > 1 && (n.id === id || n.children!.some((c) => c.id === id))) { out.g = n; return true } })
+  return out.g ? { group: out.g.id, ids: out.g.children!.map((c) => c.id) } : null
+}
+/** What *Side by side* shows: those of the active layer, else the ones on top. */
+export const madeNow = (doc: DocumentStack | null, id: string | null): EditorState['candidates'] => madeWith(doc, id) ?? (doc?.layers.map((n) => madeWith(doc, n.id)).find(Boolean) ?? null)
 /** review K116: the candidate strip for a stack undo / redo put back — the shown one while its group (or its loose layers) still holds
- *  several; else the unpicked AI group holding `hint` (the step's layer: an undone pick, a redone arrival); else none (a strip naming
- *  layers the stack lacks stayed up after an undo). */
-export function candidatesIn(doc: DocumentStack, cur: EditorState['candidates'], hint?: string | null): EditorState['candidates'] {
+ *  several; else the unpicked AI group holding `hint` (the step's layer: an undone pick, a redone arrival), when it holds more now than in
+ *  `was`, the stack before (D314: a closed strip stays closed); else none (a strip naming layers the stack lacks stayed up after an undo). */
+export function candidatesIn(doc: DocumentStack, cur: EditorState['candidates'], hint?: string | null, was?: DocumentStack | null): EditorState['candidates'] {
   if (cur) {
     const ids = cur.group ? findNode(doc, cur.group)?.children?.map((c) => c.id) ?? [] : cur.ids.filter((id) => findNode(doc, id))
     if (ids.length > 1) return { group: cur.group, ids }
@@ -389,7 +402,7 @@ export function candidatesIn(doc: DocumentStack, cur: EditorState['candidates'],
   const found: { g: Node | null } = { g: null }
   if (hint) walk(doc.layers, (n) => { if (n.children?.some((c) => c.id === hint)) { found.g = n; return true } })
   const g = found.g
-  return unpickedGroup(g) ? { group: g.id, ids: g.children!.map((c) => c.id) } : null
+  return unpickedGroup(g) && g.children!.length > (findNode(was ?? null, g.id)?.children?.length ?? 0) ? { group: g.id, ids: g.children!.map((c) => c.id) } : null
 }
 /** The stack the canvas renders: the document with the view-only previews applied — the blend dropdown's hovered mode (D55) and the
  * hovered AI candidate shown alone among its siblings (D90 B18). The document itself is never touched; the same object when no
@@ -572,7 +585,7 @@ export const useEditor = create<EditorState>()(
           act = near ?? stack.layers[0]?.id ?? null
         }
         if (act !== cur) other.active = cur
-        set({ doc: keepServerState(stack, curDoc), activeId: act, candidates: candidatesIn(stack, get().candidates, e.layerId), candPreview: null })
+        set({ doc: keepServerState(stack, curDoc), activeId: act, candidates: candidatesIn(stack, get().candidates, e.layerId, curDoc), candPreview: null })
       }
       /** Replace the stack, mark dirty, and record the previous stack as one undoable step. */
       const commit = (next: DocumentStack, before: DocumentStack, label: string, layerId: string, extra: Partial<EditorState> = {}, coalesce?: string, entry: Partial<HistoryEntry> = {}) => {
@@ -853,9 +866,17 @@ export const useEditor = create<EditorState>()(
             set({ doc: next, selection, candidates: ids.length > 1 ? { group: group ?? '', ids } : null, candPreview: null, ...(take ? { activeId: added[0], editingMask: false } : {}), revision: get().revision + 1 })
             get().pushHistory({ label: strip ? 'AI result' : 'take apart', layerId: added[0], kind: 'image', tiles: [], stack: before, at: Date.now(), selSwap, ...movedFrom(was) })
             if (grown) get().requestFit()
-            useSession.getState().toast(ids.length > 1 ? `Candidate ${ids.indexOf(added[0]) + 1} of ${ids.length} arrived — pick with 1–4 or the strip` : strip ? 'AI layer added' : `${gnode.name}: ${added.length} layer${added.length === 1 ? '' : 's'}${gnode.visible ? '' : ', hidden for now'}`, 'success')
+            if (ids.length < 2) useSession.getState().toast(strip ? 'AI layer added' : `${gnode.name}: ${added.length} layer${added.length === 1 ? '' : 's'}${gnode.visible ? '' : ', hidden for now'}`, 'success')   // D314: the later ones show in the strip
           } catch (e) { useSession.getState().toast(`Could not load the AI result: ${(e as Error).message}`, 'error') }
         },
+        showCandidate: (id) => {
+          const c = get().candidates, doc = get().doc
+          if (!c?.ids.includes(id) || !doc) return
+          const before = clone(doc), next = clone(doc)
+          for (const x of c.ids) { const n = findNode(next, x); if (n) n.visible = x === id }
+          commit(next, before, 'show another', id, { activeId: id, editingMask: false, candPreview: null })
+        },
+        compareMade: () => set({ candidates: madeNow(get().doc, get().activeId), candPreview: null }),
         pickCandidate: (keepId) => {
           const c = get().candidates
           const doc = get().doc
@@ -983,12 +1004,9 @@ export const useEditor = create<EditorState>()(
             ])
             if (seq !== openSeq) { pixels.forEach((p) => p.destroy()); masks.forEach((p) => p.destroy()); return }   // C31: another document was opened meanwhile
             const first = rasters[0]?.id ?? null
-            // an AI candidate group left unpicked (several children, one visible) resumes its strip
-            const top = doc.layers[0]
-            const candidates = unpickedGroup(top) ? { group: top.id, ids: top.children!.map((c) => c.id) } : null
             endTransformState()
             fileDirty = !!listed?.dirty; selectionUploaded = `${doc.id}:none`   // D70 / K6: in sync with its .ora unless the server's open copy is ahead
-            set({ doc, pixels, masks, activeId: first, editingMask: false, docDirty: false, history: [], future: [], selection: null, quickMask: false, candidates, candPreview: null, transform: null, revision: get().revision + 1,
+            set({ doc, pixels, masks, activeId: first, editingMask: false, docDirty: false, history: [], future: [], selection: null, quickMask: false, candidates: null, candPreview: null, transform: null, revision: get().revision + 1,
               lassoPoly: null, aiPrompt: { points: [], box: null }, selectedIds: first ? [first] : [], anchorId: first, blendPreview: null })   // F17: nothing of the last document's gestures
             get().requestFit()
           } catch (e) { if (seq === openSeq) set({ error: (e as ApiError).detail ?? (e as Error).message }) }

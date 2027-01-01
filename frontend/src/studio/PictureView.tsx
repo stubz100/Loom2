@@ -3,10 +3,10 @@
 // picked in it has a bar at its foot, and the Cast stands beside the layers.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CommandButton } from '../frame/CommandButton'
-import { setCanvasMenu, setShowAi } from '../suites/edit/editCommands'
+import { angleGoes, setCanvasMenu, setShowAi } from '../suites/edit/editCommands'
 import { EditParts, EditSuite } from '../suites/edit/EditSuite'
 import { useEditor, versionSaved } from '../suites/edit/editorStore'
-import { savedVersion } from './actions'
+import { originFor, savedVersion } from './actions'
 import { BoardStrip } from './Board'
 import { keyframeOf, numberOf, useBoard } from './boardStore'
 import { memberOf, useCast } from './castStore'
@@ -68,7 +68,7 @@ export default function PictureView() {
   useBoard((s) => s.view)
   const of = useCast((s) => (s.view && opened?.basisOf ? memberOf(opened.basisOf.member)?.name ?? null : null))
   useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
-  useEffect(() => { setCanvasMenu(pictureMenu); setShowAi(() => useStudio.setState({ making: 'this', reframing: false })); aiNames.of = inChange; const off = followPicks(); return () => { aiNames.of = null; setCanvasMenu(null); setShowAi(null); off(); void useCast.getState().look(null) } }, [])
+  useEffect(() => { setCanvasMenu(pictureMenu); setShowAi(() => useStudio.setState({ making: 'this', reframing: false })); aiNames.of = inChange; angleGoes.to = originFor; const off = followPicks(); return () => { aiNames.of = null; angleGoes.to = null; setCanvasMenu(null); setShowAi(null); off(); void useCast.getState().look(null) } }, [])
   const shown = opened?.picture ?? null, again = usePick((s) => !!s.again)
   useEffect(() => { void useCast.getState().look(shown) }, [shown])
   const n = opened?.keyframe ? numberOf(opened.keyframe) : 0

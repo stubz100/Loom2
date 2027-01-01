@@ -13,6 +13,8 @@
 .st-project { color: var(--fg3); max-width: 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-top .chip { white-space: nowrap; flex: none; }
 .st-top .st-missing { flex: none; color: var(--warn); gap: 4px; font-variant-numeric: tabular-nums; }
+/* down to the window's smallest width (1100) everything in the top line is whole, what is missing at its right end included */
+@media (max-width: 1300px) { .st-top { gap: 6px; } .st-top .cmd-search { min-width: 60px; margin-left: 4px; } .st-menus button { padding: 4px 5px; } .st-rooms { margin-left: 2px; padding-left: 6px; } .st-rooms button { padding: 5px 8px; } .st-rooms button.beside { margin-left: 4px; } }
 .st-main { flex: 1; min-height: 0; position: relative; display: flex; }
 .st-main > * { flex: 1; min-width: 0; min-height: 0; }
 .st-room { display: flex; flex-direction: column; min-height: 0; }

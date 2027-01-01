@@ -5,7 +5,9 @@ import { create } from 'zustand'
 import { DEV_HOOKS } from '../../devHooks'
 import type { LoraRef } from '../generate/LoraSlots'
 
-export type AiOp = 'select' | 'inpaint' | 'refine' | 'upscale' | 'outpaint' | 'instruct' | 'apart'
+export type AiOp = 'select' | 'inpaint' | 'refine' | 'upscale' | 'outpaint' | 'instruct' | 'angle' | 'apart'
+/** Those that run on the open document; *angle* (D314) makes a picture of its own from what shows, with the settings of generateStore's `angle`. */
+export type DocOp = Exclude<AiOp, 'angle'>
 export type SelMode = 'subject' | 'text' | 'points' | 'box'
 export type SelOp = 'replace' | 'add' | 'subtract' | 'intersect'
 /** D152: a reference image in the AI tab's deck (Generate's shape: a Catalogue asset and what it shows). */
@@ -82,7 +84,7 @@ export const AI_DEFAULT: AiPanelState = {
 }
 
 const OP_KEY = 'loom2.edit.aiOp'
-const OPS: AiOp[] = ['select', 'inpaint', 'refine', 'upscale', 'outpaint', 'instruct', 'apart']
+const OPS: AiOp[] = ['select', 'inpaint', 'refine', 'upscale', 'outpaint', 'instruct', 'angle', 'apart']
 function lastOp(): AiOp {
   try { const v = localStorage.getItem(OP_KEY) as AiOp | null; return v && OPS.includes(v) ? v : AI_DEFAULT.op } catch { return AI_DEFAULT.op }
 }

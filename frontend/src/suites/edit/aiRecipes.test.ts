@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Capabilities } from '../../api/types'
 import { command, isEnabled, type MenuItem } from '../../frame/commands'
 import { useSession } from '../../store/session'
-import { AI_DEFAULT, CHANGE_DEFAULT, PAINT_DEFAULT, REFINE_DEFAULT, useAiPanel, type AiOp, type AiPanelState } from './aiPanelStore'
+import { AI_DEFAULT, CHANGE_DEFAULT, PAINT_DEFAULT, REFINE_DEFAULT, useAiPanel, type AiOp, type AiPanelState, type DocOp } from './aiPanelStore'
 import { aiModels, aiReason, aiRecipe, aiSeeds, opCandidates, rerunRecipe, selectPlan, subjectPlan, type AiCtx } from './aiRecipes'
 import { aiCtx, canvasMenu, layerMenu, MORE_TOOLS, TOOLS } from './editCommands'
 import { useEditor, type DocumentStack, type Node } from './editorStore'
@@ -25,7 +25,7 @@ const CAPS = {
   content_aware: { available: false },
 } as unknown as Capabilities
 
-const OPS: AiOp[] = ['select', 'inpaint', 'refine', 'upscale', 'outpaint']
+const OPS: AiOp[] = ['select', 'inpaint', 'refine', 'upscale', 'outpaint', 'angle']
 const ctx = (over: Partial<AiCtx> = {}, p: Partial<AiPanelState> = {}): AiCtx => ({
   p: { ...AI_DEFAULT, ...p }, caps: CAPS, health: () => 'ok', doc: { w: 256, h: 256 }, hasSel: false, activeId: 'a', activeKind: 'raster',
   aiPrompt: { points: [], box: null }, refineParams: () => ({ radius: 2 }), ...over,
@@ -126,7 +126,7 @@ describe('edit.ai.* commands mirror the AI tab (D32, D90)', () => {
     useEditor.setState({ doc: stack([raster('a')]), activeId: 'a' })
     const menu = canvasMenu()
     const ai = menu.find((x) => 'items' in x && x.label === 'AI') as { items: MenuItem[] } | undefined
-    expect(ai && cmds(ai.items)).toEqual(['edit.ai.subject', 'edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.upscale', 'edit.ai.show.outpaint', 'edit.ai.show.instruct', 'edit.ai.show.apart'])   // D151, D306
+    expect(ai && cmds(ai.items)).toEqual(['edit.ai.subject', 'edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.upscale', 'edit.ai.show.outpaint', 'edit.ai.show.instruct', 'edit.ai.show.angle', 'edit.ai.show.apart'])   // D151, D314, D306
     expect(isEnabled(command('edit.ai.show.inpaint')!)).toBe(false)                           // "Inpaint the selection…" needs one
     useEditor.setState({ selection: {} as never })
     expect(isEnabled(command('edit.ai.show.inpaint')!)).toBe(true)
@@ -272,8 +272,8 @@ describe('Take apart (D306): a picture into layers', () => {
 
 describe('K1e: the fields the AI tab owed, sent only when the author set them', () => {
   it('sends nothing new by default — the server runs the declared defaults', () => {
-    const json = (op: AiOp, p: Partial<AiPanelState> = {}) => JSON.parse(JSON.stringify(aiRecipe(ctx({ hasSel: true }, p), op))) as Record<string, unknown>
-    for (const op of ['inpaint', 'outpaint', 'refine', 'upscale', 'instruct'] as AiOp[]) {
+    const json = (op: DocOp, p: Partial<AiPanelState> = {}) => JSON.parse(JSON.stringify(aiRecipe(ctx({ hasSel: true }, p), op))) as Record<string, unknown>
+    for (const op of ['inpaint', 'outpaint', 'refine', 'upscale', 'instruct'] as DocOp[]) {
       const r = json(op, { pad: { left: 0, top: 0, right: 64, bottom: 0 }, refineTiled: true })
       for (const k of ['te_device', 'steps', 'loras', 'max_pixels']) expect(r[k], `${op}.${k}`).toBeUndefined()
     }

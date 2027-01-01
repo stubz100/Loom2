@@ -1,6 +1,8 @@
 # 16 · Moving by hand, and fingers
 
-*Proposed on 2027-01-01, after the author's decision that both are wanted (D309). Nothing of it is built. What has to be decided is in §5.*
+*Proposed on 2027-01-01, after the author's decision that both are wanted (D309). Nothing of it is built.*
+
+**Answered the same day (D313): moving by mouse while the clay plays (§4) is not built.** The author wants curves on a timeline, and precision. Fingers (§3) stay wanted, as part of the whole skeleton: [17](17-moving-a-skeleton.md).
 
 ## 1. What it is
 

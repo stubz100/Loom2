@@ -4,7 +4,7 @@
 import type { Capabilities, DocumentRecipe } from '../../api/types'
 import { byOrder, defaultFirst, heroModel, resolveModel, segmentTool } from '../../store/modelCaps'
 import { say } from '../../frame/say'
-import type { AiOp, AiPanelState } from './aiPanelStore'
+import type { AiOp, AiPanelState, DocOp } from './aiPanelStore'
 
 export interface AiCtx {
   p: AiPanelState
@@ -21,7 +21,7 @@ export interface AiCtx {
 }
 
 /** The operations with a run of their own (Select has its own controls); the label of the tab's run button. */
-export const AI_OP_LABEL: Record<AiOp, string> = { select: 'Select', inpaint: 'Inpaint', refine: 'Refine', upscale: 'Upscale', outpaint: 'Outpaint', instruct: 'Instruct', apart: 'Take apart' }
+export const AI_OP_LABEL: Record<AiOp, string> = { select: 'Select', inpaint: 'Inpaint', refine: 'Refine', upscale: 'Upscale', outpaint: 'Outpaint', instruct: 'Instruct', angle: 'Angle', apart: 'Take apart' }
 
 /** D152: the graphs that take reference images (`ReferenceLatent`): the FLUX.2 family — dev and Klein; the creative families take none. */
 const FLUX_FAMILIES = ['flux2', 'klein']
@@ -128,7 +128,7 @@ export function aiSeeds(p: AiPanelState, random: () => number = Math.random): nu
 export const aiNames: { of: ((words: string) => { group_id: string; name: string }[]) | null } = { of: null }
 
 /** The recipe a run sends — the same object the tab's preview plans (D64). */
-export function aiRecipe(c: AiCtx, op: AiOp, seeds: number[] = aiSeeds(c.p)): DocumentRecipe {
+export function aiRecipe(c: AiCtx, op: DocOp, seeds: number[] = aiSeeds(c.p)): DocumentRecipe {
   if (op === 'select') return selectPlan(c).recipe()
   const { p, activeId } = c
   const m = aiModels(c)

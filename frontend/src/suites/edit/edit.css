@@ -97,7 +97,7 @@
 .pad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .pad-grid label { display: flex; align-items: center; gap: 6px; color: var(--fg2); font-size: 12px; }
 .pad-grid input { width: 70px; }
-.cand-strip { position: absolute; left: 12px; right: 12px; top: 8px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--bg2) 93%, transparent); border: 1px solid var(--line2); border-radius: var(--radius); z-index: 5; overflow-x: auto; }
+.cand-strip { position: absolute; left: 12px; max-width: calc(100% - 24px); top: 8px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--bg2) 93%, transparent); border: 1px solid var(--line2); border-radius: var(--radius); z-index: 5; overflow-x: auto; }
 .cand-strip .cand { position: relative; padding: 2px; min-height: 0; background: var(--bg2); border: 2px solid var(--line2); }
 .cand-strip .cand.on { border-color: var(--accent); }
 .cand-strip .cand img { display: block; height: 64px; width: auto; border-radius: 3px; }

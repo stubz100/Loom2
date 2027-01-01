@@ -32,7 +32,7 @@ More than one way to a result is the design, not an accident (D259, D260).
 ### A picture
 
 - from words: World › Sketches, or an entity's *Make*;
-- from another picture: Edit (fill, remove, extend, change by instruction, refine, enlarge, paint by hand), *The picture from another angle…*, variations;
+- from another picture: Edit (fill, remove, extend, change by instruction, refine, enlarge, another angle, paint by hand), variations;
 - from the 3D scene: a still of the shot, or a drawn shot key;
 - from a clip: a frame opened from Frames.
 
@@ -140,7 +140,8 @@ Bin beside them; the Storyboard is built, the Shot room is being built, the Epis
 - **A picture edited**: the pencil beside that icon, a double click, or *Edit* in the large look opens it with its tools at the left, all of them as icons, its layers, and the form for changing a part with a model; that form takes its basis pictures from the same small Bin as the band (D301).
 - **Take apart** (D306), among the changes of an open picture: the picture, or one layer of it, becomes a group of layers, the place at the bottom with what stood behind everybody painted in, and each person or thing above it. They have the picture's own size and sharpness. How many, the size the model works at, words, steps, guidance, seeds and
   how the edges are taken are all in the form. In today's Edit too.
-- **Another angle, any side** (D305): beside the quarter turns, a ring of twelve directions and four heights, or a close-up, with a model that has them. For people and things; a whole place comes out as another place.
+- **Another angle, any side** (D305): beside the quarter turns, a ring of twelve directions and four heights, or a close-up, with a model that has them. For people and things; a whole place comes out as another place. In an open picture, *Angle* is a kind of change like the others (D314): it takes the picture as it shows, all its layers together, saves it first, and makes a picture of its own.
+- **Several results of one change** stand side by side as small pictures over the open one (D314). A click shows another; the one that shows counts, the others stay hidden in the layers. Nothing has to be chosen; they can be closed, called back (*Make*, *What was made*), or all but one taken out.
 - **Refine with every setting** (D305): steps, guidance, what should not be in it, the fast way, sampler and scheduler, for every model that refines. An empty field shows the model's own value.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 - **Weights that are missing** are a small icon with their number at the right end of the top line; a click shows them (D312). A bar under it is only for what needs something done now: a fault, a paused queue, a full drive.

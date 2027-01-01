@@ -56,7 +56,7 @@ export function AddForm() {
 }
 
 export function PickBar() {
-  const open = useEditor((s) => !!s.doc && !!s.selection && !s.quickMask && !s.editingMask && !s.transform && !s.lassoPoly && !s.candidates && s.tool !== 'crop')
+  const open = useEditor((s) => !!s.doc && !!s.selection && !s.quickMask && !s.editingMask && !s.transform && !s.lassoPoly && s.tool !== 'crop')
   const form = usePick((s) => s.form), looking = usePick((s) => s.looking), waits = useSession((s) => (looking ? s.jobs[looking]?.status === 'queued' : false))
   if (!open && !looking) return null
   return (

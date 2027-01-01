@@ -46,7 +46,8 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
    editing) and re-PUTs — never replace the server stack blindly (review C1 / C20).
 6. **AI jobs read the open document (D70).** `runAi` awaits `sync()` (stack + dirty layers + a changed selection; the idle flush usually did
    it already — the .ora is written only by `save()`), then posts `/documents/{id}/ai`; results come back as
-   `document.changed {added, group}` and land as candidate layers in a per-batch "AI" group (the variant strip: `1–4` / Enter picks).
+   `document.changed {added, group}` and land as candidate layers in a per-batch "AI" group (the strip: a click or `1–4` shows one, the others stay hidden in the group; nothing waits for a choice, D314). *Angle* is no document
+   job: it saves the picture, then runs `reangle` on the saved one (`editCommands.ts makeAngle`).
 7. **Destroy what you create.** Rebuilding the scene destroys sprites and passes but keeps `LayerPixels` textures (they live in the store);
    unmount destroys the app (`app.destroy(KEEP_SHARED, {children: true})`, review C21). Never `app.destroy(true)`: in Pixi 8 `true`
    releases the global resource pools, and the batch pool is shared by every renderer — a live one then draws destroyed batches

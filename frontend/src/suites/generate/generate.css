@@ -79,6 +79,9 @@
 .ref-warn { color: var(--error); font-size: 12px; margin: 6px 0 0; }
 /* P14 (D82): the Angle tab — one source slot, the move pad, the method line */
 .angle-tab { display: grid; gap: 8px; }
+.angle-of { display: flex; align-items: center; gap: 4px; color: var(--fg2); }   /* D314 */
+.angle-here .angle-pad button { min-width: 0; }
+.angle-run { display: flex; gap: 6px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
 .angle-tab .ref-slot.source { aspect-ratio: 16 / 9; max-width: 320px; }
 .angle-pad { display: grid; gap: 4px; justify-items: center; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); }
 .angle-pad .row { display: flex; gap: 4px; }

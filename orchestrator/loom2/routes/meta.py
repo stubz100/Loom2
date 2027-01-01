@@ -14,6 +14,7 @@ from ..capabilities import capabilities as build_capabilities
 from ..engine.graphs import CompileError, FieldError
 from ..loras import check_recipe_loras
 from ..engine.pipeline import plan, preview_problems
+from ..own_seed import same_seed
 from ..recipes import I2V, T2I, parse_recipe
 from ..schemas import Capabilities, DocumentPreview, ParamCaps, HealthInfo, I2VPreview, SessionInfo, ShuttingDown, T2IPreview, VersionInfo
 from .deps import Svc
@@ -96,6 +97,8 @@ async def recipe_preview(svc: Svc, body: RecipeBody):
     if problems and getattr(recipe, "loras", None):                            # LT1: a slot file the engine has not listed yet is refreshed at submission (finalize), not a problem here
         problems = [x for x in problems if "'lora_name'=" not in x]           # (None before the engine's first catalogue — the relaunch case the rig met)
     common = {"missing": missing, "estimate": est, "count": p.count, "problems": problems, "weights": p.weights, "warm_group": p.warm_group}
+    if (twice := await asyncio.to_thread(same_seed, recipe, p.model_id, svc.catalogue, svc.documents)) is not None:
+        common["same_seed"] = twice
     if isinstance(recipe, T2I):                                               # D73: which images go in (mentions included) and what they say
         kept = recipe.refs[: p.params.get("max_refs", len(recipe.refs))]
         return {**p.params, **common, "ref_list": [r.model_dump() for r in kept], "mentions": [m.model_dump() for m in recipe.mentions]}

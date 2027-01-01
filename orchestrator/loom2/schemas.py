@@ -318,6 +318,7 @@ class RefineModelCaps(Open):
     negative: str | None = None                    # None: it runs without one
     negative_on_guidance: bool = False             # … until its guidance is raised
     turbo_steps: int | None = None                 # it has a fast LoRA to switch
+    max_refs: int = 0                              # basis pictures it takes here (all it has: the picture it goes on from is not among them)
 
 
 class RefineCaps(Open):
@@ -559,6 +560,11 @@ class LicenceConfirmation(Open):
     help: str
 
 
+class ClayHold(BaseModel):
+    hold: float
+    hold_until: float
+
+
 class Capabilities(Open):
     recipes: list[str]
     i2v: I2vCaps
@@ -578,6 +584,7 @@ class Capabilities(Open):
     tiers: dict[str, dict[str, tuple[int, int]]]
     refine_edge: RefineEdgeCaps
     clay_sentences: dict[str, str]                # D295 (2f): what the model is told about the clay behind a picture, by its way and what is shown of it
+    clay_holds: dict[str, ClayHold]               # D307: how strongly and how long a hold begins to hold, by what is shown of the clay
     content_aware: ContentAwareCaps
     reangle: ReangleCaps                           # P14 (D82)
     instruct: InstructCaps                         # D151: the edit-by-instruction models and the default
@@ -709,6 +716,7 @@ class T2IPreview(Open):
     bindings: list[BindingOut] = []               # D93 (A3): what each linked subject got — the card shows its slots, the Preview what was left out
     clay: ClayOut | None = None                   # D295 (2f): the clay behind it, and what the model is told about it
     look: LookOut | None = None                   # D295 (2g): its pictures and LoRA files
+    same_seed: list[int] | None = None            # D305: the basis pictures this model made with the very seed: the new one burns. None: the model does not mind
     style_id: str | None = None                   # D85: the Story style carried, and the fragment appended after the prompt
     style_text: str | None = None
     model_id: str
@@ -757,6 +765,7 @@ class DocumentPreview(Open):
     engine: bool
     params: dict[str, Any]
     needs: list[str]
+    same_seed: list[int] | None = None            # D305: 0 the picture that was opened, else the basis picture this model made with the very seed: the new one burns. None: the model does not mind
     missing: list[MissingWeight]
     estimate: Estimate
     count: int

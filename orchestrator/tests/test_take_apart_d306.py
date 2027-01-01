@@ -60,6 +60,9 @@ def test_the_graph_and_what_words_cost(tmp_path: Path, object_info: dict):
 def test_the_estimate_grows_with_the_layers_the_size_and_the_words():
     s = lambda **k: pipeline.plan(TakeApart(document_id="d", **k)).estimate["seconds"]  # noqa: E731
     assert s(parts=2) < s() < s(parts=6) and s(size=640) < s() < s(size=1536) and s() < s(prompt_text="a man")
+    assert (s(parts=3, size=640, prompt_text="a man"), s(parts=3, size=640, prompt_text="a man", steps=50)) == (145, 362)                                   # T7: 150, 366
+    assert (s(parts=3), s(parts=4)) == (104, 124)                                                       # W8, through loom2: 110, 125; without words there is one look at each step, not two
+    assert s(parts=3, prompt_text="a man", cfg=1.0) == 104 + 55                                         # nor with guidance at 1
     assert "document" in pipeline.plan(TakeApart(document_id="d")).needs
 
 

@@ -5,6 +5,7 @@ copy the earlier rigs share (w5). T6 and T7 tried the models with graphs of thei
     … run [name …]                                one job at a time, stops at the first fault (D97)
     … run dev                                     FLUX.2 dev from T6's words alone, without a basis picture, for a fair part a
     … run old                                     the older Qwen edit model on T6's six changes and on turned views: is it still wanted beside 2.1?
+    … room                                        two keyframes held to their own clay with the bookshop in it (3f's), at 0.8, 1.0 and 1.2, asked in the form, then made
     … sheet                                       before and after, side by side
 
 Marks, written before the first run:
@@ -80,6 +81,7 @@ def todo(a: dict[str, str]) -> dict[str, dict]:
         "side_him": {"recipe": {"kind": "reangle", "asset_id": a["him"], "move": "left45", "method": "views", "turn": 90, "height": "eye", "seeds": [SEED]}},
         "side_pump": {"recipe": {"kind": "reangle", "asset_id": a["pump"], "move": "left45", "method": "views", "turn": 150, "height": "raised", "seeds": [SEED]}},
         "apart": {"on": "pic_1", "recipe": {"kind": "take_apart", "model_id": APART, "parts": 3, "seeds": [SEED]}},
+        **{f"time_{n}": {"on": "pic_1", "recipe": {"kind": "take_apart", "model_id": APART, "parts": n, "seeds": [SEED]}} for n in (2, 4)},                # how long two and four layers take without words
         **{f"dev_{n}": {"recipe": t2.dev(t2.words(shots[n]), [], 1280, 720, seed=SEED)} for n in (1, 2, 3, 4, 5, 7)},      # T6's part a had no FLUX.2 dev from the same words alone
         **{f"old_{k}": {"on": f"pic_{n}", "recipe": {"kind": "instruct", "model_id": OLD, "seeds": [SEED], "prompt_text": w}} for k, (n, w) in EDITS.items()},
         **{f"old_{k}_{m}": {"recipe": {"kind": "reangle", "asset_id": a[k], "move": m, "method": "angles_lora", "seeds": [SEED]}} for k in ("her", "him", "pump") for m in ("left90", "right90", "topdown")},
@@ -95,7 +97,7 @@ def whole(did: str, w: int, h: int, only: list[str] | None = None):
     from PIL import Image
     d = t2.api("GET", f"/documents/{did}")
     out = Image.new("RGBA", (d["w"], d["h"]), (0, 0, 0, 0))
-    flat = [n for m in d["layers"] for n in ((m.get("children") or [m]))]
+    flat = [n for m in reversed(d["layers"]) for n in reversed(m.get("children") or [m])]      # top first in the record, so from the bottom up here
     for n in flat:
         if n.get("kind", "pixel") not in ("pixel", "raster", "image") or (only is None and n.get("visible") is False) or (only and n["id"] not in only):
             continue
@@ -111,7 +113,7 @@ def run(names: list[str]) -> int:
     a, vram = pictures(), VramSampler()
     done = kept().get("done", {})
     for name, x in todo(a).items():
-        kind = name.split("_")[0] if name.startswith(("old_", "dev_")) else ""
+        kind = name.split("_")[0] if name.startswith(("old_", "dev_", "time_")) else ""
         if name in done or (name not in names and kind not in names if names else kind):
             continue
         print(name, time.strftime("%H:%M:%S"), flush=True); vram.mark()
@@ -132,6 +134,28 @@ def run(names: list[str]) -> int:
         done[name] = {**row, "wall_s": j.get("wall_s"), "said_s": (j.get("estimate") or {}).get("seconds"), "vram_gb": round(vram.window(), 1)}
         keep(done=done); print("  ", done[name], flush=True)
     return sheet()
+
+
+def room() -> int:
+    """T6 held keyframes whose clay had nobody but the people in it: above 1 the emptiness behind them was held too. Here the place stands in the clay."""
+    from cr_acceptance import VramSampler
+    WORDS = {"4": "@char01, seen from behind, stands at the left. @Walter faces her and looks at her. They are in @Reading room. A cinematic photograph, warm lamp light.",
+             "5": "Seen from high above: @char01 at the left and @Walter at the right look up at the camera. They are in @Reading room. A cinematic photograph, warm lamp light."}
+    env = {**os.environ, "RIG_CPU": "1", "LOOM2_E2E": json.dumps({"port": t2.PORT, "token": t2.TOKEN, "variant": "full", "assets": 1}), "RIG_OUT": str(OUT),
+           "RIG_PLAN": json.dumps({"model": QWEN, "seed": SEED, "words": WORDS, "holds": [0.8, 1.0, 1.2]})}
+    if subprocess.run(["npx.cmd" if os.name == "nt" else "npx", "playwright", "test", "-c", "playwright.rig.config.ts", "rigs.w8"], cwd=str(t2.ROOT / "frontend"), env=env, timeout=600).returncode:
+        return 1
+    vram, rows = VramSampler(), {}
+    for key, job in json.loads((OUT / "asked.json").read_text(encoding="utf-8")).items():
+        print(key, time.strftime("%H:%M:%S"), flush=True); vram.mark()
+        t2.api("POST", f"/jobs/{job}/release")
+        j = t2.wait(job)
+        (OUT / f"{key}.png").write_bytes(t2.api("GET", f"/assets/{j['result']['asset_ids'][0]}/file", raw=True))
+        clay = j["recipe"]["clay"]
+        (OUT / f"{key}_clay.png").write_bytes(t2.api("GET", f"/assets/{clay['asset_id']}/file", raw=True))
+        rows[key] = {"wall_s": j.get("wall_s"), "vram_gb": round(vram.window(), 1), "refs": len(j["recipe"].get("refs") or []), "clay": {k: clay.get(k) for k in ("way", "shows", "hold", "hold_until")}}
+        print("  ", rows[key], flush=True); keep(room=rows)
+    return 0
 
 
 def check() -> int:
@@ -175,7 +199,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     if what == "sheet":
         return sheet()
-    if port_busy(t2.PORT) or (what == "run" and port_busy(8188)):
+    if port_busy(t2.PORT) or (what in ("run", "room") and port_busy(8188)):
         raise SystemExit("a port is busy: is loom2 open, or another job on the card?")
     copy = SPIKES / "w5"
     with (OUT / f"server_{what}.log").open("a", encoding="utf-8") as log:
@@ -186,7 +210,7 @@ def main() -> int:
                 if port_busy(t2.PORT):
                     break
                 time.sleep(0.25)
-            return check() if what == "check" else run(sys.argv[2:])
+            return check() if what == "check" else room() if what == "room" else run(sys.argv[2:])
         finally:
             server.terminate()
             server.wait(20)

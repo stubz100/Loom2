@@ -188,7 +188,9 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         if spec is None or not spec.recipes.apart:
             raise CompileError(f"{recipe.model_id!r} does not take a picture apart")
         params = {"model_id": spec.id, "label": spec.label, "source": recipe.source, "parts": recipe.parts, "size": recipe.size, "pixels": recipe.pixels}
-        est = {"seconds": take_apart.seconds(recipe.parts, recipe.size, bool(recipe.prompt_text.strip() or recipe.negative.strip()), spec.estimates.base_seconds or 0), "source": "baseline (T7 2026-12-31, the model already read from the disk)"}
+        words, cfg = recipe.prompt_text.strip(), recipe.cfg if recipe.cfg is not None else spec.sampling.cfg
+        est = {"seconds": take_apart.seconds(recipe.parts, recipe.size, bool(words or recipe.negative.strip()), spec.estimates.base_seconds or 0,
+                                            (recipe.steps or spec.sampling.steps) / spec.sampling.steps, guided=words != recipe.negative.strip() and cfg > 1), "source": "baseline (T7 2026-12-31, the model already read from the disk)"}
     elif isinstance(recipe, ImageToMesh):                             # P18 (D84): a background job — E14's warm and cold seconds shown together
         spec = registry.get(recipe.model_id)
         if spec is None or not spec.recipes.mesh:

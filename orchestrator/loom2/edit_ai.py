@@ -149,7 +149,7 @@ def outpaint_plan(doc_w: int, doc_h: int, pad: dict, max_size: int = 2048, max_p
 
 def outpaint_inputs(composite_rgba: np.ndarray, plan: RegionPlan, band: int = 24) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Edge-padded RGB, the engine mask (strips + an inner band so the model blends the seam) and the full-size
-    mask used for the layer's alpha (strips only, feathered later)."""
+    mask used for the layer's alpha (strips only, `strip_alpha` softens its edge later)."""
     p = plan.pad or {}
     l, t, r, b = p.get("left", 0), p.get("top", 0), p.get("right", 0), p.get("bottom", 0)
     rgb = np.pad(composite_rgba[..., :3], ((t, b), (l, r), (0, 0)), mode="edge")
@@ -160,6 +160,14 @@ def outpaint_inputs(composite_rgba: np.ndarray, plan: RegionPlan, band: int = 24
     if r: strips[:, plan.w - r:] = 255
     engine_mask = dilate(strips, band) if band else strips
     return _resize_rgb(rgb, plan.ew, plan.eh), _resize_mask(engine_mask, plan.ew, plan.eh), strips
+
+
+def strip_alpha(strips: np.ndarray, px: int) -> np.ndarray:
+    """What of a widened picture shows (D305): the new strips whole up to the old picture, the soft edge over the old picture only. There is
+    nothing under a strip, so a feather that begins inside it leaves the picture half see-through along the seam."""
+    if px <= 0:
+        return strips
+    return np.maximum(strips, feather(dilate(strips, 2 * px), px))
 
 
 def plan_tiles(w: int, h: int, tile: int = 1024, overlap: int = 128) -> list[tuple[int, int, int, int]]:

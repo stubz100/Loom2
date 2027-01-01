@@ -8,6 +8,7 @@
 import { DeclHelp, DeclLabel } from '../../frame/DeclLabel'
 import { CaseSensitive, Hand, ImagePlus, Minus, Plus, X } from 'lucide-react'
 import { PosesSection } from './Poses'
+import { SameSeed } from './SameSeed'
 import { useEffect, useRef, type ReactNode } from 'react'
 import './generateCommands'
 import { api } from '../../api/client'
@@ -474,7 +475,8 @@ export function ModelSection() {
           <DeclLabel kind="t2i" k="seed" />
           <div><div className="segmented">{(['random', 'fixed', 'increment'] as const).map((m) => <button key={m} className={p.seed_mode === m ? 'active' : ''} onClick={() => g.set({ seed_mode: m })}>{m}</button>)}</div>
             {p.seed_mode !== 'random' && <input type="number" value={p.seed} aria-label="seed" onChange={(e) => g.set({ seed: Number(e.target.value) })} style={{ width: 120, marginLeft: 6 }} />}
-            {p.seed_mode !== 'random' && <button className="quiet" title="A new random seed" onClick={() => g.set({ seed: Math.floor(Math.random() * 2 ** 31) })}>new</button>}</div>
+            {p.seed_mode !== 'random' && <button className="quiet" title="A new random seed" onClick={() => g.set({ seed: Math.floor(Math.random() * 2 ** 31) })}>new</button>}
+            {p.seed_mode !== 'random' && !messages.plain && <SameSeed of={pv?.same_seed} another={(seed) => g.set({ seed })} />}</div>
         </div>
       </details>
       <details className="advanced" open={p.loras.length > 0}>

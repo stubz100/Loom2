@@ -4016,6 +4016,13 @@
           "advanced": {
             "$ref": "#/components/schemas/AdvancedCaps"
           },
+          "clay_holds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ClayHold"
+            },
+            "title": "Clay Holds",
+            "type": "object"
+          },
           "clay_sentences": {
             "additionalProperties": {
               "type": "string"
@@ -4260,6 +4267,7 @@
           "tiers",
           "refine_edge",
           "clay_sentences",
+          "clay_holds",
           "content_aware",
           "reangle",
           "instruct",
@@ -4854,7 +4862,7 @@
           },
           "hold": {
             "default": 0.8,
-            "description": "A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.",
+            "description": "A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right. Above 1 every arm is where the clay has it, but the place behind them is lost and the ground stays plain (measured). Lines drawn by hand begin lower than the rest: held firmly, a rough drawing stays a drawing.",
             "loom": {
               "label": "holds",
               "step": 0.05
@@ -5137,6 +5145,24 @@
           }
         },
         "title": "ClayFrom",
+        "type": "object"
+      },
+      "ClayHold": {
+        "properties": {
+          "hold": {
+            "title": "Hold",
+            "type": "number"
+          },
+          "hold_until": {
+            "title": "Hold Until",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hold",
+          "hold_until"
+        ],
+        "title": "ClayHold",
         "type": "object"
       },
       "ClayIn": {
@@ -8994,6 +9020,20 @@
               }
             ],
             "title": "Problems"
+          },
+          "same_seed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Seed"
           },
           "warm_group": {
             "anyOf": [
@@ -20950,7 +20990,7 @@
           },
           "feather": {
             "default": 8,
-            "description": "The result's layer mask fades over this many pixels at the edge.",
+            "description": "The result's layer mask fades over this many pixels at the edge. Outpaint: over the edge of the old picture; what is new shows whole.",
             "loom": {
               "label": "feather",
               "more": true,
@@ -21416,6 +21456,11 @@
             ],
             "title": "Clay Drawn",
             "type": "string"
+          },
+          "own_seed": {
+            "default": false,
+            "title": "Own Seed",
+            "type": "boolean"
           },
           "picture_name": {
             "anyOf": [
@@ -36657,6 +36702,11 @@
             "title": "Guidance",
             "type": "number"
           },
+          "max_refs": {
+            "default": 0,
+            "title": "Max Refs",
+            "type": "integer"
+          },
           "negative": {
             "anyOf": [
               {
@@ -48314,6 +48364,20 @@
             "title": "Refs Dropped",
             "type": "integer"
           },
+          "same_seed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Seed"
+          },
           "sampler": {
             "title": "Sampler",
             "type": "string"
@@ -48805,7 +48869,7 @@
           },
           "parts": {
             "default": 4,
-            "description": "How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out. Each one takes longer.",
+            "description": "How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out; each one asked for takes about half a minute. Somebody who stayed in the place comes out when that layer is taken apart again.",
             "loom": {
               "label": "layers",
               "step": 1
@@ -48913,7 +48977,7 @@
           },
           "size": {
             "default": 1024,
-            "description": "The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes about half as long again.",
+            "description": "The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes twice as long, without words (three layers: 168 s against 84).",
             "loom": {
               "label": "works at",
               "step": 64,

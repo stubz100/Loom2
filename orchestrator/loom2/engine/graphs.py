@@ -567,10 +567,14 @@ def flatten_json_prompt(p: dict | list | str | int | float | None, depth: int = 
 def kept_refs(recipe: T2I | Inpaint | I2I | Instruct, spec: ModelSpec) -> list:
     """D73: the references the model takes (its `refs_max`, in order); the rest are dropped — and said so (`refs_dropped`), never silently.
     D152: the Edit graphs chain references only on the FLUX.2 family (ReferenceLatent); another family takes none there."""
-    limit = spec.inputs.refs_max if isinstance(recipe, T2I) or spec.graph in registry.BASIS_GRAPHS else 0
-    if isinstance(recipe, Instruct) or (isinstance(recipe, Inpaint) and spec.recipes.control):   # D305: the picture that is changed takes the first place
-        limit = max(0, spec.inputs.refs_max - 1)
-    return recipe.refs[:limit]
+    return recipe.refs[:refs_room(type(recipe), spec)]
+
+
+def refs_room(kind: type, spec: ModelSpec) -> int:
+    """How many basis pictures a run of this kind takes on this model."""
+    if kind is Instruct or (kind is Inpaint and spec.recipes.control):         # D305: the picture that is changed takes the first place
+        return max(0, spec.inputs.refs_max - 1)
+    return spec.inputs.refs_max if kind is T2I or spec.graph in registry.BASIS_GRAPHS else 0
 
 
 def _ref_chain(g: dict[str, Any], cond: list, refs: list, ref_files: dict[str, str] | None, vae: list, max_px: int, nid: int = 30) -> tuple[list, int]:

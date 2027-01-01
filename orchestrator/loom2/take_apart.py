@@ -11,10 +11,12 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageFilter
 
-def seconds(parts: int, size: int, words: bool, base: float) -> float:
-    """How long the model takes, from `base` (four layers at 1024 without words)."""
+def seconds(parts: int, size: int, words: bool, base: float, steps: float = 1.0, guided: bool = True) -> float:
+    """How long the model takes, from `base` (four layers at 1024, guided, without words); `steps`: as a share of the model's own. Eleven runs (T7) at 640 and
+    1024 with two to four layers, 20 and 50 steps, within a tenth: 136 s for two, 168 for three, 205 for four; words add 45 to 65 s whatever the size.
+    `guided`: a second look at each step, which there is not without words: 110 s for three and 125 for four then, through loom2 itself (W8)."""
     share = (parts + 1) / 5 * (size / 1024) ** 2                          # the picture itself is worked on beside its layers
-    return round(base * (0.35 + 0.65 * share * (2 if words else 1)) + (60 if words else 0))
+    return round((base * (0.2 + 0.8 * share) * (1.0 if guided else 0.62) + (55 if words else 0)) * steps)
 
 
 EMPTY = 0.002                                    # a layer that covers less than this share of the picture is none: asked for more parts than there are

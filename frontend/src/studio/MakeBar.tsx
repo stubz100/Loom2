@@ -8,6 +8,7 @@ import { runCommand } from '../frame/commands'
 import { useSession } from '../store/session'
 import { ModelSection, SizeSection } from '../suites/generate/GenerateColumn'
 import { submitBlock, useGenerate } from '../suites/generate/generateStore'
+import { SameSeed } from '../suites/generate/SameSeed'
 import { secs as said } from '../suites/story/runStale'
 import { BasisPart } from './BasisPart'
 import { givenAs } from './clay'
@@ -45,6 +46,7 @@ function Go() {
   return <>
     <RunRow />
     {!!p.count_after && <CommandButton id="studio.count" label="The people are counted in every new picture" className="quiet" />}
+    <SameSeed of={p.seed_mode === 'random' ? undefined : g.preview?.same_seed} another={(seed) => g.set({ seed })} className="st-heavy" />
     {heavy && <span className="st-heavy" title="The basis pictures do not fit on the graphics card beside the model, so each step waits for the computer's memory.">too many for the card{fits ? <button type="button" title="Smaller copies are shown to the model" onClick={() => g.set({ ref_max_px: fits })}>read them at {fits} px</button> : ' — leave some out'}</span>}
     <span className="st-time" title={e?.refs_seconds ? `about ${said(Math.max(1, e.refs_seconds))} of each picture is for its ${g.preview!.refs} basis picture${g.preview!.refs === 1 ? '' : 's'}` : undefined}>{e?.seconds ? `about ${said(e.seconds * p.count)}` : ''}</span>
     <button type="button" className="primary" disabled={!!why} title={why ?? 'Make (Ctrl+Enter)'} onClick={() => runCommand('studio.make')}>Make{p.count > 1 ? ` ${p.count}` : ''}</button>

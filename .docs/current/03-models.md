@@ -16,7 +16,7 @@ the automatic checks. Licences are read for use in the EU (D17).
 | **Klein 4B**, 4B base | the same jobs in `open`; quick samples | Apache 2.0 | both |
 | **Qwen-Image 2.1** | from words and up to ten basis pictures; changes by words; *Inpaint*, *Outpaint* and the clay as a *hold* with its control model; *Refine*; another angle from any side with its LoRA (D305, D307) | Qwen Research, "for research or evaluation purposes only": to be decided again before an alpha | full |
 | **Qwen-Image-Layered** | *Take apart*: a picture into layers (D306) | Apache 2.0 | full (its size, 41 GB) |
-| **Qwen-Image-Edit 2509** | changes by instruction; another angle, quarter turns for a prop's sides among them (D282) | Apache 2.0 | both |
+| **Qwen-Image-Edit 2509** | changes by instruction, three times as fast as 2.1; another angle, quarter turns for a prop's sides among them (D282), to the side that is asked for | Apache 2.0 | both |
 | Krea 2 Turbo, Krea 2 Raw | more inventive pictures, styles | Krea community | full |
 | Z-Image, Chroma1-HD | more inventive pictures | Apache 2.0 | both |
 | Lumina 2 | words to picture, style samples | Apache 2.0 | both |

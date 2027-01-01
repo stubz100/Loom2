@@ -21756,3 +21756,33 @@ The author, tonight: "Journal commit and push, I think qwen has proven useful al
 **Found beside it**: a place's set taken out while its faces are still laid on it brings a needless message (05-open).
 
 **Checks**: offline 1537, Vitest 1426 and 4 skipped, browser 214/214, build, lint, CSP, the API contract and the audits clean. One earlier full browser run had one failure, the needless message above; its cause is noted, and the scenario passed in this one.
+
+## 2026-12-31 23:45 — Qwen, the second half: every way through loom2 itself, *Outpaint*'s see-through stripes mended, lines hold softer, the same seed is named (D305–D307)
+
+After deaef9d5 the author said "Then we can continue". This is what was owed: the last trial pictures, each way once through loom2 on the card, and what they turned up.
+
+**Through loom2 itself** (`scripts/w8_qwen_rig.py`, a scratch copy, one job at a time, no fault, 8.5–9.8 GB): from words with four basis pictures 84 s, held to a depth 95 s, changed by words 57 s, a marked part 60 s, wider 59 and 72 s, turned to a side 70 s, taken apart 110 s. Seven of eight as asked; held to keyframe 6 the old man got a second small body on his back.
+
+**Mended**
+- ***Outpaint* left a stripe one could see through** at each join, 16 pixels wide, down to 133 of 255. The soft edge began inside the new strip, under which there is nothing. As old as *Outpaint* (2026-10-06, cb8c9570), for every model. Now what is new is whole and fades over the old picture (`edit_ai.strip_alpha`). Made again on the card: whole everywhere, no seam to be seen.
+- *Take apart*'s time in the form is fitted to the measured runs: without words 110 s for three layers and 125 for four at 1024, with words 213 and 250; the first after a start reads the model for about 50 s more.
+- *Refine* offered 2.1 one basis picture too few (9 for 10): it has no picture of its own to number.
+
+**Built**
+- **The same seed is named before it burns**: *image 2 has this seed, it would burn*, with *another seed*, beside *Make*, in today's column and in the changes of an open picture. Only at the same size: at another size the same seed stayed clean.
+- **Lines drawn by hand begin at 0.6 for half of the steps** (`CLAY_HOLDS`), a depth and poses at 0.8 to the end as before. What the author sets goes before both.
+
+**Measured** (all in proto05/15 §4)
+- Lines, two rough drawings, three seeds: at 0.8 drawings or shapes, at 0.6 for half a photograph with everything in its place in 7 of 7, one with a screen's buttons painted along the edge.
+- *Refine* at 0.30 and 0.55 clean with another seed, harsh with the picture's own.
+- FLUX.2 dev from the same words alone (the fair comparison owed since 22:04): nobody twice either, 48 s against 31–38; brighter, arms raised as told.
+- **Qwen-Image-Edit 2509 stays**: six of six changes in 17–19 s where 2.1 takes 57–68, and left and right as asked in 6 of 6, which 2.1 does not do.
+- Strong holds: above 1 every arm is right and the place is gone, with or without the place in the clay (6 of 6).
+
+**My mistakes in it**
+- I put into the help that the place should stand in the clay for a strong hold, before trying it. It does not help; taken out again.
+- My first sheet of the run laid the layers in the wrong order and showed two changes as undone. They were done.
+- I had told the author that the slow *Layered* pictures came from my tests running beside them. The one made with the machine idle took as long.
+- The second rough drawing went in black on white by mistake; made again as loom2 sends it, with the same outcome.
+
+**Checks**: offline 1550, Vitest 1429 and 4 skipped, browser 215/215, build, lint, CSP, the API contract and the audits clean. After the full run only the time that *Take apart* says was changed; the offline tests ran once more.

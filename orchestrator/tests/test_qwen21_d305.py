@@ -403,6 +403,22 @@ def test_a_refine_goes_on_from_the_picture_at_sides_the_model_takes(rig):
         assert got[0] % 32 == got[1] % 32 == 0 and (source == "selection" or got == (640, 352)), (source, got)
 
 
+def test_a_picture_made_with_the_very_seed_is_named_before_the_next_one_burns(rig):
+    base = {"kind": "t2i", "model_id": QWEN, "prompt_mode": "text", "prompt_text": "dusk", "width": 512, "height": 512, "seeds": [77]}
+    [job] = done(rig, ok(rig.post("/jobs", json={"recipe": base}))["jobs"])
+    mine = job.result["asset_ids"][0]
+    said = lambda r: ok(rig.post("/recipes/preview", json={"recipe": r})).get("same_seed")  # noqa: E731
+    refs = [{"asset_id": rig.picture}, {"asset_id": mine}]
+    assert said({**base, "refs": refs}) == [2]                                       # what it goes on from, as the words call it
+    assert said(base) == said({**base, "refs": refs, "seeds": [78]}) == said({**base, "refs": refs, "seeds": [0]}) == []             # 0: taken at random
+    assert said({**base, "refs": refs, "model_id": registry.default_model("inpaint")}) is None                                      # another model does not mind
+    assert said({**base, "refs": refs, "width": 768}) == [] and said({**base, "refs": refs, "height": 528}) == [2]                   # another size is another noise; less than a step is not
+    did = ok(rig.post("/documents", json={"from_asset": mine}))["id"]
+    doc = {"document_id": did, "model_id": QWEN, "prompt_text": "night", "seeds": [77]}
+    assert said({"kind": "i2i", "strength": 0.3, **doc}) == [0] and said({"kind": "instruct", **doc, "refs": refs}) == [0, 3] and said({"kind": "instruct", **doc, "seeds": [5]}) == []
+    assert said({"kind": "instruct", **doc, "document_id": "doc_gone"}) == []
+
+
 def test_the_clay_that_holds_a_picture_goes_at_the_pictures_size_and_stays_in_its_record(rig):
     r = {"kind": "t2i", "model_id": QWEN, "prompt_mode": "text", "prompt_text": "dusk", "width": 512, "height": 512, "seeds": [3], "turbo": True,
          "clay": {"asset_id": rig.picture, "way": "held", "shows": "pose", "hold": 0.6}}

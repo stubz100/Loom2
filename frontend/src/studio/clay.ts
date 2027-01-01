@@ -49,7 +49,11 @@ const draws = () => import('../suites/stage/clayPicture')
 let first: (() => Promise<void>) | null = null
 /** D300: what must be done before a clay is drawn: a keyframe's own, changed a moment ago, is saved. */
 export const onBeforeDrawing = (fn: () => Promise<void>): void => { first = fn }
-export const claySettings = (): ClaySettings => ({ ...declaredDefaults<ClaySettings>(params()), ...useClay.getState().mine })
+/** D307: what is declared, a hold's strength by what of the clay it is: lines drawn by hand begin lower than its depth (`CLAY_HOLDS`). */
+const declared = (shows?: Clay['shows']): ClaySettings => ({ ...declaredDefaults<ClaySettings>(params()), ...useSession.getState().capabilities?.clay_holds?.[shows ?? ''] })
+export const claySettings = (shows?: Clay['shows']): ClaySettings => ({ ...declared(shows), ...useClay.getState().mine })
+/** Held by something else now: as strongly as that begins with, or as the author set it. */
+const heldBy = (shows: Clay['shows']): Pick<Clay, 'hold' | 'hold_until'> => { const { hold, hold_until } = claySettings(shows); return { hold, hold_until } }
 /** The clay behind the next picture. */
 export const clayNow = (p: Panel = useGenerate.getState().panel): Clay | null => p.clay ?? null
 const put = (clay: Clay | null) => useGenerate.getState().set({ clay })
@@ -63,9 +67,9 @@ export function openClay(): void {
 }
 /** This clay goes behind the next picture; what is said and set stays. */
 export function behind(taken: ClayFrom): void {
-  const was = clayNow(), same = !!was && sameClay(was.taken, taken), all = claySettings()
-  const set = was ? { ...all, way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, hold: was.hold ?? all.hold, hold_until: was.hold_until ?? all.hold_until, ground: was.ground, behind: was.behind } : all
-  put({ ...set, ...fitting(set.way, same || was?.shows !== 'lines' ? was?.shows : undefined), asset_id: null, taken, who: same ? was.who : [] })
+  const was = clayNow(), same = !!was && sameClay(was.taken, taken), fits = fitting(was?.way ?? claySettings().way, same || was?.shows !== 'lines' ? was?.shows : undefined), all = claySettings(fits.shows)
+  const set = was ? { ...all, way: was.way, sentence: was.sentence, say_pictures: was.say_pictures, strength: was.strength, ...((fits.shows ?? 'clay') === (was.shows ?? 'clay') ? { hold: was.hold ?? all.hold, hold_until: was.hold_until ?? all.hold_until } : heldBy(fits.shows)), ground: was.ground, behind: was.behind } : all
+  put({ ...set, ...fits, asset_id: null, taken, who: same ? was.who : [] })
 }
 /** D307: a hold is its depth, its poses or its lines, the other two ways are the clay itself, with lines or without: what is shown when the way changes. */
 const fitting = (way: Clay['way'], shows: Clay['shows']): Pick<Clay, 'shows'> => (way === 'held' ? { shows: shows === 'pose' || shows === 'lines' ? shows : 'depth' }
@@ -78,13 +82,13 @@ export const saysPictures = (c: Pick<Clay, 'way' | 'say_pictures'>): boolean => 
 export const givenAs = (c: Pick<Clay, 'way' | 'shows'>): string => (c.way === 'over' ? 'painted over' : c.way !== 'held' ? 'as a guide' : `held to its ${c.shows === 'pose' ? 'poses' : c.shows === 'lines' ? 'lines' : 'depth'}`)
 /** A setting: of this picture, and of the next clay too; one that is as declared again is not kept. */
 export function setClay(s: Partial<ClaySettings>): void {
-  const all = declaredDefaults<ClaySettings>(params()), mine = { ...useClay.getState().mine, ...s }
+  const c = clayNow(), fits = c && 'way' in s ? fitting(s.way, c.shows) : null, all = declared(fits?.shows ?? c?.shows), mine = { ...useClay.getState().mine, ...s }
   useClay.setState({ mine: Object.fromEntries(Object.entries(mine).filter(([k, v]) => v !== all[k as keyof ClaySettings])) })
-  const c = clayNow(), fits = c && 'way' in s ? fitting(s.way, c.shows) : null
-  if (c) put({ ...c, ...s, ...fits, ...('ground' in s || 'behind' in s || (fits && (fits.shows ?? 'clay') !== (c.shows ?? 'clay')) ? { asset_id: null } : {}) })      // another ground, or its depth instead of it, is another picture
+  const other = !!c && !!fits && (fits.shows ?? 'clay') !== (c.shows ?? 'clay')
+  if (c) put({ ...c, ...(fits && 'way' in s && s.way === 'held' && c.way !== 'held' ? heldBy(fits.shows) : {}), ...s, ...fits, ...('ground' in s || 'behind' in s || other ? { asset_id: null } : {}) })      // another ground, or its depth instead of it, is another picture
 }
 /** 4e: with the lines drawn over it by hand, without them, or they alone; another picture, and another sentence speaks of it. */
-export function showOf(shows: Clay['shows']): void { const c = clayNow(); if (c && (c.shows ?? 'clay') !== shows) put({ ...c, shows, sentence: null, asset_id: null }) }
+export function showOf(shows: Clay['shows']): void { const c = clayNow(); if (c && (c.shows ?? 'clay') !== shows) put({ ...c, ...(c.way === 'held' ? heldBy(shows) : {}), shows, sentence: null, asset_id: null }) }
 /** Which of the declared sentences speaks of it (`clay_picture.sentence_of`); some models need what is drawn over it called an outline. */
 export function sentenceOf(c: Pick<Clay, 'way' | 'shows'>, p: Panel = useGenerate.getState().panel): string {
   const key = (c.way ?? 'guide') === 'guide' && c.shows && c.shows !== 'clay' ? c.shows : c.way ?? 'guide', caps = useSession.getState().capabilities

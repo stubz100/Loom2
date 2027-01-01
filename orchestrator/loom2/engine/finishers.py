@@ -26,7 +26,7 @@ from PIL import Image
 from .. import matting, native, preset_icons, set_things
 from ..clips import ClipStore, compute_identity, name_colours
 from ..documents import GroupLayer, RasterLayer
-from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mask_from_engine, plan_region
+from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mask_from_engine, plan_region, strip_alpha
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
@@ -240,7 +240,7 @@ class DocumentFinisher:
         if isinstance(recipe, Inpaint) and recipe.mode == "outpaint":
             if inputs.get("grown"):                                      # K2: an earlier candidate of the batch grew the canvas — this one joins it
                 job.result["shift"] = {"left": 0, "top": 0}
-                rgba = assemble_layer(arr, plan, inputs.get("alpha_mask"), recipe.feather)
+                rgba = assemble_layer(arr, plan, strip_alpha(inputs["alpha_mask"], recipe.feather), 0)
                 await add_result_layer(q, job, od, recipe, rgba, 0, 0, "outpaint", as_mask=True)
                 return
             p = plan.pad or {}
@@ -255,7 +255,7 @@ class DocumentFinisher:
             od.doc.w, od.doc.h = plan.w, plan.h
             if od.selection is not None:
                 od.selection = np.pad(od.selection, ((top, plan.h - old_h - top), (left, plan.w - old_w - left)))
-            rgba = assemble_layer(arr, plan, inputs.get("alpha_mask"), recipe.feather)
+            rgba = assemble_layer(arr, plan, strip_alpha(inputs["alpha_mask"], recipe.feather), 0)
             await add_result_layer(q, job, od, recipe, rgba, 0, 0, "outpaint", as_mask=True)
             return
         if isinstance(recipe, Instruct):                                 # D151: the whole source back at its size, its own alpha kept

@@ -7,12 +7,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .film_clip import MOST_FRAMES
-from .engine.graphs import STAGE_DRAFT_PX, STAGE_HINTS, apart_weights, instruct_seconds, instruct_weights, paint_params, refine_params, reangle_seconds, reangle_weights, stage_pass_for, te_alternates, te_label, te_options
+from .engine.graphs import STAGE_DRAFT_PX, STAGE_HINTS, apart_weights, instruct_seconds, instruct_weights, paint_params, refine_params, refs_room, reangle_seconds, reangle_weights, stage_pass_for, te_alternates, te_label, te_options
 from .engine.image_families import family
 from .models import registry
 from .models.spec import ModelSpec
 from .params import all_params
-from .recipes import CLAY_SENTENCES, FLUX2_SCHEDULE, I2I, MOVE_VIEWS, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, TURNS, WEIGHT_DTYPES, Inpaint, Instruct, Reangle, reangle_method
+from .recipes import CLAY_HOLDS, CLAY_SENTENCES, FLUX2_SCHEDULE, I2I, MOVE_VIEWS, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, TURNS, WEIGHT_DTYPES, Inpaint, Instruct, Reangle, reangle_method
 from .roster import ROSTER_BY_ID
 from .services import Services
 from . import matting, native
@@ -76,6 +76,7 @@ def capabilities(svc: Services) -> dict:
             "weight_dtypes": live("UNETLoader", "weight_dtype") or WEIGHT_DTYPES, "te_devices": TE_DEVICES, "te_alternates": te_alternates(),
             "advanced": advanced(), "tiers": image_tiers(), "refine_edge": matting.capabilities(),
             "clay_sentences": CLAY_SENTENCES,                                  # D295 (2f): what the model is told about the clay, by its way and what is shown of it
+            "clay_holds": CLAY_HOLDS,                                          # D307: … and what a hold begins with, by what is shown of it
             "content_aware": native.capabilities(),                            # D62: Quick Remove, the Remove pre-fill, Spot Healing
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _change_models(svc, variant, "instruct", registry.instruct_specs(), instruct_weights, lambda s: instruct_seconds(Instruct(model_id=s.id), s)),   # D151: the AI tab's edit by instruction
@@ -449,7 +450,7 @@ def _refine_models(variant: str) -> dict:
         if spec.recipes.i2i and _offered(spec, variant):
             own, turbo = family(spec).own_words, spec.sampling.turbo
             ep = refine_params(I2I(model_id=spec.id), spec)
-            out[spec.id] = {**ep, "guidance": ep["guidance"] if ep["guidance"] is not None else ep["cfg"], "turbo_steps": turbo.steps if own and turbo else None,
+            out[spec.id] = {**ep, "max_refs": refs_room(I2I, spec), "guidance": ep["guidance"] if ep["guidance"] is not None else ep["cfg"], "turbo_steps": turbo.steps if own and turbo else None,
                             "negative_on_guidance": refine_params(I2I(model_id=spec.id, guidance=2.0), spec)["negative"] is not None}
     return {"models": out}
 

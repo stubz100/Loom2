@@ -64,6 +64,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "sample_models": ["settings:samples", "recipe:T2I.model_id", "recipe:T2I.width", "recipe:T2I.height"],   # D91: Settings › Samples › Sample model, its sample sizes
     "refine_edge": ["recipe:RefineEdge.radius"],
     "clay_sentences": ["recipe:Clay.sentence"],            # D295 (2f)
+    "clay_holds": ["recipe:Clay.hold", "recipe:Clay.hold_until"],   # D307
     "content_aware": ["recipe:Inpaint.mode", "recipe:Inpaint.prefill"],     # D62: Quick Remove, the Remove pre-fill
     "cut": ["recipe:Render.conform", "settings:audio"],   # U7c: FilmCraft, the VST3 host and RIFE there; the strip's ranges (Settings › Audio's strips) and the grade's
     "params": ["recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces", "recipe:ImageToMesh.seeds"],   # K1 (D210, proto03 11): every recipe field's declaration; the run forms drawn from it (K1b: the mesh form)

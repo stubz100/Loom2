@@ -9126,6 +9126,10 @@ export interface components {
         /** Capabilities */
         Capabilities: {
             advanced: components["schemas"]["AdvancedCaps"];
+            /** Clay Holds */
+            clay_holds: {
+                [key: string]: components["schemas"]["ClayHold"];
+            };
             /** Clay Sentences */
             clay_sentences: {
                 [key: string]: string;
@@ -9465,7 +9469,7 @@ export interface components {
             ground?: string;
             /**
              * Hold
-             * @description A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.
+             * @description A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right. Above 1 every arm is where the clay has it, but the place behind them is lost and the ground stays plain (measured). Lines drawn by hand begin lower than the rest: held firmly, a rough drawing stays a drawing.
              * @default 0.8
              */
             hold?: number;
@@ -9548,6 +9552,13 @@ export interface components {
             view?: {
                 [key: string]: number;
             } | null;
+        };
+        /** ClayHold */
+        ClayHold: {
+            /** Hold */
+            hold: number;
+            /** Hold Until */
+            hold_until: number;
         };
         /**
          * ClayIn
@@ -11067,6 +11078,8 @@ export interface components {
             };
             /** Problems */
             problems?: string[] | null;
+            /** Same Seed */
+            same_seed?: number[] | null;
             /** Warm Group */
             warm_group?: string | null;
             /**
@@ -15974,7 +15987,7 @@ export interface components {
             expand?: number;
             /**
              * Feather
-             * @description The result's layer mask fades over this many pixels at the edge.
+             * @description The result's layer mask fades over this many pixels at the edge. Outpaint: over the edge of the old picture; what is new shows whole.
              * @default 8
              */
             feather?: number;
@@ -16154,6 +16167,11 @@ export interface components {
              * @enum {string}
              */
             clay_drawn?: "lines" | "outline";
+            /**
+             * Own Seed
+             * @default false
+             */
+            own_seed?: boolean;
             /** Picture Name */
             picture_name?: string | null;
             /**
@@ -22086,6 +22104,11 @@ export interface components {
         RefineModelCaps: {
             /** Guidance */
             guidance: number;
+            /**
+             * Max Refs
+             * @default 0
+             */
+            max_refs?: number;
             /** Negative */
             negative?: string | null;
             /**
@@ -26792,6 +26815,8 @@ export interface components {
              * @default 0
              */
             refs_dropped?: number;
+            /** Same Seed */
+            same_seed?: number[] | null;
             /** Sampler */
             sampler: string;
             /** Scheduler */
@@ -26967,7 +26992,7 @@ export interface components {
             negative?: string;
             /**
              * Parts
-             * @description How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out. Each one takes longer.
+             * @description How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, an empty layer is left out; each one asked for takes about half a minute. Somebody who stayed in the place comes out when that layer is taken apart again.
              * @default 4
              */
             parts?: number;
@@ -27007,7 +27032,7 @@ export interface components {
             shift?: number | null;
             /**
              * Size
-             * @description The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes about half as long again.
+             * @description The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind people better than 640 and takes twice as long, without words (three layers: 168 s against 84).
              * @default 1024
              */
             size?: number;

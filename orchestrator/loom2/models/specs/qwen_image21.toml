@@ -14,6 +14,6 @@ roles.te = { default = "qwen3vl-8b-int8" }
 roles.vae = "qwen-image-21-vae"
 sampling = { steps = 25, guidance = 0.0, cfg = 1.0, sampler = "euler", scheduler = "simple", json_prompt = false, turbo = { lora = "qwen-image-21-turbo", steps = 8 }, cfg_note = "1 as in Comfy's own workflow; above 1 the negative counts and each step takes twice as long" }
 recipes = { t2i = true, i2i = true, instruct = true, inpaint = ["fill", "outpaint"], control = "qwen-image-21-control", reangle = "views", angles = "qwen-image-21-angles" }
-inputs = { refs_max = 10, picture_name = "<image{n}>" }
+inputs = { refs_max = 10, picture_name = "<image{n}>", own_seed = true }
 geometry = { size_mult = 16, tiers = { thumb = [896, 512], draft = [960, 544], full = [1920, 1088] } }
 estimates = { vram_gb = 10.3, base_seconds = 18.0, turbo_seconds = 7.5, ref_step_seconds = 0.075, ref_read_seconds = 4.5, control_step = [1.2, 0.95, 1.5], source = "T6, 2026-12-31" }

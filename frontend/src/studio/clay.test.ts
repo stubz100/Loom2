@@ -15,7 +15,8 @@ const mara = { id: 'm1', name: 'Mara', cls: 'character', current: 'v1', versions
 const walter = { id: 'm2', name: 'Walter', cls: 'character', current: 'v1', versions: [{ id: 'v1', label: 'first', group: 'g2', final: false, chosen: true, clay: null, has_set: false, basis: [] }] } as unknown as Member
 const all = [mara, walter]
 const P = (key: string, def: unknown) => ({ key, default: def, label: key, kind: 'number' })
-const caps = { params: { clay: [P('way', 'guide'), P('sentence', null), P('say_pictures', null), P('strength', 0.85), P('ground', '#b8b8b8'), P('behind', false)] },
+const caps = { params: { clay: [P('way', 'guide'), P('sentence', null), P('say_pictures', null), P('strength', 0.85), P('ground', '#b8b8b8'), P('behind', false), P('hold', 0.8), P('hold_until', 1)] },
+  clay_holds: { depth: { hold: 0.8, hold_until: 1 }, pose: { hold: 0.8, hold_until: 1 }, lines: { hold: 0.6, hold_until: 0.5 } },
   models: { dev: { label: 'FLUX.2 dev · JSON', max_refs: 10, recipes: { t2i: true, i2i: true } }, plain: { label: 'Plain', max_refs: 0, recipes: { t2i: true, i2i: false } } } } as unknown as Capabilities
 const now = () => useGenerate.getState().panel
 const both = [{ name: 'Mara', profile_id: 'm1', turned: 'behind' as const }, { name: 'Walter', profile_id: 'm2', turned: 'front' as const }]
@@ -31,7 +32,7 @@ beforeEach(() => {
 describe('the clay behind the next picture', () => {
   it('goes along with the recipe as declared, and leaves with one click', () => {
     behind(from)
-    expect(recipeFromPanel(now()).clay).toEqual({ way: 'guide', sentence: null, say_pictures: null, strength: 0.85, ground: '#b8b8b8', behind: false, asset_id: null, taken: from, who: [] })
+    expect(recipeFromPanel(now()).clay).toEqual({ way: 'guide', sentence: null, say_pictures: null, strength: 0.85, hold: 0.8, hold_until: 1, ground: '#b8b8b8', behind: false, asset_id: null, taken: from, who: [] })
     noClay()
     expect('clay' in recipeFromPanel(now())).toBe(false)
   })
@@ -60,6 +61,16 @@ describe('the clay behind the next picture', () => {
     // the very picture an earlier one was made with is the clay itself: held, its depth has to be drawn
     noClay(); setClay({ way: 'guide' }); behind(from); useGenerate.getState().set({ clay: { ...clayNow()!, asset_id: 'ast_old' } })
     setClay({ way: 'over' }); expect(clayNow()!.asset_id).toBe('ast_old'); setClay({ way: 'held' }); expect(clayNow()!.asset_id).toBeNull()
+  })
+  it('begins to hold as strongly as what holds it needs, lines by hand less than its depth, unless the author set it (D307)', () => {
+    const held = () => { const c = clayNow()!; return [c.shows, c.hold, c.hold_until] }
+    behind(from); setClay({ way: 'held' }); expect(held()).toEqual(['depth', 0.8, 1])
+    showOf('lines'); expect(held()).toEqual(['lines', 0.6, 0.5]); expect(useClay.getState().mine).toEqual({ way: 'held' })             // a beginning, not something the author set
+    behind({ ...from, frame: 9 }); expect(held()).toEqual(['lines', 0.6, 0.5])
+    behind({ member: 'm1', version: 'v1' }); expect(held()).toEqual(['depth', 0.8, 1])                                                    // no lines are drawn over that one
+    showOf('lines'); setClay({ hold: 0.8 }); expect(held()).toEqual(['lines', 0.8, 0.5]); showOf('pose'); expect(held()).toEqual(['pose', 0.8, 1])
+    showOf('lines'); expect(held()).toEqual(['lines', 0.8, 0.5]); setClay({ hold: 0.6 }); expect(useClay.getState().mine).toEqual({ way: 'held' })
+    noClay(); setClay({ way: 'guide' }); behind(from); showOf('lines'); setClay({ way: 'held' }); expect(held()).toEqual(['lines', 0.6, 0.5])
   })
   it('is another picture from another camera, frame, ground or shape — and the same one with another sentence', () => {
     behind(from)

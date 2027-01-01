@@ -229,6 +229,9 @@ def jobs() -> dict[str, dict]:
     for i, w in enumerate(steps, 1):
         j[f"g_{i}"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"g_{i - 1}.png"], size=None, loras=[(NEXT, 0.7)])
         j[f"g_{i}_plain"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"g_{i - 1}_plain.png"], size=None)
+        if i == 2:                                                             # the same seed twice, but the new picture at another size: does it burn too?
+            j["gs_2_small"] = dict(words=w, pics=[MADE / "g_1_plain.png"], size=(1024, 576))
+            j["gs_2_fast"] = dict(words=w, pics=[MADE / "g_1_plain.png"], size=None, loras=[F], steps=8)
         # The first four burnt from the second on: each took the picture before it, made from the same seed. Again with a seed of its own each:
         j[f"n_{i}"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"n_{i - 1}.png"], size=None, loras=[(NEXT, 0.7)], seed=SEED + i)
         j[f"n_{i}_plain"] = dict(words=w, pics=[key(1) if i == 1 else MADE / f"n_{i - 1}_plain.png"], size=None, seed=SEED + i)
@@ -266,6 +269,16 @@ def jobs() -> dict[str, dict]:
     # Held at 0.8 to the end, the woman of a rough sketch became the red shape that was drawn. Softer, and only for the first steps:
     for k, (strength, end) in {"half": (0.4, 1.0), "early": (0.8, 0.3), "mid": (0.6, 0.5)}.items():
         j[f"ks_lines_{k}"] = {**j["k_lines_white"], "control": {"image": SRC / "lines_white.png", "strength": strength, "end": end}}
+    # 0.6 for half of the steps gave a person where the drawing had a shape: with other seeds, and a second rough drawing, before it is a default of loom2's.
+    two = "Two old friends sit facing each other at a small table in a railway dining car at night, an open door behind them. Cinematic photograph."
+    for s in (1, 2):
+        for d, words, lines in (("a", sketch, "lines_white"), ("b", two, "lines2_white"), ("c", two, "lines2_onblack")):      # b by mistake black on white; loom2 sends white on black
+            for k, (strength, end) in {"full": (0.8, 1.0), "early": (0.8, 0.5), "mid": (0.6, 0.5)}.items():
+                j[f"kl_{d}{s}_{k}"] = dict(words=words, size=(1280, 704), loras=[F], steps=8, seed=SEED + s, control={"image": SRC / f"{lines}.png", "strength": strength, "end": end})
+    # With basis pictures 0.8 loses raised arms and 1.2 the place around everybody: between the two, and 1.2 for the first half only.
+    for n in (7, 8):
+        for k, (strength, end) in {"one": (1.0, 1.0), "early": (1.2, 0.5)}.items():
+            j[f"kn_{n}_{k}"] = {**j[f"c_{n}_guide_fast"], "control": {**j[f"c_{n}_guide_fast"]["control"], "strength": strength, "end": end}}
     return j
 
 

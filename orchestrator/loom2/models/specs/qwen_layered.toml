@@ -1,7 +1,7 @@
 # Qwen-Image-Layered (D305 / D306): a picture taken apart into RGBA layers, the place with what stands behind people painted in as the lowest. The larger
 # bf16 version (20B, 40.9 GB streamed from RAM); its encoder is Qwen-Image-Edit 2509's. Not a picture model of its own: no t2i. Apache-2.0.
 # T7, 2026-12-31 (weights on F:, warm engine): 640×352, 3 layers, without words 84 s, with words 143–157 s; 1024×576 with words 213 s (3 layers) and
-# 250 s (4). 50 steps at guidance 4.0 kept the old man in the place; words that name somebody do the same. Marks and pictures: proto05/15 §4.
+# 250 s (4), without words 136 s (2 layers), 168 s (3) and 205 s (4). 50 steps at guidance 4.0 kept the old man in the place; words that name somebody do the same. Marks and pictures: proto05/15 §4.
 [[model]]
 id = "qwen-image-layered-bf16"
 family = "qwen_image"
@@ -15,4 +15,4 @@ roles.vae = "qwen-image-layered-vae"
 sampling = { steps = 20, guidance = 1.0, cfg = 2.5, weight_dtype = "default", json_prompt = false, model_shift = 1.0 }
 recipes = { apart = true, default_for = ["take_apart"] }
 geometry = { size_mult = 16 }
-estimates = { vram_gb = 15.0, base_seconds = 150.0 }
+estimates = { vram_gb = 15.0, base_seconds = 200.0 }

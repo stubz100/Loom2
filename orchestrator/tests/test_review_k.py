@@ -104,6 +104,8 @@ async def test_k2_outpaint_candidates_grow_the_canvas_once(tmp_path: Path, objec
         assert group.id == f"grp_{jobs[0].batch_id}" and len(group.children) == 3
         base_layer = next(n for n in od.doc.walk() if n.kind == "raster" and not n.id.startswith("grp_") and n not in group.children)
         assert base_layer.x == 32                                         # shifted once
+        flat = od.flatten()
+        assert flat.shape[:2] == (96, 256) and (flat[..., 3] == 255).all()   # D305: whole along both seams, not half see-through
         for data in rig.fake.uploaded("image.png"):                      # every candidate saw the green picture padded by its edges, no magenta
             arr = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
             assert not np.any((arr[..., 0] > 200) & (arr[..., 1] < 50) & (arr[..., 2] > 200))

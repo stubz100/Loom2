@@ -136,6 +136,7 @@ class Inputs(Strict):
     refs_suggest: RefsSuggest | None = None
     bind_refs: bool = False                        # D93 (A3): the prompt binds each linked subject to its reference images ("Mara (reference images 1–3)")
     picture_name: str | None = None                # D305: how this model's words call a basis picture ("<image{n}>"); None: the way loom2 writes it, image 1
+    own_seed: bool = False                         # D305 (T6): a picture that goes on from one this model made with the same seed burns; the forms say so before it is made
     clay_drawn: Literal["lines", "outline"] = "lines"   # 4e (D304): what the sentence calls what is drawn over the clay by hand. *Lines*, dev draws more of them; *an outline*, Klein leaves it standing (proto05/14 §4)
 
 

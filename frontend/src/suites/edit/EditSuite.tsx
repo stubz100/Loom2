@@ -3,6 +3,7 @@
 import { EditRack } from './EditRack'
 import { DeclField } from './DeclField'
 import { LoraSlotsView, useLoraOptions, type LoraRef } from '../generate/LoraSlots'
+import { layerHas, SameSeed } from '../generate/SameSeed'
 import { paramOf } from '../../frame/params'
 import { Ellipsis, Eye, EyeOff, Link2, Lock, LockOpen, SlidersHorizontal, Sparkles, Trash2, Unlink2, X } from 'lucide-react'
 import { Help } from '../../frame/Help'
@@ -23,7 +24,7 @@ import { useMakeFor } from '../../store/origin'
 import { byOrder } from '../../store/modelCaps'
 import { askConfirm, messages, useSession } from '../../store/session'
 import { adjustmentMenu, filterMenu, layerMenu, MORE_TOOLS, TOOLS as TOOL_TABLE } from './editCommands'
-import { AI_OP_LABEL, aiModels, aiReason, aiRecipe, opCandidates, selectPlan, type AiCtx } from './aiRecipes'
+import { AI_OP_LABEL, aiModels, aiReason, aiRecipe, aiSeeds, opCandidates, selectPlan, type AiCtx } from './aiRecipes'
 import { ModelCards } from '../../frame/ModelCards'
 import type { ModelCardItem } from '../../frame/modelCardItems'
 import { AiRunButton, BlendSelect, LatchButton, RendererButton, ValueField } from './widgets'
@@ -496,8 +497,8 @@ function SelectControls({ compact = false, settings = false }: { compact?: boole
 
 const fmtSeconds = (s: number) => (s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`)
 /** D64: the plan of the AI panel's recipe from /recipes/preview — ETA and VRAM fit, weights not fetched, contract problems; debounced. */
-function useDocPreview(recipe: DocumentRecipe | null): DocumentPreview | null {
-  const key = recipe ? JSON.stringify({ ...recipe, seeds: (recipe.seeds ?? [0]).map(() => 0) }) : ''   // fresh random seeds must not re-plan; the count stays
+function useDocPreview(recipe: DocumentRecipe | null, fixed: boolean, document_id?: string): DocumentPreview | null {
+  const key = recipe ? JSON.stringify({ ...recipe, document_id, seeds: (recipe.seeds ?? [0]).map((s) => (fixed ? s : 0)) }) : ''   // fresh random seeds must not re-plan; the count stays. A seed of one's own is planned: D305, it may be the open picture's
   const [pv, setPv] = useState<{ key: string; value: DocumentPreview } | null>(null)
   useEffect(() => {
     if (!key) return
@@ -540,6 +541,8 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
   </> }
   const refining = (k: keyof RefineSet) => ({ kind: 'i2i', k, value: p.refining[k], onChange: (v: number | string | boolean | null) => setP({ refining: { ...p.refining, [k]: v } }) })   // D305
   const rc = refineCap(refineModel)
+  /** T6: with a control model holding the rest, a clock's own words painted no clock, the whole shop with a clock in it did. */
+  const toPaint = paintCap(inpaintModel)?.held ? 'the whole picture as it will be, with what is new in it' : 'what to paint there'
   const change = (k: keyof ChangeSet) => ({ kind: 'instruct', k, value: p.change[k], onChange: (v: number | string | boolean | null) => setP({ change: { ...p.change, [k]: v } }) })   // D305
   const apart = (k: keyof ApartSet) => ({ kind: 'take_apart', k, value: p.apart[k], onChange: (v: number | string | boolean | null) => setP({ apart: { ...p.apart, [k]: v } }) })
   /** A refine model's name in the lists: the label's first part, + Turbo where the spec has one, the base models' CFG note. */
@@ -571,7 +574,8 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
   }, [selKey, docSize, p.op, p.margin, p.minSize, p.pad]) // eslint-disable-line react-hooks/exhaustive-deps
   const reason = p.op === 'select' ? (doc ? null : 'no document') : aiReason(c, p.op)      // Select shows its own reason (SelectControls)
   /** D64: the recipe the preview plans — the one the run command sends (aiRecipes.ts; its random seeds don't re-plan). */
-  const preview = useDocPreview(p.op === 'select' || !doc ? null : aiRecipe(c, p.op))
+  const preview = useDocPreview(p.op === 'select' || !doc ? null : aiRecipe(c, p.op), p.seedMode === 'fixed', doc?.id)
+  const twice = preview?.same_seed && doc && !preview.same_seed.includes(0) && layerHas(doc.layers, preview.model_id, aiSeeds(p)) ? [0, ...preview.same_seed] : preview?.same_seed   // D305: a layer of it that shows counts as the open picture
   const ops = Object.entries(AI_OP_LABEL) as [AiOp, string][]
   /** The tuning controls of an operation: a collapsible Advanced section (closed until opened; it remembers), its own label grid. */
   const advanced = (id: string, body: ReactNode) => <div className="full ai-advanced"><Section id={`ai-advanced-${id}`} title="Advanced" defaultOpen={false}><div className="tool-opts">{body}</div></Section></div>
@@ -591,7 +595,7 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
           {mode === 'remove' && contentAware && <DeclField plain kind="inpaint" k="prefill" value={p.prefill} onChange={(v) => setP({ prefill: !!v })} />}
           {mode === 'quick_remove' && <Help className="full" text={"PhotoCraft's content-aware fill on the CPU — no model, no GPU, a few seconds; best on small or textured areas, it smears large ones."} />}
           {!Basis && mode !== 'quick_remove' && mode !== 'remove' && <RefSlotsAi model={inpaintModel} />}
-          {mode !== 'quick_remove' && <><label>prompt</label>{Words && mode !== 'remove' ? <Words placeholder="what to paint there; @ names somebody of the cast" /> : <textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : 'what to paint there'} onChange={(e) => setP({ prompt: e.target.value })} />}
+          {mode !== 'quick_remove' && <><label>prompt</label>{Words && mode !== 'remove' ? <Words placeholder={`${toPaint}; @ names somebody of the cast`} /> : <textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : toPaint} onChange={(e) => setP({ prompt: e.target.value })} />}
 </>}
           {Basis && mode !== 'quick_remove' && mode !== 'remove' && <Basis model={inpaintModel} max={refsMax(inpaintModel)} named />}
           {mode !== 'quick_remove' && paintCap(inpaintModel)?.turbo_steps && <DeclField {...paintSet('turbo')} />}{/* D305 */}
@@ -631,7 +635,7 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
           <label>on</label><div className="segmented">{(['visible', 'active', 'selection'] as const).map((s) => <button key={s} className={p.refineSource === s ? 'active' : ''} onClick={() => setP({ refineSource: s })}>{s}</button>)}</div>
           <DeclField plain kind="i2i" k="strength" value={p.strength} min={0.1} max={0.8} onChange={(v) => setP({ strength: Number(v) })} />
           <label>prompt</label><textarea value={p.prompt} rows={3} placeholder="defaults to the source asset's prompt when empty" onChange={(e) => setP({ prompt: e.target.value })} />
-          {Basis ? <Basis model={refineModel} max={refsMax(refineModel)} /> : <RefSlotsAi model={refineModel} />}
+          {Basis ? <Basis model={refineModel} max={rc?.max_refs ?? refsMax(refineModel)} /> : <RefSlotsAi model={refineModel} most={rc?.max_refs} />}{/* the picture it goes on from is not among them: 2.1 takes all it has */}
           {rc?.turbo_steps && <DeclField {...refining('turbo')} />}{/* D305 */}
           {advanced('refine', <>
           <EncoderPick model={refineModel} />
@@ -707,7 +711,8 @@ function AiTab({ words: Words, basis: Basis }: { words?: ComponentType<{ placeho
         </>}
         {p.op !== 'upscale' && <>
           <Slider label="count" value={p.candidates} min={1} max={4} step={1} onChange={(v) => setP({ candidates: v })} />
-          <label>seed</label><div><div className="segmented">{(['random', 'fixed'] as const).map((m) => <button key={m} className={p.seedMode === m ? 'active' : ''} onClick={() => setP({ seedMode: m })}>{m}</button>)}</div>{p.seedMode === 'fixed' && <input type="number" value={p.seed} onChange={(e) => setP({ seed: Number(e.target.value) })} style={{ width: 120, marginLeft: 6 }} />}</div>
+          <label>seed</label><div><div className="segmented">{(['random', 'fixed'] as const).map((m) => <button key={m} className={p.seedMode === m ? 'active' : ''} onClick={() => setP({ seedMode: m })}>{m}</button>)}</div>{p.seedMode === 'fixed' && <input type="number" value={p.seed} onChange={(e) => setP({ seed: Number(e.target.value) })} style={{ width: 120, marginLeft: 6 }} />}
+            {p.seedMode === 'fixed' && <SameSeed of={twice} another={(seed) => setP({ seed })} />}</div>
         </>}
       </div>}
       {p.op !== 'select' && <div style={{ display: 'flex', gap: 6, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>

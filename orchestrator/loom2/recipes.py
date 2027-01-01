@@ -129,6 +129,8 @@ class LookUsed(BaseModel):
 
 CLAY = "clay"                                      # RefImage.mention of the clay picture shown as image 1
 CLAY_PENDING = "pending"                          # … and its id in a preview, before the picture is drawn
+CLAY_HOLDS = {"depth": {"hold": 0.8, "hold_until": 1.0}, "pose": {"hold": 0.8, "hold_until": 1.0},   # D307: what a hold begins with, by what of the clay it is (T6). Lines
+              "lines": {"hold": 0.6, "hold_until": 0.5}}                                             # drawn by hand held as firmly as a depth stay a drawing: strokes for people
 CLAY_SENTENCES = {                                 # what the model is told about it, unless the author writes something else: the trial's own words (D293), nothing added.
     # They name nobody: with *From left to right in image 1: {who}* the names stood there twice, beside the author's words, and people were drawn twice (2f, 2026-12-29)
     "guide": "Image 1 is a rough 3D arrangement of this exact shot, its figures and things already in their own colours, on a plain grey ground. Render it as a finished cinematic "
@@ -197,7 +199,7 @@ class Clay(BaseModel):
     strength: float = Field(0.85, ge=0.05, le=1.0, json_schema_extra=p("strength", step=0.01),
         description="Painted over: how far the picture moves from the clay. Low keeps its shapes and its plain look, high redraws it.")
     hold: float = Field(0.8, ge=0.0, le=2.0, json_schema_extra=p("holds", step=0.05),          # D307
-        description="A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right.")
+        description="A hold: how strongly the picture keeps to it. Lower leaves the model freer, for a clay that is only roughly right. Above 1 every arm is where the clay has it, but the place behind them is lost and the ground stays plain (measured). Lines drawn by hand begin lower than the rest: held firmly, a rough drawing stays a drawing.")
     hold_until: float = Field(1.0, ge=0.0, le=1.0, json_schema_extra=p("holds until", unit="%", step=1, scale=100, more=True),
         description="A hold: for how much of the steps. The last ones are the model's alone, where it finds hands, folds and faces.")
     ground: str = Field("#b8b8b8", pattern=r"^#[0-9a-fA-F]{6}$", json_schema_extra=p("ground", more=True),
@@ -345,7 +347,7 @@ class Inpaint(BaseModel):
     max_pixels: int = Field(1_048_576, ge=65_536, le=4_194_304, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
                             description="The most the engine paints at, in megapixels — about 1 MP, the headroom this card keeps (a 2 MP paint lost the "
                             "display driver, 2026-10-05); a larger area is painted at this size and scaled back.")   # cap on the engine image
-    feather: int = Field(8, ge=0, le=256, description="The result's layer mask fades over this many pixels at the edge.", json_schema_extra=p("feather", unit="px", step=1, more=True))
+    feather: int = Field(8, ge=0, le=256, description="The result's layer mask fades over this many pixels at the edge. Outpaint: over the edge of the old picture; what is new shows whole.", json_schema_extra=p("feather", unit="px", step=1, more=True))
     expand: int = Field(0, ge=0, le=256, description="The region grown by this many pixels before it is painted.", json_schema_extra=p("expand", unit="px", step=1, more=True))
     blend: Literal["feather", "seamless"] = Field("feather", json_schema_extra=p("blend", more=True, choices={"feather": ("feather", "the result fades in over the feather"),
         "seamless": ("seamless", "Poisson-blend the result into the plate: it keeps its texture but takes the plate's colour and light at the seam")}),
@@ -572,7 +574,7 @@ class Reangle(BaseModel):
         description="Which model makes the new angle: by the move (E12: the rotations on the angles LoRA, the framing moves on Klein), or one of them.")
     turn: int | None = Field(None, ge=0, le=330, multiple_of=30, json_schema_extra=p("from which side", unit="°", step=30),
         description="Where the camera stands round them, from their front on towards their right side: 90 is their right side, 180 from behind. Blank: as the move says. "
-        "How far round it goes is followed, which side it goes to is not always: asked for either side of the same person, Qwen-Image 2.1 drew one and the same (measured). Flip the picture, or try another seed.")
+        "How far round it goes is followed, which side it goes to is not always: asked for either side of the same person, Qwen-Image 2.1 drew one and the same (measured). For a quarter turn to a certain side take the angles LoRA, which kept to it; or flip the picture.")
     height: Height | None = Field(None, json_schema_extra=p("how high", choices={"eye": ("eye level", None), "raised": ("raised", "30° above"), "high": ("high", "60° above"), "top": ("from above", "straight down")}),
         description="How high the camera stands. Blank: as the move says.")
     close: bool | None = Field(None, json_schema_extra=p("close-up"), description="Nearer: about two thirds of the picture. Blank: as the move says.")
@@ -666,10 +668,10 @@ class TakeApart(BaseModel):
     layer_id: str | None = None                   # for source == active
     parts: int = Field(4, ge=2, le=10, json_schema_extra=p("layers", step=1),
                        description="How many layers to make, the place counted as one: two people and a lamp in a room are 4. More than there are does no harm, "
-                       "an empty layer is left out. Each one takes longer.")
+                       "an empty layer is left out; each one asked for takes about half a minute. Somebody who stayed in the place comes out when that layer is taken apart again.")
     size: int = Field(1024, ge=512, le=1536, json_schema_extra=p("works at", unit="px", step=64),
                       description="The longer side the model works at. The layers come back at the picture's size either way. 1024 painted what is behind "
-                      "people better than 640 and takes about half as long again.")
+                      "people better than 640 and takes twice as long, without words (three layers: 168 s against 84).")
     prompt_text: str = Field("", json_schema_extra=p("words", more=True),
                              description="What the whole picture shows. Best left empty: words that name somebody make the model keep them in the place, and reading "
                              "them takes about a minute.")

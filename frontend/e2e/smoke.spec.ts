@@ -9346,6 +9346,7 @@ test('proto05: a marked part is painted with the model whose control model holds
   await expect(change.locator('[data-decl="inpaint.prompt_mode"]')).toHaveCount(1); await expect(change.locator('[data-decl="inpaint.hold"]')).toHaveCount(0)
   await change.getByTestId('ai-inpaint-models').locator('button', { hasText: 'Image 2.1' }).click()
   await expect(change.locator('[data-decl="inpaint.steps"]')).toHaveAttribute('placeholder', /25/)
+  await expect(page.locator('#st-change-words')).toHaveAttribute('placeholder', /^the whole picture as it will be/)      // a new thing's words alone paint nothing there
   await expect(change.locator('[data-decl="inpaint.prompt_mode"]')).toHaveCount(0)                                 // LanPaint's, which it does not run
   await change.locator('[data-decl="inpaint.turbo"]').check()
   await expect(change.locator('[data-decl="inpaint.steps"]')).toHaveAttribute('placeholder', /8/)
@@ -9393,7 +9394,7 @@ test('proto05: an open picture is refined with every setting in reach, on the mo
   await change.locator('[data-decl="i2i.sampler"]').selectOption('dpmpp_2m')
   if ((await change.locator(`button[data-id="${b}"]`).count()) === 0) await change.locator('.st-home', { hasText: 'Imports' }).click()
   await change.locator(`.st-bin-one button[data-id="${b}"]`).click()
-  await expect(change.locator('.st-change-basis')).toContainText('1 of 9')
+  await expect(change.locator('.st-change-basis')).toContainText('1 of 10')                                         // the picture it goes on from is not among them
   const words = change.locator('textarea').first(); await words.fill('the lamp of image 1, at dusk'); await words.blur()
   await change.getByRole('textbox', { name: 'count' }).fill('1'); await page.keyboard.press('Enter')
   await page.screenshot({ path: 'node_modules/.e2e/d305-refine.png' })
@@ -9402,6 +9403,35 @@ test('proto05: an open picture is refined with every setting in reach, on the mo
   await change.locator('button', { hasText: /▶ Refine/ }).click()
   await expect.poll(async () => (await made()).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
   expect((await made())[0].recipe).toMatchObject({ turbo: true, guidance: 2, sampler: 'dpmpp_2m', refs: [{ asset_id: b }] })
+  // the layer it made stands over the picture now: the same seed again would burn it, and one click takes another
+  const layer = (await api<{ items: { seed: number; recipe: Refined }[] }>('GET', '/jobs?limit=200')).items.find((j) => j.recipe.kind === 'i2i' && j.recipe.prompt_text === 'the lamp of image 1, at dusk')!
+  await change.locator('.segmented button', { hasText: 'fixed' }).click()
+  const seed = change.locator('input[type="number"]').last(), note = change.getByTestId('same-seed')
+  await seed.fill(String(layer.seed))
+  await expect(note).toContainText('the open picture has this seed')
+  await note.locator('button').click()
+  await expect(note).toHaveCount(0)
+  await expect(seed).not.toHaveValue(String(layer.seed))
+})
+
+test('proto05: a basis picture made with the very seed is named before Make, and one click takes another seed (D305)', async ({ page }) => {
+  await studio(page, 1)
+  const tag = Date.now().toString(36), models = page.getByTestId('gen-models'), note = page.locator('.st-make-row').getByTestId('same-seed')
+  await page.locator('#st-words').fill(`A lamp ${tag}`)
+  await models.locator('.model-card', { hasText: 'Image 2.1' }).click()
+  await page.locator('.st-make .segmented button', { hasText: 'fixed' }).click()
+  await page.locator('.st-make').getByRole('spinbutton', { name: 'seed' }).fill('7701')
+  await oneAtATime(page)
+  await page.locator('.st-make button.primary').click()                                                              // the one it goes on from, at the size of the band
+  let id = ''
+  await expect.poll(async () => { id = (await barJobs(tag))[0]?.result?.asset_ids?.[0] ?? ''; return id }, { timeout: 30_000 }).not.toBe('')
+  const basis = await unfold(page, 'basis')
+  if ((await basis.locator(`button[data-id="${id}"]`).count()) === 0) await basis.locator('.st-home', { hasText: 'Sketches' }).click()
+  await basis.locator(`.st-bin-one button[data-id="${id}"]`).click()
+  await expect(note).toContainText('image 1 has this seed')
+  await page.screenshot({ path: 'node_modules/.e2e/d305-seed.png' })
+  await note.locator('button').click()
+  await expect(note).toHaveCount(0)
 })
 
 // ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
@@ -9883,7 +9913,7 @@ test('proto05: a picked one is made somebody of the cast on the open picture, no
 
 /** The recipe of a picture made in the bar, as the clay and the count are read from it. */
 type ClayRecipe = { clay: { way: string; shows?: string; asset_id: string | null; strength: number; sentence: string | null; taken: { stage_id?: string | null; member?: string | null; view?: { turn: number } | null }; who: { profile_id: string; turned: string }[] } | null; count_after: { words: string } | null; refs: { asset_id: string }[]; prompt_text: string }
-const barJobs = async (word: string) => (await api<{ items: { id: string; kind: string; status: string; recipe: ClayRecipe }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(word))
+const barJobs = async (word: string) => (await api<{ items: { id: string; kind: string; status: string; recipe: ClayRecipe; result?: { asset_ids?: string[] } }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(word))
 
 test('proto05: an arrangement in the clay stands behind the next picture: who is in it and how they are turned is said, one click names them, and the very clay comes back with More like this', async ({ page }) => {
   const [a, b, c] = await studio(page, 3), tag = Date.now().toString(36), mara = `Mara ${tag}`, tom = `Tom ${tag}`

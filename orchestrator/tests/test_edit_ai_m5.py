@@ -97,6 +97,20 @@ def test_outpaint_inputs_pad_and_strips():
     assert layer.shape == (544, 1200, 4) and layer[10, 1150, 3] == 255 and layer[10, 400, 3] == 0
 
 
+@pytest.mark.parametrize("px", [0, 1, 8, 24])
+@pytest.mark.parametrize("pad", [{"right": 240}, {"left": 32, "right": 64}, {"top": 40, "bottom": 40, "left": 40, "right": 40}])
+def test_a_widened_picture_is_whole_along_its_seam(pad, px):
+    """The strip has nothing under it: its soft edge lies over the old picture, or the picture is half see-through where the two meet."""
+    comp = np.full((544, 960, 4), 255, dtype=np.uint8)
+    plan = edit_ai.outpaint_plan(960, 544, pad)
+    strips = edit_ai.outpaint_inputs(comp, plan)[2]
+    a = edit_ai.strip_alpha(strips, px)
+    assert (a[strips == 255] == 255).all()                               # what is new shows whole
+    middle = a[plan.h // 2 - 20:plan.h // 2 + 20, plan.w // 2 - 100:plan.w // 2 + 100]
+    assert (middle == 0).all()                                           # and the middle of the old picture stays its own
+    assert bool(((a > 0) & (a < 255)).any()) == (px > 0)                 # with a feather there is a soft edge
+
+
 # ---- recipes and graphs ------------------------------------------------------------------------------------
 def test_recipes_parse_and_warm_groups():
     r = parse_recipe({"kind": "inpaint", "mode": "fill_hero", "document_id": "doc_x", "prompt_text": "a lamp"})

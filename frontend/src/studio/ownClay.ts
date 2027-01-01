@@ -22,8 +22,21 @@ interface OwnState {
   note: ({ keyframe: string } & Begun) | null
   busy: boolean
   steer: boolean                                           // the camera is in hand: a drag moves it while one looks through it
+  poses: boolean                                           // everybody's openpose shows, live (D315) …
+  posesHow: PosesHow                                       // … over the clay, on black as a model gets it, or over the keyframe's picture
 }
-export const useOwnClay = create<OwnState>()(() => ({ note: null, busy: false, steer: false }))
+export type PosesHow = 'clay' | 'alone' | 'picture'
+/** What the openpose lies on: in a menu, and in one word beside its button. */
+export const POSES: [PosesHow, string, string][] = [['clay', 'over the clay', 'clay'], ['alone', 'on black', 'black'], ['picture', 'over the picture', 'picture']]
+export const useOwnClay = create<OwnState>()(() => ({ note: null, busy: false, steer: false, poses: false, posesHow: 'clay' }))
+/** The openpose as the 3D view draws it. */
+export const posesNow = (s: Pick<OwnState, 'poses' | 'posesHow'>): 'over' | 'alone' | null => (!s.poses ? null : s.posesHow === 'alone' ? 'alone' : 'over')
+/** Over the picture one looks through the camera: from anywhere else the two would not meet. */
+export function showPoses(on: boolean, how: PosesHow = useOwnClay.getState().posesHow): void {
+  useOwnClay.setState({ poses: on, posesHow: how })
+  if (on && how === 'picture') stage().setView('camera')
+}
+useStage.subscribe((s, was) => { if (s.view === 'free' && was.view !== 'free' && useOwnClay.getState().posesHow === 'picture') useOwnClay.setState({ posesHow: 'clay' }) })
 
 const toast = useSession.getState().toast
 const says = (e: unknown) => String((e as ApiError).detail ?? (e as Error).message ?? e)

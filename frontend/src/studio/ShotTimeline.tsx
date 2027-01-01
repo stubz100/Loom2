@@ -28,13 +28,16 @@ export interface Lanes {
 
 const keysOf = (p: DragPayload): string[] => (p.from === 'board' ? p.items.map((i) => (i as { keyframe?: string }).keyframe ?? '').filter(Boolean) : [])
 
-const TRANSPORT = ['studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.play', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end', 'studio.shot.loop']
+const TRANSPORT = ['studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.playBack', 'studio.shot.play', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end', 'studio.shot.loop']
+const PACES = [['studio.shot.pace.full', 1, '1', 'Full speed'], ['studio.shot.pace.half', 0.5, '½', 'Half speed'], ['studio.shot.pace.quarter', 0.25, '¼', 'A quarter of the speed']] as const
 /** What plays the shot; `children`: what the clay adds while it shows. */
 export function Transport({ b, children }: { b: BoardShot; children?: ReactNode }) {
-  const { frame, playing, loop } = useShots()
+  const { frame, playing, loop, way, pace } = useShots()
+  const on: Record<string, boolean> = { 'studio.shot.play': playing && way > 0, 'studio.shot.playBack': playing && way < 0, 'studio.shot.loop': loop }
   return (
     <div className="st-transport">
-      {TRANSPORT.map((id) => <CommandButton key={id} id={id} active={(id.endsWith('.play') && playing) || (id.endsWith('.loop') && loop)} />)}
+      {TRANSPORT.map((id) => <CommandButton key={id} id={id} active={on[id]} />)}
+      <span className="segmented st-pace" role="group" aria-label="how fast it plays">{PACES.map(([id, p, l, title]) => <button key={id} type="button" className={p === pace ? 'active' : ''} aria-pressed={p === pace} title={title} aria-label={title} onClick={() => runCommand(id)}>{l}</button>)}</span>
       <span className="st-clock" data-testid="shot-clock"><b>{(frame / b.time.fps).toFixed(2)}</b> / {secs(b.time.frames, b.time.fps)}</span>
       <label className="st-frame">frame <input type="number" min={0} max={b.time.frames - 1} value={frame} aria-label="frame" onChange={(e) => seek(Number(e.target.value) || 0)} /></label>
       {children}

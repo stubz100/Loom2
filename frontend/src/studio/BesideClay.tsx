@@ -18,13 +18,14 @@ import { holdItems, keyRow, landAt, yawAt } from '../suites/stage/stageCommands'
 import { kindWord, libraryItems, PosesTab, SelectionInspector } from '../suites/stage/StageParts'
 import { useStage } from '../suites/stage/stageStore'
 import { useStory } from '../suites/story/storyStore'
-import { useBoard } from './boardStore'
+import { useBoard, type BoardView, type Keyframe } from './boardStore'
 import { memberPicture } from './castActions'
 import { CastOn } from './CastOn'
 import { inOrder, memberOf, useCast, versionOf } from './castStore'
 import { hasClay } from './clay'
 import { clayCameraMenu, clayHands, clayKeys, clayPoses, clayThingMenu, giveReasons } from './menus'
-import { openKeyframe, useOwnClay } from './ownClay'
+import { openKeyframe, POSES, useOwnClay } from './ownClay'
+import { Framed } from './Board'
 import { poseItems } from './readPeople'
 import { useWall } from './wallStore'
 
@@ -50,6 +51,15 @@ export function CameraPart() {
       <CommandButton id="studio.ownClay.steer" active={steer} text label="Move the camera" />{!through && <CommandButton id="stage.camera.setFromView" label="The camera goes where you look from" />}<CommandButton id="stage.guides" active={guides} label="Thirds and middle" />
   </>
 }
+
+/** The openpose of everybody, live: shown or not, and on what it lies. */
+export function PosesPart() {
+  const on = useOwnClay((s) => s.poses), now = useOwnClay((s) => s.posesHow)
+  return <><CommandButton id="studio.ownClay.poses" active={on} text />
+    {on && <span className="segmented" role="group" aria-label="where the openpose lies">{POSES.map(([how, label, word]) => <button key={how} type="button" className={how === now ? 'active' : ''} aria-pressed={how === now} title={`Openpose ${label}`} aria-label={label} onClick={() => runCommand(`studio.ownClay.poses.${how}`)}>{word}</button>)}</span>}</>
+}
+/** The keyframe's picture in the place of the clay, as its framing shows it. */
+export const PictureThere = ({ k, view }: { k: Keyframe; view: BoardView }) => <div className="st-laid" data-testid="picture-under-poses" style={{ background: k.framing.bars }}><Framed k={k} view={view} size={1024} /></div>
 
 const TOOLS: [string, string, string][] = [['select', 'stage.tool.select', 'Pick'], ['move', 'stage.tool.move', 'Move'], ['rotate', 'stage.tool.rotate', 'Turn'], ['scale', 'stage.tool.scale', 'Size']]
 const PENS: [string, string, string][] = [['draw', 'stage.tool.draw', 'Draw over it by hand'], ['erase', 'stage.tool.erase', 'Rub out what was drawn']]

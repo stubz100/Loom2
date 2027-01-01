@@ -1,6 +1,6 @@
 # 17 · Moving a skeleton: a study
 
-*Written on 2027-01-01, at the author's word: "I think we should have separate research how we are going to control skeletal movements before starting any new developments - perhaps this is something we can learn from blender also - but I'm also interested in AI model movement and skeletons also." Nothing here is built and no model ran for it. What the author decides is in §8.*
+*Written on 2027-01-01, at the author's word: "I think we should have separate research how we are going to control skeletal movements before starting any new developments - perhaps this is something we can learn from blender also - but I'm also interested in AI model movement and skeletons also." When it was written nothing of it was built and no model had run. The author took all eight recommendations of §8 the same day (D315, "Go per your suggestions"); §7 is the order of work.*
 
 *The same day the author said what was meant by movement for the models: **openpose**. "So 3d skeleton for clay and openpose for the AI models - I wonder if it is possible to unify these - so we create a clay draft animation and then convert it to openpose, so we can test it with an AI model also". The answer is §6.1; the steps and the questions follow it.*
 
@@ -101,9 +101,9 @@ Blender's own newer system (actions with layers inside) goes the same way, but i
 
 | Model | Measured | Where it is today |
 | --- | --- | --- |
-| LTX-2.3 | on poses 3 of 5 clips followed, on depth 4 of 5; 147 s | both versions |
-| Wan 2.2 Animate | 0.81 to 1.0 on the first four shots, 0.99 and better since; the hands three times as good when they are drawn in the guide. **One person at a time**: with two it fails | today's version only |
-| Wan 2.2 Fun Control | 1.0 on one person, in 118 s where Animate took 264 to 297. Two people not tried | on the disk, in neither version |
+| LTX-2.3 | on poses 3 of 5 clips followed, on depth 4 of 5; 147 s. Followed with one person in 2027, just short of it with two ([18 (c)](18-the-movement-trials.md)) | both versions |
+| Wan 2.2 Animate | 0.81 to 1.0 on the first four shots, 0.99 and better since; the hands three times as good when they are drawn in the guide. **One person at a time**: with two it failed in E19. Two people from a first picture in the drawing's pose: followed, 0.85 to 1.0 ([18 (c)](18-the-movement-trials.md), 2027-01-01) | today's version only |
+| Wan 2.2 Fun Control | 1.0 on one person, in 118 s where Animate took 264 to 297. Two people followed, 0.86 to 1.0, in 113 s ([18 (c)](18-the-movement-trials.md), 2027-01-01) | on the disk, in neither version |
 | SCAIL-2 (2026) | not tried. Its makers: several people, told apart by colour; weights MIT, code Apache 2.0. Its skeleton is drawn **with depth**, as rods, and the engine has its nodes | not fetched; its size was not stated on the pages read |
 
 **What openpose cannot say:** which arm is in front, how large a body is, where the walls and the cup are. That is why depth did better with LTX. A person alone is best led by openpose, a room with things by depth. Both are drawn from the same clay, so it is a switch and never more work.
@@ -126,9 +126,9 @@ Licences read at the source, against EU terms (D17) and for the data behind them
 
 | Model | What it does | Licence | Fits this machine? | For loom2 |
 | --- | --- | --- | --- | --- |
-| **Kimodo** (NVIDIA, March 2026) | Makes up to 10 s of movement from words, **from poses at moments, from hands and feet that must be somewhere, from a path on the floor**, or any of these together | Code Apache 2.0, model *NVIDIA Open Model License*: commercial use allowed, results are the user's. Trained on 700 hours of recordings that may be used commercially, not on the blocked data | Under 3 GB with its word part on the processor, they say. Written for NVIDIA cards; on this one **not tried** | **The one to try.** It does between poses what loom2's straight in-betweens cannot: a step, a weight shift |
+| **Kimodo** (NVIDIA, March 2026) | Makes up to 10 s of movement from words, **from poses at moments, from hands and feet that must be somewhere, from a path on the floor**, or any of these together | Code Apache 2.0, model *NVIDIA Open Model License*: commercial use allowed, results are the user's. Trained on 700 hours of recordings that may be used commercially, not on the blocked data | Under 3 GB with its word part on the processor, they say. Written for NVIDIA cards; tried here on the processor, without words: 44 to 48 s for 3 s of movement | **Tried** ([18 (a)](18-the-movement-trials.md)): better to look at than loom2's straight in-betweens in 9 of 10, and it reaches both poses, but the feet slide more than the mark allowed. Whether it comes in S6 is the author's to say |
 | **ARDY** (the same people, July 2026) | The same while one steers, in real time | as above | tuned for NVIDIA | Later, if at all: it is a player, and precision is what is wanted |
-| **SAM 3D Body** (Meta) | The pose of everybody in a picture **or in a film**, hands and fingers included | SAM licence, worldwide, no military use | **In loom2 already** for single pictures: 2 GB, about 1 s a picture. Its nodes for films and smoothing are in the engine loom2 runs on | **Try it on films:** one's own film from a phone, or a clip a model made, becomes curves |
+| **SAM 3D Body** (Meta) | The pose of everybody in a picture **or in a film**, hands and fingers included | SAM licence, worldwide, no military use | **In loom2 already** for single pictures: 2 GB, about 1 s a picture. Its nodes for films and smoothing are in the engine loom2 runs on | **Tried on films** ([18 (b)](18-the-movement-trials.md)): right and steady for one person who can be seen and does not run; people who cover each other, and the hands, not |
 | **SkinTokens** (2026, follows UniRig) | Puts a skeleton and its binding into any 3D model | MIT | Wants 14 GB and NVIDIA's own software | Not now. loom2's own way was right on 4 of 4 hands in a second. To be looked at again for creatures |
 | **HY-Motion** (Tencent) | Movement from words | **Its licence does not apply in the European Union** | – | **Out**, as Hunyuan3D is |
 | CMDM and others measured in November (E60) | Movement from words | trained on data loom2 may not use | – | Out (D185) |
@@ -143,13 +143,13 @@ Licences read at the source, against EU terms (D17) and for the data behind them
 
 ## 7. In which order
 
-Each step is useful by itself. Nothing starts before §8 is answered.
+Each step is useful by itself. S1 to S4 come before wave 5 (D315).
 
 | Step | What | Seen by |
 | --- | --- | --- |
-| **S0** | **Three trials, no building.** (a) Kimodo with poses only: two keyframes' poses, 3 s between them, ten pairs, against loom2's own in-between. (b) SAM 3D Body on three short films: how steady, how good the hands. (c) One movement of the clay as openpose into LTX, Wan Animate and Wan Fun Control, one person, then two | films side by side for the author; marks set before the runs |
-| **S1** | Play backwards, half, quarter; **openpose as a look of the clay**, alone, over it or over the keyframe's picture, live under the playhead | at once; both depend on nothing |
-| **S2** | The 52 joints, keys by joint, old scenes playing as before | every scene of the tests and of a copy of a real project, frame by frame the same |
+| **S0** | **Three trials, no building.** (a) Kimodo with poses only: two keyframes' poses, 3 s between them, ten pairs, against loom2's own in-between. (b) SAM 3D Body on three short films: how steady, how good the hands. (c) One movement of the clay as openpose into LTX, Wan Animate and Wan Fun Control, one person, then two | films side by side for the author; marks set before the runs. **Run on 2027-01-01** ([18](18-the-movement-trials.md)): (c) passed, (a) and (b) each missed a mark |
+| **S1**, built | Play backwards, half, quarter; **openpose as a look of the clay**, alone, over it or over the keyframe's picture, live under the playhead. In a keyframe's own clay too | at once; both depend on nothing |
+| **S2** ([19](19-one-skeleton.md)) | The 52 joints, keys by joint, old scenes playing as before | every scene of the tests and of a copy of a real project, frame by frame the same |
 | **S3** | Bones in the models' own hands and feet; *Skeleton* in the Cast with them in it | four hands in six shapes, two feet rolling, side by side |
 | **S3b** | The pose models that passed S0 (c) in *From the clay's movement*, with all their settings: **draft in clay, one click to openpose, a clip to test it** | the same four seconds as clay, openpose and clip, side by side |
 | **S4** | Movements on parts of the body, over one another; the free ones with their fingers | he walks, raises an arm, closes the fist: three bars |
@@ -160,7 +160,9 @@ Each step is useful by itself. Nothing starts before §8 is answered.
 
 **One open point for S2:** three angles of a shoulder can be drawn as curves, but a shoulder that turns far can flip over between two keys. Elbows, knees and fingers have one or two angles and no such trouble. For shoulders and hips loom2 turns the short way round, as a whole, and the curves show what comes of it. Blender has the same difficulty and gives the choice; here it is worked out when S2 is built.
 
-## 8. What the author decides
+## 8. What the author decided
+
+Every recommendation was taken on 2027-01-01 (D315). Trials (a) and (b) have run since and missed a mark each ([18](18-the-movement-trials.md)), so as the rule stands S6 would hold only the reading of openpose. The author sees the films and says whether it stays so; SQ5 belongs to that question.
 
 | | Question | Recommended |
 | --- | --- | --- |

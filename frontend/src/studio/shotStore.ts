@@ -9,7 +9,7 @@ import { askConfirm, askText, useSession } from '../store/session'
 import type { StageDoc } from '../api/types'
 import { useStage } from '../suites/stage/stageStore'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
-import { atFrame, runsOnBoard, sameTime, type InShot, type ShotTime } from './shotTime'
+import { atFrame, runsOnBoard, sameTime, type InShot, type Pace, type ShotTime } from './shotTime'
 import { useStudio } from './studioStore'
 
 type S = components['schemas']
@@ -26,6 +26,8 @@ interface ShotState {
   id: string | null                                        // the open one
   frame: number                                            // where the playhead stands
   playing: boolean
+  way: 1 | -1                                              // it plays forwards, or backwards (D315)
+  pace: Pace                                               // … as fast as it is, at half or a quarter of that
   loop: boolean
   tab: ShotTab
   shows: Shows                                             // what the middle shows; a shot without a clip shows its keyframes
@@ -43,7 +45,7 @@ const waiting = new Map<string, ShotTime>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
 export const useShots = create<ShotState>()(() => ({
-  view: null, error: null, id: null, frame: 0, playing: false, loop: false, tab: 'shot', shows: 'keyframes', beginning: false, graph: false, was: {},
+  view: null, error: null, id: null, frame: 0, playing: false, way: 1, pace: 1, loop: false, tab: 'shot', shows: 'keyframes', beginning: false, graph: false, was: {},
   load: async () => { try { takeShots(await inLine(() => unwrap(http.GET('/board/shots')))) } catch (e) { useShots.setState({ error: (e as ApiError).detail ?? String(e) }) } },
 }))
 /** Every reply is all the shots; what was changed here and is not sent yet stays. */

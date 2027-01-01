@@ -29,7 +29,7 @@ import { measure } from './motion/path'
 import { shellRigBind } from './shellRig'
 import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, type FootShapes, type Landmark, type Proxy } from './proxy'
 import { seenAt, turnedTo, type Box, type ClayLook, type Seen } from './around'
-import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, projectPoints, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
+import { depthMaterial, depthRangeFor, drawPose, maskColour, paintPose, projectMarkers, projectPoints, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageStore'
 import { sizedExtent } from './meshSize'
 import { plainTurn, yawOf } from './turn'
@@ -2178,8 +2178,26 @@ export class StageEngine {
     })
   }
 
+  // ---- the openpose over the view (S1, D315) --------------------------------------------------------------------------------------
+  private poses: { canvas: HTMLCanvasElement; alone: boolean } | null = null
+  /** Everybody's openpose on this canvas, drawn again with every picture of the view; `alone`: on black, as a model gets it. Null: none. */
+  setPoses(canvas: HTMLCanvasElement | null, alone = false): void { this.poses = canvas ? { canvas, alone } : null; this.dirty = true }
+  /** Through the camera it lies where its picture lies; freely, over the whole view. */
+  private drawPoses(): void {
+    if (!this.poses) return
+    const { canvas, alone } = this.poses, through = this.view === 'camera' && !!this.activeCam, f = through ? this.frameRect() : { x: 0, y: 0, w: this.w, h: this.h }
+    const k = this.renderer.getPixelRatio(), w = Math.max(1, Math.round(f.w * k)), h = Math.max(1, Math.round(f.h * k)), g = canvas.getContext('2d')
+    if (!g) return
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h } else g.clearRect(0, 0, w, h)
+    Object.assign(canvas.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` })
+    if (alone) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h) }
+    const cam = through ? this.shot : this.free
+    paintPose(g, this.keypoints(cam, w, h), w, h, this.wholebody(cam, w, h))
+  }
+
   // ---- render ---------------------------------------------------------------------------------------------------------------------
-  private renderNow(): void {
+  private renderNow(): void { this.pictureNow(); this.drawPoses() }
+  private pictureNow(): void {
     const r = this.renderer
     if (this.plain) {                                                                 // 2f: as the picture taken from it will be
       const undo = this.hideHelpers(this.free), backs = this.hideBackdrops(), grey = this.ownColours()

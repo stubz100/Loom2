@@ -57,6 +57,7 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Key** | a mark on a track: at this moment, this value | a picture |
 | **Track** | one line of the timeline: a camera, a figure, the clip, a finishing step | |
 | **Motion** | a recorded or drawn movement of a figure, such as a walk | |
+| **Openpose** | the joints of everybody in the clay drawn as coloured lines and dots, body, hands and feet: what the models that follow poses are shown. One look of the same clay, never a skeleton of its own (D313, D315) | a *pose*, which is how somebody in the clay stands |
 | **Clip** | moving pictures made for a shot, by a model or from a film | |
 | **Take** | one result of making a clip. Takes are kept, one is used | a result of making a picture: that is a sketch |
 | **Finishing** | tracks above the clip that change it: face, detail, lip-sync, colour | |

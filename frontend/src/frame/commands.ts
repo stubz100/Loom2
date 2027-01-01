@@ -117,7 +117,7 @@ export function matchChord(e: KeyboardEvent, s: string): boolean {
   const c = parseChord(s)
   if ((e.ctrlKey || e.metaKey) !== c.ctrl || e.altKey !== c.alt) return false
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase()
-  if (c.key.length === 1 && /[a-z0-9]/.test(c.key)) { if (e.shiftKey !== c.shift) return false; return key === c.key }
+  if (c.key.length === 1 && /[a-z0-9 ]/.test(c.key)) { if (e.shiftKey !== c.shift) return false; return key === c.key }   // Space is no punctuation: Shift+Space is a key of its own
   // punctuation: Shift may change the produced character ('[' → '{'), so match either the chord or its base
   if (c.key.length === 1) return key === c.key && (c.shift ? e.shiftKey : true)
   if (e.shiftKey !== c.shift) return false

@@ -1,9 +1,22 @@
 // proto05 wave 4 (D304): the moments of a shot out of keyframes
 import { describe, expect, it } from 'vitest'
-import { asOnBoard, atFrame, holds, moved, runsOnBoard, sameTime, secs, whyNoShot, withLength, withRate, type ShotTime } from './shotTime'
+import { asOnBoard, atFrame, holds, moved, playedTo, playsFrom, runsOnBoard, sameTime, secs, whyNoShot, withLength, withRate, type ShotTime } from './shotTime'
 
 const t: ShotTime = { fps: 24, frames: 120, moments: [{ keyframe: 'a', frame: 0, strength: null }, { keyframe: 'b', frame: 48, strength: 0.6 }, { keyframe: 'c', frame: 72, strength: null }] }
 const at = (x: ShotTime) => x.moments.map((m) => `${m.keyframe}${m.frame}`).join(' ')
+
+describe('playing', () => {
+  it('goes as far as the clock says, at full, half and a quarter of the speed, forwards and backwards', () => {
+    expect(([1, 0.5, 0.25] as const).map((p) => playedTo(10, 1000, 24, p, 1))).toEqual([34, 22, 16])
+    expect(([1, 0.5, 0.25] as const).map((p) => playedTo(100, 1000, 24, p, -1))).toEqual([76, 88, 94])
+    expect([0, 40, 42, 84].map((ms) => playedTo(5, ms, 24, 1, 1))).toEqual([5, 5, 6, 7])                            // a frame is over once its time is
+    expect([playedTo(3, 1000, 24, 1, -1), playedTo(5, 125, 24, 1, 1)]).toEqual([-21, 8])
+  })
+  it('begins at the playhead, and at the other end where there is nothing left of its way', () => {
+    expect([0, 50, 95].map((f) => playsFrom(f, 96, 1))).toEqual([0, 50, 0])
+    expect([0, 50, 95].map((f) => playsFrom(f, 96, -1))).toEqual([95, 50, 95])
+  })
+})
 
 describe('the moments of a shot', () => {
   it('say which keyframe shows, and for how long', () => {

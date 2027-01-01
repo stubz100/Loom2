@@ -28,7 +28,7 @@ import { picked, runItems } from './runs'
 import { KINDS } from './kinds'
 import { bandOpen, sideNow, useStudio } from './studioStore'
 import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
-import { useOwnClay } from './ownClay'
+import { POSES, useOwnClay } from './ownClay'
 import { useStage } from '../suites/stage/stageStore'
 import type { GraphMenus } from '../ui2/clay/draftMenus'
 import { useWall } from './wallStore'
@@ -144,7 +144,8 @@ export const MENUS: Menu[] = [
     { label: 'Clay', items: [{ cmd: 'studio.cast.clay', checked: useMemberClay.getState().on }, { cmd: 'studio.cast.pictures', checked: !useMemberClay.getState().on }, sep, ...memberParts()] },
     { label: 'A picture from the clay', items: [{ cmd: 'studio.cast.clay.show', checked: useClay.getState().open }, sep, ...list(['studio.clay.front', 'studio.clay.side', 'studio.clay.behind', 'studio.clay.above', 'studio.clay.closer', 'studio.clay.farther', '', 'studio.cast.clay.basis', 'studio.cast.clay.use'])] }, sep,
     ...list(['studio.cast.today', '', 'studio.cast.remove'])] },
-  { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', 'studio.ownClay.lines', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']), ...clayPart(),
+  { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', 'studio.ownClay.lines', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']),
+    { label: 'Openpose', items: [{ cmd: 'studio.ownClay.poses', checked: useOwnClay.getState().poses }, sep, ...POSES.map(([how]) => ({ cmd: `studio.ownClay.poses.${how}`, checked: useOwnClay.getState().poses && useOwnClay.getState().posesHow === how }))] }, ...clayPart(),
     ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer', 'studio.ownClay.walls']) }, { cmd: 'studio.ownClay.member' }])] },
   { id: 'motion', label: 'Motion', items: () => [...list(['studio.shot.make', 'studio.shot.open', 'studio.shot.add']), ...(addToShotItems().length ? [{ label: 'Add to a shot', items: addToShotItems() }] : []), sep,
     ...list(['studio.shot.rename', 'studio.shot.apart', '', 'studio.shot.picture', 'studio.shot.out', '', 'studio.shot.times', 'studio.shot.endHere', '', 'studio.shot.undo', 'studio.shot.redo']), sep,
@@ -152,7 +153,7 @@ export const MENUS: Menu[] = [
     { label: 'In the middle', items: [...([['showKeyframes', 'keyframes'], ['showClay', 'clay'], ['showClip', 'clip']] as const).map(([c, l]) => ({ cmd: `studio.shot.${c}`, checked: !graphOpen() && useShots.getState().shows === l })), { cmd: 'studio.shot.showGraph', checked: graphOpen() }] },
     { label: 'Its steps', items: list([...GRAPH, '', 'studio.step.make', 'studio.step.look', '', 'studio.step.unwire', 'studio.step.remove']) }, sep,
     { label: 'Its clay', items: list(['studio.shot.clay.take', 'studio.shot.clay.takeAll', 'studio.shot.clay.open', '', 'studio.shot.clay.record', '', 'studio.shot.clay.begin', 'studio.shot.clay.away']) }, { label: 'Keys and motions', items: keysPart() }, sep,
-    { label: 'Play', items: list(['studio.shot.play', 'studio.shot.loop', '', 'studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end']) }] },
+    { label: 'Play', items: [...list(['studio.shot.play', 'studio.shot.playBack']), { cmd: 'studio.shot.loop', checked: useShots.getState().loop }, sep, ...([['full', 1], ['half', 0.5], ['quarter', 0.25]] as const).map(([p, n]) => ({ cmd: `studio.shot.pace.${p}`, checked: useShots.getState().pace === n })), sep, ...list(['studio.shot.start', 'studio.shot.keyBefore', 'studio.shot.back', 'studio.shot.on', 'studio.shot.keyAfter', 'studio.shot.end'])] }] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.shot', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, { cmd: 'studio.info', checked: S().column === 'info' }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, { cmd: 'studio.grade', checked: S().grade }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
   { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models', 'global.models.missing']) },

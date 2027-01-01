@@ -82,10 +82,19 @@ export function Takes({ b }: { b: BoardShot }) {
 // ---- in the middle and on the timeline ----------------------------------------------------------------------------------------------------
 export function ClipView({ b, c }: { b: BoardShot; c: Clip }) {
   const ref = useRef<HTMLVideoElement | null>(null), frame = useShots((s) => s.frame), playing = useShots((s) => s.playing), seconds = c.frames / c.fps
-  const stand = () => { const v = ref.current; if (v && !useShots.getState().playing) { v.pause(); v.currentTime = Math.min(seconds - 0.5 / c.fps, useShots.getState().frame / b.time.fps + 0.5 / c.fps) } }
+  const late = useRef(false)                                                                                     // the playhead went on while the film was still looking for an image
+  /** The film at the playhead: while nothing plays, and backwards, which no film does by itself. */
+  const stand = () => {
+    const v = ref.current, s = useShots.getState()
+    if (!v || (s.playing && s.way > 0)) return
+    v.pause()
+    if (v.seeking) { late.current = true; return }
+    v.currentTime = Math.min(seconds - 0.5 / c.fps, s.frame / b.time.fps + 0.5 / c.fps)
+  }
+  const found = () => { if (late.current) { late.current = false; stand() } }
   useEffect(() => { film.el = ref.current; film.seconds = seconds; return () => { film.el = null } }, [c.id, seconds])
   useEffect(stand, [frame, playing, c.id])   // eslint-disable-line react-hooks/exhaustive-deps -- it stands where the playhead stands
-  return <video key={c.id} ref={ref} className="st-film" src={api.fileUrl(`/clips/${c.id}/proxy.mp4`)} preload="auto" playsInline aria-label="the clip" onLoadedMetadata={stand} />
+  return <video key={c.id} ref={ref} className="st-film" src={api.fileUrl(`/clips/${c.id}/proxy.mp4`)} preload="auto" playsInline aria-label="the clip" onLoadedMetadata={stand} onSeeked={found} />
 }
 /** The clip on the timeline: a strip of its own pictures, as long as it is. */
 export function ClipTrack({ b, span }: { b: BoardShot; span: [number, number] }) {

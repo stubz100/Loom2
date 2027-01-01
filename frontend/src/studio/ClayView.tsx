@@ -13,11 +13,11 @@ import { Beside } from './Beside'
 import { BoardStrip } from './Board'
 import { keyframeOf, useBoard, type Keyframe } from './boardStore'
 import { clayNow, look as drawAgain } from './clay'
-import { Add, CameraPart, InIt, Picked, Tools } from './BesideClay'
+import { Add, CameraPart, InIt, Picked, PictureThere, PosesPart, Tools } from './BesideClay'
 import { ClayWays } from './ClayWays'
 import { Side } from './KeyframePanel'
 import { clayCameraMenu, clayFloorMenu, clayThingMenu } from './menus'
-import { drawnHere, framedBox, hold, letGo, useOwnClay } from './ownClay'
+import { drawnHere, framedBox, hold, letGo, posesNow, useOwnClay } from './ownClay'
 import { PictureHead } from './PictureHead'
 import { boardAspect } from './studioCommands'
 import { useStudio, type ClayTab } from './studioStore'
@@ -41,7 +41,7 @@ function Row({ ready }: { ready: boolean }) {
     <div className="st-options st-clay-row">
       {side === 'both' && <><div className="segmented" role="group" aria-label="how the picture lies over it">{([['fade', 'Faded'], ['split', 'Split']] as const).map(([h, l]) => <button key={h} type="button" className={both.how === h ? 'active' : ''} aria-pressed={both.how === h} onClick={() => useStudio.setState({ both: { ...both, how: h } })}>{l}</button>)}</div>
         <input type="range" min={0} max={1} step={0.01} value={both.at} aria-label={both.how === 'fade' ? 'how much of the picture shows' : 'up to where the picture shows'} onChange={(e) => useStudio.setState({ both: { ...both, at: Number(e.target.value) } })} /></>}
-      <CameraPart />
+      <CameraPart /><PosesPart />
       <span className="spacer" />
       {drawn && <CommandButton id="studio.ownClay.lines" />}<CommandButton id="studio.ownClay.draw" text /><CommandButton id="studio.ownClay.begin" /><CommandButton id="studio.ownClay.remove" />
     </div>)
@@ -60,7 +60,7 @@ function Note({ k }: { k: Keyframe }) {
 const TABS: [ClayTab, string][] = [['about', 'keyframe'], ['picked', 'picked'], ['in', 'in it'], ['add', 'add']]
 export default function ClayView() {
   const kid = useStudio((s) => s.opened?.keyframe), side = useStudio((s) => s.side), tab = useStudio((s) => (s.clayTab === 'motions' ? 'about' : s.clayTab)), beside = useStudio((s) => s.beside), beginning = useStudio((s) => s.beginning), steer = useOwnClay((s) => s.steer), suite = useSession((s) => s.ui.suite)
-  useBoard((s) => s.view)
+  const board = useBoard((s) => s.view), poses = useOwnClay(posesNow), onPicture = useOwnClay((s) => s.poses && s.posesHow === 'picture')
   const k = keyframeOf(kid), id = k?.arrangement ?? null, current = useStage((s) => s.current), view = useStage((s) => s.view), picked = useStage((s) => s.selected ?? s.selectedCamera), rev = useStage((s) => s.current?.revision)
   const ready = !!id && current?.id === id, ways = !!k && (!id || beginning)
   useStageLoad()
@@ -71,7 +71,7 @@ export default function ClayView() {
   useEffect(() => { if (ready && view === 'free' && useStudio.getState().side === 'both') useStudio.setState({ side: 'clay' }) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps -- only when the view changes
   useEffect(() => { if (picked && useStudio.getState().clayTab === 'about') useStudio.setState({ clayTab: 'picked' }) }, [picked])                       // something picked: what it is, beside it
   useEffect(() => { if (ready && clayNow()?.taken?.stage_id === id) { const h = setTimeout(() => void drawAgain(), 400); return () => clearTimeout(h) } }, [rev, ready, id])   // it stands behind the next picture: drawn as it is now
-  const own: ViewOwn = { over: side === 'both' && k ? <Laid k={k} /> : undefined, steer, menu: (on) => (on === 'thing' ? clayThingMenu() : on === 'camera' ? clayCameraMenu() : clayFloorMenu()) }
+  const own: ViewOwn = { over: k && board && onPicture ? <PictureThere k={k} view={board} /> : side === 'both' && k ? <Laid k={k} /> : undefined, poses, steer, menu: (on) => (on === 'thing' ? clayThingMenu() : on === 'camera' ? clayCameraMenu() : clayFloorMenu()) }
   return <>
     <aside className="st-tools" aria-label="tools">{ready && !ways && <Tools />}</aside>
     <section className="st-canvas">

@@ -1,13 +1,13 @@
 // proto05 wave 3 (D300): the commands of a keyframe's own clay. The tools inside it are today's Clay's (stageCommands.ts), named in the
 // Clay menu (menus.ts).
-import { ArrowDownToLine, Blend, Box, BrickWall, Eraser, Hand, Image, ImageDown, PencilLine, Sparkles, SquareStack, UserRound } from 'lucide-react'
+import { ArrowDownToLine, Blend, Box, BrickWall, Eraser, Hand, Image, ImageDown, PencilLine, PersonStanding, Sparkles, SquareStack, UserRound } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { useSession } from '../store/session'
 import { useStage } from '../suites/stage/stageStore'
 import { memberOf, useCast, versionOf } from './castStore'
 import { cameraIntoBasis } from './clay'
 import { askCast, castNow, placeHere } from './onPlace'
-import { drawnHere, drawOver, inView, openKeyframe, showSide, takeAway, useOwnClay } from './ownClay'
+import { drawnHere, drawOver, inView, openKeyframe, POSES, showPoses, showSide, takeAway, useOwnClay } from './ownClay'
 import { drawMoment } from './shotScene'
 import { clayOpen } from './shotStore'
 import { show, sideNow, useStudio } from './studioStore'
@@ -35,6 +35,9 @@ registerCommands([
   C({ id: 'studio.ownClay.remove', label: 'Take its clay away', icon: Eraser, when: () => !!openKeyframe()?.arrangement, why: noClay, run: () => void takeAway() }),
   C({ id: 'studio.ownClay.steer', label: 'Move the camera with the mouse', icon: Hand, placement: ['toolbar', 'context', 'topbar'], when: () => !!inView(), why: noClay, hint: 'while you look through it: drag to go around, right-drag to slide, wheel to go closer, Ctrl-drag to turn it where it stands',
     run: () => { const on = !useOwnClay.getState().steer; useOwnClay.setState({ steer: on }); if (on) useStage.getState().setView('camera') } }),
+  C({ id: 'studio.ownClay.poses', label: 'Openpose', icon: PersonStanding, when: () => !!inView(), why: noClay, hint: 'everybody as the coloured lines and dots a model follows, live at the playhead', run: () => showPoses(!useOwnClay.getState().poses) }),
+  ...POSES.map(([how, label]) => C({ id: `studio.ownClay.poses.${how}`, label: `Openpose ${label}`, when: () => !!inView() && (how !== 'picture' || !!inView()!.cameras.length), why: noClay,
+    hint: how === 'alone' ? 'as a model gets it' : how === 'picture' ? 'the keyframe’s own, as its framing shows it, looked at through the camera' : undefined, run: () => showPoses(true, how) })),
   C({ id: 'studio.ownClay.walls', label: 'Walls seen from behind are left out', icon: BrickWall, placement: ['context', 'topbar'], when: () => !!withWalls(), why: () => (inView() ? 'no place with walls stands in this clay' : noClay()), hint: 'as a wall is taken out of a film set: a camera outside looks into the room, and so do you',
     run: () => { const o = withWalls(); if (o) useStage.getState().updateObject(o.id, { walls_open: !o.walls_open }) } }),
   C({ id: 'studio.ownClay.draw', label: 'Draw over it…', icon: Sparkles, placement: ['toolbar', 'context', 'topbar'], when: () => !!inView()?.cameras.length, why: noClay, hint: 'the clay as its camera sees it goes behind the next picture; its settings open at the right', run: () => void (clayOpen() ? drawMoment() : drawOver()) }),

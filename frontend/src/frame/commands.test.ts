@@ -51,6 +51,7 @@ describe('matchChord', () => {
     expect(matchChord(key('Delete', { shift: true }), 'Delete')).toBe(false)
     expect(matchChord(key('Escape'), 'Esc')).toBe(true)
     expect(matchChord(key(' '), 'Space')).toBe(true)
+    expect([matchChord(key(' ', { shift: true }), 'Space'), matchChord(key(' ', { shift: true }), 'Shift+Space'), matchChord(key(' '), 'Shift+Space')]).toEqual([false, true, false])   // D315
     expect(matchChord(key('Enter', { ctrl: true, shift: true }), 'Ctrl+Shift+Enter')).toBe(true)
     expect(matchChord(key('Enter', { ctrl: true }), 'Ctrl+Shift+Enter')).toBe(false)
     expect(matchChord(key('ArrowLeft', { shift: true }), 'Shift+ArrowLeft')).toBe(true)

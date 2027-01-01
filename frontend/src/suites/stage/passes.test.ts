@@ -1,7 +1,7 @@
 // ST3: the pass maths (16 §12: "keypoint projection, depth normalisation … are modules with Vitest tests").
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { COCO, COLOURS, depthRange, depthRangeFor, drawnPoints, facesAway, headFacing, hslToHex, LIMBS, maskColour, projectPoints, type Keypoint } from './passes'
+import { COCO, COLOURS, depthRange, depthRangeFor, drawnPoints, facesAway, HAND_EDGES, headFacing, hslToHex, LIMBS, maskColour, paintPose, projectPoints, type Keypoint } from './passes'
 
 const cam = () => { const c = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 500); c.position.set(0, 1, 4); c.lookAt(0, 1, 0); c.updateProjectionMatrix(); c.updateMatrixWorld(); return c }
 
@@ -34,6 +34,19 @@ describe('passes', () => {
     expect(new Set(cs).size).toBe(12)
     for (const c of cs) expect(c).toMatch(/^#[0-9a-f]{6}$/)
     expect(hslToHex(0, 1, 0.5)).toBe('#ff0000'); expect(hslToHex(120, 1, 0.5)).toBe('#00ff00')
+  })
+})
+
+describe('the openpose', () => {
+  it('is the same lines and dots wherever it is painted, and lays no ground of its own (S1, D315)', () => {
+    const did: string[] = [], g = new Proxy({} as Record<string, unknown>, { get: (o, k) => (k in o ? o[k as string] : (..._a: unknown[]) => { did.push(String(k)) }), set: (o, k, v) => { o[k as string] = v; return true } }) as unknown as CanvasRenderingContext2D
+    const kp: Keypoint[] = COCO.map((_, i) => [100 + i * 5, 100 + i * 9, i === 17 ? 0 : 1]), hand: Keypoint[] = Array.from({ length: 21 }, (_, i) => [200 + i, 300, 1])
+    paintPose(g, [kp], 640, 360)
+    expect(did.filter((x) => x === 'ellipse')).toHaveLength(LIMBS.length - 1)                                       // the limb to the ear that is not seen is left out
+    expect(did.filter((x) => x === 'arc')).toHaveLength(17)
+    expect(did).not.toContain('fillRect')
+    did.length = 0; paintPose(g, [kp], 640, 360, [{ feet: [], left: hand, right: hand }])
+    expect(did.filter((x) => x === 'stroke')).toHaveLength(2 * HAND_EDGES.length)
   })
 })
 

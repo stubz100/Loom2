@@ -62,7 +62,9 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 14 | [The shot](14-the-shot.md) | wave 4: what a shot of keyframes keeps, the Shot room, its seven steps, the marks of its runs and what came out |
 | 15 | [The Qwen picture models](15-the-qwen-family.md) | what the family offers, the trials T6 and T7 with their marks, and what came out |
 | 16 | [Moving by hand, and fingers](16-moving-by-hand.md) | a proposal, answered by D313: nobody follows the mouse; fingers that bend on the models' own hands stay wanted |
-| 17 | [Moving a skeleton: a study](17-moving-a-skeleton.md) | how joints, curves and movements laid over one another could work; what Blender does, which AI models fit, in which order, and what the author decides |
+| 17 | [Moving a skeleton: a study](17-moving-a-skeleton.md) | how joints, curves and movements laid over one another could work; what Blender does, which AI models fit, and in which order; its eight questions are answered (D315) |
+| 18 | [The movement trials](18-the-movement-trials.md) | step S0: a model that fills the way between two poses, films read as movements, and which model follows openpose, with one and with two people; the marks and the results |
+| 19 | [One skeleton](19-one-skeleton.md) | step S2: the 52 joints, keys that hold only what was moved, and what an old scene is promised |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

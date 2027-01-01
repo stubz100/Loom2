@@ -112,6 +112,11 @@ export function drawPose(keypoints: Keypoint[][], w: number, h: number, wholebod
   const c = document.createElement('canvas'); c.width = w; c.height = h
   const g = c.getContext('2d')!
   g.fillStyle = '#000'; g.fillRect(0, 0, w, h)
+  paintPose(g, keypoints, w, h, wholebody)
+  return c
+}
+/** S1 (D315): the same lines and dots on whatever is there — the view shows the openpose with what a model is given drawn by this alone. */
+export function paintPose(g: CanvasRenderingContext2D, keypoints: Keypoint[][], w: number, h: number, wholebody?: (WholeBody | null)[]): void {
   const r = Math.max(3, Math.round(Math.min(w, h) / 180))                               // the stroke scales with the frame (4 px at 720)
   for (const all of keypoints) {
     const kp = drawnPoints(all)
@@ -139,7 +144,6 @@ export function drawPose(keypoints: Keypoint[][], w: number, h: number, wholebod
       for (const [x, y, v] of hand) { if (!v) continue; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill() }
     }
   }
-  return c
 }
 
 export function hslToHex(h: number, s: number, l: number): string {

@@ -43,7 +43,7 @@ function together(scene: string): () => void {
   const clay = useStage.subscribe((s, was) => {
     if (own || s.current?.id !== scene) return
     if (was.current?.id !== scene) { follow(); return }
-    if (s.playing) { useStage.setState({ playing: false }); useShots.setState({ playing: true }); return }
+    if (s.playing) { useStage.setState({ playing: false }); useShots.setState({ playing: true, way: 1 }); return }
     const b = openShot()
     if (s.frame !== was.frame && b && s.frame !== useShots.getState().frame) useShots.setState({ frame: Math.min(b.time.frames - 1, s.frame) })
   })

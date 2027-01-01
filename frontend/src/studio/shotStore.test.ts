@@ -62,3 +62,22 @@ describe('one history of the times and the clay', () => {
     expect(canStep('on')).toBe(false)
   })
 })
+
+describe('playing a shot', () => {
+  const now = () => { const { playing, way, frame, pace } = useShots.getState(); return [playing, way, frame, pace] }
+  beforeEach(() => { useStudio.setState({ room: 'shot' }); useShots.setState({ id: 's1', frame: 20, playing: false, way: 1, pace: 1, view: { shots: [shot()], off: [], pictures: {}, clays: {} } as unknown as ShotsView }) })
+  afterEach(() => { useShots.setState({ view: null, id: null, frame: 0, playing: false, way: 1, pace: 1 }); useStudio.setState({ room: 'storyboard' }) })
+  it('the same button stops it, either button turns it on, and backwards turns round what goes forwards', async () => {
+    const { play } = await import('./shotCommands')
+    play(); expect(now()).toEqual([true, 1, 20, 1])
+    play(-1); expect(now()).toEqual([true, -1, 20, 1])
+    play(-1); expect(now()).toEqual([false, -1, 20, 1])
+    play(-1); play(); expect(now()[0]).toBe(false)                                                                // Space stops whatever plays
+    play(); expect(now()).toEqual([true, 1, 20, 1])
+  })
+  it('a speed is set while it plays, and stays for the next time', async () => {
+    const { command } = await import('../frame/commands'); const { play } = await import('./shotCommands')
+    play(); command('studio.shot.pace.quarter')!.run(); play(); play(-1)
+    expect(now()).toEqual([true, -1, 20, 0.25])
+  })
+})

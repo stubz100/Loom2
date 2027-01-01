@@ -42,6 +42,12 @@ export function asOnBoard(t: ShotTime, seconds: (keyframe: string) => number | n
 }
 export const sameTime = (a: ShotTime, b: ShotTime): boolean => a.fps === b.fps && a.frames === b.frames && a.moments.length === b.moments.length
   && a.moments.every((m, i) => m.keyframe === b.moments[i].keyframe && m.frame === b.moments[i].frame && m.strength === b.moments[i].strength)
+/** How fast a shot plays: as it is, half, a quarter. */
+export type Pace = 1 | 0.5 | 0.25
+/** Where the playhead is after `ms` of playing from `at`, forwards (1) or backwards (-1); it may lie outside the shot. */
+export const playedTo = (at: number, ms: number, fps: number, pace: Pace, way: 1 | -1): number => at + way * Math.floor((ms * fps * pace) / 1000 + 1e-6)
+/** Where playing begins: from the playhead, but at the end of its way from the other end. */
+export const playsFrom = (frame: number, frames: number, way: 1 | -1): number => (way > 0 ? (frame >= frames - 1 ? 0 : frame) : frame <= 0 ? frames - 1 : frame)
 /** `5 s`, `4.5 s`, `1.04 s`. */
 export const secs = (frames: number, fps: number): string => `${+(frames / fps).toFixed(2)} s`
 

@@ -1620,8 +1620,9 @@ function LensReadout() {
 // ------------------------------------------------------------------ Stage · the viewport
 /** D300: the view as a keyframe's clay has it in the Storyboard room — its own menus, no recording, something laid over what the camera sees,
  *  and, asked for, the camera moved with the mouse while one looks through it. `alone` (3d): one member of the cast by itself — a click takes
- *  a joint and nothing else, nothing is dropped into it, and no camera shows. */
-export interface ViewOwn { over?: React.ReactNode; steer?: boolean; alone?: boolean; menu: (on: 'thing' | 'floor' | 'camera') => MenuItem[] }
+ *  a joint and nothing else, nothing is dropped into it, and no camera shows. `poses` (S1, D315): everybody's openpose over all of it, or on
+ *  black in its place. */
+export interface ViewOwn { over?: React.ReactNode; poses?: 'over' | 'alone' | null; steer?: boolean; alone?: boolean; menu: (on: 'thing' | 'floor' | 'camera') => MenuItem[] }
 /** What the new version calls a thing in an arrangement. */
 export const kindWord = (o: StageObject): string => (o.ground ? 'ground' : o.sky ? 'sky' : ({ mannequin: 'somebody', set: o.preset === 'image' ? 'picture in depth' : 'place', prop: 'block', mesh: '3D model', plane: 'picture', light: 'light', scatter: 'scattered' } as Record<string, string>)[o.kind] ?? o.kind)
 
@@ -1718,6 +1719,8 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
     return () => { viewport.alone = false; host.removeEventListener('wheel', onWheel); if (rolled) window.clearTimeout(rolled); ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.settled = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }) }
   }, [])
   useEffect(() => { const e = engineRef.current; if (!e) return; if (active) e.start(); else e.stop() }, [active])
+  const posesRef = useRef<HTMLCanvasElement>(null), poses = own?.poses ?? null
+  useEffect(() => { engineRef.current?.setPoses(poses ? posesRef.current : null, poses === 'alone') }, [poses])            // S1 (D315)
   const frame = useStage((s) => s.frame)
   const playing = useStage((s) => s.playing)
   const blocksVersion = useBlocks((s) => s.version)                                                                 // U5: a clip block evaluated — sync again
@@ -1932,6 +1935,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
       onPointerDownCapture={onDownCapture} onPointerDown={onDown} onPointerUp={onUp} onPointerMove={onMove} onContextMenu={onMenu} onDoubleClick={onDouble}>
       <div ref={canvasHolderRef} className="stage-canvas-holder" />
       {own?.over && view === 'camera' && rect && <div className="stage-over" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}>{own.over}</div>}{/* D300: the keyframe's picture over what its camera sees */}
+      {poses && <canvas ref={posesRef} className="stage-over" data-testid="openpose" data-how={poses} />}
       {current && !own && <div className="mode-pill" role="group" aria-label="Build or Record" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>{/* C1 (D181): ArtCraft's Build | Record */}
         <CommandButton id="stage.mode.build" text active={!rec} /><CommandButton id="stage.mode.record" text active={rec} />
       </div>}

@@ -69,6 +69,7 @@ what it does not show; `useStageActive()` (`stageKeep.ts`) is true unless a host
   `ModelsSheet.tsx`) takes the focus when it opens and dispatches its scope from its own `onKeyDown`.
 - **One transport (D90, 02 §8.2).** Animate, the Stage timeline and the Episode lane: Space play / pause, ← / → one frame, Shift+← / →
   ten, Home / End first / last, I / O in / out where there is a range (Stage's previous / next key is Alt+← / →, Frame everything Shift+F).
+  The Shot room adds Shift+Space, backwards (`matchChord` holds Space to an exact Shift), and a speed, full, half, quarter (`shotStore.way`, `pace`; the sums are `playedTo`, `playsFrom` in `shotTime.ts`). A film cannot run backwards by itself: it is paused and sought frame by frame, one seek at a time (`ShotClip.tsx`).
 
 ## Rule 2 — drags go through `drag.ts`, never HTML5 drag and drop
 
@@ -196,5 +197,6 @@ services and the suites' parts; nothing of today's shell is changed by it.
   versions; a kind of step gets its name, its settings' words or a reason not to be offered in `steps.ts` (a test holds it against every kind). `clipStore` has what acts on it: `lookAtStep`, `takeLineOut`, `removeSteps`, `stepWhy`. The store with the role `shot` plans with `apart=true`, so an unfinished step waits by itself.
 - **The clay of a shot** (`ShotClayView.tsx`, loaded when shown; `ClayOfShot.tsx`, `ShotTimeline.tsx`, `shotScene.ts`, `shotClayCommands.ts`, the pure `shotClay.ts`, D304 4d): the scene is held by `useStage` like a keyframe's (`ownClay.hold`), with a history of its own (`history.own`), so that `step()` in `shotStore` undoes the clay
   and the times in the order they were made. `shotClay.outOf` / `takeIn` make the keys. What both kinds of clay view share is `BesideClay.tsx`. `left()` saves the open clay before anything asks what changed. While a clay shows, the room leaves a key to it when `answersTo('stage', e)`.
+- **The openpose of a clay** (`ownClay.poses`, `posesHow`; D315 S1): a second canvas over the 3D view (`StageParts.tsx`, `ViewOwn.poses`), drawn by the engine after each picture (`engine.setPoses`) with `paintPose` of `passes.ts`, the same drawing a pass has. So what is seen is what a model is given; never draw it a second way. *Over the picture* needs the keyframe's own camera, so looking freely puts it back over the clay.
 - **Two wordings in one form** (`frame/say.ts`): `say(today, new)` in a shared form, `plainly()` for a part that only one version has. Call it while drawing, never when a module loads.
 - **The large look** (`frame/PictureViewer.tsx`, `viewer.ts`, D299): `<Eye id among />` in anything with `position: relative`. It knows nothing of the room, so today's places can use it as well (the shell mounts `<PictureViewer />` once).

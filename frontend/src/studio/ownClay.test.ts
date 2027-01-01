@@ -27,6 +27,21 @@ describe('a clay that is left', () => {
   })
 })
 
+describe('the openpose over the clay', () => {
+  it('lies where it was put last, and over the picture only while one looks through the camera', async () => {
+    const { posesNow, showPoses, useOwnClay } = await import('./ownClay'), { useStage } = await import('../suites/stage/stageStore'), was = useStage.getState().view
+    const now = () => { const s = useOwnClay.getState(); return [posesNow(s), s.posesHow, useStage.getState().view] }
+    useStage.setState({ view: 'free' })
+    expect(now()).toEqual([null, 'clay', 'free'])
+    showPoses(true); expect(now()).toEqual(['over', 'clay', 'free'])
+    showPoses(true, 'alone'); expect(now()).toEqual(['alone', 'alone', 'free'])
+    showPoses(true, 'picture'); expect(now()).toEqual(['over', 'picture', 'camera'])
+    showPoses(false); showPoses(true); expect(now()).toEqual(['over', 'picture', 'camera'])
+    useStage.setState({ view: 'free' }); expect(now()).toEqual(['over', 'clay', 'free'])
+    showPoses(false); useStage.setState({ view: was })
+  })
+})
+
 describe('the picture over the clay', () => {
   it('covers it when the framing is the whole picture of that shape', () => {
     expect(framedBox({ x: 0, y: 0, width: 1 }, 1600, 900, 16 / 9)).toEqual({ left: -0, top: -0, width: 100, height: expect.closeTo(100, 6) })

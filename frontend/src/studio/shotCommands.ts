@@ -1,12 +1,13 @@
 // proto05 wave 4 (D304): what can be done with a shot — made out of the picked keyframes, played, its keyframes put elsewhere in it or taken
 // out, renamed, taken apart. All of it stands in the menu *Motion*; the keys hold in the Shot room only.
+import { createElement } from 'react'
 import { ChevronFirst, ChevronLast, Clapperboard, Eraser, Film, PenLine, Play, Plus, Redo2, Repeat, SkipBack, SkipForward, StepBack, StepForward, Undo2, Unlink } from 'lucide-react'
-import { registerCommands, type Command, type MenuItem } from '../frame/commands'
+import { registerCommands, type Command, type IconType, type MenuItem } from '../frame/commands'
 import { useSession } from '../store/session'
 import * as act from './actions'
 import { useBoard } from './boardStore'
 import { addTo, canStep, goToShot, graphOpen, keyframeIn, keyframeNow, makeShot, openShot, renameShot, seek, setTime, shotWith, step, takeApart, takeOut, useShots, within } from './shotStore'
-import { asOnBoard, atFrame, whyNoShot, withLength } from './shotTime'
+import { asOnBoard, atFrame, playsFrom, whyNoShot, withLength, type Pace } from './shotTime'
 import { enter, useStudio } from './studioStore'
 
 const project = () => !!useSession.getState().project?.open
@@ -36,10 +37,15 @@ function toKeyframe(d: 1 | -1): void {
   const f = useShots.getState().frame, i = atFrame(b.time, f), m = b.time.moments
   seek(d > 0 ? m[i + 1]?.frame ?? b.time.frames - 1 : f > m[i].frame ? m[i].frame : m[Math.max(0, i - 1)].frame)
 }
-export function play(): void {
+/** Plays, or stops whatever plays; asked to go backwards while it goes forwards, it turns round. */
+export function play(way: 1 | -1 = 1): void {
   const b = openShot(), s = useShots.getState()
-  if (b) useShots.setState({ playing: !s.playing, ...(!s.playing && s.frame >= b.time.frames - 1 ? { frame: 0 } : {}) })
+  if (!b) return
+  if (s.playing && !(way < 0 && s.way > 0)) { useShots.setState({ playing: false }); return }
+  useShots.setState({ playing: true, way, frame: playsFrom(s.frame, b.time.frames, way) })
 }
+const PlayBack: IconType = (p) => createElement(Play, { ...p, style: { transform: 'scaleX(-1)' } })
+const pace = (id: string, label: string, to: Pace, hint?: string) => C({ id: `studio.shot.pace.${id}`, label, placement: ['toolbar', 'topbar'], when: seen, why: noSeen, hint, run: () => useShots.setState({ pace: to }) })
 
 const C = (c: Omit<Command, 'scope' | 'placement'> & { placement?: Command['placement'] }): Command => ({ scope: 'studio', placement: ['topbar'], ...c })
 registerCommands([
@@ -58,8 +64,10 @@ registerCommands([
   C({ id: 'studio.shot.undo', label: 'Undo in the shot', icon: Undo2, keys: 'Ctrl+Z', placement: ['toolbar', 'topbar'], when: () => free() && !graphOpen() && canStep('back'), why: () => (!free() ? noChange() : graphOpen() ? unseen : 'nothing was changed yet'), run: () => step('back') }),
   C({ id: 'studio.shot.redo', label: 'Redo in the shot', icon: Redo2, keys: 'Ctrl+Y', alt: ['Ctrl+Shift+Z'], placement: ['toolbar', 'topbar'], when: () => free() && !graphOpen() && canStep('on'), why: () => (!free() ? noChange() : graphOpen() ? unseen : 'nothing was undone'), run: () => step('on') }),
   // playing
-  C({ id: 'studio.shot.play', label: 'Play or stop', icon: Play, keys: 'Space', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: play }),
-  C({ id: 'studio.shot.loop', label: 'Again from the beginning', icon: Repeat, placement: ['toolbar', 'topbar'], when: seen, why: noSeen, hint: 'it plays until it is stopped', run: () => useShots.setState({ loop: !useShots.getState().loop }) }),
+  C({ id: 'studio.shot.play', label: 'Play or stop', icon: Play, keys: 'Space', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: () => play() }),
+  C({ id: 'studio.shot.playBack', label: 'Play backwards, or stop', icon: PlayBack, keys: 'Shift+Space', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: () => play(-1) }),
+  pace('full', 'Full speed', 1), pace('half', 'Half speed', 0.5), pace('quarter', 'A quarter of the speed', 0.25),
+  C({ id: 'studio.shot.loop', label: 'Again and again', icon: Repeat, placement: ['toolbar', 'topbar'], when: seen, why: noSeen, hint: 'it plays until it is stopped', run: () => useShots.setState({ loop: !useShots.getState().loop }) }),
   C({ id: 'studio.shot.start', label: 'To the beginning', icon: ChevronFirst, keys: 'Home', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: () => seek(0) }),
   C({ id: 'studio.shot.end', label: 'To the end', icon: ChevronLast, keys: 'End', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: () => seek(Infinity) }),
   C({ id: 'studio.shot.back', label: 'One frame back', icon: StepBack, keys: 'ArrowLeft', placement: ['toolbar', 'topbar'], when: seen, why: noSeen, run: () => seek(useShots.getState().frame - 1) }),

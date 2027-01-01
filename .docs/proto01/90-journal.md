@@ -21889,3 +21889,21 @@ picture asked for a choice between several results of one Inpaint. Both are deci
 
 **Checks, with the Fetch list's repair of this morning:** offline 1562, Vitest 1439 and 4 skipped, browser 219/219, types, lint (warnings
 only), build, CSP and the audits clean. No model ran.
+
+## 2027-01-01 15:16 — How a skeleton is moved, the first two steps: three trials on the models, and the clay played both ways with its openpose (D315: S0, S1)
+
+**The author took all eight recommendations** of the study (`.docs/proto05/17-moving-a-skeleton.md` §8): D315. So S0 to S4 come before wave 5. The marks, the numbers and what went wrong with them stand in `.docs/proto05/18-the-movement-trials.md`; `.docs/proto05/19-one-skeleton.md` says what S2 is to be.
+
+**S0, the trials** (on the card where a model needs it, one job at a time, no fault; marks written before the first run and not changed after):
+
+- **(c) Openpose drawn from the clay, into three models.** One person, nine clips of 5 s: Wan 2.2 Fun Control 0.98 of the joints in the middle (108 to 118 s, 9.1 GB), Wan Animate 0.97 (118 to 132 s, 9.0 GB), LTX-2.3 0.94 (145 to 182 s, 10.4 GB). Two people talking and passing each other: Fun Control and Animate follow, nobody is doubled or exchanged; LTX-2.3 misses by two hundredths in one of four. So the author's question, whether one skeleton can move the clay and lead a model, has its answer: yes, and a try takes about two minutes. The first picture decides: it has to show what the clay shows. All three go into *From the clay's movement* (S3b). Wan Animate was held for a model for one person since E19; its first picture had not been in the drawing's pose.
+  **The hands** follow: 0.88 of their joints with Fun Control for one person talking with them, 0.47 to 0.64 otherwise; a single finger is a few pixels and cannot be promised. First this said that nobody follows the fingers, and it was wrong: the engine's reader calls the right hand left, and the script held each hand against the other one. Found at 15:04 while the joints were looked for in the models themselves, and read again at 15:15 on the same clips, 60 s.
+- **(a) Kimodo between two poses, without its words.** It reaches both (10 of 10) and looks more like a person than the straight way in 9 of 10, by Claude's eye, which for the last four knew which was which. 44 to 48 s for 3 s of movement, on the processor. Its feet slide 0.65 as much as the straight way's in the middle; at most 0.5 was allowed: failed. The mark was set wrongly, for two recorded movements would have failed it too (0.69, 0.80); it stays as written, and the author decides.
+- **(b) SAM 3D Body on films.** Seven films of 5 s in 23 to 34 s each. One person: the body right in 0.96 to 1.0 of the joints. Steady in the calm films, not in running, where smoothing makes it worse, and not where two people cover each other (in 2 of 81 pictures both were read as her). Fingertips 19 of 32. As the marks stand a film does not become a movement yet; for one person who can be seen it would do, with the hands left to the curves.
+  The engine's own following of people wants the file of SAM 3.1, which was not fetched; loom2's own code follows them.
+
+**S1.** The timeline plays forwards and backwards, at full, half and quarter speed, and goes frame by frame; the clay, the keyframes and the clip follow where they stand, and there is no second player. The *openpose* of everybody can be shown live over the clay, on black or over the keyframe's picture, drawn by the same code a model's guide is drawn with. A keyframe's own clay has it too.
+
+**Found beside it,** in `.docs/current/05-open.md`: two sentences with today's words in the new version, and the row with the keys breaking into two in a narrow window.
+
+**The checks,** in a checkout of its own that holds S0 and S1 and nothing after them, for S2 is built already and waits: offline 1562, Vitest 1445 and 4 skipped, browser 220/220, types, build, lint (warnings only) and the audits clean. No API changed.

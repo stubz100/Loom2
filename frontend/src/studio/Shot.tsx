@@ -21,7 +21,7 @@ import { left } from './ownClay'
 import { useItsClay } from './shotScene'
 import { clayOpen, goToShot, graphOpen, keyframeIn, keyframeNow, numbersOf, openShot, renameShot, seek, setTime, settleShot, shotOf, useShots, within, type BoardShot } from './shotStore'
 import { ShotTimeline, Transport } from './ShotTimeline'
-import { atFrame, holds, moved, secs, withLength, withRate } from './shotTime'
+import { atFrame, holds, moved, playedTo, secs, withLength, withRate } from './shotTime'
 
 const ShotGraph = lazy(() => import('./ShotGraph')), StepForm = lazy(() => import('./ShotGraph').then((m) => ({ default: m.StepForm })))
 const ClayMiddle = lazy(() => import('./ShotClayView').then((m) => ({ default: m.ShotClay }))), BeginClay = lazy(() => import('./ShotClayView').then((m) => ({ default: m.BeginShotClay })))
@@ -33,29 +33,30 @@ function useSeen(): BoardView | null {
 }
 
 /** Playing: the frame follows the clock, so a slow window skips frames and keeps the time. While the clip shows it follows the film, and the
- *  clock again where the film is over and the shot is not. */
+ *  clock again where the film is over and the shot is not. Backwards no film plays: it stands where the playhead stands, frame after frame
+ *  (ClipView), and the clock leads. */
 function usePlaying(b: BoardShot | null): void {
-  const playing = useShots((s) => s.playing), id = b?.id, fps = b?.time.fps ?? 24
+  const playing = useShots((s) => s.playing), way = useShots((s) => s.way), pace = useShots((s) => s.pace), id = b?.id, fps = b?.time.fps ?? 24
   useEffect(() => {
     if (!playing || !id) return
     let raf = 0, from = performance.now(), at = useShots.getState().frame, put = at, el: HTMLVideoElement | null = null
-    const cue = (to: number) => { if (!el) return; const s = (to + 0.5) / fps; if (s < film.seconds) { el.currentTime = s; void el.play().catch(() => {}) } else el.pause() }
+    const cue = (to: number) => { if (!el) return; const s = (to + 0.5) / fps; if (way > 0 && s < film.seconds) { el.playbackRate = pace; el.currentTime = s; void el.play().catch(() => {}) } else el.pause() }
     const tick = (now: number) => {
       const s = useShots.getState(), t = shotOf(id)?.time
       if (!t || !s.playing) return
       if (s.frame !== put) { from = now; at = put = s.frame; cue(at) }                                              // the playhead was put elsewhere
       if (film.el !== el) { el?.pause(); el = film.el; from = now; at = put; cue(at) }                               // the clip came on, or another one
       if (el && !el.paused && !el.ended) { from = now; at = Math.max(at, Math.floor(el.currentTime * fps + 1e-6)) }
-      const f = at + Math.floor(((now - from) * fps) / 1000)
-      if (f >= t.frames) {
-        if (!s.loop) { useShots.setState({ playing: false, frame: t.frames - 1 }); return }
-        from = now; at = put = 0; useShots.setState({ frame: 0 }); cue(0)
+      const f = playedTo(at, now - from, fps, pace, way), last = t.frames - 1
+      if (f > last || f < 0) {
+        if (!s.loop) { useShots.setState({ playing: false, frame: way > 0 ? last : 0 }); return }
+        from = now; at = put = way > 0 ? 0 : last; useShots.setState({ frame: at }); cue(at)
       } else if (f !== s.frame) useShots.setState({ frame: (put = f) })
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); el?.pause() }
-  }, [playing, id, fps])
+  }, [playing, id, fps, way, pace])
 }
 
 function Viewer({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | null }) {

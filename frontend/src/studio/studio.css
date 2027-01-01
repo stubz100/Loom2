@@ -379,6 +379,7 @@
 .st-clay { display: flex; }
 .st-clay > .stage-host { height: 100%; }
 .stage-over { position: absolute; pointer-events: none; overflow: hidden; }
+canvas.stage-over { display: block; }                                                       /* the openpose, over whatever lies there (D315) */
 .st-laid { position: absolute; inset: 0; overflow: hidden; }
 .st-laid img { position: absolute; max-width: none; }
 .st-clay-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; }
@@ -513,6 +514,8 @@
 .st-shot-name { padding: 0 2px; min-height: 0; }
 .st-transport { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 10px; border-top: 1px solid var(--line); background: var(--bg1); }
 .st-transport .spacer { flex: 1; }
+.st-pace { margin-left: 4px; }
+.st-pace button { padding: 2px 7px; }
 .st-clock { margin: 0 10px; font-variant-numeric: tabular-nums; color: var(--fg2); }
 .st-clock b { color: var(--fg); display: inline-block; min-width: 38px; text-align: right; }
 .st-frame { color: var(--fg2); font-size: 12px; }

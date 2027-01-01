@@ -1,6 +1,6 @@
 # 05 · What is open
 
-As of 2027-01-01, after wave 4 of the new version and the small things that had gathered (D308–D311). When something here is done, it leaves this page and its result goes into 01–04.
+As of 2027-01-01, after wave 4 of the new version and the small things that had gathered (D308–D314). When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
@@ -20,11 +20,11 @@ place as it is, and the count of people is in the menus only (D302, [13](../prot
 Clips have the same tab since wave 4.
 
 **Wave 4, the Shot room, moving**, is built (2026-12-31; D304, [14](../proto05/14-the-shot.md)) and tried on the card: the shot out of keyframes with its timeline; the ways to a clip without clay; the clay that moves, and clips that follow it; pictures from lines drawn by hand; *Open as a graph*.
-T5 gave one answer to know when working: with the clay **and** both keyframes held fully, somebody was doubled or two rooms lay over each other for about half a second; with the second keyframe held by half, or only the first held, never. The author's look at the clips is wanted. Next wave 5, finishing, at their word.
+T5 gave one answer to know when working: with the clay **and** both keyframes held fully, somebody was doubled or two rooms lay over each other for about half a second; with the second keyframe held by half, or only the first held, never. The author's look at the clips is wanted. Before wave 5, finishing, comes how a skeleton is moved (D315): its trials have run and its step S1 is built ([17 §7](../proto05/17-moving-a-skeleton.md)); next S2, S3, S3b and S4.
 The author's own six keyframes are still wanted beside it, no rush: what they find while making them in the Storyboard room can change the plan.
 
 **The Qwen picture models** (the author, 2026-12-31; D305, [15](../proto05/15-the-qwen-family.md)): built, tried on the card (T6, T7) and each way made once through loom2 itself. Qwen-Image-2.1 is among the picture models, holds a picture to the clay and turns somebody to any side; Qwen-Image-Layered takes a picture apart;
-the older Qwen-Image-Edit 2509 stays, for it is three times as fast at changes by words and turns to the side asked for. Not looked at: the 8-bit files, pictures with a clear ground made by 2.1, words from pictures with Qwen3-VL, a control model for Layered (another 41 GB). The small things that loom2 could do without the card are done (2027-01-01, D308, D311 and twelve repairs); next the study of movement and its eight questions (D313), and wave 5 at the author's word.
+the older Qwen-Image-Edit 2509 stays, for it is three times as fast at changes by words and turns to the side asked for. Not looked at: the 8-bit files, pictures with a clear ground made by 2.1, words from pictures with Qwen3-VL, a control model for Layered (another 41 GB). The small things that loom2 could do without the card are done (2027-01-01, D308, D311 and twelve repairs); next how a skeleton is moved (D313, D315: steps S0 to S4 of [17](../proto05/17-moving-a-skeleton.md)), then wave 5.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). With the
 place as a clay set as well, a shop stayed the same from behind and from above in 6 of 6 (3f, [12 §5](../proto05/12-the-clay.md)). The author has not judged that sheet yet.
@@ -38,7 +38,9 @@ T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in 
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
-- **The clay's own hands and feet do not bend** (D296), and a movement takes the whole body at once. How a skeleton is to be moved is studied in [17](../proto05/17-moving-a-skeleton.md) (D313), with eight questions for the author; nothing of it is built before they are answered. Bones found in the models' own hands were tried on the processor and are right on 4 of 4. A guide video's pose still carries the mannequin's resting hand, so its hands and the clay's can differ.
+- **The clay's own hands and feet do not bend** (D296), and a movement takes the whole body at once. How a skeleton is to be moved is studied in [17](../proto05/17-moving-a-skeleton.md) (D313), and the author took its recommendations (D315): a skeleton of 52 joints, keys by joint, movements over one another. Bones found in the models' own hands were tried on the processor and are right on 4 of 4. A guide video's pose still carries the mannequin's resting hand, so its hands and the clay's can differ.
+- **Two sentences with today's words in the new version**: *Make an entity from it…* and *no characters yet — make one in World*, in what stands at the right for somebody picked in the clay. The tests' look for old words does not reach there. Found 2027-01-01.
+- **The row with play, speed and the keys breaks into two** at 1600 pixels' width while the column at the right is wide. Everything can be reached. Found 2027-01-01.
 - **Another angle of one layer alone** (D314, proposed): a person on their own layer turned, and put back as a layer in the same place. Today *Angle* takes all that shows.
 - **Two weights have no address to fetch them from** (`flux2-small-decoder`, `flux2-turbo-lora`): where they are missing, the list shows them without a *Fetch* button and does not say why.
 - **A close-up with the clay as a guide** still showed the same man twice (keyframe 5; painted over it was right). The trial had already seen that a guide steps back from a close picture.
@@ -58,6 +60,8 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 | | When |
 | --- | --- |
 | Kits: ready sets of things for a place. Put off by the author until the World waves were done (D273) | after the list above |
+| **A model for the way between two poses** (Kimodo): looks better than loom2's straight way in 9 of 10, 46 s on the processor, but its feet slide more than the mark allowed ([18 (a)](../proto05/18-the-movement-trials.md)). Whether it becomes a source of movements all the same, and then whether its words, which need Meta's terms for Llama 3, are wanted (SQ5) | before S6 |
+| **A film as a movement** (SAM 3D Body): right and steady for one person who can be seen; not for two who cover each other, for hands, or smoothed while running ([18 (b)](../proto05/18-the-movement-trials.md)). Whether films of one person are enough, and whether SAM 3.1 may be fetched and tried for two | before S6 |
 | MoGe-2 in the `open` build, after its licence changed ([03](03-models.md)) | only if `open` comes back (D290) |
 | Blender exchange, and workspaces the author can arrange (proto03's K10 and K11) | optional |
 

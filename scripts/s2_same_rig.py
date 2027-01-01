@@ -6,6 +6,7 @@ engine, nothing kept (what the page would save is held back).
     python scripts/s2_same_rig.py draw new                  frontend/dist-e2e
     python scripts/s2_same_rig.py draw named                the same build, every figure renamed first
     python scripts/s2_same_rig.py compare                   old against new, old against named
+    python scripts/s2_same_rig.py arm before|calm           for the author's eyes (S3c, 22): an arm raised and let down, as before and by calm curves, every second frame
     python scripts/s2_same_rig.py look                      for the author's eyes: an arm raised half way through a shot of the copy, before and after; undone again
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ PORT, TOKEN, SIZE = 8799, "s2same", (640, 360)
 SCENES = [("stg_fe066d05", [0, 37, 119]), ("stg_303becfe", [0, 50, 90]), ("stg_7c1e5cdc", [20, 70]), ("stg_74d34716", [0, 60]), ("stg_0ad0f614", [0]), ("stg_f55c5df6", [0]), ("stg_eeecc318", [0])]
 
 
-def draw(name: str, dist: str | None) -> None:
+def draw(name: str, dist: str | None, rig: str = "rigs.s2") -> None:
     from loom2.config import AppState
     from m1_acceptance import port_busy
     if port_busy(PORT) or port_busy(8766) or port_busy(1420):
@@ -46,9 +47,9 @@ def draw(name: str, dist: str | None) -> None:
             time.sleep(0.5)
         shot = json.loads((ROOT / "engine/spikes/out/t6/clay_rig/state.json").read_text(encoding="utf-8"))["shot"]
         plan = {"shot": shot, "w": SIZE[0], "h": SIZE[1], "scenes": [{"id": i, "frames": f} for i, f in SCENES]}
-        env = {**os.environ, "LOOM2_E2E": json.dumps({"port": PORT, "token": TOKEN, "variant": "full", "assets": 1}), "RIG_OUT": str(out), "RIG_PLAN": json.dumps(plan), "RIG_CPU": "1", "RIG_LOOK": "1" if name == "look" else "",
+        env = {**os.environ, "LOOM2_E2E": json.dumps({"port": PORT, "token": TOKEN, "variant": "full", "assets": 1}), "RIG_OUT": str(out), "RIG_PLAN": json.dumps(plan), "RIG_CPU": "1", "RIG_NAME": name, "RIG_LOOK": "1" if name == "look" else "",
                **({"RIG_DIST": dist} if dist else {}), **({"RIG_NAMED": "1"} if name == "named" else {})}
-        r = subprocess.run(["npx.cmd" if os.name == "nt" else "npx", "playwright", "test", "-c", "playwright.rig.config.ts", "rigs.s2"], cwd=str(ROOT / "frontend"), env=env, timeout=900)
+        r = subprocess.run(["npx.cmd" if os.name == "nt" else "npx", "playwright", "test", "-c", "playwright.rig.config.ts", rig], cwd=str(ROOT / "frontend"), env=env, timeout=900)
         if r.returncode:
             raise SystemExit("the scenes were not all drawn")
     finally:
@@ -87,5 +88,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1] == "compare":
         compare()
+    elif sys.argv[1] == "arm":
+        draw(sys.argv[2], None, "rigs.s3c")
     else:
         draw(sys.argv[2] if sys.argv[1] == "draw" else "look", sys.argv[3] if len(sys.argv) > 3 else None)

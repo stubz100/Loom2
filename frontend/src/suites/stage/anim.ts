@@ -5,6 +5,7 @@
 // CS3 (proto01_UIcast 06 §2.10, D136 U19): `keyframes.skeleton[objId]` — skeleton keys: from a key's frame the figure's body is the key's
 // (or, with none, the figure's own: Cast's), reached over the key's transition from the body before it; before the first key its own.
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
+import { calmOf, isCalm, turnOf } from './calm'
 import { isJoint, jointOfOld, type SkeletonJoint } from './jointNames'
 import { sampleHeld } from './jointKeys'
 import { JOINTS, POSES, type Joint } from './presetPoses'
@@ -124,11 +125,18 @@ function sampleWhole(o: StageObject, keys: ObjectKey[] | undefined, frame: numbe
     const j0 = smooth ? (p0?.pose ?? o.pose)?.joints ?? {} : {}, j3 = smooth ? (p3?.pose ?? o.pose)?.joints ?? {} : {}
     const turn = (u: number[], v: number[], n: string, x0: Record<string, number[]>, x3: Record<string, number[]>) =>
       smooth ? squadDeg(u, v, p0 ? x0[n] ?? null : null, p3 ? x3[n] ?? null : null, t, 'YXZ', wa, wb) : lerpDeg(u, v, w)   // CV1: a joint turns whole
-    let joints: Record<string, number[]> = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, turn(ja[n], jb[n], n, j0, j3)])) : (near?.joints ?? {})
+    // S3c (D318): with calm curves the joint goes where its three curves go; at a key it stands as the key has it
+    const calm = isCalm(o), joint = (u: number[], v: number[], n: string): number[] => {
+      if (!calm || !isJoint(n)) return turn(u, v, n, j0, j3)
+      if (a === b || t === 0 || w === 0) return u
+      const cu = calmOf(n, u), cv = calmOf(n, v), before = (k: ObjectKey | null, x: Record<string, number[]>) => nearV(k, k && x[n] ? calmOf(n, x[n]) : undefined)
+      return turnOf(n, smooth ? hermiteV(cu, cv, a.frame, b.frame, before(p0, j0), before(p3, j3), t, wa, wb) : lerpV(cu, cv, w), lerpDeg(u, v, w))
+    }
+    let joints: Record<string, number[]> = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, joint(ja[n], jb[n], n)])) : (near?.joints ?? {})
     const more = [...new Set([...Object.keys(ja), ...Object.keys(jb)])].filter((n) => !TWELVE.has(n))   // S2: the joints beyond the twelve, whatever the presets are
     if (more.length) joints = { ...joints, ...Object.fromEntries(more.map((n) => {
       const u = (isJoint(n) ? saidOf(pa, n) : ja[n]) ?? restOf(o, n), v = (isJoint(n) ? saidOf(pb, n) : jb[n]) ?? restOf(o, n)
-      return [n, u && v ? turn(u, v, n, j0, j3) : (u ?? v)!]
+      return [n, u && v ? joint(u, v, n) : (u ?? v)!]
     })) }
     // CA1: the Detailed level's own bones interpolate the same way (a bone only one key has holds that key's turn)
     const xa = pa?.extra ?? {}, xb = pb?.extra ?? {}

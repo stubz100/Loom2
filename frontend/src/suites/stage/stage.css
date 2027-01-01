@@ -285,6 +285,14 @@
 .curves .curves-name { fill: var(--fg); font-size: 11px; }
 .curves .curves-label { fill: var(--fg3); font-size: 11px; }
 .curves .curves-line { stroke: var(--accent); stroke-width: 1.5; }
+/* S3c: how far a joint goes, and the figure's two switches above its rows */
+.curves .curves-limit { cursor: ns-resize; }
+.curves .curves-limit line { stroke: var(--fg3); stroke-width: 1; stroke-dasharray: 2 4; }
+.curves .curves-limit line.grab { stroke: transparent; stroke-width: 7; stroke-dasharray: none; }
+.curves .curves-limit:hover line:not(.grab) { stroke: var(--fg); }
+.curves .curves-limit text { fill: var(--fg3); font-size: 9px; pointer-events: none; }
+.curves-head { display: flex; gap: 16px; align-items: center; padding: 3px 8px; font-size: 11px; color: var(--fg2); position: sticky; top: 0; left: 0; background: var(--bg0); z-index: 1; }
+.curves-head label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 .curves .curves-key { fill: var(--bg1); stroke: var(--accent); stroke-width: 2; cursor: grab; }
 .curves .curves-key.hold { fill: var(--accent); }
 /* CV3 (D244): a smooth key round and filled light; its tangent handles small squares on a thin line */

@@ -4,6 +4,7 @@
 import type { components } from '../api/schema'
 import type { StageDoc, StageObject } from '../api/types'
 import { keyframesOf, sampleCamera, sampleObject, withKey, withoutKey, type CameraKey, type Keyframes, type ObjectKey } from '../suites/stage/anim'
+import { CALM } from '../suites/stage/calm'
 import { matrixOf, transformOf } from '../suites/stage/held'
 import type { PropKey } from '../suites/stage/propKeys'
 import { effectiveJoints, keyedPose, newId, removedFrom } from '../suites/stage/stageStore'
@@ -119,7 +120,7 @@ export function takeIn(scene: StageDoc, moments: { keyframe: string; frame: numb
     if (!x) {
       const id = objects.some((y) => y.id === o.id) ? newId(o.kind === 'mannequin' ? 'fig' : o.kind) : o.id
       things[o.id] = id
-      objects.push({ ...moved, ...(o.place_set && how.walls === 'open' ? { walls_open: true } : {}), id, parent: o.parent ? things[o.parent] ?? null : null, view_layer: null } as StageObject)
+      objects.push({ ...moved, ...(o.place_set && how.walls === 'open' ? { walls_open: true } : {}), ...(o.kind === 'mannequin' && !o.curves ? { curves: { ...CALM } } : {}), id, parent: o.parent ? things[o.parent] ?? null : null, view_layer: null } as StageObject)
       continue
     }
     things[o.id] = x.id

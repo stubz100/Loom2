@@ -420,6 +420,23 @@ class PlaceSet(BaseModel):
         return v
 
 
+class JointCurves(BaseModel):
+    """S3c (D318, .docs/proto05/22): how a figure goes from one key to the next, and how far the handles of its curves go."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    calm: bool = Field(True, description="Its joints follow their curves, told from the middle of what each can reach; off: the shortest turn from key to key, as before")
+    stop: bool = Field(True, description="A handle that is pulled in the curves stops at how far the joint goes; no key that is there is ever changed by it")
+    limits: dict[str, list[tuple[float, float]]] = Field(default_factory=dict, description="By joint: how far each of its three curves goes, from and to in degrees from rest; a joint that is not named goes as far as a human's")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "JointCurves":
+        if len(self.limits) > 60:
+            raise ValueError("more joints than a figure has")
+        for joint, three in self.limits.items():
+            if len(three) != 3 or any(not (-360.0 <= lo <= hi <= 360.0) for lo, hi in three):
+                raise ValueError(f"{joint}: three pairs of degrees, each from the smaller to the larger")
+        return self
+
+
 class StageObject(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     id: str
@@ -463,6 +480,7 @@ class StageObject(BaseModel):
     pieces: list["StageObject"] = Field(default_factory=list, max_length=200)   # PW3 (D275): a place's set — what stands with it, in its frame (copied from the place's version, kept in step by the client)
     ground: GroundSpec | None = None               # PW4 (D276): a block of preset `ground` — its shape and its paths
     sky: SkySpec | None = None                     # PW4 (D276): a set of preset `sky`
+    curves: JointCurves | None = None              # S3c (D318): a figure's calm curves and their limits; None: it goes from key to key as it always did
     pieces_out: bool = False                       # PW3: its pieces are taken apart in this scene (things of their own) until they are put back
     piece_of: str | None = None                    # PW3: the set object whose pieces were taken apart, this one of them
 

@@ -1,8 +1,9 @@
 // proto05 wave 3 (D300): the commands of a keyframe's own clay. The tools inside it are today's Clay's (stageCommands.ts), named in the
 // Clay menu (menus.ts).
-import { ArrowDownToLine, Blend, Box, BrickWall, Eraser, Hand, Image, ImageDown, PencilLine, PersonStanding, Sparkles, SquareStack, UserRound } from 'lucide-react'
+import { ArrowDownToLine, Blend, Box, BrickWall, ChartSpline, Eraser, FoldVertical, Hand, Image, ImageDown, PencilLine, PersonStanding, Sparkles, SquareStack, UserRound } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { useSession } from '../store/session'
+import { isCalm } from '../suites/stage/calm'
 import { useStage } from '../suites/stage/stageStore'
 import { memberOf, useCast, versionOf } from './castStore'
 import { cameraIntoBasis } from './clay'
@@ -25,6 +26,10 @@ const pickedMember = () => { const id = inView() ? useStage.getState().object(us
 const pickedVersion = () => { const id = pickedMember(), o = id ? useStage.getState().object(useStage.getState().selected) : null, v = o ? versionOf(memberOf(id), o.version) : null; return v && !v.final ? { id: id!, version: v.id } : null }
 const noPlace = () => (!inView() ? noClay() : inView()!.objects.some((o) => memberOf(o.profile_id)?.cls === 'place') ? 'pick the place in the clay first' : 'no place of the cast stands in this clay')
 
+/** S3c: the figure its calm curves are about: the picked one, in a shot's clay (a keyframe's stands still). */
+export const pickedFigure = () => { const s = useStage.getState(), o = inView() && clayOpen() ? s.object(s.selected) : undefined; return o?.kind === 'mannequin' ? o : undefined }
+const noFigure = () => (!inView() ? noClay() : clayOpen() ? 'pick somebody in the clay first' : 'nobody moves in a keyframe’s clay: open the clay of a shot')
+
 /** The place whose walls it is about: the picked one, else the first that stands here. */
 export const withWalls = () => { const all = inView()?.objects.filter((o) => o.kind === 'set' && !!o.place_set) ?? []; return all.find((o) => o.id === useStage.getState().selected) ?? all[0] }
 
@@ -43,6 +48,10 @@ registerCommands([
     hint: how === 'alone' ? 'as a model gets it' : how === 'picture' ? 'the keyframe’s own, as its framing shows it, looked at through the camera' : how === 'clip' ? 'the clip you look at, at the playhead: where somebody in it stands otherwise than the clay, one sees it' : undefined, run: () => showPoses(true, how) })),
   C({ id: 'studio.ownClay.walls', label: 'Walls seen from behind are left out', icon: BrickWall, placement: ['context', 'topbar'], when: () => !!withWalls(), why: () => (inView() ? 'no place with walls stands in this clay' : noClay()), hint: 'as a wall is taken out of a film set: a camera outside looks into the room, and so do you',
     run: () => { const o = withWalls(); if (o) useStage.getState().updateObject(o.id, { walls_open: !o.walls_open }) } }),
+  C({ id: 'studio.ownClay.calm', label: 'Calm curves', icon: ChartSpline, placement: ['context', 'topbar'], when: () => !!pickedFigure(), why: noFigure, hint: 'their joints go where their curves go, told as up and down, forward and back, twist; off: the shortest turn from key to key. At the keys they stand the same either way',
+    run: () => { const o = pickedFigure(); if (o) useStage.getState().setCurves(o.id, { calm: !isCalm(o) }) } }),
+  C({ id: 'studio.ownClay.limits', label: 'Handles stop at the limits', icon: FoldVertical, placement: ['topbar'], when: () => isCalm(pickedFigure()), why: () => (pickedFigure() ? 'switch their calm curves on first' : noFigure()), hint: 'a handle pulled in the curves stops where the joint does: the thin lines in its row, which can be pulled too',
+    run: () => { const o = pickedFigure(); if (o) useStage.getState().setCurves(o.id, { stop: !o.curves?.stop }) } }),
   C({ id: 'studio.ownClay.draw', label: 'Draw over it…', icon: Sparkles, placement: ['toolbar', 'context', 'topbar'], when: () => !!inView()?.cameras.length, why: noClay, hint: 'the clay as its camera sees it goes behind the next picture; its settings open at the right', run: () => void (clayOpen() ? drawMoment() : drawOver()) }),
   C({ id: 'studio.ownClay.lines', label: 'A picture from what is drawn…', icon: PencilLine, when: () => !!inView()?.cameras.length && drawnHere(), why: () => (inView() ? 'draw over the clay by hand first' : noClay()), hint: 'only the lines drawn over the clay by hand go behind the next picture, black on white; its settings open at the right',
     run: () => void (clayOpen() ? drawMoment('lines') : drawOver('lines')) }),

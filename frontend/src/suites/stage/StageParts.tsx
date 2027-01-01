@@ -71,6 +71,7 @@ import { animaticPlan } from './animatic'
 import { sceneLength } from './sceneLength'
 import { JOINTS, MANNEQUIN_PRESETS, POSE_NAMES, type TreeJoint } from './builders'
 import { PLACE, type Held } from './jointKeys'
+import { calmOf, calmWords, isCalm, turnOf } from './calm'
 import { BODY_PARTS, isJoint, jointOfOld, jointsOf, jointWord, partOf, partWord, type SkeletonJoint } from './jointNames'
 import { heldWords, KEY_PARTS, keyPartWord, partsOf } from './partKeys'
 import { ThingsSheet } from './ThingsSheet'
@@ -930,7 +931,9 @@ export function PosesTab() {
       <div className="kv"><span>joint</span><select data-testid="pose-joint" value={at ?? ''} onChange={(e) => (all ? pick(e.target.value) : st().selectJoint(e.target.value || null))}><option value="">{all ? '— click one in the view —' : '— click one in the viewport —'}</option>
         {all ? BODY_PARTS.filter((p) => fingers || !/_hand$/.test(p)).map((p) => <optgroup key={p} label={partWord(p)}>{jointsOf(p).map((j) => <option key={j} value={j}>{jointWord(j)}</option>)}</optgroup>)
           : JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
-      {v && <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />}
+      {v && (at && isJoint(at) && (isCalm(o) || (all && current.purpose === 'keyframe')) ? calmWords(at).map((word, i) => { const three = calmOf(at, v)   // S3c (D318): the same three its curves show
+          return <div className="kv" key={word} data-calm={i}><span>{word}</span><NumField step={5} label={`${jointWord(at)}, ${word}, degrees`} value={Math.round(three[i] * 10) / 10 || 0} onCommit={(n) => { three[i] = n; setJoint(turnOf(at, three, v).map((x) => Math.round(x * 1e4) / 1e4 || 0)) }} /></div> })
+        : <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />)}
       {fingers && <FingerRow o={o} />}
       {!still && <TrailRow o={o} />}
       <p className="hint">Gizmos <Help text="Pose shows them on the figure: orange spheres are joints (rotate), blue cubes are hands and feet (drag; elbow and shoulder follow), the small light-blue dots are finger joints (rotate; a hand preset is where they start). The figure's own transform stays on the Move / Rotate tools." /></p>

@@ -22683,6 +22683,91 @@
         "title": "JobsSubmitted",
         "type": "object"
       },
+      "JointCurves-Input": {
+        "description": "S3c (D318, .docs/proto05/22): how a figure goes from one key to the next, and how far the handles of its curves go.",
+        "properties": {
+          "calm": {
+            "default": true,
+            "description": "Its joints follow their curves, told from the middle of what each can reach; off: the shortest turn from key to key, as before",
+            "title": "Calm",
+            "type": "boolean"
+          },
+          "limits": {
+            "additionalProperties": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "description": "By joint: how far each of its three curves goes, from and to in degrees from rest; a joint that is not named goes as far as a human's",
+            "title": "Limits",
+            "type": "object"
+          },
+          "stop": {
+            "default": true,
+            "description": "A handle that is pulled in the curves stops at how far the joint goes; no key that is there is ever changed by it",
+            "title": "Stop",
+            "type": "boolean"
+          }
+        },
+        "title": "JointCurves",
+        "type": "object"
+      },
+      "JointCurves-Output": {
+        "description": "S3c (D318, .docs/proto05/22): how a figure goes from one key to the next, and how far the handles of its curves go.",
+        "properties": {
+          "calm": {
+            "default": true,
+            "description": "Its joints follow their curves, told from the middle of what each can reach; off: the shortest turn from key to key, as before",
+            "title": "Calm",
+            "type": "boolean"
+          },
+          "limits": {
+            "additionalProperties": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "description": "By joint: how far each of its three curves goes, from and to in degrees from rest; a joint that is not named goes as far as a human's",
+            "title": "Limits",
+            "type": "object"
+          },
+          "stop": {
+            "default": true,
+            "description": "A handle that is pulled in the curves stops at how far the joint goes; no key that is there is ever changed by it",
+            "title": "Stop",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "calm",
+          "stop",
+          "limits"
+        ],
+        "title": "JointCurves",
+        "type": "object"
+      },
       "KeyBody": {
         "properties": {
           "frame": {
@@ -45827,6 +45912,16 @@
             "title": "Colour Id",
             "type": "integer"
           },
+          "curves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JointCurves-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "detail": {
             "anyOf": [
               {
@@ -46232,6 +46327,16 @@
             "default": 0,
             "title": "Colour Id",
             "type": "integer"
+          },
+          "curves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JointCurves-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "detail": {
             "anyOf": [
@@ -46639,6 +46744,7 @@
           "pieces",
           "ground",
           "sky",
+          "curves",
           "pieces_out",
           "piece_of"
         ],

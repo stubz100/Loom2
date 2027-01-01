@@ -94,7 +94,7 @@ What the pictures do not show: the people in those scenes have their own 3D bodi
 - **Inside a movement** wrists and fingers can be keyed, for the free movements loom2 has hold none of their own yet; the feet stay the movement's.
 - Today's version keeps writing keys that hold everything. It plays the others rightly and has no rows for them.
 
-## 8. The way between two keys, and curves that stay calm (step S3c, decided in D318, not built)
+## 8. The way between two keys, and curves that stay calm (step S3c, decided in D318, built: [22](22-calm-curves.md))
 
 The author asked on 2027-01-01 what would be best. The two things named at the end of §7 have one cause: a joint's turn is kept as three angles counted from the arm **hanging down**, in a fixed order. Counted like that, an arm held straight forward is a place where two of the three say the same thing, and the curves jump although the arm does not. And because the curves cannot be trusted there, what moves the joint between two keys is not the curves but the shortest turn.
 

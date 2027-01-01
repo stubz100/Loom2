@@ -15,7 +15,7 @@ import './studioCommands'
 import './castCommands'
 import './clayCommands'
 import './pickCommands'
-import { withWalls } from './ownClayCommands'
+import { pickedFigure, withWalls } from './ownClayCommands'
 import './memberClayCommands'
 import { jointsShow } from './skeletonCommands'
 import './runCommands'
@@ -31,6 +31,7 @@ import { bandOpen, sideNow, useStudio } from './studioStore'
 import { clayOnScreen, PARTS, SLOTS, slotsOf, useMemberClay, type PartId, type SlotId } from './memberClay'
 import { useClips } from './clipStore'
 import { POSES, useOwnClay } from './ownClay'
+import { isCalm } from '../suites/stage/calm'
 import { KEY_WAYS } from '../suites/stage/partKeys'
 import { useStage } from '../suites/stage/stageStore'
 import type { GraphMenus } from '../ui2/clay/draftMenus'
@@ -65,7 +66,7 @@ export const CLAY_NAMES: Partial<Record<string, string>> = {
   'stage.view.pip': 'Small picture of what it sees', 'stage.frameAll': 'Show everything', 'stage.frameSel': 'Show what is picked' }
 const TRAILS = ['picked', 'r_hand', 'l_hand', 'r_foot', 'l_foot', 'hips', 'head'], EASES = ['linear', 'ease', 'smooth', 'hold']
 const CLAY_ON: Partial<Record<string, () => boolean>> = { 'stage.view.camera': () => useStage.getState().view === 'camera', 'stage.view.free': () => useStage.getState().view === 'free', 'stage.guides': () => useStage.getState().guides,
-  'stage.view.pip': () => useStage.getState().pip, 'stage.snap': () => useStage.getState().snap, 'stage.pose.mode': () => useStage.getState().posing, 'studio.ownClay.steer': () => useOwnClay.getState().steer, 'studio.ownClay.walls': () => !!withWalls()?.walls_open,
+  'stage.view.pip': () => useStage.getState().pip, 'stage.snap': () => useStage.getState().snap, 'stage.pose.mode': () => useStage.getState().posing, 'studio.ownClay.steer': () => useOwnClay.getState().steer, 'studio.ownClay.walls': () => !!withWalls()?.walls_open, 'studio.ownClay.calm': () => isCalm(pickedFigure()), 'studio.ownClay.limits': () => !!pickedFigure()?.curves?.stop,
   'stage.timeline.curves': () => useStage.getState().timelineView === 'curves', 'stage.trail.camera': () => useStage.getState().trail?.kind === 'camera',
   ...Object.fromEntries(TRAILS.map((end) => [`stage.trail.${end}`, () => { const { trail: t, selected } = useStage.getState(); return t?.kind === 'figure' && t.id === selected && t.end === end }])), ...Object.fromEntries(EASES.map((x) => [`stage.anim.way.${x}`, () => clayKeys.way?.() === x])),
   ...Object.fromEntries((['select', 'move', 'rotate', 'scale', 'path', 'draw', 'erase'] as const).map((t) => [`stage.tool.${t}`, () => useStage.getState().tool === t])) }
@@ -92,7 +93,7 @@ const clayPart = (): MenuItem[] => (!clayShows() ? [{ label: 'Its tools are here
   { label: 'Add', items: clayAdd() }, { label: 'Tools', items: list(['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.snap', '', 'stage.tool.draw', 'stage.tool.erase', 'stage.sketch.layer.add']) },
   { label: 'What is picked', items: [...list(['stage.object.rename', 'stage.object.toSurface', 'stage.object.duplicate', 'stage.object.repeat', 'stage.object.hide', 'stage.object.lock', 'stage.object.reset', '', 'stage.arrange.align', 'stage.arrange.distribute', 'stage.scatter.things', '']), ...(clayHands.items?.() ?? []),
     ...list(['stage.object.letGo', 'stage.set.things', 'stage.ground.path', 'stage.place.apart', 'stage.place.back', '', 'studio.ownClay.member', 'stage.object.delete'])] },
-  { label: 'Pose', items: clayPose() },
+  { label: 'Pose', items: clayPose() }, { label: 'Curves', items: list(['studio.ownClay.calm', 'studio.ownClay.limits']) },
   { label: 'Camera', items: list(['stage.view.camera', 'stage.view.free', 'studio.ownClay.steer', 'stage.camera.setFromView', 'stage.camera.middle', '', 'stage.camera.add', 'stage.camera.rename', 'stage.camera.delete', '', 'stage.guides', 'stage.view.pip', 'studio.ownClay.walls']) }, sep,
   ...list(['stage.frameAll', 'stage.frameSel', '', 'stage.undo', 'stage.redo'])]))
 
@@ -152,7 +153,7 @@ export const MENUS: Menu[] = [
     ...list(['studio.cast.today', '', 'studio.cast.remove'])] },
   { id: 'clay', label: 'Clay', items: () => [...(['picture', 'clay', 'both'] as const).map((x) => ({ cmd: `studio.side.${x}`, checked: !!S().opened?.keyframe && sideNow() === x })), sep, ...list(['studio.ownClay.begin', 'studio.ownClay.remove', 'studio.ownClay.draw', 'studio.ownClay.lines', '', 'studio.ownClay.cast', 'studio.ownClay.castNow', 'studio.ownClay.basis', '']),
     { label: 'Openpose', items: [{ cmd: 'studio.ownClay.poses', checked: useOwnClay.getState().poses }, sep, ...POSES.map(([how]) => ({ cmd: `studio.ownClay.poses.${how}`, checked: useOwnClay.getState().poses && useOwnClay.getState().posesHow === how }))] }, ...clayPart(),
-    ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer', 'studio.ownClay.walls']) }, { cmd: 'studio.ownClay.member' }])] },
+    ...(clayShows() ? [] : [{ label: 'Camera', items: list(['studio.ownClay.steer', 'studio.ownClay.walls']) }, { label: 'Curves', items: list(['studio.ownClay.calm', 'studio.ownClay.limits']) }, { cmd: 'studio.ownClay.member' }])] },
   { id: 'motion', label: 'Motion', items: () => [...list(['studio.shot.make', 'studio.shot.open', 'studio.shot.add']), ...(addToShotItems().length ? [{ label: 'Add to a shot', items: addToShotItems() }] : []), sep,
     ...list(['studio.shot.rename', 'studio.shot.apart', '', 'studio.shot.picture', 'studio.shot.out', '', 'studio.shot.times', 'studio.shot.endHere', '', 'studio.shot.undo', 'studio.shot.redo']), sep,
     { label: 'Ways to a clip', items: list(['studio.clip.fromKeyframes', 'studio.clip.fromClay', 'studio.clip.fromOne', 'studio.clip.fromCast', 'studio.clip.fromFilm', '', 'studio.clip.another', 'studio.clip.drawClay', 'studio.clip.moveClay', 'studio.clip.inThisPose', 'studio.clip.remove']) }, { cmd: 'studio.clip.make' }, { label: 'The clip', items: [...list(['studio.clip.use', 'studio.clip.letGo', 'studio.clip.settings', '']), { cmd: 'studio.clip.beside', checked: useClips.getState().beside }, { cmd: 'studio.clip.keepFrame' }] },
@@ -223,7 +224,7 @@ export const pictureMenu = (): MenuItem[] => {
   return usable([{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add', checked: usePick.getState().form }, { label: 'Make this one', items: makeThisItems() }, { cmd: 'studio.pick.change' }, { cmd: 'studio.pick.out' }, { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }, sep,
     ...own.filter((i) => 'items' in i)])
 }
-const clayMore = (): MenuItem[] => usable([...list(['stage.object.hide', 'stage.object.lock', 'stage.frameSel', 'stage.object.repeat', 'stage.object.reset', 'stage.arrange.align', 'stage.arrange.distribute', '']), ...(clayHands.items?.() ?? []), ...list(['stage.object.letGo', 'stage.set.things'])])
+const clayMore = (): MenuItem[] => usable([...(clayOpen() ? [{ cmd: 'studio.ownClay.calm' }] : []), ...list(['stage.object.hide', 'stage.object.lock', 'stage.frameSel', 'stage.object.repeat', 'stage.object.reset', 'stage.arrange.align', 'stage.arrange.distribute', '']), ...(clayHands.items?.() ?? []), ...list(['stage.object.letGo', 'stage.set.things'])])
 /** Somebody or something in a keyframe's clay or a shot's, the floor there, and its camera. */
 export const clayThingMenu = (): MenuItem[] => clay(usable([{ cmd: 'stage.object.rename' }, { cmd: 'stage.pose.mode' }, ...fromPicture(), { cmd: 'stage.object.toSurface' }, { cmd: 'stage.object.duplicate' }, { cmd: 'studio.ownClay.cast' }, { cmd: 'studio.ownClay.basis' }, { cmd: 'studio.ownClay.member' },
   { label: 'Keys', items: keysHere() }, { label: 'More', items: clayMore() }, sep, { cmd: 'stage.object.delete' }].filter((i) => !('items' in i) || i.items!.length > 0)))

@@ -21992,3 +21992,23 @@ The author asked whether loom2 uses LTX-2.5, and then to check it for the poses,
 **Checks.** The first whole run, 19:55, had two failures, neither in loom2, causes noted: a test still said that Wan Animate refuses 81 images, which S3b changed on purpose; and a scenario read the bench of a prop before the new height was saved there (1.4 s later in its recording), it waits for the value now. The second, 20:08 to 20:20, on exactly the files of this commit: offline 1588 of 1588 (108 s), Vitest 1534 and 4 skipped, browser 223 of 223 (564 s, on the processor). Both builds, lint, the audits, the API contract and the security policy of the build clean. Nothing in the author's projects was written.
 
 **Wanted from the author, no hurry:** which looks better, LTX-2.3 or LTX-2.5; the film with clay, openpose and clips side by side is with them. Next: calm curves (S3c, D318).
+
+## 2027-01-01 21:07 — S3c: a joint goes where its curves go, and the curves are calm (D318)
+
+The author: "yes - build the curves". A joint's turn is counted from the middle of what it can reach, in three values that say what they do (*up and down*, *forward and back*, *twist* for a shoulder), and between two keys the joint follows them instead of taking the shortest turn. Page 22 of proto05 holds the design and the marks, written before the work, with the results below them.
+
+- **The keys are what they were.** Only the way from key to key is counted differently, and a figure says so (*Calm curves*). On from the start for somebody who gets their first key in the new version and for everybody new in a shot's clay made from keyframes; whoever moved before goes as before until it is ticked for them.
+- **How far a joint goes** stands in its rows as two thin lines: pulled, typed or switched off. A handle stops there, no key that is there is touched. The three values are named fields in *Picked* too.
+- Reached by right-click on somebody and on a row, by *Clay ▸ Curves* and by two ticks at the head of the curves.
+
+**Measured.** An arm raised forwards over the head: the fastest curve runs 1.19 times as fast as the arm, 336 times before. 90 old scenes with 126 figures, 4978 pictures: no joint differs while nobody ticks it; ticked, every joint at every key stands within 10⁻¹⁵ degrees, and of 42 796 joints between two keys 105 differ by more than 5°, none by more than 15.
+
+**Different, and told to the author:** an arm with only two keys, over the head and hanging, now goes out to the side and a third of the way forward; the shortest turn went by the front. A key half way or the curve *forward and back* brings it there.
+
+**Changed on the way:** the usual limits of a shoulder were made smaller where an arm came within 17.4° of the chest (the mark says 20 and was not changed); its twist goes to −130, for an arm straight up with the palm inwards reads −84 to −129. Looking at the picture showed a limit drawn at the edge of its row although it lay far beyond: it is a short mark with an arrow now.
+
+**Checks.** The whole run 20:44 to 20:56: offline 1594 of 1594 (84 s), Vitest 1555 and 4 skipped, browser 223 of 224. The one that failed has nothing to do with the curves: it makes two pictures within about a second, loom2 keeps the time of a picture to the second, and of two in the same one either may stand first (tried 40 times: the older first in 18; a second apart in none). The scenario waits for the next second now, the finding is in the list of what is open. All browser scenarios again 20:58 to 21:07: 224 of 224 (556 s, on the processor). Both builds, lint, the audits, the API contract and the security policy of the build clean. No model ran; nothing in the author's projects was written.
+
+**Found beside it, not mended:** after a click on any checkbox no key works, *Undo* among them, until one clicks elsewhere (`frame/useKeyboardMap.ts`).
+
+**Wanted from the author, no hurry:** a look at the film of the raised arm, before and after. Next: movements on parts of the body over one another (S4).

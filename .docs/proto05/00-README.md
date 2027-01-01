@@ -67,6 +67,7 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 19 | [One skeleton](19-one-skeleton.md) | step S2, built: the 52 joints, keys that hold only what was moved, what an old scene is promised, and how that was checked |
 | 20 | [The skeleton in the model](20-the-skeleton-in-the-model.md) | step S3: why the openpose lies beside the clay, the joints read from many sides of the model, and the place where they are set by hand |
 | 21 | [From the clay to a clip](21-from-the-clay-to-a-clip.md) | step S3b: the models that follow a clay's poses or its depth, the first keyframe under the openpose, and the clip beside what it followed |
+| 22 | [Calm curves](22-calm-curves.md) | step S3c: a joint's curves say what they do and the joint goes where they go, how far it goes, and what that changes for scenes that were there |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

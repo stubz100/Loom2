@@ -9958,20 +9958,21 @@ test('proto05: every press of Make stays as a small picture beside the selector;
   await studio(page, 1)
   const tag = Date.now().toString(36), one = `a lighthouse ${tag}`, two = `a lighthouse ${tag} in fog`, row = page.locator('.st-runs .st-run'), at = (words: string) => page.locator(`.st-runs .st-run[aria-label="${words}"]`), words = page.locator('#st-words')
   const kind = async (k: string) => page.locator(`.st-kinds button[data-kind="${k}"]`).click(), done = async (n: number) => expect.poll(async () => (await barJobs(tag)).filter((j) => j.status === 'done').length, { timeout: 60_000 }).toBe(n)
+  const laterSecond = () => page.waitForTimeout(1_050 - (Date.now() % 1_000))                                      // loom2 keeps when a picture was made to the second: of two made in the same one, either may stand first
   await expect(page.locator('#st-part-count')).toHaveCount(0)                                                    // counting the people is a menu's now
   await words.fill(one); await page.locator('.st-model .stepper button[aria-label="fewer"]').click({ clickCount: 3 }); await page.locator('.st-model .stepper button[aria-label="more"]').click()
   await page.locator('.st-make button.primary').click(); await done(2)
   await expect(at(one)).toHaveCount(1); await expect(at(one)).toHaveAttribute('aria-pressed', 'true')             // two pictures, one run, and the fields are its own
   await expect(at(one)).toHaveAttribute('title', /2 pictures/)
   await words.fill(two); await expect(at(one)).toHaveAttribute('aria-pressed', 'false')
-  await oneAtATime(page); await page.locator('.st-make button.primary').click(); await done(3)
+  await oneAtATime(page); await laterSecond(); await page.locator('.st-make button.primary').click(); await done(3)
   await expect(at(two)).toHaveAttribute('aria-pressed', 'true'); await expect(row.first()).toHaveAttribute('aria-label', two)      // the newest first
   // a click fills the fields; what was written and not made comes back with Undo
   await words.fill(`${two}, not made`); await at(one).click()
   await expect(words).toHaveValue(one); await expect(at(one)).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.st-make button.primary')).toHaveText('Make 2')
   await page.locator('.toast', { hasText: 'as it was made' }).locator('button', { hasText: 'Undo' }).click(); await expect(words).toHaveValue(`${two}, not made`)
   // the same made again joins the run it equals, and that one is the newest now
-  await at(one).click(); await expect(words).toHaveValue(one); await page.locator('.st-make button.primary').click(); await done(5)
+  await at(one).click(); await expect(words).toHaveValue(one); await laterSecond(); await page.locator('.st-make button.primary').click(); await done(5)
   await expect(at(one)).toHaveCount(1); await expect(at(one)).toHaveAttribute('title', /4 pictures/); await expect(row.first()).toHaveAttribute('aria-label', one)
   // each kind has its own
   await kind('prop'); await expect(at(one)).toHaveCount(0); await kind('picture'); await expect(at(one)).toHaveCount(1)
@@ -11779,14 +11780,14 @@ test('proto05: an arm turned over somebody who is keyed holds the arm alone, a f
   const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
   const frame = async (f: number) => { await page.locator('.st-frame input').fill(String(f)); await page.locator('.st-frame input').blur() }
   const joint = page.getByTestId('pose-joint'), part = (name: string) => page.locator('.st-timeline .tl-part', { hasText: name })
-  const bend = async (x: number) => { await page.getByLabel('x · y · z ° x').fill(String(x)); await page.getByLabel('x · y · z ° x').press('Enter') }
+  const bend = async (x: number) => { const f = page.getByLabel(/, bend, degrees$/); await f.fill(String(x)); await f.press('Enter') }                      // S3c: a shot's clay has calm curves, its joints are told by what they do
   const choose = async (label: string) => { await page.locator('.st-transport button', { hasText: 'A key holds' }).click(); await page.locator('.ctx-menu .item', { hasText: label }).click() }
   await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: 'Somebody' }).click(); await tab('picked')
   expect(await holds()).toEqual([[0, null], [48, null]])                                                                  // out of the keyframes: everything
   await expect(page.locator('.st-timeline .tl-part')).toHaveCount(0)
   // ---- an arm, half way: the key holds it alone, and she goes on walking across as she did
   const before = (await at(24)).transform.pos[0]
-  await frame(24); await joint.selectOption('r_elbow'); await bend(-70)
+  await frame(24); await joint.selectOption('r_elbow'); await bend(70)
   await expect.poll(holds).toEqual([[0, null], [24, ['r_elbow']], [48, null]])
   expect((await its()).schema_version).toBeGreaterThanOrEqual(6)
   expect((await at(24)).transform.pos[0]).toBeCloseTo(before, 5)
@@ -11817,6 +11818,65 @@ test('proto05: an arm turned over somebody who is keyed holds the arm alone, a f
   await choose('Everything'); await frame(24); await page.getByRole('button', { name: 'Key what is picked' }).click()
   await expect.poll(holds).toEqual([[0, null], [24, null], [48, null]])
   await expect(page.locator('.st-timeline .tl-part')).toHaveCount(0)
+  expect.soft(await oldWords(page)).toEqual([])
+})
+
+test('proto05: somebody’s joint goes where its three calm curves go: they say what they do, a handle stops at how far the joint goes, the limit is pulled or typed, and all of it can be switched off again', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 2), tiles = page.locator('.st-board .st-tile')
+  const scene = (id: string, x: number) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: 'Somebody', preset: 'adult', detail: 'female', profile_id: null, version: null, body: null, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null }],
+    cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.2, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: `cam_${id}`, ambient: null } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a', -1)); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b', 1))
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] }); await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  const ways = page.getByTestId('shot-clay-ways')
+  await ways.locator('.st-begin-way[data-way="keyframes"] summary').click()
+  await page.getByTestId('shot-clay-settings').locator('[data-field="line_up"] button', { hasText: 'nothing, as they are' }).click()
+  await ways.locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  type Curves = { calm: boolean; stop: boolean; limits: Record<string, number[][]> }
+  type Scene = { objects: { kind: string; curves: Curves | null }[]; keyframes: { objects: Record<string, { frame: number }[]> } }
+  const its = async () => api<Scene>('GET', `/stages/${((await shotsNow()).shots.at(-1) as unknown as { scene: string }).scene}`), curves = async () => (await its()).objects.find((o) => o.kind === 'mannequin')!.curves
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  const value = (what: string) => page.getByLabel(`right shoulder, ${what}, degrees`), say = async (what: string, v: number) => { await value(what).fill(String(v)); await value(what).press('Enter') }
+  expect(await curves()).toEqual({ calm: true, stop: true, limits: {} })                                                    // nobody of it moved before: calm from the start
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: 'Somebody' }).click(); await tab('picked')
+  await page.locator('.st-frame input').fill('24'); await page.locator('.st-frame input').blur()
+  await page.getByTestId('pose-joint').selectOption('r_shoulder')
+  await say('up and down', 120); await say('forward and back', 20)
+  await expect.poll(async () => Object.values((await its()).keyframes.objects).flat().map((k) => k.frame)).toEqual([0, 24, 48])
+  await expect(value('up and down')).toHaveValue('120'); await expect(value('forward and back')).toHaveValue('20')
+  // ---- the curves: the picked joint's rows first, by what they do
+  await page.locator('.st-transport button', { hasText: 'Curves' }).click()
+  const fc = page.getByTestId('figure-curves'), head = page.locator('.curves-head'), up = fc.locator('[data-band="calm.r_shoulder.0"]'), key = up.locator('circle[data-key="24"]'), most = up.locator('[data-limit="1"]')
+  await expect(head).toContainText('Somebody'); await expect(fc.locator('.curves-name').nth(0)).toHaveText('right shoulder')
+  for (const [i, t] of ['up and down', 'forward and back', 'twist'].entries()) await expect(fc.locator('.curves-label').nth(i)).toHaveText(t)
+  const drag = async (what: import('@playwright/test').Locator, dy: number) => { const b = (await what.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + dy, { steps: 6 }); await page.mouse.up() }
+  await expect(most).toHaveClass(/beyond/)                                                                                   // 180 is above what the row shows: a short mark at its edge, no line where it is not
+  await page.screenshot({ path: 'node_modules/.e2e/s3c-curves.png' })
+  // ---- a handle pulled far up stops where an arm does; without the stop it goes on
+  await drag(key, -90)
+  await expect(value('up and down')).toHaveValue('180'); await expect(value('forward and back')).toHaveValue('20')
+  await page.keyboard.press('Control+z'); await expect(value('up and down')).toHaveValue('120')
+  await head.getByText('Stop at the limits').click(); await expect.poll(async () => (await curves())!.stop).toBe(false)
+  await drag(key, -60); await expect.poll(async () => Number(await value('up and down').inputValue())).not.toBe(120)
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await expect.poll(async () => (await curves())!.stop).toBe(true)
+  // ---- the limit: typed, pulled, and as usual again; the key that is beyond it stays
+  await up.locator('.curves-name').click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'How far it goes' }).click()
+  const ask = page.locator('.modal, [role="dialog"]').last().locator('input'); await expect(ask).toHaveValue('-10 to 180'); await ask.fill('0 to 110'); await ask.press('Enter')
+  await expect.poll(async () => (await curves())!.limits.r_shoulder?.[0]).toEqual([0, 110]); await expect(value('up and down')).toHaveValue('120')
+  await expect(most).toHaveAttribute('data-value', '110'); await expect(most).not.toHaveClass(/beyond/)
+  await page.screenshot({ path: 'node_modules/.e2e/s3c-limit.png' })
+  await drag(most.locator('line.grab'), 12)
+  await expect.poll(async () => (await curves())!.limits.r_shoulder?.[0][1]).toBeLessThan(105)
+  await up.locator('.curves-name').click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'As far as usual' }).click()
+  await expect.poll(async () => (await curves())!.limits).toEqual({})
+  // ---- off: as it always went, told as it was; the arm stands the same at its key; and back by Undo
+  const arm = () => page.evaluate(() => (window as unknown as { __loom2Stage: { sampleAt: (f: number) => Promise<{ objects: { pose: { joints: Record<string, number[]> } }[] }> } }).__loom2Stage.sampleAt(24)).then((d) => d.objects[0].pose.joints.r_shoulder)
+  const stood = await arm()
+  await head.getByText('Calm curves').click()
+  await expect.poll(async () => (await curves())!.calm).toBe(false); await expect(fc.locator('[data-band="joint.r_shoulder.0"]')).toBeVisible(); await expect(head.getByText('Stop at the limits')).toHaveCount(0)
+  for (const [i, v] of (await arm()).entries()) expect(v).toBeCloseTo(stood[i], 6)
+  await page.keyboard.press('Control+z'); await expect(up).toBeVisible()
   expect.soft(await oldWords(page)).toEqual([])
 })
 

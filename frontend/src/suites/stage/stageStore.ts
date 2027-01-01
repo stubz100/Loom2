@@ -14,6 +14,7 @@ import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
 import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, mixObjects, sampleCamera, sampleDoc, withKey, withoutKey, type CameraKey, type Ease, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
+import { CALM, type JointCurves, type Range } from './calm'
 import { PLACE, type Held } from './jointKeys'
 import { isJoint, jointOfOld, partOf, SKELETON, type SkeletonJoint } from './jointNames'
 import { handsOf, inOrder, isFinger, namedFigure, namedPose, TWELVE, type Named } from './jointTurns'
@@ -88,7 +89,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], walls_open: false, pieces_out: false, piece_of: null, ground: null, sky: null }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], walls_open: false, curves: null, pieces_out: false, piece_of: null, ground: null, sky: null }
 }
 /** PW3: a thing of a kind with everything unset, these fields given — for a place's piece, no scene open. */
 export const thingOf = (kind: Kind, fields: Partial<StageObject>): StageObject => ({ ...newObject({ objects: [] } as unknown as StageDoc, kind), ...fields })
@@ -168,7 +169,10 @@ export const NEW_KEY_WAY: Ease = 'smooth'
 /** CV1 (D242): a key written again at its frame keeps the way it is reached (a smooth or held key stays so when its pose is edited). */
 const keepWay = <T extends { frame: number; ease: Ease }>(ks: T[] | undefined, key: T): T => { const old = ks?.find((x) => x.frame === key.frame); return old ? { ...key, ease: old.ease } : key }
 const withCameraKey = (d: StageDoc, camId: string, key: CameraKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, camera: { ...k.camera, [camId]: withKey(k.camera[camId], keepWay(k.camera[camId], key)) } } } }
-const withObjectKey = (d: StageDoc, id: string, key: ObjectKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(k.objects[id], keepWay(k.objects[id], key)) } } } }
+/** S3c (D318): a figure that gets its very first key in the new version goes with calm curves; one that moved before keeps its way. */
+const startsCalm = (d: StageDoc, id: string): StageDoc => (!plainly() || keyframesOf(d).objects[id]?.length || d.tracks?.[id]?.length ? d
+  : { ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mannequin' && !o.curves ? { ...o, curves: { ...CALM } } : o)) })
+const withObjectKey = (d0: StageDoc, id: string, key: ObjectKey): StageDoc => { const d = startsCalm(d0, id), k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(k.objects[id], keepWay(k.objects[id], key)) } } } }
 const HOLDS_KEY = 'loom2.keyHolds'
 const heldWay = (): KeyWay => { try { const w = localStorage.getItem(HOLDS_KEY); return w === 'part' || w === 'all' ? w : 'moved' } catch { return 'moved' } }
 const WAY_LABEL: Record<Ease, string> = { linear: 'straight into the key', ease: 'eased into the key', smooth: 'smooth through the key', hold: 'held until the key' }
@@ -258,6 +262,10 @@ interface StageState {
   editKeyChannel: (id: string, from: number, to: number, channel: string, value: number | null) => void
   /** CV3: a smooth key's tangent weight on one side (0 flat … 3; 1 the spline's own), or both reset (`weight` null). */
   setKeyTangent: (id: string, frame: number, side: 'in' | 'out' | 'both', weight: number | null) => void
+  /** S3c (D318): how a figure goes from key to key, and whether the handles of its curves stop where its joints do (calm.ts). */
+  setCurves: (id: string, change: Partial<Pick<JointCurves, 'calm' | 'stop'>>) => void
+  /** S3c: how far one joint goes, its three curves from and to; null: as far as usual. */
+  setLimits: (id: string, joint: string, three: Range[] | null) => void
   /** A pose edit; AP1b: the pinned hands and feet stay (`moved`: the limb the author turned or dragged, whose pin goes with it; undefined =
    *  read from the joints that changed). */
   setJoints: (id: string, joints: Record<string, number[]>, moved?: Chain | null) => void
@@ -1444,6 +1452,15 @@ export const useStage = create<StageState>()((set, get) => ({
     const next = { ...(value == null ? key : withChannel(key, channel, Math.round(value * 1000) / 1000)), frame: Math.max(0, Math.round(to)) }
     return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(withoutKey(ks, from), next) } } }
   }, from !== to ? 'move key' : 'key value'),
+  setCurves: (id, change) => get().apply((d0) => {
+    const d = change.calm ? named(get, id) ?? d0 : d0                                           // a wrist or a finger kept under a bone's name has no curves of its own: by their joints' names from here on
+    return { ...d, objects: d.objects.map((o) => (o.id === id ? { ...o, curves: { ...CALM, calm: false, ...(o.curves ?? {}), ...change } } : o)) }
+  }, change.calm === undefined ? 'stop at the limits' : 'calm curves'),
+  setLimits: (id, joint, three) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
+    if (o.id !== id) return o
+    const { [joint]: _was, ...rest } = o.curves?.limits ?? {}, limits = three ? { ...rest, [joint]: three.map(([a, b]): Range => [Math.round(Math.min(a, b) * 10) / 10, Math.round(Math.max(a, b) * 10) / 10]) } : rest
+    return { ...o, curves: { ...CALM, calm: false, ...(o.curves ?? {}), limits } }
+  }) }), 'limits'),
   setKeyTangent: (id, frame, side, weight) => get().apply((d) => {
     const k = keyframesOf(d)
     const w = weight == null ? 1 : Math.min(3, Math.max(0, Math.round(weight * 100) / 100))

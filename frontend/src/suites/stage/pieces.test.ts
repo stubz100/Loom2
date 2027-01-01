@@ -10,7 +10,7 @@ import { expanded } from './scatter'
 import { plainTurn, yawOf } from './turn'
 
 const thing = (id: string, extra: Partial<StageObject> = {}): StageObject => ({ id, kind: 'prop', name: id, preset: 'block', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
-  visible: true, locked: false, parent: null, parent_joint: null, view_layer: null, repeat: null, surfaces: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null, ...extra }) as unknown as StageObject
+  visible: true, locked: false, parent: null, parent_joint: null, view_layer: null, repeat: null, surfaces: {}, pieces: [], curves: null, pieces_out: false, piece_of: null, ground: null, sky: null, ...extra }) as unknown as StageObject
 const at = (pos: number[], yaw = 0) => ({ pos, rot: [0, yaw, 0], scale: [1, 1, 1] })
 const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 3))
 

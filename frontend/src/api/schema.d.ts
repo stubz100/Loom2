@@ -16723,6 +16723,62 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobRecord"][];
         };
+        /**
+         * JointCurves
+         * @description S3c (D318, .docs/proto05/22): how a figure goes from one key to the next, and how far the handles of its curves go.
+         */
+        "JointCurves-Input": {
+            /**
+             * Calm
+             * @description Its joints follow their curves, told from the middle of what each can reach; off: the shortest turn from key to key, as before
+             * @default true
+             */
+            calm?: boolean;
+            /**
+             * Limits
+             * @description By joint: how far each of its three curves goes, from and to in degrees from rest; a joint that is not named goes as far as a human's
+             */
+            limits?: {
+                [key: string]: [
+                    number,
+                    number
+                ][];
+            };
+            /**
+             * Stop
+             * @description A handle that is pulled in the curves stops at how far the joint goes; no key that is there is ever changed by it
+             * @default true
+             */
+            stop?: boolean;
+        };
+        /**
+         * JointCurves
+         * @description S3c (D318, .docs/proto05/22): how a figure goes from one key to the next, and how far the handles of its curves go.
+         */
+        "JointCurves-Output": {
+            /**
+             * Calm
+             * @description Its joints follow their curves, told from the middle of what each can reach; off: the shortest turn from key to key, as before
+             * @default true
+             */
+            calm: boolean;
+            /**
+             * Limits
+             * @description By joint: how far each of its three curves goes, from and to in degrees from rest; a joint that is not named goes as far as a human's
+             */
+            limits: {
+                [key: string]: [
+                    number,
+                    number
+                ][];
+            };
+            /**
+             * Stop
+             * @description A handle that is pulled in the curves stops at how far the joint goes; no key that is there is ever changed by it
+             * @default true
+             */
+            stop: boolean;
+        };
         /** KeyBody */
         KeyBody: {
             /** Frame */
@@ -26001,6 +26057,7 @@ export interface components {
              * @default 0
              */
             colour_id?: number;
+            curves?: components["schemas"]["JointCurves-Input"] | null;
             /** Detail */
             detail?: ("male" | "female") | null;
             /**
@@ -26108,6 +26165,7 @@ export interface components {
              * @default 0
              */
             colour_id: number;
+            curves: components["schemas"]["JointCurves-Output"] | null;
             /** Detail */
             detail: ("male" | "female") | null;
             /**

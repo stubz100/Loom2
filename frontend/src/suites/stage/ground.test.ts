@@ -8,7 +8,7 @@ import { SURFACE_START } from './surface'
 
 const spec = (p: Partial<GroundSpec> = {}): GroundSpec => ({ ...GROUND_START, level_m: 0, level_soft_m: 0, ...p })
 const thing = (id: string, extra: object = {}): StageObject => ({ id, kind: 'prop', name: id, preset: 'block', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null,
-  parent_joint: null, view_layer: null, repeat: null, surfaces: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null, scatter: null, ...extra }) as unknown as StageObject
+  parent_joint: null, view_layer: null, repeat: null, surfaces: {}, pieces: [], curves: null, pieces_out: false, piece_of: null, ground: null, sky: null, scatter: null, ...extra }) as unknown as StageObject
 const ground = (g: Partial<GroundSpec>, t: object = {}) => thing('g', { preset: 'ground', ground: spec(g), transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [40, 1, 40], ...t } })
 const slope = { shape: 'heights' as const, n: 2, heights: [0, 1, 0, 1], strength: 4 }                                 // 0 on its left edge, 4 m on its right
 const scatter = (s: object) => thing('s', { kind: 'scatter', scatter: { entities: [], where: 'area', points: [[-8, 8], [8, 8], [8, -8], [-8, -8]], count: 40, seed: 3, actions: [], heading: 'towards', spread: 180, offset: 0,

@@ -121,6 +121,14 @@ describe('one of them again', () => {
     const d = takeIn({ ...made, tracks: { [who(made, 'peter').id]: [{ id: 'b1' }] } } as unknown as StageDoc, at, 'b', { ...b, objects: [fig('g1', 'mara', 0, 3)] } as StageDoc, asIs)
     expect(d.objects.map((o) => o.name)).toEqual(['mara', 'peter'])
   })
+  it('everybody new in it goes by calm curves; who was there goes on as they went (D318)', () => {
+    expect(made.objects.filter((o) => o.kind === 'mannequin').map((o) => o.curves)).toEqual([{ calm: true, stop: true, limits: {} }, { calm: true, stop: true, limits: {} }])
+    const before = { ...made, objects: made.objects.map((o) => ({ ...o, curves: null })) } as unknown as StageDoc      // a shot's clay from before
+    const d = takeIn(before, at, 'b', { ...b, objects: [fig('g1', 'mara', 0, 3), fig('g9', 'jo', 2, 0)] } as StageDoc, asIs)
+    expect([who(d, 'mara').curves, who(d, 'jo').curves]).toEqual([null, { calm: true, stop: true, limits: {} }])
+    const own = { calm: true, stop: false, limits: { head: [[0, 1], [0, 1], [0, 1]] } }                                // and who says it in the keyframe's clay already, as they say it
+    expect(who(takeIn(before, at, 'b', { ...b, objects: [fig('g9', 'jo', 2, 0, 0, { curves: own })] } as StageDoc, asIs), 'jo').curves).toEqual(own)
+  })
   it('is said, not done: in it, changed since, not in it, no clay', () => {
     const t = made.from_keyframes!.taken[1]
     expect([standing(t, 'stg_b', 3), standing(t, 'stg_b', 4), standing(t, 'stg_x', 1), standing(undefined, 'stg_b', 3), standing(undefined, null, undefined)]).toEqual(['in', 'changed', 'changed', 'out', 'none'])

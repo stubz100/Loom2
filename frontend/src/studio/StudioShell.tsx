@@ -7,6 +7,7 @@ import { AskDialog } from '../frame/AskDialog'
 import { Banner } from '../frame/Banner'
 import { CommandSearch } from '../frame/CommandSearch'
 import { answersTo, handleKeyFor, markUsed, runCommand } from '../frame/commands'
+import { inField } from '../frame/fieldKeys'
 import { CommandButton } from '../frame/CommandButton'
 import { ContextMenuHost } from '../frame/ContextMenu'
 import { Dock } from '../frame/Dock'
@@ -149,7 +150,7 @@ export function StudioShell() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState()
-      if (e.defaultPrevented || (s.room !== 'storyboard' && s.room !== 'shot') || s.drawer || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable], .modal, .ctx-menu')) return
+      if (e.defaultPrevented || (s.room !== 'storyboard' && s.room !== 'shot') || s.drawer || inField(e) || (e.target as HTMLElement | null)?.closest?.('.ctx-menu')) return
       if (e.key === 'Enter' && (e.target as HTMLElement | null)?.closest?.('button, summary')) return
       if (clayOpen() && (e.key === 'Delete' || e.key === 'Enter')) return                                          // in the clay of a shot these would take a keyframe out, or make a clip, unseen
       if (inView() && answersTo('stage', e)) return                                                                // the clay's own keys answer it: once, not twice

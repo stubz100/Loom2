@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useSession } from '../store/session'
 import { handleKeyFor } from './commands'
+import { fieldKeeps } from './fieldKeys'
 import '../suites/models/modelsCommands'                  // D90 (01 §11.2): the `models` commands, registered eagerly (no heavy imports)
 
 const Body = lazy(() => import('../suites/models/ModelsSuite').then((m) => ({ default: m.ModelsSheetBody })))
@@ -26,7 +27,7 @@ export function ModelsSheet() {
   return (
     <div className="modal-backdrop" onClick={close}>
       <div ref={box} tabIndex={-1} className="modal models-sheet" role="dialog" aria-label="Models & engine" onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (!(e.target as HTMLElement).closest('input, textarea, select') && !useSession.getState().ask && handleKeyFor('models', e.nativeEvent)) e.stopPropagation() }}>
+        onKeyDown={(e) => { if (!fieldKeeps(e.nativeEvent) && !useSession.getState().ask && handleKeyFor('models', e.nativeEvent)) e.stopPropagation() }}>
         <div className="head">
           Models &amp; engine
           <span className="segmented" style={{ marginLeft: 12 }}>

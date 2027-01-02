@@ -32,6 +32,14 @@ describe('blocks under the key layer (U5b)', () => {
     expect(arm(15, fix, run)).toBeGreaterThan(45); expect(arm(15, fix, run)).toBeLessThan(90)   // easing towards it
     expect(arm(12, fix, run)).toBeCloseTo(90)                                               // beyond its reach the block plays
   })
+  it('one that begins while another still plays comes out of where that one is, not out of where it began (D319)', () => {
+    const next: BlockRun = { id: 'blk_b', start: 18, end: 30, blendIn: 4, keys: Array.from({ length: 13 }, (_, i) => at(18 + i, 1.8, 0)) }, x = (f: number) => sampleFigure(fig, [], [run, next], f).transform.pos[0]
+    expect(x(17)).toBeCloseTo(1.7, 6)
+    for (const f of [18, 19, 20, 21, 22]) expect(x(f)).toBeCloseTo(1.8, 6)                                                     // it was 1 at 18 and came back by 22
+    const turn = (f: number) => sampleFigure(fig, [], [run, next], f).pose!.joints.j0[0]
+    expect(turn(18)).toBeCloseTo(90, 6); expect(turn(20)).toBeCloseTo(45, 6); expect(turn(22)).toBeCloseTo(0, 6)
+    expect(sampleFigure(fig, [], [run, { ...next, start: 21, keys: next.keys.map((k) => ({ ...k, frame: k.frame + 3 })), end: 33 }], 21).transform.pos[0]).toBeCloseTo(2, 6)        // one behind the other as before
+  })
   it('a figure with blocks and no keys moves in the document at a frame', () => {
     const doc = { id: 'stg', objects: [fig], cameras: [], keyframes: { camera: {}, objects: {} }, tracks: { fig: [{ id: 'blk_a' }] }, size: { w: 1920, h: 1080, fps: 24 }, range: { start: 0, end: 30 } } as unknown as StageDoc
     setBlockRuns((_d, id) => (id === 'fig' ? [run] : []))

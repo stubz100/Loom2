@@ -30,6 +30,14 @@ describe('anim', () => {
       { frame: 10, ease: 'linear', transform: obj.transform, pose: { preset: 'stand', joints: { r_shoulder: [-90, 0, 0] } } }]
     expect(sampleObject(obj, ok, 5).pose?.joints.r_shoulder).toEqual([-45, 0, 0])
   })
+  it('a knee bent past 90 degrees and written the other way round is bent on, not turned round by the back (D319)', () => {
+    const at = (frame: number, r_knee: number[]) => ({ frame, ease: 'linear', transform: obj.transform, pose: { preset: 'stand', joints: { r_knee }, extra: {}, ground: 0 } }) as unknown as ObjectKey
+    const half = (a: number[], b: number[]) => sampleObject({ ...obj, pose: at(0, a).pose } as unknown as StageObject, [at(0, a), at(10, b)], 5).pose!.joints.r_knee
+    expect(half([41, 0, 0], [83, 180, 180])).toEqual([69, 0, 0])        // (83, 180, 180) is a knee bent by 97
+    expect(half([83, 180, 180], [41, 0, 0]).map((v) => Math.abs(v) % 360)).toEqual([111, 180, 180])   // and back: again a knee bent by 69
+    expect(half([10, 170, 0], [20, -170, 0])).toEqual([15, 180, 0])     // all else as it was
+    expect(half([0, 0, 0], [60, 40, -20])).toEqual([30, 20, -10])
+  })
   it('interpolates across a preset change when both keys spell out every joint (CA1: a clip into a keyed preset), and the extras too', () => {
     const all = (r: number) => Object.fromEntries(['root', 'spine', 'neck', 'head', 'r_shoulder', 'r_elbow', 'l_shoulder', 'l_elbow', 'r_hip', 'r_knee', 'l_hip', 'l_knee'].map((j) => [j, j === 'r_shoulder' ? [r, 0, 0] : [0, 0, 0]]))
     const ok: ObjectKey[] = [{ frame: 0, ease: 'linear', transform: obj.transform, pose: { preset: 'stand', joints: all(0), extra: { index_01_r: [0, 0, 0] } } },

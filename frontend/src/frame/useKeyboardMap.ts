@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { useSession } from '../store/session'
 import { command, handleKeyFor, matchesCommand } from './commands'
 import { usePalette } from './CommandSearch'
+import { inField } from './fieldKeys'
 import './globalCommands'
 
 /** Marks a contextmenu event this module dispatched from the keyboard (Shift+F10 / the Menu key), so a host can tell it from a right-click. */
@@ -25,14 +26,13 @@ export function openContextMenuAtFocus(): void {
  *  Ctrl+I, Ctrl+, and Ctrl+1–4 used to fire inside a field, against the rule below) — only outside a field or a modal, which own theirs. */
 export function onGlobalKeydown(e: KeyboardEvent): void {
   const s = useSession.getState()
-  const inField = (e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable], .modal')    // a modal owns its keys
   // D72: the menu key and the palette answer in fields too, through their registry commands (so a remap applies)
   const menu = command('global.contextMenu'), palette = command('global.palette')
   if (menu && matchesCommand(e, menu)) { e.preventDefault(); openContextMenuAtFocus(); return }
   if (palette && matchesCommand(e, palette)) { e.preventDefault(); usePalette.getState().toggle(); return }
   // JF4 (review J11): the search's list owns its keys only while the focus is in it — never just because it is drawn
   if (usePalette.getState().open && (e.target as HTMLElement | null)?.closest?.('[data-testid="command-search"]')) return
-  if (inField) return
+  if (inField(e)) return                                                     // a modal owns its keys
   if ((e.ctrlKey || e.metaKey) && handleKeyFor('global', e)) return
   if (e.key === 'Escape') {
     if (s.helpOpen) s.setHelp(false)

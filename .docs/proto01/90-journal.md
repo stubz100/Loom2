@@ -22035,3 +22035,31 @@ The author: "We should be able to add these movements to the models individually
 ## 2027-01-02 09:47 — The author on S4: pushed; movements to be kept healthy in a lasting way
 
 The films "are very good"; S4 is committed and pushed at the author's word. Of the two findings put to them: the keyboard after a tick in a checkbox is to be mended. For the twisted thighs they ask for something lasting: "We might need to find a way to maintain healthy skeletal movements in a controlled manner - it used to be inverse kinematics...? Or is there any other way to control this?" Both stand in the list of what is open, the second with a proposal that is not decided. Nothing was built today and no code changed since the clean run: the author clicks through first.
+
+## 2027-01-02 11:38 — Movements kept healthy: the known faults mended, safeguards, physics and a model for joins tried (D319)
+
+The author, before wave 5: first the faults that are known, then the boundaries (hinges, limits, planted feet and hands, speed), and physics and AI models explored. The page is [24](../proto05/24-movements-kept-healthy.md); nothing of its second half is built, it ends with seven questions.
+
+**Mended, in both versions:**
+
+- **Keys after a tick.** A field keeps only the keys it has a use for; a tick, a slider or a list no longer swallows *Undo* and the rest. One rule in `frame/fieldKeys.ts` instead of ten copies.
+- **Twisted thighs.** Where the foot points along the leg, the knee's way of bending is taken from the foot's sideways axis. Turns over 90° in one picture in the 87 free motions: 95 before, one now, and that one is in the recording. Knees and ankles stay within 0.18 mm (the mark said 0.1); six feet of 6636 point up to 25° elsewhere (the mark said 1°).
+- **Somebody jumped back** up to two metres where a motion with a way in began while another still played (since 2026-10-29). Found on the way.
+- **A knee went round by the back**, up to 95° in a picture, where two motions went over into one another: a knee past 90° has two writings, and the nearer one counts now. Found on the way.
+- The 90 old scenes, 4978 pictures, do not differ in any joint.
+
+**Tried outside the app, on the processor; no graphics card was used:**
+
+- **Safeguards** on 3318 pictures: elbows and knees held to bending only, 0.0° sideways where it was up to 118, and no point of the body moves. Limits and speed held would change recorded strokes by up to 63 and 31 cm, so they are better shown than held. Feet: the legs give first and the spot for the rest, 0.0 cm of sliding in the five cases tried that way, ending at most 15 cm elsewhere. Nothing of this makes a step where a movement has none.
+- **Physics** (Jolt 1.1.2, MIT, fetched into `engine/spikes/out/s6`, not a part of loom2): ten falls come to rest within 2.3 s, the same every time, in about 0.1 s; after a shove somebody at half strength goes on with what they were doing. Missed as written: the recordings themselves bring a wrist and toes beyond the line, and a walk is followed within 3.5° where 3 was the mark.
+- **Kimodo joining two movements under way** (`engine/spikes/s6_joins.py`): better than loom2's way in 8 of 10 and worse in none, judged before looking which was which; the feet slide less in 10 of 10; 24 s for a join alone. Missed: its ends meet the given pictures closely enough in 5 of 10 only.
+
+**Found, not mended:** somebody on the balls of their feet stands up to 8 cm deep in the floor, for feet are put down by the ankle alone (6 of 87 free motions).
+
+Three films went to the author. Checked on exactly these files: offline 1606 of 1606 (116 s), Vitest 1613 and 4 skipped, browser 226 of 226 (616 s, on the processor); the build, lint, audits, CSP and the API contract clean. Nothing in the author's projects was written.
+
+**Wanted from the author:** the answers to HQ1 to HQ7, and a look at the films. Then H1.
+
+## 2027-01-02 13:22 — The author on movements kept healthy: built in four steps, pushed (D320)
+
+HQ1, HQ2, HQ3, HQ5 and HQ7 as recommended: *Off*, *Show* or *Hold* per person; hinges and feet held for somebody new, limits and speed shown, old scenes off; feet and hands that stay as bars; people and things; the order H1, H2, H4, H3. HQ4, the physics engine: yes, "but not sure what "falls and shoves" mean exactly, perhaps we should expand on this"; written out in page 24 §6, and asked once more with films before H3. HQ6, MotionBricks: "we can try, but there's a high chance that an Nvidia model may only work with cuda - let's check if our current rig can handle it"; so that is looked at before anything large is fetched. What was checked at 11:38 is committed and pushed; no code has changed since.

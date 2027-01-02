@@ -27,7 +27,7 @@ the engine. The author works mouse-first and is EU-based.
 | Photoshop oracle (D40) | `python scripts/fetch_corpus.py` once, then `… -m pytest orchestrator -m corpus -s` (needs `--extra oracle`); floor in `bench/corpus/psd-tools.floor.json` |
 | Frontend typecheck + build | `cd frontend; npm run build` (`tsc -b` + `vite build`) |
 | Lint (frontend) | `cd frontend; npm run lint` (oxlint) |
-| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1599 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 225 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
+| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1617 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 226 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
 | Token filter (rtk) | The project's .claude/settings.json hooks Bash through `rtk hook claude` (`git`, `ls`, `cat`, `grep`, `find`, `npm run build` … come back compacted; the PowerShell tool is untouched). Raw output: `rtk proxy <cmd>`; savings: `rtk gain`. `npm run lint` is excluded in `%APPDATA%\rtk\config.toml` (`rtk lint` reads ESLint JSON and hides oxlint's output) |
 | Agent-doc path check | `orchestrator/.venv/Scripts/python.exe scripts/agents_check.py` |
 | Settings audit (D60) | `orchestrator/.venv/Scripts/python.exe scripts/settings_audit.py` — every Settings field, recipe field and `/capabilities` parameter must reach the code that runs (allow-list with reasons) |

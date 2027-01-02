@@ -1,7 +1,8 @@
 // D90 (B2): a Story tab dispatches its own commands only, and never while a field (or a modal) has the key.
 import { describe, expect, it } from 'vitest'
 import { registerCommands } from '../../frame/commands'
-import { ownedBy, storyKey, typing } from './storyKeys'
+import { inField } from '../../frame/fieldKeys'
+import { ownedBy, storyKey } from './storyKeys'
 
 const ran: string[] = []
 registerCommands([
@@ -34,8 +35,8 @@ describe('Story keys (D90 B2)', () => {
   it('leaves keys typed into fields, selects, editable text and modals alone', () => {
     const host = document.createElement('div'); document.body.append(host)
     host.innerHTML = '<input><textarea></textarea><select></select><div contenteditable="true"><span></span></div><div class="modal"><button></button></div><button class="plain"></button>'
-    for (const sel of ['input', 'textarea', 'select', '[contenteditable] span', '.modal button']) expect(typing(host.querySelector(sel))).toBe(true)
-    expect(typing(host.querySelector('button.plain'))).toBe(false)
+    for (const sel of ['input', 'textarea', 'select', '[contenteditable] span', '.modal button']) expect(inField(key('Delete', host.querySelector(sel)!))).toBe(true)
+    expect(inField(key('Delete', host.querySelector('button.plain')!))).toBe(false)
     ran.length = 0
     expect(storyKey('world', key('Delete', host.querySelector('input')!))).toBe(false)
     expect(ran).toEqual([])

@@ -51,12 +51,28 @@ export const LINKS: { joint: Joint; bone: Part; to: Part; from?: Part; rest: [nu
 
 const LEGS: [Joint, Joint, Part, Part, Part][] = [['r_hip', 'r_knee', 'r_thigh', 'r_calf', 'r_foot'], ['l_hip', 'l_knee', 'l_thigh', 'l_calf', 'l_foot']]
 
+/** How far the foot points away from a segment, as a sine: below the first it says nothing of the leg's front, above the second all. The
+ *  shin is turned with the foot for longer: how the foot points is seen. */
+const sine = (deg: number) => Math.sin((deg * Math.PI) / 180)
+export const ALONG = { thigh: [sine(10), sine(30)], shin: [sine(4), sine(12)] } as const
 /** A leg segment's world rotation: its rest −Y onto the segment's direction and its rest +Z (the foot's forward) onto the foot's forward
- *  made square to the segment; null when the foot points along the segment (the swing alone then decides). */
-export function segmentFrame(dir: THREE.Vector3, forward: THREE.Vector3): THREE.Quaternion | null {
+ *  made square to the segment; null when the foot points along the segment (the swing alone then decides). D319 (proto05/24 §1): with the
+ *  foot's sideways axis (its rest +X, `across`) the front comes from that where the foot points along the segment — a shin that swings back
+ *  takes the foot's forward past the thigh, and the leg was turned over for some frames; the axis a knee bends about never falls together
+ *  with the leg. Where the foot points clear of the segment nothing of it is used. */
+export function segmentFrame(dir: THREE.Vector3, forward: THREE.Vector3, across?: THREE.Vector3, [none, all]: readonly [number, number] = ALONG.thigh): THREE.Quaternion | null {
   if (dir.lengthSq() < 1e-10) return null
   const y = dir.clone().normalize().negate()
   const z = forward.clone().sub(y.clone().multiplyScalar(forward.dot(y)))
+  const front = across?.clone().sub(y.clone().multiplyScalar(across.dot(y)))
+  if (front && front.lengthSq() > 1e-4) {
+    front.normalize().cross(y)
+    const clear = z.dot(front)
+    if (clear < all) {                                                 // along it, or past it: what points behind then is the front, turned over
+      const t = Math.min(1, Math.max(0, (Math.abs(clear) - none) / (all - none))), w = t * t * (3 - 2 * t)
+      if (w > 0) z.normalize().multiplyScalar(Math.sign(clear) * w).addScaledVector(front, 1 - w); else z.copy(front)
+    }
+  }
   if (z.lengthSq() < 1e-4) return null
   z.normalize()
   const x = new THREE.Vector3().crossVectors(y, z)
@@ -201,23 +217,24 @@ export function poseOf(rest: Rest, now: Snap): { joints: Record<Joint, number[]>
   // CA1b (D104): the legs from two directions — each segment's own and the source foot's forward — so the knee is a hinge (no twist left
   // over from the rigs' different bone rolls: E23b's Idle had 42° on one knee) and the figure's foot points where the source's foot does
   for (const [hipJ, kneeJ, thigh, calf, foot] of LEGS) {
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(rest.inv[foot]))
-    const qh = segmentFrame(now.pos[calf].clone().sub(now.pos[thigh]), fwd)
-    const qk = segmentFrame(now.pos[foot].clone().sub(now.pos[calf]), fwd)
+    const turned = now.rot[foot].clone().multiply(rest.inv[foot]), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(turned), across = new THREE.Vector3(1, 0, 0).applyQuaternion(turned)
+    const qh = segmentFrame(now.pos[calf].clone().sub(now.pos[thigh]), fwd, across)
+    const qk = segmentFrame(now.pos[foot].clone().sub(now.pos[calf]), fwd, across, ALONG.shin)
     if (qh && qk) { world.set(hipJ, qh); world.set(kneeJ, qk) }
   }
   // RG2b: each foot's turn at the ankle (its forward against the shin's way down) and at the ball (the toes' forward against the foot's)
   const turns = { r: [0, 0] as [number, number], l: [0, 0] as [number, number] }
-  for (const [side, calf, foot] of [['r', 'r_calf', 'r_foot'], ['l', 'l_calf', 'l_foot']] as const) {
+  for (const [side, calf, foot, kneeJ] of [['r', 'r_calf', 'r_foot', 'r_knee'], ['l', 'l_calf', 'l_foot', 'l_knee']] as const) {
     const shin = now.pos[foot].clone().sub(now.pos[calf])
     if (shin.lengthSq() < 1e-10) continue
     shin.normalize()
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(now.rot[foot].clone().multiply(rest.inv[foot]))
-    turns[side][0] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, fwd.dot(shin)))))
+    const turned = now.rot[foot].clone().multiply(rest.inv[foot]), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(turned)
+    const ahead = fwd.dot(new THREE.Vector3(0, 0, 1).applyQuaternion(world.get(kneeJ)!)), past = ahead < ALONG.shin[1]          // D319: tipped down along the shin, or past it
+    turns[side][0] = THREE.MathUtils.radToDeg(past ? Math.atan2(fwd.dot(shin), ahead) : Math.asin(Math.max(-1, Math.min(1, fwd.dot(shin)))))
     const toe = now.toe?.[side], inv = rest.toeInv[side]
     if (toe && inv) {
       const toeFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(toe.clone().multiply(inv))
-      const down = shin.clone().addScaledVector(fwd, -shin.dot(fwd))                   // the foot's own down (across its sole)
+      const down = past ? new THREE.Vector3(0, -1, 0).applyQuaternion(turned) : shin.clone().addScaledVector(fwd, -shin.dot(fwd))    // the foot's own down (across its sole)
       if (down.lengthSq() > 1e-10) turns[side][1] = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, -toeFwd.dot(down.normalize())))))
     }
   }

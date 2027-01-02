@@ -10,6 +10,7 @@ import { useSession } from '../../store/session'
 import { segmentTool } from '../../store/modelCaps'
 import { CANVAS_COLOURS } from '../../frame/theme'
 import { showMenu } from '../../frame/ContextMenu'
+import { inField } from '../../frame/fieldKeys'
 import { ensureAdjustment } from './adjustFilters'
 import { straighten } from './straightAlpha'
 import { blendName, OPAQUE_BLEND } from './blendModes'
@@ -752,7 +753,7 @@ export function EditorCanvas() {
     // hidden (kept alive under another suite), and let go when the window loses focus (Alt+Tab mid-hold left the pan stuck)
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || !host.clientWidth) return
-      if ((e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable], .modal')) return
+      if (inField(e)) return
       spaceHeld = e.type === 'keydown'; applyCursor(); drawFootprint()
     }
     const onBlur = () => { spaceHeld = false; applyCursor() }

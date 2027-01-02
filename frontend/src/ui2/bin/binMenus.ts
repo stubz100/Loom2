@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { Asset, BinThing } from '../../api/types'
 import { handleKeyFor, sep, type MenuItem } from '../../frame/commands'
+import { fieldKeeps } from '../../frame/fieldKeys'
 import { listenFileDrop } from '../../shell/tauri'
 import { belongs, importInto, moveTargets } from './binCommands'
 import { selectedThings, shownItems, TRASH, useBin } from './binStore'
@@ -83,7 +84,7 @@ export function asBinThing(a: Asset, roles: string[] = []): BinThing {
 
 /** The Bin's keys on its grid: the arrows move the selection (Shift: a range), the rest run the Bin's commands (handleKeyFor('bin')). */
 export function gridKeys(e: React.KeyboardEvent, cols: number): void {
-  if ((e.target as HTMLElement).closest('input, textarea, select')) return
+  if (fieldKeeps(e)) return
   const s = useBin.getState()
   const order = shownItems(s).map((x) => x.asset.id), i = order.indexOf(s.selected ?? '')   // review K70: the arrows walk what is shown
   const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]

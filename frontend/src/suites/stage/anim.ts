@@ -34,7 +34,14 @@ export const smoothstep = (t: number) => t * t * (3 - 2 * t)
 const lerp = (a: number, b: number, w: number) => a + (b - a) * w
 const lerpV = (a: number[], b: number[], w: number) => a.map((x, i) => lerp(x, b[i] ?? x, w))
 /** Rotations in degrees take the short way round. */
-const lerpDeg = (a: number[], b: number[], w: number) => a.map((x, i) => { let d = ((b[i] ?? x) - x) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return x + d * w })
+const shorter = (d: number): number => { d %= 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d }
+const lerpDeg = (a: number[], b: number[], w: number) => a.map((x, i) => x + shorter((b[i] ?? x) - x) * w)
+/** D319: a joint's turn has two writings, and a knee bent past 90 degrees comes out of a motion as (83, 180, 180) instead of (97, 0, 0): of the
+ *  two the one nearer to where the joint comes from, or it goes round by the back on its way there. */
+const asNear = (a: number[], b: number[]): number[] => {
+  const other = [180 - b[0], b[1] + 180, b[2] + 180], far = (v: number[]) => v.reduce((n, x, i) => n + Math.abs(shorter(x - a[i])), 0)
+  return b.length === 3 && a.length === 3 && far(other) < far(b) - 1 ? other : b
+}
 
 /** The document's keyframes with every list sorted and typed (a document from the server carries them as plain JSON). */
 export function keyframesOf(doc: Pick<StageDoc, 'keyframes'>): Keyframes {
@@ -125,7 +132,7 @@ function sampleWhole(o: StageObject, keys: ObjectKey[] | undefined, frame: numbe
     const full = names.length >= 12
     const j0 = smooth ? (p0?.pose ?? o.pose)?.joints ?? {} : {}, j3 = smooth ? (p3?.pose ?? o.pose)?.joints ?? {} : {}
     const turn = (u: number[], v: number[], n: string, x0: Record<string, number[]>, x3: Record<string, number[]>) =>
-      smooth ? squadDeg(u, v, p0 ? x0[n] ?? null : null, p3 ? x3[n] ?? null : null, t, 'YXZ', wa, wb) : lerpDeg(u, v, w)   // CV1: a joint turns whole
+      smooth ? squadDeg(u, v, p0 ? x0[n] ?? null : null, p3 ? x3[n] ?? null : null, t, 'YXZ', wa, wb) : lerpDeg(u, asNear(u, v), w)   // CV1: a joint turns whole
     // S3c (D318): with calm curves the joint goes where its three curves go; at a key it stands as the key has it
     const calm = isCalm(o), joint = (u: number[], v: number[], n: string): number[] => {
       if (!calm || !isJoint(n)) return turn(u, v, n, j0, j3)
@@ -202,7 +209,10 @@ function sampleChain(o: StageObject, layer: ObjectKey[] | undefined, runs: Block
     const out = goesOn && run.blendOut && frame > run.end - run.blendOut ? smoothstep((run.end - frame) / run.blendOut) : 1
     if (into * out < 1) at = mixObjects(o, sampleFigure(o, layer, under, frame), at, into * out)
   } else if (run.blendIn > 0 && frame < run.start + run.blendIn) {
-    const before = sampleObject(o, outside.filter((k) => k.frame < run.start), run.start)
+    // D319: one that begins while another still plays comes out of where that one has brought the figure; only its first frame lies before this
+    // one's start, and somebody jumped back to the beginning of their walk
+    const earlier = runs.filter((r) => r.start < run.start), goesOn = earlier.some((r) => r.end >= run.start)
+    const before = goesOn ? sampleChain(o, layer, earlier, all, run.start) : sampleObject(o, outside.filter((k) => k.frame < run.start), run.start)
     at = mixObjects(o, before, at, smoothstep((frame - run.start) / run.blendIn))
   }
   if (run.corrections?.length) at = correctedBy(o, at, run.corrections, frame)

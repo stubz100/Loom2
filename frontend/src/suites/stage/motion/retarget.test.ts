@@ -88,6 +88,26 @@ describe('retargeting a clip onto the figure (CA1)', () => {
     expect(segmentFrame(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1))!.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
   })
 
+  it('does not turn a leg over while its shin swings back and the foot points along the thigh, and past it (D319)', () => {
+    const { root } = rig(), tip = (deg: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (deg * Math.PI) / 180).toArray(), N = 16
+    // the thigh 30° forward all the while; the shin from hanging down to 110° back: the foot's forward goes past the thigh's direction on the way
+    const clip = new THREE.AnimationClip('swing', 1, [new THREE.QuaternionKeyframeTrack('thigh_r.quaternion', [0, 1], [...tip(-30), ...tip(-30)]), new THREE.QuaternionKeyframeTrack('calf_r.quaternion', [0, 1], [...tip(0), ...tip(110)])])
+    const f = retarget(root, clip, { fps: N, hip: 0.91 }).frames
+    for (const [i, x] of f.entries()) {
+      expect(x.joints.r_hip[0]).toBeCloseTo(-30, 1); expect(Math.abs(x.joints.r_hip[1])).toBeLessThan(0.1)                     // the thigh stays, and looks ahead
+      const a = (110 * i * Math.PI) / 180 / N
+      expect(dirOf([x.joints.r_knee], [0, -1, 0]).distanceTo(new THREE.Vector3(0, -Math.cos(a), -Math.sin(a)))).toBeLessThan(5e-3)   // the knee bends …
+      expect(dirOf([x.joints.r_knee], [1, 0, 0]).x).toBeGreaterThan(0.9999)                                                    // … about its own axis, and nothing else
+      expect(Math.abs(x.feet!.r[0])).toBeLessThan(0.1)                                                                        // the foot stands on the shin as it did
+    }
+    // a foot stretched along the shin and past it: said at the ankle, not by turning the leg round
+    const point = retarget(root, new THREE.AnimationClip('point', 1, [new THREE.QuaternionKeyframeTrack('foot_r.quaternion', [0, 1], [...tip(0), ...tip(110)])]), { fps: N, hip: 0.91 }).frames
+    for (const [i, x] of point.entries()) { expect(Math.abs(x.joints.r_knee[1])).toBeLessThan(0.1); expect(Math.abs(x.feet!.r[0] - point[0].feet!.r[0])).toBeGreaterThanOrEqual((105 * i) / N) }
+    // where the foot points clear of the leg its sideways axis says nothing, whatever it is
+    const down = new THREE.Vector3(0, -1, 0), ahead = new THREE.Vector3(0.3, -0.5, 1).normalize()
+    expect(segmentFrame(down, ahead, new THREE.Vector3(1, 0, -0.3).normalize())!.toArray()).toEqual(segmentFrame(down, ahead)!.toArray())
+  })
+
   it('brings the wrists and the fingers only when asked for, each joint by how far it bends (S4)', () => {
     const { root, clip } = rig(), bone = (name: string, parent: THREE.Object3D, x: number, y: number, z: number) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, z); parent.add(b); return b }
     const turn = (axis: [number, number, number], deg: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis), (deg * Math.PI) / 180).toArray()

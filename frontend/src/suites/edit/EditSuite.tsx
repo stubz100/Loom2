@@ -14,6 +14,7 @@ import { api, http, unwrap } from '../../api/client'
 import { isDocumentPreview, type DocumentPreview, type DocumentRecipe } from '../../api/types'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
 import { command, handleKeyFor, isEnabled, markUsed, matchesCommand, parseChord, runCommand, sep, titleFor, type MenuItem } from '../../frame/commands'
+import { inField, takesText } from '../../frame/fieldKeys'
 import { useKeymap } from '../../frame/keymap'
 import { openPressMenu, showMenu } from '../../frame/ContextMenu'
 import { DEV_HOOKS } from '../../devHooks'
@@ -1308,7 +1309,7 @@ function useEditKeys() {
     const down = (e: KeyboardEvent) => {
       const s = useSession.getState()
       if (s.ui.suite !== 'edit') return
-      if ((e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable], .modal, .curves-graph')) return   // the Curves graph owns Delete / arrows (F8)
+      if (inField(e) || (e.target as HTMLElement)?.closest?.('.curves-graph')) return   // the Curves graph owns Delete / arrows (F8)
       const st = ed()
       const k = e.key
       const before = command('edit.view.before')                                                    // D72: hold its key (remappable) for before
@@ -1330,7 +1331,7 @@ function useEditKeys() {
     const up = (e: KeyboardEvent) => { if (useSession.getState().ui.suite !== 'edit') return; const b = command('edit.view.before')?.keys; if (b && e.key.toLowerCase() === parseChord(b).key) ed().setView({ before: false }) }
     const paste = (e: ClipboardEvent) => {                              // D46: Ctrl+V — an image from another app, or the editor's clipboard
       if (useSession.getState().ui.suite !== 'edit' || !ed().doc) return
-      if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable], .modal')) return   // the target may be the window
+      if (takesText(e.target)) return   // the target may be the window
       e.preventDefault()
       void ed().pasteFromEvent(Array.from(e.clipboardData?.files ?? []))
     }

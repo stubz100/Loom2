@@ -11880,6 +11880,42 @@ test('proto05: somebody’s joint goes where its three calm curves go: they say 
   expect.soft(await oldWords(page)).toEqual([])
 })
 
+test('proto05: after a tick, a slider or a list the keys are loom2\'s again, in the clay and in the picture editor; each keeps only what moves it', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 2), tiles = page.locator('.st-board .st-tile')
+  // ---- the clay of a shot: Undo by its key right after a tick
+  const scene = (id: string) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: 'Somebody', preset: 'adult', detail: 'female', profile_id: null, version: null, body: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, pose: { preset: 'stand', joints: {} } }],
+    cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.2, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: `cam_${id}`, ambient: null } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a')); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b'))
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] }); await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  await page.getByTestId('shot-clay-ways').locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: 'Somebody' }).click(); await tab('motions')
+  await page.getByRole('button', { name: 'Begin one for Somebody here' }).click()
+  type Bar = { parts: string[] | null; strength: number }
+  const all = async () => Object.values((await api<{ tracks: Record<string, Bar[]> }>('GET', `/stages/${((await shotsNow()).shots.at(-1) as unknown as { scene: string }).scene}`)).tracks ?? {}).flat(), bars = async () => (await all()).map((b) => b.parts?.join() ?? 'everything')
+  await expect.poll(bars).toHaveLength(1); const before = (await bars())[0]
+  await page.locator('.st-timeline .tl-row[data-kind="clp"] .tl-bar').click()
+  const head = page.getByTestId('bar-panel').getByLabel('head', { exact: true })
+  await head.click(); await expect(head).toBeFocused(); await expect.poll(async () => (await bars())[0]).not.toBe(before)
+  await page.keyboard.press('Control+z'); await expect.poll(async () => (await bars())[0]).toBe(before)
+  // ---- a slider: the arrows move it, Undo is loom2's
+  const slide = page.getByTestId('bar-panel').getByLabel('strength', { exact: true }); await slide.focus(); await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await all())[0].strength).toBe(0.95)
+  await page.keyboard.press('Control+z'); await expect.poll(async () => (await all())[0].strength).toBe(1)
+  // ---- the picture editor: a tool by its letter after a tick; a letter typed into a number stays there
+  await page.locator('.st-rooms button', { hasText: 'Storyboard' }).click(); await tiles.nth(0).dblclick()
+  await page.locator('.st-tools [data-tool="wand"]').click()
+  const opts = page.locator('.tool-opts'), tool = () => page.evaluate(() => (window as unknown as { __loom2Editor: { getState: () => { tool: string } } }).__loom2Editor.getState().tool)
+  const tick = opts.getByLabel('contiguous'), was = await tick.isChecked()
+  await tick.click(); await expect(tick).toBeFocused(); await expect(tick).toBeChecked({ checked: !was })
+  await page.keyboard.press('Space'); await expect(tick).toBeChecked({ checked: was })                                // Space is the tick's own
+  await page.keyboard.press('b'); await expect.poll(tool).toBe('brush')
+  await page.locator('.st-tools [data-tool="wand"]').click()
+  await opts.getByLabel('tolerance').first().click(); await page.keyboard.press('b'); await page.keyboard.press('Escape'); expect(await tool()).toBe('wand')
+})
+
 test('proto05: somebody goes as a file has it, an arm and then a hand of theirs moved over it by motions with keys of their own, in rows that are pulled, exchanged, weakened, copied and taken away by mouse', async ({ page }) => {
   const [k1, k2] = await keyframes(page, 2), tiles = page.locator('.st-board .st-tile')
   const scene = (id: string) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: 'Somebody', preset: 'adult', detail: 'female', profile_id: null, version: null, body: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null }],

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Asset } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { handleKeyFor } from '../../frame/commands'
+import { inField } from '../../frame/fieldKeys'
 import { loupeMedia } from '../../frame/loupe/media'
 import { Playable, useZoomPan, xfStyle } from '../../frame/loupe/view'
 import { loupeView } from './binCommands'
@@ -15,7 +16,7 @@ import { shownItems, useBin } from './binStore'
 function useViewKeys(close: () => void): void {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input, textarea, .modal')) return
+      if (inField(e)) return
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return }
       if (handleKeyFor('bin', e)) { e.preventDefault(); e.stopPropagation() }
     }

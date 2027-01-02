@@ -13,7 +13,7 @@ import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { buildClayHand, fingerPoints, PALM_DEPTH, shapeOf, shownFingers, type HandShapes, type PalmFrame } from './clayHand'
 import { jointOfOld, type SkeletonJoint } from './jointNames'
 import { THUMB_ACROSS, THUMB_UP } from './modelSkeleton'
-import { LINKS, RIGS, norm, type Part, type RigName } from './motion/retarget'
+import { fingerName as fingerBone, LINKS, RIGS, norm, type Part, type RigName } from './motion/retarget'
 
 export interface Detailed {
   object: THREE.Object3D                              // the mannequin, placed beside the figure's joint tree (the same parent)
@@ -80,13 +80,7 @@ export const FINGER_LABEL = (j: Pick<FingerJoint, 'side' | 'finger' | 'k'>): str
 /** D229: a hand's free pose (Detailed.handPose). */
 export interface HandPose { roll: number; flex: number; dev: number; spread: number; thumb: number; curl: Record<(typeof FINGER_NAMES)[number], number> }
 
-/** The rig's own name of a finger joint (k = 1 knuckle … 3 tip joint). */
-export function fingerBone(rig: RigName, side: 'r' | 'l', finger: Finger, k: number): string {
-  if (rig === 'unreal') return k === 4 ? `${finger}_04_leaf_${side}` : `${finger}_0${k}_${side}`
-  if (rig === 'rigify') return finger === 'thumb' ? `DEF-thumb.0${k}.${side.toUpperCase()}` : `DEF-f_${finger}.0${k}.${side.toUpperCase()}`
-  const S = side === 'r' ? 'Right' : 'Left'
-  return `mixamorig:${S}Hand${finger[0].toUpperCase()}${finger.slice(1)}${k}`
-}
+export { fingerBone }
 
 const rad = THREE.MathUtils.degToRad
 /** The default dummy's leg (hip joint → ankle, builders.ts at ×1): the size the starter mannequin's head is drawn for. */

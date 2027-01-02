@@ -35,6 +35,8 @@ interface Props {
   work?: { from: number; to: number; title?: string; onChange?: (from: number, to: number) => void } | null
   rows: TLRow[]
   onBarDrag?: (row: string, bar: string, mode: BarDrag, delta: number) => void
+  /** S4 (D315): a bar pulled up (1) or down (-1) out of its row. */
+  onBarRow?: (row: string, bar: string, way: 1 | -1) => void
   /** A key dragged to another frame (keys are drawn draggable only when this is given). */
   onKeyDrag?: (row: string, from: number, to: number) => void
   onKeyMenu?: (e: ReactMouseEvent, row: string, frame: number) => void
@@ -53,11 +55,11 @@ function TrackDrop({ row, span, accept, drop, children }: { row: string; span: S
 }
 
 type Drag =
-  | { kind: 'bar'; row: string; bar: string; mode: BarDrag; x0: number; dx: number; width: number }
+  | { kind: 'bar'; row: string; bar: string; mode: BarDrag; x0: number; dx: number; width: number; y0?: number; dy?: number }
   | { kind: 'key'; row: string; frame: number; x0: number; dx: number; width: number }
   | { kind: 'work'; end: 'from' | 'to'; frame: number }
 
-export function Timeline({ className = '', span, fps, frame, onSeek, work, rows, onBarDrag, onKeyDrag, onKeyMenu, onMenu, acceptDrop, onDrop, children }: Props) {
+export function Timeline({ className = '', span, fps, frame, onSeek, work, rows, onBarDrag, onBarRow, onKeyDrag, onKeyMenu, onMenu, acceptDrop, onDrop, children }: Props) {
   const ruler = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const live = useRef<Drag | null>(null)                                 // review K116: the drag in progress, ended once
@@ -81,7 +83,7 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
     const d0 = live.current
     if (!d0) return
     e.stopPropagation()                                                  // a trim handle sits inside its bar: one handler per move
-    const d = d0.kind === 'work' ? { ...d0, frame: at(e.clientX) } : { ...d0, dx: e.clientX - d0.x0 }
+    const d = d0.kind === 'work' ? { ...d0, frame: at(e.clientX) } : { ...d0, dx: e.clientX - d0.x0, ...(d0.kind === 'bar' && d0.y0 != null ? { dy: e.clientY - d0.y0 } : {}) }
     live.current = d
     setDrag(d)
   }
@@ -94,7 +96,9 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
     try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* already released */ }
     if (!d) return
     e.stopPropagation()
-    moved.current = d.kind !== 'work' && Math.abs(d.dx) >= 3
+    const up = d.kind === 'bar' && d.mode === 'move' && onBarRow && Math.abs(d.dy ?? 0) > 13 && Math.abs(d.dy!) > Math.abs(d.dx)          // S4: out of its row
+    moved.current = d.kind !== 'work' && (Math.abs(d.dx) >= 3 || !!up)
+    if (up && d.kind === 'bar') { onBarRow(d.row, d.bar, d.dy! < 0 ? 1 : -1); return }
     if (d.kind === 'work') {
       if (!work?.onChange) return
       const from = d.end === 'from' ? Math.min(d.frame, work.to - 1) : work.from
@@ -139,8 +143,8 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
               const [f, t] = shown(r.id, b)
               return (
                 <div key={b.id} className={`tl-bar bar${b.className ? ` ${b.className}` : ''}${drag?.kind === 'bar' && drag.bar === b.id && drag.row === r.id ? ' dragging' : ''}`} {...dataOf(b.data)}
-                  style={{ ...b.style, left: pct(f, span), width: `calc(${pct(t, span)} - ${pct(f, span)})` }} title={b.title}
-                  onPointerDown={b.drag ? (e) => grab(e, { kind: 'bar', row: r.id, bar: b.id, mode: e.altKey ? 'slip' : 'move', x0: e.clientX, dx: 0, width: width(e) }) : undefined} {...(b.drag ? handlers : {})}>
+                  style={{ ...b.style, left: pct(f, span), width: `calc(${pct(t, span)} - ${pct(f, span)})`, ...(drag?.kind === 'bar' && drag.bar === b.id && drag.row === r.id && onBarRow && Math.abs(drag.dy ?? 0) > 13 && Math.abs(drag.dy!) > Math.abs(drag.dx) ? { transform: `translateY(${drag.dy! < 0 ? -9 : 9}px)` } : {}) }} title={b.title}
+                  onPointerDown={b.drag ? (e) => grab(e, { kind: 'bar', row: r.id, bar: b.id, mode: e.altKey ? 'slip' : 'move', x0: e.clientX, dx: 0, width: width(e), y0: e.clientY }) : undefined} {...(b.drag ? handlers : {})}>
                   {b.label}
                   {b.drag && <><span className="h h-in" onPointerDown={(e) => grab(e, { kind: 'bar', row: r.id, bar: b.id, mode: 'in', x0: e.clientX, dx: 0, width: width(e) })} {...handlers} />
                     <span className="h h-out" onPointerDown={(e) => grab(e, { kind: 'bar', row: r.id, bar: b.id, mode: 'out', x0: e.clientX, dx: 0, width: width(e) })} {...handlers} /></>}

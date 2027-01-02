@@ -8,6 +8,7 @@ import type { MenuItem } from '../../frame/commands'
 import type { TLBar, TLKey, TLRow } from '../animate/Timeline'
 import { keyframesOf, type Keyframes } from './anim'
 import { partGone, type KeyPart } from './partKeys'
+import { barsOf, close as settledRows, withBars } from './motionBars'
 import { propKeysOf } from './propKeys'
 
 export interface Lanes { hidden: string[]; collapsed: string[]; added: string[] }
@@ -91,7 +92,8 @@ export function withoutLane(d: StageDoc, id: string): StageDoc {
     const p = { ...propKeysOf(d) }
     if (p[oid]) { const ps = { ...p[oid] }; delete ps[path]; if (Object.keys(ps).length) p[oid] = ps; else delete p[oid] }
     setK({ ...k, props: p } as Keyframes)
-  } else if (kind === 'clp') { const t = { ...(d.tracks ?? {}) }; delete t[rest]; next = { ...next, tracks: t } }
+  } else if (kind === 'clp') {                                                    // S4: one row of a figure's motions
+    const [oid, row] = rest.split('|'); next = withBars(next, oid, settledRows(barsOf(d, oid).filter((b) => (b.row ?? 0) !== Number(row ?? 0)))) }
   else if (kind === 'skt') { next = { ...next, sketch: ((d as { sketch?: { id: string }[] }).sketch ?? []).filter((l) => l.id !== rest) } as StageDoc }
   else return d
   const l = lanesOf(next)

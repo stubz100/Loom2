@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from .fsio import new_id, utc_now
-from .stages import FromKeyframes, Stage, StageCamera, StageObject, StageRange, StageStore, check
+from .stages import FromKeyframes, MotionBlock, Stage, StageCamera, StageObject, StageRange, StageStore, check
 from .story import ShotTime
 from .workspace import SCENE_SECONDS_MAX
 
@@ -60,6 +60,17 @@ def span(time: ShotTime) -> tuple[int, StageRange]:
     return n, StageRange(start=0, end=n - 1)
 
 
+def _bar(b: MotionBlock, start: int, rate: float) -> MotionBlock:
+    """S4 (proto05/23): a motion taken to where it begins now; with other pictures per second what it counts in pictures goes along, so that it lasts
+    as long as it did (a recorded one is worked out again from its seconds)."""
+    if rate == 1 or not b.over():
+        return b.model_copy(update={"start": start})
+    keys = {_whole(k["frame"] * rate): k for k in b.keys}
+    length = max(_whole(b.length * rate), 1, *(f + 1 for f in keys))
+    return b.model_copy(update={"start": start, "length": length, "keys": [{**k, "frame": f} for f, k in sorted(keys.items())],
+                                "blend_in": min(48, _whole(b.blend_in * rate)), "blend_out": min(48, _whole(b.blend_out * rate))})
+
+
 def retimed(st: Stage, was: ShotTime, now: ShotTime) -> Stage:
     """The scene with everything in it where the shot's new moments put it."""
     go, gave = way_of(was, now), {t.keyframe for t in (st.from_keyframes.taken if st.from_keyframes else [])}
@@ -82,7 +93,7 @@ def retimed(st: Stage, was: ShotTime, now: ShotTime) -> Stage:
     skeleton = {i: [{**x, "transition": _whole(x.get("transition", 0) * rate)} for x in ks] for i, ks in each(k.get("skeleton"), False).items()}
     props = {i: ps for i, v in (k.get("props") or {}).items() if (ps := each(v))}
     moved = {**k, "camera": each(k.get("camera")), "objects": each(k.get("objects")), **({"skeleton": skeleton} if k.get("skeleton") else {}), **({"props": props} if k.get("props") else {})}
-    tracks = {i: [b.model_copy(update={"start": go(b.start) or 0}) for b in bs] for i, bs in st.tracks.items()}
+    tracks = {i: [_bar(b, go(b.start) or 0, rate) for b in bs] for i, bs in st.tracks.items()}
     sketch = [y.model_copy(update={"keys": [type(y.keys[0]).model_validate(x) for x in keys([x.model_dump() for x in y.keys], False)] if y.keys else []}) for y in st.sketch]
     length, rng = span(now)
     took = st.from_keyframes and st.from_keyframes.model_copy(update={"taken": [t for t in st.from_keyframes.taken if t.keyframe not in left]})

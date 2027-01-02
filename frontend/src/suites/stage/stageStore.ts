@@ -12,7 +12,7 @@ import { isDocumentPreview, type Asset, type DocumentPreview, type Job, type Pro
 import { useSetImage } from './SetImageSheet'
 import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
-import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, mixObjects, sampleCamera, sampleDoc, withKey, withoutKey, type CameraKey, type Ease, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
+import { beneath, sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, mixObjects, sampleCamera, sampleDoc, sampleObject, withKey, withoutKey, type CameraKey, type Ease, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
 import { CALM, type JointCurves, type Range } from './calm'
 import { PLACE, type Held } from './jointKeys'
@@ -38,7 +38,9 @@ import { profilesForMentions, useStory, versionPointsOfShell, versionOfShell } f
 import { plainly, say } from '../../frame/say'
 import { navigate, type Layer } from '../../frame/router'
 import { contextSlot } from '../../store/contexts'
-import { blockRuns, blocksReady, type MotionBlock } from './blocks'
+import { blockRuns, blocksReady, liesOver, type MotionBlock } from './blocks'
+import { barFrames, barOf, barsOf, heldIn, isOwn, keysThrough, placed, rowBar, withBar, withBars } from './motionBars'
+import { keyedIn, sharedOut, type State as Stand } from './rowEdit'
 import { correctionKey, diffJoints } from './corrections'
 import { thingFields } from './placeThings'
 
@@ -169,8 +171,9 @@ export const NEW_KEY_WAY: Ease = 'smooth'
 /** CV1 (D242): a key written again at its frame keeps the way it is reached (a smooth or held key stays so when its pose is edited). */
 const keepWay = <T extends { frame: number; ease: Ease }>(ks: T[] | undefined, key: T): T => { const old = ks?.find((x) => x.frame === key.frame); return old ? { ...key, ease: old.ease } : key }
 const withCameraKey = (d: StageDoc, camId: string, key: CameraKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, camera: { ...k.camera, [camId]: withKey(k.camera[camId], keepWay(k.camera[camId], key)) } } } }
-/** S3c (D318): a figure that gets its very first key in the new version goes with calm curves; one that moved before keeps its way. */
-const startsCalm = (d: StageDoc, id: string): StageDoc => (!plainly() || keyframesOf(d).objects[id]?.length || d.tracks?.[id]?.length ? d
+/** S3c (D318): a figure that gets its very first key in the new version goes with calm curves; one that moved before keeps its way. S4: its first
+ *  motion with keys of its own counts too, over recorded ones that do not go over into one another (those play the same with calm curves). */
+const startsCalm = (d: StageDoc, id: string, bar = false): StageDoc => (!plainly() || keyframesOf(d).objects[id]?.length || d.tracks?.[id]?.some((b) => !bar || isOwn(b) || b.blend_in > 0) ? d
   : { ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mannequin' && !o.curves ? { ...o, curves: { ...CALM } } : o)) })
 const withObjectKey = (d0: StageDoc, id: string, key: ObjectKey): StageDoc => { const d = startsCalm(d0, id), k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(k.objects[id], keepWay(k.objects[id], key)) } } } }
 const HOLDS_KEY = 'loom2.keyHolds'
@@ -241,6 +244,9 @@ interface StageState {
   saving: boolean
   frameRequest: { ids: string[] | null; n: number }         // the viewport frames these (null = everything) when n changes
   selectedJoint: string | null                              // ST2: the joint the rotate gizmo is on
+  /** S4: the motion picked on the timeline (of the figure that is picked): its settings show, and its keys take what is turned. */
+  selectedBar: string | null
+  pickBar: (objectId: string, blockId: string | null) => void
   selectedFinger: string | null                             // D240: the finger joint (its bone) the rotate rings are on
   posing: boolean                                           // D121: pose mode on the selected figure (the pose pill) — its joint pickers in the viewport
   setPosing: (on: boolean) => void
@@ -361,6 +367,8 @@ interface StageState {
   /** U5 (G8): a clip block on a figure's track (one undo step); its fields patched; removed. */
   addBlock: (objectId: string, block: MotionBlock) => void
   patchBlock: (objectId: string, blockId: string, patch: Partial<MotionBlock>) => void
+  /** S4: a figure's motions changed together (rows, a copy, a bar made of keys), or the scene with them. */
+  setBars: (objectId: string, edit: (bars: MotionBlock[], doc: StageDoc) => MotionBlock[] | StageDoc, label: string) => void
   removeBlock: (objectId: string, blockId: string) => void
   /** U5c: *Bake to keys* — the block goes and its keys join the figure's (one undo step). */
   bakeBlock: (objectId: string, blockId: string, keys: ObjectKey[]) => void
@@ -692,6 +700,7 @@ function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']
     if (!o) return
     const pose = fn(o.pose)
     const frame = get().frame, layer = keyframesOf(cur).objects[id], runs = blockRuns(cur, id, layer)
+    if (runs.some((r) => r.over)) { shareEdit(get, id, { transform: o.transform, pose }, what ?? touched(o, { transform: o.transform, pose }), keyWay(get), label, on); return }   // S4
     if (runs.some((r) => frame >= r.start && frame <= r.end)) {                              // C2 (P8): over a block the edit is a correction — the joints changed, on top of the block
       const raw = cur.objects.find((x) => x.id === id)!
       const base = sampleFigure(raw, (layer ?? []).filter((k) => !k.correction), runs, frame)
@@ -706,6 +715,34 @@ function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']
     return
   }
   get().apply((e) => { const d = on ?? e; return { ...d, objects: d.objects.map((x) => (x.id === id ? { ...x, pose: fn(x.pose) } : x)) } }, label)
+}
+/** S4 (D315, proto05/23): an edit of somebody while motions lie over them, shared out: into the motions that move those joints (rowEdit.ts), and
+ *  the rest to the figure's own keys as it stands beneath them. One step for Undo. */
+function shareEdit(get: () => StageState, id: string, want: Stand, held: Held[], way: KeyWay, label: string, on?: StageDoc, frame = get().frame): void {
+  const cur = on ?? get().current, raw = cur?.objects.find((x) => x.id === id)
+  if (!cur || !raw) return
+  const layer = keyframesOf(cur).objects[id] ?? [], runs = blockRuns(cur, id, layer), s = sharedOut(raw, layer, runs, frame, want, held, way, get().selectedBar)
+  for (const r of s.stuck) useSession.getState().toast(`${barOf(cur, id, r.id)?.source.clip || 'A motion'} moves ${raw.name} from the spot here. Take its spot out of what it moves, or pull the motion itself`, 'info')
+  if (!s.bars.length && !s.base.held.length) return
+  const state = s.base.state, there = layer.find((k) => k.frame === frame), whole = runs.some((r) => !r.over && frame >= r.start && frame <= r.end)
+  get().apply((e) => {
+    let d = on ?? e
+    for (const b of s.bars) d = withBars(d, id, barsOf(d, id).map((x) => (x.id === b.id ? keyedIn(x, frame, NEW_KEY_WAY, b) : x)))
+    if (!s.base.held.length) return d
+    if (!whole || s.base.held.every((h) => h === PLACE)) return withObjectKey(d, id, partKey(way, frame, NEW_KEY_WAY, { transform: state.transform, pose: keyedPose(state.pose) as never }, s.base.held, there))
+    const base = beneath(raw, layer.filter((k) => !k.correction), runs, frame)                          // over a motion of the whole figure: a correction, as ever
+    return withObjectKey(d, id, correctionKey(frame, base, diffJoints(effectiveJoints(base), effectiveJoints(state)), diffJoints(base.pose?.extra ?? {}, state.pose?.extra ?? {}), there, { pins: state.pose?.pins, contacts: state.pose?.contacts, gaze: state.pose?.gaze }))
+  }, s.bars.length ? `${label} · in a motion` : label)
+}
+/** S4: the motion that is picked on the timeline, of the figure that is picked. */
+export const pickedBar = (s: Pick<StageState, 'current' | 'selected' | 'selectedBar'>): MotionBlock | null => (s.selected && s.selectedBar ? barOf(s.current, s.selected, s.selectedBar) : null)
+/** The keys of a figure, or of a motion of its own (`bar:<figure>|<motion>`, motionBars.ts), changed. */
+function withRowKeys(d: StageDoc, row: string, edit: (keys: ObjectKey[]) => ObjectKey[]): StageDoc {
+  const bar = rowBar(row)
+  if (bar) return withBars(d, bar[0], barsOf(d, bar[0]).map((b) => (b.id === bar[1] ? keysThrough(b, edit) : b)))
+  const k = keyframesOf(d), id = row.startsWith('obj:') ? row.slice(4) : row, left = edit(k.objects[id] ?? []), objects = { ...k.objects, [id]: left }
+  if (!left.length) delete objects[id]
+  return { ...d, keyframes: { ...k, objects } }
 }
 /** S2c (D315): what the keys an edit writes hold — the new version's choice; today's keys hold everything. */
 const keyWay = (get: () => StageState): KeyWay => (plainly() ? get().keyHolds : 'all')
@@ -816,7 +853,7 @@ export const useStage = create<StageState>()((set, get) => ({
 
   // ---- ST4: keyframes and the clip ----
   keys: () => { const cur = get().current; return cur ? keyframesOf(cur) : EMPTY_KEYS },
-  keyedFrames: () => { const cur = get().current; return cur ? keyedFramesOf(keyframesOf(cur), cur.active_camera) : [] },
+  keyedFrames: () => { const cur = get().current; return cur ? [...new Set([...keyedFramesOf(keyframesOf(cur), cur.active_camera), ...barFrames(cur)])].sort((a, b) => a - b) : [] },
   sampledDoc: () => { const cur = get().current; return cur ? sampleDoc(cur, get().frame) : null },
   setFrame: (f) => set({ frame: Math.max(0, Math.min(100000, Math.round(f))) }),
   setPlaying: (playing) => set({ playing }),
@@ -841,15 +878,18 @@ export const useStage = create<StageState>()((set, get) => ({
   },
   keyObject: (id) => {
     const cur = get().current, frame = get().frame, layer = cur ? keyframesOf(cur).objects[id] : undefined, runs = cur ? blockRuns(cur, id, layer) : []
-    if (cur && runs.some((r) => frame >= r.start && frame <= r.end)) {                        // C2 (P8): over a block the key is a correction of what the figure shows now
-      const shown = get().sampledDoc()?.objects.find((x) => x.id === id), raw = cur.objects.find((x) => x.id === id)
+    const raw = cur?.objects.find((x) => x.id === id), over = runs.some((r) => r.over), bar = over && get().selected === id ? pickedBar(get()) : null, at = pickedJoint(get())
+    if (over && at && get().selected === id && keyWay(get) !== 'all') { get().keyHeld(id, [at], undefined, TWELVE.has(at) ? undefined : named(get, id)); return }   // S4: what is picked goes where its motion is
+    if (bar && isOwn(bar) && frame >= bar.start && frame < bar.start + bar.length) { get().keyHeld(id, heldIn(bar), 'moved', named(get, id)); return }             // the picked motion: all it moves
+    if (cur && runs.some((r) => !r.over && frame >= r.start && frame <= r.end)) {             // C2 (P8): over a block the key is a correction of what the figure shows now
+      const shown = over && raw ? beneath(raw, layer, runs, frame) : get().sampledDoc()?.objects.find((x) => x.id === id)
       if (!shown || !raw) return
-      const base = sampleFigure(raw, (layer ?? []).filter((k) => !k.correction), runs, frame)
+      const base = beneath(raw, (layer ?? []).filter((k) => !k.correction), runs, frame)
       get().apply((d) => withObjectKey(d, id, correctionKey(frame, base, diffJoints(effectiveJoints(base), effectiveJoints(shown)), diffJoints(base.pose?.extra ?? {}, shown.pose?.extra ?? {}), (layer ?? []).find((k) => k.frame === frame),
         { pins: shown.pose?.pins ?? {}, contacts: shown.pose?.contacts ?? {}, gaze: shown.pose?.gaze ?? null })), 'correction')   // review K56: the holds and the gaze it shows
       return
     }
-    const o = get().sampledDoc()?.objects.find((x) => x.id === id)
+    const o = over && raw ? beneath(raw, layer, runs, frame) : get().sampledDoc()?.objects.find((x) => x.id === id)
     if (!o) return
     const joint = pickedJoint(get()), part = o.kind === 'mannequin' && joint && get().selected === id && (layer ?? []).length ? joint : null     // S2c: a joint is picked — that one, or its part; the figure's first key has all of it
     if (part && keyWay(get) !== 'all') { const on = TWELVE.has(part) ? undefined : named(get, id); get().keyHeld(id, [part], undefined, on); return }
@@ -858,13 +898,13 @@ export const useStage = create<StageState>()((set, get) => ({
   keyHeld: (id, what, way, on) => {
     const cur = on ?? get().current, frame = get().frame, o = cur && sampleDoc(cur, frame).objects.find((x) => x.id === id)
     if (!cur || o?.kind !== 'mannequin') return
+    if (barsOf(cur, id).some(liesOver)) { shareEdit(get, id, { transform: o.transform, pose: keyedPose(o.pose) as never }, what, way ?? keyWay(get), 'key a part', on); return }   // S4
     get().apply((d) => withObjectKey(on ?? d, id, partKey(way ?? keyWay(get), frame, NEW_KEY_WAY, { transform: o.transform, pose: keyedPose(o.pose) as never }, what, (keyframesOf(cur).objects[id] ?? []).find((k) => k.frame === frame))), 'key a part')
   },
   setKeyHolds: (way) => { set({ keyHolds: way }); try { localStorage.setItem(HOLDS_KEY, way) } catch { /* kept for this session only */ } },
   removeHeld: (id, frame, joint) => get().apply((d) => {
-    const k = keyframesOf(d), ks = k.objects[id] ?? [], left = keyWay(get) === 'part' ? partRemoved(ks, partOf(joint), frame) : keyWay(get) === 'all' ? withoutKey(ks, frame) : jointRemoved(ks, joint, frame)
-    const objects = { ...k.objects, [id]: left }; if (!left.length) delete objects[id]
-    return { ...d, keyframes: { ...k, objects } }
+    const bar = get().selected === id ? pickedBar({ ...get(), current: d }) : null, row = bar?.keys.some((k) => k.frame === frame - bar.start) ? `bar:${id}|${bar.id}` : `obj:${id}`   // S4: out of the picked motion when it has one here
+    return withRowKeys(d, row, (ks) => (keyWay(get) === 'part' ? partRemoved(ks, partOf(joint), frame) : keyWay(get) === 'all' ? withoutKey(ks, frame) : jointRemoved(ks, joint, frame)))
   }, 'take a key out'),
   addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
     const q = [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
@@ -987,8 +1027,9 @@ export const useStage = create<StageState>()((set, get) => ({
       return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: [...kept, ...keys].sort((a, b) => a.frame - b.frame) } } }   // U5 (F37): the range never moves by itself
     }, label)
   },
-  addBlock: (objectId, block) => get().apply((d) => ({ ...d, tracks: { ...(d.tracks ?? {}), [objectId]: [...(d.tracks?.[objectId] ?? []), block] } }), `clip · ${block.source.clip || 'animation'}`),
-  patchBlock: (objectId, blockId, patch) => get().apply((d) => ({ ...d, tracks: { ...(d.tracks ?? {}), [objectId]: (d.tracks?.[objectId] ?? []).map((b) => (b.id === blockId ? { ...b, ...patch } : b)) } }), 'clip block'),
+  addBlock: (objectId, block) => get().apply((d0) => { const d = isOwn(block) ? startsCalm(d0, objectId, true) : d0; return withBars(d, objectId, plainly() || liesOver(block) || barsOf(d, objectId).some(liesOver) ? placed(barsOf(d, objectId), block) : [...barsOf(d, objectId), block]) }, `clip · ${block.source.clip || 'animation'}`),
+  patchBlock: (objectId, blockId, patch) => get().apply((d) => withBar(d, objectId, blockId, patch), 'clip block'),
+  setBars: (objectId, edit, label) => get().apply((d) => { const was = barsOf(d, objectId), next = edit(was, d); return Array.isArray(next) ? (next === was ? d : withBars(d, objectId, next)) : next }, label),
   removeBlock: (objectId, blockId) => get().apply((d) => {
     const rest = (d.tracks?.[objectId] ?? []).filter((b) => b.id !== blockId)
     const { [objectId]: _gone, ...others } = d.tracks ?? {}
@@ -1012,12 +1053,14 @@ export const useStage = create<StageState>()((set, get) => ({
     const camera = Object.fromEntries(Object.entries(k.camera).map(([id, ks]) => [id, d.active_camera === id ? withoutKey(ks, frame) : ks]).filter(([, ks]) => (ks as CameraKey[]).length))
     const objects = Object.fromEntries(Object.entries(k.objects).map(([id, ks]) => [id, withoutKey(ks, frame)]).filter(([, ks]) => (ks as ObjectKey[]).length))
     const skeleton = Object.fromEntries(Object.entries(k.skeleton ?? {}).map(([id, ks]) => [id, withoutKey(ks, frame)]).filter(([, ks]) => (ks as SkeletonKey[]).length))   // CS3
-    return withoutPropKeysAt({ ...d, keyframes: { ...k, camera, objects, skeleton } }, frame)   // K7c: the property keys at the frame too
+    const tracks = Object.fromEntries(Object.entries(d.tracks ?? {}).map(([id, bs]) => [id, bs.map((b) => (b.keys?.some((x) => x.frame === frame - b.start) ? { ...b, keys: b.keys.filter((x) => x.frame !== frame - b.start) } : b))]))   // S4: and those of the motions
+    return withoutPropKeysAt({ ...d, tracks, keyframes: { ...k, camera, objects, skeleton } }, frame)   // K7c: the property keys at the frame too
   }, 'remove keys'),
   setSkeletonKey: (id, key) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: withKey(k.skeleton?.[id], key) } } } }, 'skeleton key'),
   setSkeletonKeys: (id, keys, label) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: [...keys].sort((a, b) => a.frame - b.frame) } } } }, label),
   moveKey: (row, from, to) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    if (kind === 'bar' && from !== to && to >= 0) { get().apply((d) => withRowKeys(d, row, (ks) => { const key = ks.find((x) => x.frame === from); return key ? withKey(withoutKey(ks, from), { ...key, frame: to }) : ks }), 'move key'); return }   // S4
     if (kind === 'prt' && from !== to && to >= 0) {                                                  // S2c: one part of the body, the rest of the key stays
       const [oid, part] = id.split('|')
       get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, objects: { ...k.objects, [oid]: partMoved(k.objects[oid] ?? [], part as KeyPart, from, to) } } } }, 'move key'); return
@@ -1035,15 +1078,17 @@ export const useStage = create<StageState>()((set, get) => ({
   },
   copyKey: (row, from, to) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), [id, part] = row.slice(at + 1).split('|')
-    if (from === to || to < 0 || !['cam', 'obj', 'prt'].includes(kind)) return
+    if (from === to || to < 0 || !['cam', 'obj', 'prt', 'bar'].includes(kind)) return
     get().apply((d) => {
       const k = keyframesOf(d), again = <T extends { frame: number }>(ks: T[]) => { const key = ks.find((x) => x.frame === from); return key ? withKey(ks, JSON.parse(JSON.stringify({ ...key, frame: to })) as T) : ks }
       if (kind === 'cam') return { ...d, keyframes: { ...k, camera: { ...k.camera, [id]: again(k.camera[id] ?? []) } } }
+      if (kind === 'bar') return withRowKeys(d, row, again)
       return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: kind === 'prt' ? partMoved(k.objects[id] ?? [], part as KeyPart, from, to, true) : again(k.objects[id] ?? []) } } }
     }, 'copy key')
   },
   setKeyEase: (row, frame, ease) => {
     const at = row.indexOf(':'), part = row.startsWith('prt:'), kind = part ? 'obj' : row.slice(0, at), id = part ? row.slice(4).split('|')[0] : row.slice(at + 1)   // S2c: a moment's key is reached one way, whatever it holds
+    if (kind === 'bar') { get().apply((d) => withRowKeys(d, row, (ks) => ks.map((x) => (x.frame === frame ? { ...x, ease } : x))), WAY_LABEL[ease]); return }   // S4
     if (kind !== 'cam' && kind !== 'obj') return
     get().apply((d) => {
       const k = keyframesOf(d)
@@ -1063,14 +1108,18 @@ export const useStage = create<StageState>()((set, get) => ({
       get().apply((d) => withCameraKey(d, id, { frame, ease: pair[1].ease, pos: mix(a.pos, b.pos), target: mix(a.target, b.target), focal_mm: a.focal_mm + (b.focal_mm - a.focal_mm) * w }), lab)
       return
     }
-    const raw = cur.objects.find((x) => x.id === id), pair = keysAround(k.objects[id], frame)
-    if (kind !== 'obj' || !raw || !pair) return
-    const [a, b] = pair.map((x) => sampleDoc(cur, x.frame).objects.find((o) => o.id === id)!)
+    const bar = rowBar(row), of = bar ? barOf(cur, ...bar) : null, oid = bar ? bar[0] : id
+    const ks = of ? (of.keys as unknown as ObjectKey[]).map((x) => ({ ...x, frame: x.frame + of.start })) : k.objects[id]
+    const raw = cur.objects.find((x) => x.id === oid), pair = keysAround(ks, frame)
+    if ((kind !== 'obj' && !of) || !raw || !pair) return
+    const runs = of ? [] : blockRuns(cur, oid, ks)
+    const [a, b] = pair.map((x) => (of ? sampleObject(raw, ks, x.frame) : runs.some((r) => r.over) ? beneath(raw, ks, runs, x.frame) : sampleDoc(cur, x.frame).objects.find((o) => o.id === id)!))   // S4: between two keys of a motion, or beneath the motions
     const m = mixObjects(raw, a, b, w), held = pair.every((x) => x.holds) ? [PLACE, ...SKELETON].filter((h) => pair.some((x) => x.holds!.includes(h))) as Held[] : null   // S2c: between two keys for parts, one for those parts
-    get().apply((d) => withObjectKey(d, id, (held ? (q: ObjectKey) => only(q, held) : (q: ObjectKey) => q)({ frame, ease: pair[1].ease, transform: { pos: [...m.transform.pos], rot: [...m.transform.rot], scale: [...m.transform.scale] }, pose: keyedPose(m.pose) })), lab)
+    get().apply((d) => withRowKeys(d, of ? row : `obj:${id}`, (was) => withKey(was, (held ? (q: ObjectKey) => only(q, held) : (q: ObjectKey) => q)({ frame, ease: pair[1].ease, transform: { pos: [...m.transform.pos], rot: [...m.transform.rot], scale: [...m.transform.scale] }, pose: keyedPose(m.pose) }))), lab)
   },
   removeRowKey: (row, frame) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    if (kind === 'bar') { get().apply((d) => withRowKeys(d, row, (ks) => withoutKey(ks, frame)), 'remove key'); return }   // S4
     if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withoutKeyAt(sketchOf(d), id, frame) } as StageDoc), 'remove key'); return }   // K5c
     if (kind === 'prp') { const [oid, path] = id.split('|'); get().apply((d) => withoutPropKey(d, oid, path, frame), 'remove key'); return }   // K7c
     if (kind === 'prt') {                                                                            // S2c: that part's share of the key
@@ -1446,11 +1495,12 @@ export const useStage = create<StageState>()((set, get) => ({
   setTrail: (trail) => set({ trail }),
   setTrailLook: (p) => set({ ...(p.span != null ? { trailSpan: Math.max(0, Math.round(p.span)) } : {}), ...(p.every != null ? { trailEvery: Math.max(1, Math.round(p.every)) } : {}) }),
   editKeyChannel: (id, from, to, channel, value) => get().apply((d0) => {
-    const finger = isFinger(channel.split('.')[1] ?? ''), d = finger ? named(get, id) ?? d0 : d0                // S2: a finger's curve is read in the joints' names, and written so
-    const k = keyframesOf(d), ks = k.objects[id] ?? [], key = ks.find((x) => x.frame === from)
-    if (!key || key.correction) return d
-    const next = { ...(value == null ? key : withChannel(key, channel, Math.round(value * 1000) / 1000)), frame: Math.max(0, Math.round(to)) }
-    return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(withoutKey(ks, from), next) } } }
+    const finger = isFinger(channel.split('.')[1] ?? ''), d = finger ? named(get, rowBar(id)?.[0] ?? id) ?? d0 : d0                // S2: a finger's curve is read in the joints' names, and written so
+    return withRowKeys(d, id, (ks) => {                                                                                            // S4: `id` may be a motion's row
+      const key = ks.find((x) => x.frame === from)
+      if (!key || key.correction) return ks
+      return withKey(withoutKey(ks, from), { ...(value == null ? key : withChannel(key, channel, Math.round(value * 1000) / 1000)), frame: Math.max(0, Math.round(to)) })
+    })
   }, from !== to ? 'move key' : 'key value'),
   setCurves: (id, change) => get().apply((d0) => {
     const d = change.calm ? named(get, id) ?? d0 : d0                                           // a wrist or a finger kept under a bone's name has no curves of its own: by their joints' names from here on
@@ -1462,18 +1512,24 @@ export const useStage = create<StageState>()((set, get) => ({
     return { ...o, curves: { ...CALM, calm: false, ...(o.curves ?? {}), limits } }
   }) }), 'limits'),
   setKeyTangent: (id, frame, side, weight) => get().apply((d) => {
-    const k = keyframesOf(d)
     const w = weight == null ? 1 : Math.min(3, Math.max(0, Math.round(weight * 100) / 100))
-    const objects = { ...k.objects, [id]: (k.objects[id] ?? []).map((x) => {
+    return withRowKeys(d, id, (ks) => ks.map((x) => {
       if (x.frame !== frame) return x
       if (weight == null) { const { tangents: _t, ...rest } = x; return rest as ObjectKey }
       const t = { in: x.tangents?.in ?? 1, out: x.tangents?.out ?? 1 }
       return { ...x, tangents: side === 'both' ? { in: w, out: w } : { ...t, [side]: w } }
-    }) }
-    return { ...d, keyframes: { ...k, objects } }
+    }))
   }, weight == null ? 'reset tangents' : 'tangent'),
   reachAtKey: (row, frame, change) => {
-    const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1), now = get().current
+    if (kind === 'obj' && barsOf(now, id).some(liesOver)) {                                        // S4: where several motions lie over one another it goes where a turn by hand goes
+      const shown = sampleDoc(now!, frame).objects.find((x) => x.id === id)
+      if (!shown) return
+      const held = [...(change.pos ? [PLACE] : []), ...Object.keys(change.joints ?? {})] as Held[]
+      shareEdit(get, id, { transform: change.pos ? { ...shown.transform, pos: change.pos.map((v) => Math.round(v * 1000) / 1000) } : shown.transform,
+        pose: { ...shown.pose!, joints: { ...(shown.pose?.joints ?? {}), ...(change.joints ?? {}) } } }, held, 'moved', 'move along the trail', undefined, frame)
+      return
+    }
     get().apply((d) => {
       const k = keyframesOf(d)
       if (kind === 'cam') {
@@ -1684,9 +1740,11 @@ export const useStage = create<StageState>()((set, get) => ({
   },
   undoEdit: () => { const u = get().undo; const cur = get().current; if (!u.length || !cur) return; const doc = undoneTo(u[u.length - 1], cur); set({ current: doc, undo: u.slice(0, -1), redo: [...get().redo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   redoEdit: () => { const r = get().redo; const cur = get().current; if (!r.length || !cur) return; const doc = undoneTo(r[r.length - 1], cur); set({ current: doc, redo: r.slice(0, -1), undo: [...get().undo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
+  selectedBar: null,
+  pickBar: (oid, bid) => { get().select(oid); set({ selectedBar: bid }) },
   select: (raw) => { const id = raw && raw.includes('~') ? raw.split('~')[0] : raw   // K7b: a pick on a scatter's instance picks the scatter
     const same = !!id && id === get().selected                       // the same figure again keeps its joint and pose mode (the author, 2026-10-22)
-    set({ selected: id, also: [], selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },
+    set({ selected: id, selectedBar: same ? get().selectedBar : null, also: [], selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },
   pickAlso: (raw) => { const id = raw.includes('~') ? raw.split('~')[0] : raw
     const s = get()
     if (!s.selected) { s.select(id); return }
@@ -1838,6 +1896,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const cur = get().current
     if (cur && animated(cur, id)) {                   // ST4: a keyed object takes the edit as a key at this frame
       const o = get().sampledDoc()?.objects.find((x) => x.id === id)
+      if (o && barsOf(cur, id).some(liesOver)) { shareEdit(get, id, { transform: t, pose: keyedPose(o.pose) as never }, [PLACE], keyWay(get), 'key object'); return }   // S4
       if (o?.kind === 'mannequin' && keyWay(get) !== 'all') {                                            // S2c: it was moved — its place alone
         get().apply((d) => withObjectKey(d, id, partKey(keyWay(get), get().frame, NEW_KEY_WAY, { transform: t, pose: keyedPose(o.pose) as never }, [PLACE], (keyframesOf(d).objects[id] ?? []).find((k) => k.frame === get().frame))), 'key object')
         return

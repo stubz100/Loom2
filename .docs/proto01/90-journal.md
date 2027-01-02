@@ -22012,3 +22012,26 @@ The author: "yes - build the curves". A joint's turn is counted from the middle 
 **Found beside it, not mended:** after a click on any checkbox no key works, *Undo* among them, until one clicks elsewhere (`frame/useKeyboardMap.ts`).
 
 **Wanted from the author, no hurry:** a look at the film of the raised arm, before and after. Next: movements on parts of the body over one another (S4).
+
+## 2027-01-01 22:54 — S4: motions over one another (D315)
+
+The author: "We should be able to add these movements to the models individually, but they should be in a relation to each other (like when a fist clenched and an arm is raised - the fist is child to the arm...)". A walk, an arm and a hand are three motions on three rows now, each moved, changed and taken away by itself. Page 23 of proto05 holds the design and the marks, written before the work, with the results below them.
+
+- **Rows:** the upper one wins on the joints it moves. What a motion moves (everything, or parts of the body and the spot), in the place of what is below or on top of it, its strength, its ways in and out and its row are fields in *Motions* once its bar is clicked; they can be said beforehand for the next one too. A bar is pulled along the timeline and up or down.
+- **Motions with keys of their own:** begun at the playhead for a part of the body. A joint turned while the playhead is on a motion becomes that motion's key, in a recorded one a correction. Keys become a motion, a motion keys, where it looks the same afterwards.
+- **The free motions have their fingers,** when asked for.
+- Today's version plays all of it and shows the rows; it has no new screens.
+
+**Measured.** 90 old scenes, 4978 pictures, and 87 free motions on three bodies, 31 320 pictures: no joint differs from the code before. A motion over another touches nothing but its own, 0 of 2376 other joints. 7740 bends of fingers within 0.2° of the recording. 150 edits at random over one to three motions: 143 stand exactly as asked, the other seven lie at less than full strength and come as near as they can. **One mark not as written:** no joint was to turn more than 30° from one picture to the next on the way in and out; nine pairs of ten stay under 27.8°, a punch over a walk has 64.0°, for the punch by itself is that fast (77.6°).
+
+**Changed on the way,** each found by trying it on the screen: to let a motion move one arm took eight clicks and takes two; a box folded up under the pointer; a picked motion's settings could lie out of sight; a copy behind itself went up two rows; somebody crouching over a walk bobbed with it.
+
+**Checks.** The first whole run, 22:23 to 22:35, found a fault of this step: 223 of 225 browser scenarios. The animation bench in today's version built its bar without the new settings, hidden by a type cast, and the timeline fell over it. The same gap was where *Many of one thing* makes its walkers and where a saved motion is put on somebody, which no scenario had noticed. The bars are whole now, the casts are gone so that the type check finds the next one, and a test covers the saved motion. The second whole run, 22:41 to 22:52, on exactly these files: offline 1606 of 1606 (83 s), Vitest 1595 and 4 skipped, browser 225 of 225 (562 s, on the processor). The build, lint, the audits, the API contract and the security policy of the build clean. No model ran; nothing in the author's projects was written.
+
+**Found beside it, not mended:** 23 of the 87 free motions turn a hip and a knee about themselves by up to 180° for some four pictures of a step, since 2026-10-19. The openpose is right, the clay's skin on thigh and knee is wrung in those pictures. Old scenes would look different there, so it waits for the author's word; it stands in the list of what is open.
+
+**Wanted from the author:** a look at the film, and a word on the twisted thigh. Next: wave 5, finishing.
+
+## 2027-01-02 09:47 — The author on S4: pushed; movements to be kept healthy in a lasting way
+
+The films "are very good"; S4 is committed and pushed at the author's word. Of the two findings put to them: the keyboard after a tick in a checkbox is to be mended. For the twisted thighs they ask for something lasting: "We might need to find a way to maintain healthy skeletal movements in a controlled manner - it used to be inverse kinematics...? Or is there any other way to control this?" Both stand in the list of what is open, the second with a proposal that is not decided. Nothing was built today and no code changed since the clean run: the author clicks through first.

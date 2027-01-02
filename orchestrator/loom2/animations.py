@@ -41,7 +41,8 @@ class AnimationTemplate(BaseModel):
     frames: int = Field(..., ge=1, le=100_000)      # its length (keys run 0 … frames − 1)
     fps: int = Field(24, ge=1, le=240)
     hip: float = Field(0.91, gt=0.2, le=2.0)       # the hip height (m) of the figure it was saved from — a figure's root is scaled by its own over this
-    keys: list[dict[str, Any]] = Field(default_factory=list)   # ObjectKey[] (anim.ts): frame, ease, transform, pose
+    keys: list[dict[str, Any]] = Field(default_factory=list)   # ObjectKey[] (anim.ts): frame, ease, transform, pose; S4 (D315): `holds`, for a motion of a part of the body
+    lies: Literal["instead", "on_top"] = "instead"   # S4 (proto05/23): on_top — its keys say how far it goes from what is below
     source: AnimationFrom = Field(default_factory=AnimationFrom)
     thumb_asset_id: str | None = None             # D182 (C2b): its first frame on the mannequin, rendered by the client on the animation bench
     try_on: str | None = None                      # D183 (C2c): the character (a profile id) whose shell the bench figure wears for it; None: the dummy

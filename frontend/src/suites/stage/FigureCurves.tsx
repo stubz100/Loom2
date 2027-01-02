@@ -9,6 +9,7 @@ import type { StageDoc } from '../../api/types'
 import { showMenu } from '../../frame/ContextMenu'
 import { sep } from '../../frame/commands'
 import { keyframesOf, objectSampler, sampleObject, type ObjectKey } from './anim'
+import { barLabel, barOf, barRow, isOwn } from './motionBars'
 import { plainly } from '../../frame/say'
 import { askText } from '../../store/session'
 import { isCalm, limitsOf, stopAt, type Range } from './calm'
@@ -28,11 +29,13 @@ export function FigureCurves({ doc: open, span, frame, focus, w, gutter }: { doc
   const joint = picked ?? (all && bone ? jointOfOld(bone) : null)                               // S2: a finger's joint has its curves too
   const doc = useMemo(() => (focus && joint && isFinger(joint) ? namedFigure(open, focus, st().namedOf?.(focus)) : open), [open, focus, joint])
   const o = focus ? doc.objects.find((x) => x.id === focus) : undefined
-  const keys = useMemo(() => (o ? (keyframesOf(doc).objects[o.id] ?? []).filter((k) => !k.correction) : []), [doc, o])
+  // S4 (D315): with a motion picked that has keys of its own, its keys and its own way, by itself; else the figure's keys and the way it goes in the end
+  const picked4 = useStage((s) => s.selectedBar), bar = o && picked4 ? barOf(doc, o.id, picked4) : null, mine = bar && isOwn(bar) ? bar : null
+  const keys = useMemo(() => (!o ? [] : mine ? (mine.keys as unknown as ObjectKey[]).map((k) => ({ ...k, frame: k.frame + mine.start })) : (keyframesOf(doc).objects[o.id] ?? []).filter((k) => !k.correction)), [doc, o, mine])
   const [a, b] = span
   const bands = useMemo(() => {
     if (!o || !keys.length) return []
-    const sample = objectSampler(doc, o.id)
+    const sample = mine ? (f: number) => sampleObject(o, keys, f) : objectSampler(doc, o.id)
     if (!sample) return []
     const n = Math.max(2, Math.min(400, b - a + 1)), frames = Array.from({ length: n }, (_, j) => a + ((b - a) * j) / (n - 1))
     const shown = frames.map((f) => sample(f))
@@ -42,16 +45,16 @@ export function FigureCurves({ doc: open, span, frame, focus, w, gutter }: { doc
       const [what, name, n3] = ch.split('.'), limit = what === 'calm' ? limitsOf(o, name)?.[Number(n3)] ?? null : null
       return { ch, label, keys: own, frames, vals, lo: lo0 - pad, hi: hi0 + pad, limit }
     })
-  }, [doc, o, keys, joint, a, b, all])
-  return o && bands.length ? <>{all && o.kind === 'mannequin' && <CurvesHead o={o} />}<Bands raw={o} bands={bands} span={span} frame={frame} w={w} gutter={gutter} /></> : null
+  }, [doc, o, keys, joint, a, b, all, mine])
+  return o && bands.length ? <>{all && o.kind === 'mannequin' && <CurvesHead o={o} of={mine ? barLabel(mine) : null} />}<Bands raw={o} row={mine ? barRow(o.id, mine.id) : null} bands={bands} span={span} frame={frame} w={w} gutter={gutter} /></> : null
 }
 
 /** S3c: how the figure goes from key to key, and whether a handle stops where the joint does. */
-function CurvesHead({ o }: { o: StageObject }) {
+function CurvesHead({ o, of }: { o: StageObject; of: string | null }) {
   const calm = isCalm(o)                                                          // a tick lets go of the keyboard: a field that is in keeps every key, Undo's too
   return (
     <div className="curves-head">
-      <b>{o.name}</b>
+      <b>{o.name}{of && ` · ${of}`}</b>
       <label title="Its joints go where their curves go, told as what they do: up and down, forward and back, twist. Off: the shortest turn from key to key. At its keys it stands the same either way; in between it may move a little differently."><input type="checkbox" checked={calm} onChange={(e) => { st().setCurves(o.id, { calm: e.target.checked }); e.target.blur() }} />Calm curves</label>
       {calm && <label title="A handle you pull stops where the joint does: the thin lines in its row. Pull a line to move it; right-click the row to type it. No key that is there is changed."><input type="checkbox" checked={o.curves!.stop} onChange={(e) => { st().setCurves(o.id, { stop: e.target.checked }); e.target.blur() }} />Stop at the limits</label>}
     </div>
@@ -59,9 +62,9 @@ function CurvesHead({ o }: { o: StageObject }) {
 }
 
 type BandData = { ch: Channel; label: string; keys: ObjectKey[]; frames: number[]; vals: number[]; lo: number; hi: number; /** S3c: how far this value goes */ limit: Range | null }
-function Bands({ raw, bands, span, frame, w, gutter }: { raw: StageObject; bands: BandData[]; span: readonly [number, number]; frame: number; w: number; gutter: number }) {
+function Bands({ raw, row, bands, span, frame, w, gutter }: { raw: StageObject; /** S4: the motion these keys are in */ row: string | null; bands: BandData[]; span: readonly [number, number]; frame: number; w: number; gutter: number }) {
   const [drag, setDrag] = useState<Drag | null>(null)
-  const [a, b] = span
+  const [a, b] = span, own = row ?? raw.id, keyed = row ?? `obj:${raw.id}`
   const x = (f: number) => gutter + ((f - a) / Math.max(1, b - a)) * w
   const fOf = (px: number) => Math.round(Math.min(b, Math.max(a, a + ((px - gutter) / w) * (b - a))))
   const y = (band: { lo: number; hi: number }, v: number, i: number) => i * BAND + PAD + (1 - (v - band.lo) / (band.hi - band.lo)) * (BAND - 2 * PAD)
@@ -78,11 +81,11 @@ function Bands({ raw, bands, span, frame, w, gutter }: { raw: StageObject; bands
   }
   const keyMenu = (e: React.MouseEvent, k: ObjectKey) => {
     e.preventDefault(); e.stopPropagation()
-    showMenu(e, [...WAYS.map((wy) => ({ label: wy.label, checked: k.ease === wy.ease, run: () => st().setKeyEase(`obj:${raw.id}`, k.frame, wy.ease) })), sep,
-      { label: 'Flat tangents (ease in and out of it)', disabled: k.ease !== 'smooth', run: () => st().setKeyTangent(raw.id, k.frame, 'both', 0) },
-      { label: 'Reset the tangents', disabled: !k.tangents, run: () => st().setKeyTangent(raw.id, k.frame, 'both', null) }, sep,
+    showMenu(e, [...WAYS.map((wy) => ({ label: wy.label, checked: k.ease === wy.ease, run: () => st().setKeyEase(keyed, k.frame, wy.ease) })), sep,
+      { label: 'Flat tangents (ease in and out of it)', disabled: k.ease !== 'smooth', run: () => st().setKeyTangent(own, k.frame, 'both', 0) },
+      { label: 'Reset the tangents', disabled: !k.tangents, run: () => st().setKeyTangent(own, k.frame, 'both', null) }, sep,
       { label: `Go to frame ${k.frame}`, run: () => { st().setPlaying(false); st().setFrame(k.frame) } },
-      { label: 'Remove this key', danger: true, run: () => st().removeRowKey(`obj:${raw.id}`, k.frame) }])
+      { label: 'Remove this key', danger: true, run: () => st().removeRowKey(keyed, k.frame) }])
   }
   /** S3c: a limit of this row: this value of the joint's three, the others as they are. */
   const limitTo = (band: BandData, r: Range | null) => {
@@ -106,14 +109,14 @@ function Bands({ raw, bands, span, frame, w, gutter }: { raw: StageObject; bands
   const bandIndex = (ch: Channel) => bands.findIndex((bb) => bb.ch === ch)
   const finish = () => {
     if (!drag) return
-    if (drag.kind === 'key') st().editKeyChannel(raw.id, drag.from, drag.frame, drag.ch, drag.value)
+    if (drag.kind === 'key') st().editKeyChannel(own, drag.from, drag.frame, drag.ch, drag.value)
     else if (drag.kind === 'limit') { const band = bands[bandIndex(drag.ch)]; if (band?.limit && drag.value !== band.limit[drag.side]) limitTo(band, drag.side ? [Math.min(band.limit[0], drag.value), drag.value] : [drag.value, Math.max(band.limit[1], drag.value)]) }
     else {                                                                    // the weight that gives the dragged slope (the spline's own slope ×1)
       const i = bandIndex(drag.ch), band = bands[i], keys = band.keys, k = keys.find((kk) => kk.frame === drag.frame)
       if (k) {
         const v0 = keyChannel(k, drag.ch), dv = drag.side === 'out' ? vOf(band, drag.py, i) - v0 : v0 - vOf(band, drag.py, i)
         const base = slope(keys.map((kk) => (kk.frame === k.frame ? { ...kk, tangents: { in: kk.tangents?.in ?? 1, out: kk.tangents?.out ?? 1, [drag.side]: 1 } } : kk)), k.frame, drag.ch, drag.side)
-        if (Math.abs(base) > 1e-6) st().setKeyTangent(raw.id, k.frame, drag.side, (dv / framesPerHandle) / base)
+        if (Math.abs(base) > 1e-6) st().setKeyTangent(own, k.frame, drag.side, (dv / framesPerHandle) / base)
       }
     }
     setDrag(null)

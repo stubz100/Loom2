@@ -26,6 +26,8 @@ STAGE_SCHEMA_VERSION = 5                           # 2 (D108): a set is architec
                                                    # 5 (RS8, G1): the preset sets and stand-ins retired — blocks of their bounds in their place
 PART_KEYS_VERSION = 6                              # 6 (D315, proto05/19): a key that says what it holds — only a scene that has one is written as 6, for a
                                                    # loom2 before it would read such a key as one for the whole body
+MOTION_ROWS_VERSION = 7                            # 7 (D315, proto05/23): motions over one another — only a scene with a bar that says what it moves, how it lies or
+                                                   # has keys of its own is written as 7, for a loom2 before it would play that bar on the whole body
 # D108: the blocks schema 1's set presets carried, now props of their own — (size w h d, foot x y z) in the set's frame (builders.ts)
 SET_BLOCKS_V1: dict[str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]] = {
     "room": [((1.2, 0.8, 0.8), (1.9, 0.0, -1.8)), ((0.45, 0.48, 0.45), (0.0, 0.0, 0.0))],
@@ -558,11 +560,15 @@ class StageBound(BaseModel):
 
 class BlockSource(BaseModel):
     """U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation
-    template (`id` the template's; `clip` empty)."""
+    template (`id` the template's; `clip` empty). S4 (proto05/23): `own` — the block's own `keys`; `id` is empty, `clip` its name."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    kind: Literal["library", "template"]
+    kind: Literal["library", "template", "own"]
     id: str
     clip: str = ""
+
+
+MotionPart = Literal["place", "body", "head", "r_arm", "l_arm", "r_hand", "l_hand", "r_leg", "l_leg"]   # jointNames.ts BODY_PARTS, and the spot
+MOTION_ROWS_MAX = 32
 
 
 class ScatterEntity(BaseModel):
@@ -658,6 +664,17 @@ class MotionBlock(BaseModel):
     mirror: bool = False
     path: bool = False                              # walks the figure's floor path
     length: int = Field(0, ge=0)
+    # S4 (D315, proto05/23 §2): without any of these a block plays as it always did
+    parts: list[MotionPart] | None = None           # what it moves; None: everything
+    row: int = Field(0, ge=0, lt=MOTION_ROWS_MAX)   # the lowest is 0; on a joint two blocks move the upper row wins
+    lies: Literal["instead", "on_top"] = "instead"  # its joints replace what is below, or how far it goes is added to it
+    strength: float = Field(1.0, ge=0.0, le=2.0)    # over 1 only on top
+    hands: bool = False                             # a library clip's wrists and fingers too
+    keys: list[dict[str, Any]] = Field(default_factory=list, max_length=4000)   # frames from its start: an own block's keys, or the corrections laid over a clip
+
+    def over(self) -> bool:
+        """Does it say anything a block before S4 could not?"""
+        return bool(self.parts is not None or self.row or self.lies != "instead" or self.strength != 1.0 or self.hands or self.keys or self.source.kind == "own")
 
 
 HEX = r"^#[0-9a-fA-F]{6}$"
@@ -960,6 +977,27 @@ def part_keys(keyframes: dict[str, Any]) -> bool:
     return found
 
 
+def motion_rows(tracks: dict[str, list[MotionBlock]]) -> bool:
+    """D315 (proto05/23 §2): is there a block that moves only a part, lies over another or has keys of its own?"""
+    return any(b.over() for blocks in tracks.values() for b in blocks)
+
+
+def check_block(b: MotionBlock) -> None:
+    """What a block of S4 may say: some part, at most full strength unless it lies on top, and keys with a frame each, in order, inside it."""
+    if b.parts is not None and (not b.parts or len(set(b.parts)) != len(b.parts)):
+        raise ValueError(f"block {b.id}: what it moves is one or more parts, each once")
+    if b.strength > 1 and b.lies != "on_top":
+        raise ValueError(f"block {b.id}: more than its full strength only lies on top of what is below")
+    if b.source.kind == "own" and b.length < 1:
+        raise ValueError(f"block {b.id}: a block with keys of its own is at least one frame long")
+    frames = [k.get("frame") for k in b.keys]
+    if any(not isinstance(f, int) or isinstance(f, bool) or f < 0 for f in frames) or any(b2 <= a for a, b2 in zip(frames, frames[1:])):
+        raise ValueError(f"block {b.id}: its keys have a frame each, counted from its start, one after another")
+    if b.source.kind == "own" and frames and frames[-1] >= b.length:
+        raise ValueError(f"block {b.id}: a key lies after its end")
+    part_keys({"objects": {b.id: b.keys}})
+
+
 def check(st: Stage) -> None:
     """The invariants a saved document keeps: unique ids, parents that exist and never cycle, the active camera present, a 36 mm
     sensor is the default but any positive one is allowed, focal lengths in the lens range; C3 (Q4): the length within the cap and the
@@ -987,6 +1025,7 @@ def check(st: Stage) -> None:
         for b in blocks:
             if b.trim_out is not None and b.trim_out <= b.trim_in:
                 raise ValueError(f"block {b.id}: it ends after it starts in its clip")
+            check_block(b)
     for o in st.objects:
         seen = {o.id}
         p = o.parent
@@ -1052,7 +1091,7 @@ class StageStore:
         return sorted(out, key=lambda t: t.updated_at, reverse=True)
 
     def save(self, st: Stage) -> None:
-        st.schema_version = PART_KEYS_VERSION if part_keys(st.keyframes) else STAGE_SCHEMA_VERSION
+        st.schema_version = MOTION_ROWS_VERSION if motion_rows(st.tracks) else PART_KEYS_VERSION if part_keys(st.keyframes) else STAGE_SCHEMA_VERSION
         atomic_write_json(self.path(st.id), st.model_dump())
 
     def revision(self, st_id: str) -> int | None:

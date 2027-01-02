@@ -8,6 +8,7 @@ import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { calmOf, isCalm, turnOf } from './calm'
 import { isJoint, jointOfOld, type SkeletonJoint } from './jointNames'
 import { sampleHeld } from './jointKeys'
+import { laid, type How, type LaidRun } from './motionRows'
 import { JOINTS, POSES, type Joint } from './presetPoses'
 import { expanded } from './scatter'
 import { sampleProps, type PropKeys } from './propKeys'
@@ -148,8 +149,9 @@ function sampleWhole(o: StageObject, keys: ObjectKey[] | undefined, frame: numbe
 }
 
 // ---- U5 (D157 G8; proto01_UI2 04 §3.2): clip blocks under the key layer ----
-/** A clip block evaluated (blocks.ts): its keys at the stage's frames from `start` to `end`, and how many frames it eases in over. */
-export interface BlockRun { id: string; start: number; end: number; blendIn: number; keys: ObjectKey[] }
+/** A clip block evaluated (blocks.ts): its keys at the stage's frames from `start` to `end`, and how many frames it eases in over. S4
+ *  (proto05/23): on which row it lies, and with `over` how it lies on the rows beneath (motionRows.ts); without, it moves the whole figure. */
+export interface BlockRun extends LaidRun { id: string; row?: number }
 /** The frames a key of the layer reaches into a block it lies in: a correction eases in and out over them. */
 export const CORRECTION_FRAMES = 6
 let runsOf: (doc: StageDoc, objectId: string, layer?: ObjectKey[]) => BlockRun[] = () => []
@@ -166,20 +168,52 @@ export function mixObjects(o: StageObject, a: StageObject, b: StageObject, w: nu
  *  block's first pose and leaving from its last; inside a block (the latest started wins) the block plays, eased in over its `blendIn`
  *  from where the figure was, and each layer key inside it is a correction easing in and out over CORRECTION_FRAMES. */
 export function sampleFigure(o: StageObject, layer: ObjectKey[] | undefined, runs: BlockRun[], frame: number): StageObject {
+  if (!runs.some((r) => r.over)) return sampleChain(o, layer, runs, runs, frame)
+  const rows = rowsAt(o, layer, runs, frame)
+  return rows.length ? rows[rows.length - 1].at : beneath(o, layer, runs, frame)
+}
+/** S4: the figure under its keys and the motions that move all of it, without those that lie over them. */
+export const beneath = (o: StageObject, layer: ObjectKey[] | undefined, runs: BlockRun[], frame: number): StageObject => sampleChain(o, layer, runs.filter((r) => !r.over), runs, frame)
+/** S4: the motions that lie over the figure at a frame, from the lowest row up, each with the figure before and after it is laid; a motion of
+ *  the whole figure hides what lies under it. */
+export function rowsAt(o: StageObject, layer: ObjectKey[] | undefined, runs: BlockRun[], frame: number): { run: BlockRun; under: StageObject; at: StageObject }[] {
+  const run = playing(runs.filter((r) => !r.over), frame)
+  let under = beneath(o, layer, runs, frame)
+  const floor = run?.floor ?? under.transform.pos[1]
+  return runs.filter((r) => r.over && frame >= r.start && frame <= r.end && (!run || (r.row ?? 0) > (run.row ?? 0))).sort((a, b) => (a.row ?? 0) - (b.row ?? 0) || a.start - b.start)
+    .map((r) => { const was = under; under = laid(o, was, r, frame, floor, HOW); return { run: r, under: was, at: under } })
+}
+/** The motion of the whole figure that plays at a frame: on the upper row, and of two on one row the one that began later. */
+const playing = (chain: BlockRun[], frame: number): BlockRun | undefined =>
+  [...chain].sort((a, b) => (a.row ?? 0) - (b.row ?? 0) || a.start - b.start).filter((r) => frame >= r.start && frame <= r.end).pop()
+
+/** The figure under its keys and the motions that move all of it (`runs`); `all`: these and those that lie over them. */
+function sampleChain(o: StageObject, layer: ObjectKey[] | undefined, runs: BlockRun[], all: BlockRun[], frame: number): StageObject {
   if (!runs.length) return sampleObject(o, layer, frame)
   const inBlock = (f: number) => runs.some((r) => f >= r.start && f <= r.end)
   const outside = [...(layer ?? []).filter((k) => !inBlock(k.frame)),
     ...runs.flatMap((r) => [{ ...withHands(o, r.keys[0]), frame: r.start, ease: 'ease' as Ease }, { ...withHands(o, r.keys[r.keys.length - 1]), frame: r.end }])].sort((a, b) => a.frame - b.frame)
-  const run = [...runs].sort((a, b) => a.start - b.start).filter((r) => frame >= r.start && frame <= r.end).pop()
+  const run = playing(runs, frame)
   if (!run) return sampleObject(o, outside, frame)
   let at = withHands(o, sampleObject(o, run.keys, frame))
-  if (run.blendIn > 0 && frame < run.start + run.blendIn) {
+  if (run.row) {                                                       // S4: on an upper row it comes out of what goes on beneath, and may go back into it
+    const under = all.filter((r) => (r.row ?? 0) < run.row!), goesOn = under.some((r) => !r.over && r.start <= run.end && r.end > run.end)
+    const into = run.blendIn > 0 && frame < run.start + run.blendIn ? smoothstep((frame - run.start) / run.blendIn) : 1
+    const out = goesOn && run.blendOut && frame > run.end - run.blendOut ? smoothstep((run.end - frame) / run.blendOut) : 1
+    if (into * out < 1) at = mixObjects(o, sampleFigure(o, layer, under, frame), at, into * out)
+  } else if (run.blendIn > 0 && frame < run.start + run.blendIn) {
     const before = sampleObject(o, outside.filter((k) => k.frame < run.start), run.start)
     at = mixObjects(o, before, at, smoothstep((frame - run.start) / run.blendIn))
   }
-  for (const k of layer ?? []) {
+  if (run.corrections?.length) at = correctedBy(o, at, run.corrections, frame)
+  return correctedBy(o, at, (layer ?? []).filter((k) => k.frame >= run.start && k.frame <= run.end), frame)
+}
+
+/** A motion's pose at a frame with the corrections near it, each over CORRECTION_FRAMES to its both sides. */
+function correctedBy(o: StageObject, at: StageObject, keys: ObjectKey[], frame: number): StageObject {
+  for (const k of keys) {
     const d = Math.abs(frame - k.frame)
-    if (k.frame < run.start || k.frame > run.end || d >= CORRECTION_FRAMES) continue
+    if (d >= CORRECTION_FRAMES) continue
     const w = smoothstep(1 - d / CORRECTION_FRAMES)
     // C2 (P8): a correction key holds only the joints the author changed — they go over the block's pose, which keeps moving the figure;
     // a key from before C2 (the whole pose) mixes in whole, as it did
@@ -187,6 +221,7 @@ export function sampleFigure(o: StageObject, layer: ObjectKey[] | undefined, run
   }
   return at
 }
+export const HOW: How = { sample: (o, keys, frame) => sampleObject(o, keys, frame), angleOf: (pose, j) => angleOf(pose, j), correct: correctedBy }
 
 /** S2: a movement that says nothing of the hands leaves them as the figure's own pose has them: a fist goes on through a walk. */
 function withHands<T extends { pose?: unknown }>(o: StageObject, at: T): T {

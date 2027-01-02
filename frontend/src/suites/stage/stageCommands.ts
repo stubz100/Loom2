@@ -20,7 +20,7 @@ import { Aperture, BookmarkPlus, Box, Dices, FlaskConical, Hand, MapPin, PersonS
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { MANNEQUIN_PRESETS } from './builders'
-import { history, keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
+import { pickedBar, history, keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
 import { groupIds, lanesOf, withLanes } from './lanes'
 import { keyframesOf, type Ease } from './anim'
 import { nextFinalStep, useFinals } from './finalShot'
@@ -29,7 +29,9 @@ import { canHold, HAND_LABEL, holders } from './held'
 import { placeBefore, profilesForMentions, useStory } from '../story/storyStore'
 import { useMakeFor } from '../../store/origin'
 import { useClay } from '../../ui2/clay/clayStore'
-import { useMotion } from './motion/motionStore'
+import { movesNothing, useMotion } from './motion/motionStore'
+import { canShift, intoOwn, ownHere, pickedPart, shiftRow } from './barEdit'
+import { isOwn } from './motionBars'
 import { plainly } from '../../frame/say'
 
 const hasStage = () => !!st().current
@@ -225,6 +227,13 @@ registerCommands([
   { id: 'stage.motion.applyHere', scope: 'stage', label: 'Apply the clip from the playhead', icon: ArrowDownToLine, hint: 'the picked one on the selected figure, from the frame the playhead stands on', placement: ['panel'],   // D304 (4d): the new version's second button
     when: () => plainly() && sel()?.kind === 'mannequin' && !!useMotion.getState().picked && !useMotion.getState().applying,
     run: () => { const p = useMotion.getState().picked!; void useMotion.getState().applyAt(sel()!.id, st().frame, p.file.id, p.name) } },
+  { id: 'stage.bar.own', scope: 'stage', label: 'Begin a motion of its own here', icon: Diamond, hint: 'a bar on the timeline with keys of its own, from the playhead: what it moves as it stands there', placement: ['panel'],   // S4 (D315)
+    when: () => plainly() && sel()?.kind === 'mannequin',
+    run: () => { const m = useMotion.getState(), part = pickedPart(); if (!movesNothing()) ownHere(sel()!.id, m.parts ?? (part ? [part] : null), m.lies, m.own) } },
+  ...([['up', 1, 'The picked motion a row up', ArrowUpFromLine, 'above the next motion it meets'], ['down', -1, 'The picked motion a row down', ArrowDownFromLine, 'beneath the next motion it meets']] as const).map(([id, way, label, icon, hint]): Command => ({
+    id: `stage.bar.${id}`, scope: 'stage', label, icon, hint, placement: ['panel'], when: () => { const b = pickedBar(st()); return plainly() && !!b && canShift(st().selected!, b.id, way) }, run: () => shiftRow(st().selected!, pickedBar(st())!.id, way) })),
+  { id: 'stage.bar.keys', scope: 'stage', label: 'The picked motion into keys of its own', icon: Diamond, hint: 'a motion of a file becomes keys that can be pulled and bent, for what it moves', placement: ['panel'],
+    when: () => { const b = pickedBar(st()); return plainly() && !!b && !isOwn(b) }, run: () => void intoOwn(st().selected!, pickedBar(st())!.id) },
   { id: 'stage.motion.refresh', scope: 'stage', label: 'List the motion files again', icon: Redo2, placement: ['panel'], when: hasStage, run: () => void useMotion.getState().refresh() },
   // PW1 (D272): several things picked (Ctrl- or Shift-click) aligned on an axis or spread along it — their settings in Properties' Arrange
   { id: 'stage.arrange.align', scope: 'stage', label: 'Align', icon: AlignHorizontalJustifyCenter, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,

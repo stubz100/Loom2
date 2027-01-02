@@ -11880,6 +11880,88 @@ test('proto05: somebody’s joint goes where its three calm curves go: they say 
   expect.soft(await oldWords(page)).toEqual([])
 })
 
+test('proto05: somebody goes as a file has it, an arm and then a hand of theirs moved over it by motions with keys of their own, in rows that are pulled, exchanged, weakened, copied and taken away by mouse', async ({ page }) => {
+  const [k1, k2] = await keyframes(page, 2), tiles = page.locator('.st-board .st-tile')
+  const scene = (id: string) => ({ start: { kind: 'scene', objects: [{ id, kind: 'mannequin', name: 'Somebody', preset: 'adult', detail: 'female', profile_id: null, version: null, body: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, visible: true, locked: false, parent: null }],
+    cameras: [{ id: `cam_${id}`, name: 'Camera 1', pos: [0, 1.2, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: `cam_${id}`, ambient: null } })
+  await api('POST', `/board/keyframes/${k1}/clay`, scene('fig_a')); await api('POST', `/board/keyframes/${k2}/clay`, scene('fig_b'))
+  await tiles.nth(0).click(); await tiles.nth(1).click({ modifiers: ['Shift'] }); await contextSub(page, tiles.nth(1), 'Shot', 'Make a shot')
+  await page.getByRole('group', { name: 'what the middle shows' }).getByRole('button', { name: 'clay' }).click()
+  const ways = page.getByTestId('shot-clay-ways')
+  await ways.locator('.st-begin-way[data-way="keyframes"] summary').click()
+  await page.getByTestId('shot-clay-settings').locator('[data-field="line_up"] button', { hasText: 'nothing, as they are' }).click()
+  await ways.locator('.st-begin-way[data-way="keyframes"] button.primary').click()
+  await expect(page.locator('.st-clay .stage-host')).toBeVisible({ timeout: 30_000 })
+  type Key = { frame: number; holds?: string[] | null }
+  type Bar = { id: string; source: { kind: string; clip: string }; start: number; length: number; loops: number; row: number; parts: string[] | null; lies: string; strength: number; keys: Key[] }
+  type Scene = { schema_version: number; tracks: Record<string, Bar[]>; keyframes: { objects: Record<string, Key[]> } }
+  const its = async () => api<Scene>('GET', `/stages/${((await shotsNow()).shots.at(-1) as unknown as { scene: string }).scene}`), bars = async () => Object.values((await its()).tracks ?? {}).flat()
+  const of = async (what: string) => (await bars()).find((b) => (b.parts?.join() ?? 'everything') === what)!, rows = async () => Object.fromEntries((await bars()).map((b) => [b.parts?.join() ?? 'everything', b.row]))
+  const turn = (f: number, joint: string) => page.evaluate((fr) => (window as unknown as { __loom2Stage: { sampleAt: (f: number) => Promise<{ objects: { pose: { joints: Record<string, number[]> } }[] }> } }).__loom2Stage.sampleAt(fr), f).then((d) => d.objects[0].pose.joints[joint] ?? [0, 0, 0])
+  const tab = (name: string) => page.locator('.st-side .tabs2 button', { hasText: new RegExp(`^${name}$`, 'i') }).click()
+  const frame = async (f: number) => { await page.locator('.st-frame input').fill(String(f)); await page.locator('.st-frame input').blur() }
+  const lanes = page.locator('.st-timeline .tl-row[data-kind="clp"]'), lane = (name: string) => lanes.filter({ hasText: name }), panel = page.getByTestId('bar-panel'), next = page.getByTestId('next-lies'), undo = page.locator('.st-transport').getByRole('button', { name: /undo/i })
+  const pull = async (bar: import('@playwright/test').Locator, dx: number, dy: number) => { const b = (await bar.boundingBox())!, x = b.x + b.width * 0.6, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up() }
+  const moves = async (part: string) => { const all = next.getByLabel('everything', { exact: true }); if (!(await all.isVisible())) await next.locator('summary').click(); if (!(await all.isChecked())) await all.click(); await all.click(); await expect(next).toContainText('tick what it is to move'); await next.getByLabel(part, { exact: true }).click() }
+  // ---- a motion of a file, twice: its settings open with a click on its bar
+  await tab('in it'); await page.getByTestId('clay-in-it').locator('.st-in-row', { hasText: 'Somebody' }).click(); await tab('motions')
+  const lib = page.locator('.motion-lib')
+  await lib.locator('.motion-file-head', { hasText: 'test_rig' }).click(); await lib.locator('.motion-clip', { hasText: 'Walk_RM' }).click()
+  await frame(0); await lib.getByRole('button', { name: 'From the playhead' }).click()
+  await expect(lanes.locator('.tl-bar')).toHaveCount(1)
+  await lanes.locator('.tl-bar').click(); await expect(panel).toContainText('Walk_RM')
+  await expect.poll(rows).toEqual({ everything: 0 }); const one = (await of('everything')).length
+  await panel.getByLabel('how many times').fill('2'); await panel.getByLabel('how many times').press('Enter')
+  await expect.poll(async () => (await of('everything')).length).toBeGreaterThan(one * 1.8)
+  // ---- an arm over it, begun from nothing at the playhead; what is turned there becomes its key, not somebody's own
+  await frame(8); await moves('right arm')
+  await lib.getByLabel(/^how many frames a motion/).fill('24'); await lib.getByLabel(/^how many frames a motion/).press('Enter')
+  await page.getByRole('button', { name: 'Begin one for Somebody here' }).click()
+  await expect(lanes).toHaveCount(2); await expect(lanes.nth(0)).toContainText('over: right arm'); await expect(lanes.nth(1)).toContainText('motions')
+  await expect.poll(rows).toEqual({ everything: 0, r_arm: 1 })
+  expect((await its()).schema_version).toBe(7)
+  const elbow = async (f: number) => (await turn(f, 'r_elbow'))[0], walks = await turn(18, 'l_hip'), own = async () => Object.values((await its()).keyframes.objects).flat().map((k) => k.frame)
+  await frame(18); await tab('picked'); await page.getByTestId('pose-joint').selectOption('r_elbow')
+  const bend = page.getByLabel(/, bend, degrees$/); await bend.fill('90'); await bend.press('Enter')
+  await expect.poll(async () => (await of('r_arm'))?.keys.map((k) => [k.frame, k.holds!.length > 1])).toEqual([[0, true], [10, false]]); expect(await own()).toEqual([])
+  expect(await elbow(18)).toBeCloseTo(-90, 3); expect(await turn(18, 'l_hip')).toEqual(walks)
+  await expect(page.locator('.st-transport button', { hasText: 'in right arm' })).toBeVisible()                          // said beside Key where the next key goes
+  // ---- a hand over that
+  await tab('motions'); await frame(18); await moves('right hand'); await page.getByRole('button', { name: 'Begin one for Somebody here' }).click()
+  await expect(lanes).toHaveCount(3); await frame(26); await tab('picked')
+  await page.locator('.kv', { hasText: 'right hand' }).getByRole('button', { name: 'fist', exact: true }).first().click()
+  await expect.poll(async () => (await of('r_hand'))?.keys.map((k) => k.frame)).toEqual([0, 8])
+  expect((await turn(26, 'r_index2'))[0]).toBeGreaterThan(40); expect(await rows()).toEqual({ everything: 0, r_arm: 1, r_hand: 2 })
+  await page.screenshot({ path: 'node_modules/.e2e/s4-rows.png' })
+  // ---- the arm pulled later: its keys come with it
+  const arm = lane('over: right arm').locator('.tl-bar'), px = (await arm.boundingBox())!.width / 24
+  await pull(arm, px * 6, 0)
+  await expect.poll(async () => (await of('r_arm')).start).toBe(14); expect(await elbow(24)).toBeCloseTo(-90, 3)
+  await undo.click(); await expect.poll(async () => (await of('r_arm')).start).toBe(8)
+  // ---- up over the hand, by pulling and by the arrow; back by Undo
+  await pull(arm, 0, -26); await expect.poll(rows).toEqual({ everything: 0, r_arm: 2, r_hand: 1 }); await undo.click(); await expect.poll(rows).toEqual({ everything: 0, r_arm: 1, r_hand: 2 })
+  await arm.click(); await expect(panel.getByRole('button', { name: 'A row up' })).toBeEnabled()
+  await panel.getByRole('button', { name: 'A row down' }).click(); await expect.poll(rows).toEqual({ everything: 1, r_arm: 0, r_hand: 2 })
+  expect(await elbow(18)).not.toBeCloseTo(-90, 0)                                                                          // beneath the whole walk nothing is seen of it, as asked
+  await undo.click(); await expect.poll(rows).toEqual({ everything: 0, r_arm: 1, r_hand: 2 })
+  // ---- half as strong: half way between the walk's arm and its own; another part as well
+  const below = (await turn(4, 'r_elbow'))[0]; expect(below).toBeGreaterThan(-60)
+  await panel.getByLabel('strength in per cent').fill('50'); await panel.getByLabel('strength in per cent').press('Enter')
+  await expect.poll(async () => (await of('r_arm')).strength).toBe(0.5); expect(await elbow(18)).toBeGreaterThan(-80)
+  await expect(panel.getByRole('button', { name: /own keys$/ })).toBeDisabled()
+  await undo.click(); await expect.poll(async () => (await of('r_arm')).strength).toBe(1)
+  await panel.getByLabel('head', { exact: true }).click(); await expect.poll(rows).toEqual({ everything: 0, 'head,r_arm': 1, r_hand: 2 }); await undo.click(); await expect.poll(rows).toEqual({ everything: 0, r_arm: 1, r_hand: 2 })
+  // ---- its right-click: once more behind it, and away
+  await arm.click({ button: 'right' }); expect(await page.locator('.ctx-menu > .item, .ctx-menu > .sub').count()).toBeLessThanOrEqual(10)
+  await page.keyboard.press('Escape'); await contextSub(page, arm, 'Copy it', 'Once more behind it')
+  await expect.poll(async () => (await bars()).filter((b) => b.parts?.join() === 'r_arm').map((b) => [b.start, b.row])).toEqual([[8, 1], [32, 1]])
+  await undo.click(); await expect(lanes.locator('.tl-bar')).toHaveCount(3)
+  await arm.click({ button: 'right' }); await page.locator('.ctx-menu .item', { hasText: 'Remove' }).click()
+  await expect(lanes).toHaveCount(2); await expect.poll(async () => (await bars()).length).toBe(2)
+  await undo.click(); await expect(lanes).toHaveCount(3)
+  expect.soft(await oldWords(page)).toEqual([])
+})
+
 /** How much of a picture is nearly black and nearly white. */
 const inkOf = (page: import('@playwright/test').Page, aid: string) => page.evaluate(async (aid) => {
   const q = new URLSearchParams(location.search), bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${q.get('port')}/assets/${aid}/file`, { headers: { 'X-Loom-Token': q.get('token')! } })).blob())

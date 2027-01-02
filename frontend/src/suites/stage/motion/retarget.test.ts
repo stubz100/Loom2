@@ -88,6 +88,27 @@ describe('retargeting a clip onto the figure (CA1)', () => {
     expect(segmentFrame(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1))!.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
   })
 
+  it('brings the wrists and the fingers only when asked for, each joint by how far it bends (S4)', () => {
+    const { root, clip } = rig(), bone = (name: string, parent: THREE.Object3D, x: number, y: number, z: number) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, z); parent.add(b); return b }
+    const turn = (axis: [number, number, number], deg: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis), (deg * Math.PI) / 180).toArray()
+    for (const [side, sx] of [['r', -1], ['l', 1]] as const) {                                               // palms down, thumbs forward; each finger straight out
+      const hand = root.getObjectByName(`hand_${side}`)!
+      for (const [f, z] of [['index', 0.03], ['middle', 0.01], ['ring', -0.01], ['pinky', -0.03]] as const) { let at = bone(`${f}_01_${side}`, hand, sx * 0.09, 0, z); at = bone(`${f}_02_${side}`, at, sx * 0.04, 0, 0); at = bone(`${f}_03_${side}`, at, sx * 0.025, 0, 0); bone(`${f}_04_leaf_${side}`, at, sx * 0.02, 0, 0) }
+      let th = bone(`thumb_01_${side}`, hand, sx * 0.02, 0, 0.03); th = bone(`thumb_02_${side}`, th, sx * 0.03, 0, 0.03); th = bone(`thumb_03_${side}`, th, sx * 0.02, 0, 0.02); bone(`thumb_04_leaf_${side}`, th, sx * 0.02, 0, 0.02)
+    }
+    const fist = new THREE.AnimationClip('fist', 1, [
+      new THREE.QuaternionKeyframeTrack('index_02_r.quaternion', [0, 1], [0, 0, 0, 1, ...turn([0, 0, 1], 60)]),                                                  // the right hand's fingers bend down, to the palm …
+      new THREE.QuaternionKeyframeTrack('pinky_01_l.quaternion', [0, 1], [0, 0, 0, 1, ...turn([0, 0, -1], 45)]),                                                 // … and so do the left one's
+      new THREE.QuaternionKeyframeTrack('hand_l.quaternion', [0, 1], [0, 0, 0, 1, ...turn([0, 0, -1], 30)]),                                                     // while that hand drops at the wrist
+      ...clip.tracks.filter((t) => t.name.startsWith('upperarm_r'))])                                                                                              // and the right arm comes down
+    expect(retarget(root, fist, { fps: 4, hip: 0.91 }).frames[4].hands).toBeUndefined()
+    const r = retarget(root, fist, { fps: 4, hip: 0.91, hands: true }), end = r.frames[4].hands!, start = r.frames[0].hands!
+    expect(Object.keys(end)).toHaveLength(32)                                                                 // two wrists and thirty finger joints
+    for (const v of Object.values(start)) for (const x of v!) expect(Math.abs(x)).toBeLessThan(1e-3)        // as it stands at rest: straight
+    for (const [j, v] of Object.entries(end)) { const want = ({ r_index2: 60, l_pinky1: 45 } as Record<string, number>)[j] ?? 0; if (j !== 'l_wrist') { expect(v![0], j).toBeCloseTo(want, 2); expect(Math.hypot(v![1], v![2]), j).toBeLessThan(1e-2) } }
+    expect(new THREE.Quaternion().setFromEuler(new THREE.Euler(...end.l_wrist!.map((d) => (d * Math.PI) / 180) as [number, number, number], 'YXZ')).angleTo(new THREE.Quaternion())).toBeCloseTo(Math.PI / 6, 3)
+  })
+
   it('bakes keys where the figure stands, turned with it, and thins them', () => {
     const { root, clip } = rig()
     const r = retarget(root, clip, { fps: 4, hip: 0.91 })

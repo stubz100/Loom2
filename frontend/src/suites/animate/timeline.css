@@ -22,6 +22,11 @@
 .tl-bar.dragging { opacity: .75; cursor: grabbing; }
 .tl-bar.motion { background: color-mix(in srgb, var(--info) 25%, var(--bg3)); border-color: var(--info); }
 .tl-bar.block { background: color-mix(in srgb, var(--accent) 22%, var(--bg3)); border-color: var(--accent); }   /* U5 (G8): a clip block on a figure's track */
+/* S4 (D315): a motion that lies over what is below: its ways in and out as a slope of its colour; on top of it, striped; the picked one outlined */
+.tl-bar.block.over { background: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--info) 34%, var(--bg3)) var(--in, 0%), color-mix(in srgb, var(--info) 34%, var(--bg3)) var(--out, 100%), transparent 100%), var(--bg3); border-color: var(--info); }
+.tl-bar.block.over.top { border-style: dashed; }
+.tl-bar.block.picked { box-shadow: 0 0 0 1px var(--fg); z-index: 1; }
+.tl-bar.block.over ~ .tl-key { z-index: 2; }
 .tl-bar.block.failed { background: color-mix(in srgb, var(--danger, #c0392b) 18%, var(--bg3)); border-style: dashed; border-color: var(--danger, #c0392b); }
 .tl-bar.transition { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 30%, var(--bg3))); border-color: var(--accent); border-style: dashed; }   /* CS3: a skeleton key reached over frames */
 .tl-bar .h { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }

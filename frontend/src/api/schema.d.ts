@@ -7955,6 +7955,12 @@ export interface components {
             keys?: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Lies
+             * @default instead
+             * @enum {string}
+             */
+            lies?: "instead" | "on_top";
             /** Name */
             name: string;
             /**
@@ -7996,6 +8002,12 @@ export interface components {
             keys: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Lies
+             * @default instead
+             * @enum {string}
+             */
+            lies: "instead" | "on_top";
             /** Name */
             name: string;
             /**
@@ -8675,7 +8687,7 @@ export interface components {
         /**
          * BlockSource
          * @description U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation
-         *     template (`id` the template's; `clip` empty).
+         *     template (`id` the template's; `clip` empty). S4 (proto05/23): `own` — the block's own `keys`; `id` is empty, `clip` its name.
          */
         "BlockSource-Input": {
             /**
@@ -8689,12 +8701,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "library" | "template";
+            kind: "library" | "template" | "own";
         };
         /**
          * BlockSource
          * @description U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation
-         *     template (`id` the template's; `clip` empty).
+         *     template (`id` the template's; `clip` empty). S4 (proto05/23): `own` — the block's own `keys`; `id` is empty, `clip` its name.
          */
         "BlockSource-Output": {
             /**
@@ -8708,7 +8720,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "library" | "template";
+            kind: "library" | "template" | "own";
         };
         /** Board */
         Board: {
@@ -18791,6 +18803,11 @@ export interface components {
              * @default true
              */
             ground: boolean;
+            /**
+             * Hands
+             * @default false
+             */
+            hands: boolean;
             /** Id */
             id: string;
             /**
@@ -18798,11 +18815,21 @@ export interface components {
              * @default false
              */
             in_place: boolean;
+            /** Keys */
+            keys: {
+                [key: string]: unknown;
+            }[];
             /**
              * Length
              * @default 0
              */
             length: number;
+            /**
+             * Lies
+             * @default instead
+             * @enum {string}
+             */
+            lies: "instead" | "on_top";
             /**
              * Loops
              * @default 1
@@ -18813,11 +18840,18 @@ export interface components {
              * @default false
              */
             mirror: boolean;
+            /** Parts */
+            parts: ("place" | "body" | "head" | "r_arm" | "l_arm" | "r_hand" | "l_hand" | "r_leg" | "l_leg")[] | null;
             /**
              * Path
              * @default false
              */
             path: boolean;
+            /**
+             * Row
+             * @default 0
+             */
+            row: number;
             source: components["schemas"]["BlockSource-Output"];
             /**
              * Speed
@@ -18829,6 +18863,11 @@ export interface components {
              * @default 0
              */
             start: number;
+            /**
+             * Strength
+             * @default 1
+             */
+            strength: number;
             /**
              * Trim In
              * @default 0

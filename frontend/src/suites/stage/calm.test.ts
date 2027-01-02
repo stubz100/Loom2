@@ -2,11 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import type { StageDoc, StageObject } from '../../api/types'
-import { useSession } from '../../store/session'
+import { messages, useSession } from '../../store/session'
 import { keyframesOf, sampleObject, type ObjectKey } from './anim'
+import { applyTemplate } from './blockEdit'
+import { templatesChanged, type AnimationTemplate } from './blocks'
 import { CALM, calmOf, limitsOf, stopAt, turnOf, usualLimits } from './calm'
 import { channelsOf, keyChannel, withChannel } from './figureChannels'
 import { SKELETON, type SkeletonJoint } from './jointNames'
+import { newBar } from './motionBars'
 import { eulerOf, quatOf } from './spline'
 import { useStage } from './stageStore'
 
@@ -130,6 +133,22 @@ describe('who has them (the store)', () => {
     expect(now().curves).toEqual(CALM); expect(useStage.getState().undo.length).toBe(1)
     expect(keyframesOf(useStage.getState().current!).objects.fig.map((k) => k.pose!.joints)).toEqual(ks.map((k) => k.pose!.joints))
     useStage.getState().setCurves('fig', { calm: false }); expect(now().curves?.calm).toBe(false)
+  })
+  it('a first motion with keys of its own starts them, over a recorded one too, but not where recorded ones go over into one another or keys are there (S4)', () => {
+    const walk = (id: string, start: number, blend_in: number) => newBar({ id, source: { kind: 'library', id: 'f', clip: 'Walk' }, start, length: 10, blend_in }), own = () => newBar({ id: 'own', source: { kind: 'own', id: '', clip: '' }, start: 2, length: 20, parts: ['r_arm'] })
+    const begun = (bars: ReturnType<typeof newBar>[], ks?: ObjectKey[], on = true) => { open(fig(), ks); useStage.setState((s) => ({ current: { ...s.current!, tracks: { fig: bars } } })); messages.plain = on; try { useStage.getState().addBlock('fig', own()) } finally { messages.plain = false } return !!now().curves?.calm }
+    expect(begun([])).toBe(true); expect(begun([walk('a', 0, 0), walk('b', 10, 0)])).toBe(true)
+    expect(begun([walk('a', 0, 0), walk('b', 10, 6)])).toBe(false); expect(begun([walk('a', 0, 0)], [key(0, {})])).toBe(false); expect(begun([], undefined, false)).toBe(false)
+  })
+  it('a saved motion put on somebody is a whole bar: every setting of it is there for the timeline (S4)', async () => {
+    vi.useRealTimers()
+    const t = { id: 'anm_1', name: 'Nod', frames: 11, keys: [key(0, { head: [0, 0, 0] }), key(10, { head: [30, 0, 0] })] } as unknown as AnimationTemplate
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ revision: 1, items: [t], library: [] }), { status: 200, headers: { 'content-type': 'application/json' } })))
+    for (const on of [false, true]) {
+      open(fig()); templatesChanged(); messages.plain = on
+      try { await applyTemplate(t, 'fig', 3) } finally { messages.plain = false }
+      expect(useStage.getState().current!.tracks!.fig.map((b) => ({ ...b, id: '' }))).toEqual([{ ...newBar({ id: '', source: { kind: 'template', id: 'anm_1', clip: 'Nod' }, start: 3, length: 11, follow_ground: true }) }])
+    }
   })
   it('a limit is set for one joint and taken back; no key is touched by it', () => {
     const ks = [key(0, { r_elbow: [-140, 0, 0] })]

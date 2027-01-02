@@ -22,6 +22,7 @@ export interface Lanes {
   onKeyDrag: (row: string, from: number, to: number) => void
   onKeyMenu: (e: MouseEvent, row: string, frame: number) => void
   onBarDrag: (row: string, bar: string, mode: BarDrag, delta: number) => void
+  onBarRow: (row: string, bar: string, way: 1 | -1) => void
   acceptDrop: (p: DragPayload, row: string) => boolean
   onDrop: (row: string, frame: number, p: DragPayload) => void
 }
@@ -100,7 +101,7 @@ export function ShotTimeline({ b, view, clip, lanes }: { b: BoardShot; view: Boa
   return (
     <Timeline className="st-timeline" span={span} fps={b.time.fps} frame={frame} rows={rows} onSeek={(f) => { useShots.setState({ playing: false }); seek(f) }} onMenu={(e) => showMenu(e, shotMenu())}
       work={{ from: 0, to: b.time.frames, title: 'the shot', onChange: b.fixed ? undefined : (_from, to) => setTime(b, withLength(b.time, to), true) }}
-      onKeyDrag={lanes?.onKeyDrag} onKeyMenu={lanes?.onKeyMenu} onBarDrag={lanes?.onBarDrag}
+      onKeyDrag={lanes?.onKeyDrag} onKeyMenu={lanes?.onKeyMenu} onBarDrag={lanes?.onBarDrag} onBarRow={lanes?.onBarRow}
       acceptDrop={(p, row) => (row === 'keyframes' ? keysOf(p).some((k) => !within()[k]) : !!lanes?.acceptDrop(p, row))}
       onDrop={(row, f, p) => { if (row === 'keyframes') void addTo(b.id, keysOf(p).filter((k) => !within()[k])); else lanes?.onDrop(row, f, p) }} />
   )

@@ -37,7 +37,7 @@ const DOWN = new THREE.Vector3(0, -1, 0), deg = THREE.MathUtils.radToDeg
 const euler = (q: THREE.Quaternion): number[] => { const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); return [deg(e.x), deg(e.y), deg(e.z)] }
 const between = (a: THREE.Vector3, b: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(a, b.clone().normalize())
 /** The turn that takes +y onto `v` without rolling about it, in degrees YXZ: the bend first, then the spread. */
-function aim(v: THREE.Vector3): number[] { const n = v.clone().normalize(); return [deg(Math.atan2(n.z, n.y)), 0, -deg(Math.asin(Math.max(-1, Math.min(1, n.x))))] }
+export function aim(v: THREE.Vector3): number[] { const n = v.clone().normalize(); return [deg(Math.atan2(n.z, n.y)), 0, -deg(Math.asin(Math.max(-1, Math.min(1, n.x))))] }
 export const turnOf = (e: number[]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(e[0]), THREE.MathUtils.degToRad(e[1]), THREE.MathUtils.degToRad(e[2]), 'YXZ'))
 
 /** A thumb curls to the palm's side, across it to the little finger and up to the fingers — the detailed hand's own shares (detailed.ts). */

@@ -867,6 +867,15 @@
             "title": "Keys",
             "type": "array"
           },
+          "lies": {
+            "default": "instead",
+            "enum": [
+              "instead",
+              "on_top"
+            ],
+            "title": "Lies",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -953,6 +962,15 @@
             "title": "Keys",
             "type": "array"
           },
+          "lies": {
+            "default": "instead",
+            "enum": [
+              "instead",
+              "on_top"
+            ],
+            "title": "Lies",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1003,6 +1021,7 @@
           "fps",
           "hip",
           "keys",
+          "lies",
           "source",
           "thumb_asset_id",
           "try_on",
@@ -2870,7 +2889,7 @@
         "type": "object"
       },
       "BlockSource-Input": {
-        "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty).",
+        "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty). S4 (proto05/23): `own` — the block's own `keys`; `id` is empty, `clip` its name.",
         "properties": {
           "clip": {
             "default": "",
@@ -2884,7 +2903,8 @@
           "kind": {
             "enum": [
               "library",
-              "template"
+              "template",
+              "own"
             ],
             "title": "Kind",
             "type": "string"
@@ -2898,7 +2918,7 @@
         "type": "object"
       },
       "BlockSource-Output": {
-        "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty).",
+        "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty). S4 (proto05/23): `own` — the block's own `keys`; `id` is empty, `clip` its name.",
         "properties": {
           "clip": {
             "default": "",
@@ -2912,7 +2932,8 @@
           "kind": {
             "enum": [
               "library",
-              "template"
+              "template",
+              "own"
             ],
             "title": "Kind",
             "type": "string"
@@ -27804,6 +27825,11 @@
             "title": "Ground",
             "type": "boolean"
           },
+          "hands": {
+            "default": false,
+            "title": "Hands",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -27813,11 +27839,29 @@
             "title": "In Place",
             "type": "boolean"
           },
+          "keys": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 4000,
+            "title": "Keys",
+            "type": "array"
+          },
           "length": {
             "default": 0,
             "minimum": 0.0,
             "title": "Length",
             "type": "integer"
+          },
+          "lies": {
+            "default": "instead",
+            "enum": [
+              "instead",
+              "on_top"
+            ],
+            "title": "Lies",
+            "type": "string"
           },
           "loops": {
             "default": 1,
@@ -27831,10 +27875,42 @@
             "title": "Mirror",
             "type": "boolean"
           },
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "place",
+                    "body",
+                    "head",
+                    "r_arm",
+                    "l_arm",
+                    "r_hand",
+                    "l_hand",
+                    "r_leg",
+                    "l_leg"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
           "path": {
             "default": false,
             "title": "Path",
             "type": "boolean"
+          },
+          "row": {
+            "default": 0,
+            "exclusiveMaximum": 32.0,
+            "minimum": 0.0,
+            "title": "Row",
+            "type": "integer"
           },
           "source": {
             "$ref": "#/components/schemas/BlockSource-Output"
@@ -27851,6 +27927,13 @@
             "minimum": 0.0,
             "title": "Start",
             "type": "integer"
+          },
+          "strength": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "type": "number"
           },
           "trim_in": {
             "default": 0.0,
@@ -27887,7 +27970,13 @@
           "follow_ground",
           "mirror",
           "path",
-          "length"
+          "length",
+          "parts",
+          "row",
+          "lies",
+          "strength",
+          "hands",
+          "keys"
         ],
         "title": "MotionBlock",
         "type": "object"

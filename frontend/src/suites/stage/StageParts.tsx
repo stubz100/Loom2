@@ -59,10 +59,12 @@ import type { DragPayload } from '../../frame/drag'
 import { AnimColumn, Sec } from '../animate/column'
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { groupOf, inFinal } from './finalShot'
-import { keyedFrames as keyedFramesOf, keyframesOf, objectSampler, sampleCamera, sampleDoc } from './anim'
+import { barFrames, barLabel, barOf, barRow, barWords, isOwn, partsMoved, rowBar } from './motionBars'
+import { barMenu, keysToBar, ownHere, shiftRow } from './barEdit'
+import { keyedFrames as keyedFramesOf, keyframesOf, objectSampler, sampleCamera, sampleDoc, type ObjectKey } from './anim'
 import { NumField } from './NumField'
 import { applyTemplate, useTemplates, blockMenu, dragBlock, saveRangeAsAnimation } from './blockEdit'
-import { blocksReady, useBlocks, type MotionBlock } from './blocks'
+import { blocksReady, liesOver, useBlocks, type MotionBlock } from './blocks'
 import { awayStretches, lineSpans } from './tracks'
 import { Timeline as TimelineView, TransportBar, type BarDrag, type TLBar, type TLRow } from '../animate/Timeline'
 import { keyRuns, stageSpan } from '../animate/timelineMath'
@@ -1331,6 +1333,7 @@ export function useSceneTimeline(bare = false) {
   const selected = useStage((s) => s.selected)
   const selectedCamera = useStage((s) => s.selectedCamera)
   const sketchLayer = useStage((s) => s.sketchLayer)
+  const pickedBid = useStage((s) => s.selectedBar)                                                   // S4: the motion that is picked
   const pickedName = useStage((s) => s.selectedJoint), pickedBone = useStage((s) => s.selectedFinger)   // S2 (D315): the row of its part is lit
   const timelineView = useStage((s) => s.timelineView)
   const lineShot = useLineShot(current.id, current.active_camera ?? null)              // D246 (KY1): the open shot's keys
@@ -1339,7 +1342,7 @@ export function useSceneTimeline(bare = false) {
   const kr0 = keyVersion?.range?.start ?? current.range.start, kr1 = keyVersion?.range?.end ?? current.range.end
   const keyStates = useMemo(() => shotKeys.map((sk) => keyState(current, sk, { start: kr0, end: kr1 })), [current, shotKeys, kr0, kr1])
   const k = keyframesOf(current)                                                  // derived from `current` (subscribed): a selector must not return a fresh object
-  const keyed = keyedFramesOf(k, current.active_camera)
+  const keyed = [...new Set([...keyedFramesOf(k, current.active_camera), ...barFrames(current)])].sort((a, b) => a - b)
   const { start, end } = current.range
   const cam = current.cameras.find((c) => c.id === current.active_camera) ?? null
   const camKeys = cam ? (k.camera[cam.id] ?? []).map((x) => x.frame) : []
@@ -1394,12 +1397,13 @@ export function useSceneTimeline(bare = false) {
       r.keys = r.keys?.map((kk) => { const pk = partial.find((x) => x.frame === kk.frame); return { ...kk, ...(pk ? { className: 'part' } : {}), title: `${pk ? `${heldWords(pk)}: ` : ''}${keyTitle(k.objects[o.id])(kk)}` } })
       ls.push({ ...r, lane: 'obj', empty: !poseKeys.length, main: true,
         menuItems: () => { const around = keysAround(k.objects[o.id], frame)       // CV1 (D242): a key between two, at the playhead
-          return [{ label: `Key between at frame ${frame}`, items: [0.25, 0.5, 0.75].map((w) => ({ label: `${Math.round(w * 100)} % of the way`, disabled: !around, run: () => st().keyBetween(`obj:${o.id}`, w) })) }] } })
+          return [...(bare && figure ? [{ label: 'Make these keys a motion', disabled: poseKeys.length < 2, run: () => keysToBar(o.id, null) }] : []), { label: `Key between at frame ${frame}`, items: [0.25, 0.5, 0.75].map((w) => ({ label: `${Math.round(w * 100)} % of the way`, disabled: !around, run: () => st().keyBetween(`obj:${o.id}`, w) })) }] } })
     }
     const partial = figure ? poseKeys.filter((x) => x.holds) : []
     for (const part of KEY_PARTS.filter((p) => partial.some((x) => partsOf(x)!.includes(p)))) ls.push({ id: `prt:${o.id}|${part}`, label: keyPartWord(part), lane: 'prt', empty: false, className: 'tl-part',
       selected: selected === o.id && !!pickedAt && partOf(pickedAt) === part, onSelect: () => st().select(o.id), data: { kind: 'prt' },
       onKey: () => { const on = part === PLACE ? [PLACE] as Held[] : jointsOf(part); st().keyHeld(o.id, on, 'moved') }, keyTitle: `Key ${o.name}'s ${keyPartWord(part)} at frame ${frame}`,
+      ...(bare ? { menuItems: () => [{ label: 'Make these keys a motion', run: () => keysToBar(o.id, part) }] } : {}),          // S4: with nothing looking different
       keys: poseKeys.flatMap((x) => (!x.holds ? [{ frame: x.frame, fixed: true, className: 'whole', title: `a key for everything at frame ${x.frame}; it is moved on the row above` }]
         : partsOf(x)!.includes(part) ? [{ frame: x.frame, title: `${heldWords({ holds: x.holds.filter((h) => (h === PLACE ? part === PLACE : isJoint(h) && partOf(h) === part)) })}: ${keyTitle(k.objects[o.id])(x)}` }] : [])) })
     if (corrections.length) ls.push({ id: `cor:${o.id}`, label: 'corrections', lane: 'cor', empty: false, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'cor' },
@@ -1407,15 +1411,29 @@ export function useSceneTimeline(bare = false) {
     // U5 (G8): the figure's clip blocks — the clip and its loops, past the range's end when longer than the shot (the range never moves by itself)
     const holder = o.parent_joint && o.parent ? current.objects.find((x) => x.id === o.parent) : undefined
     if ((tracks[o.id] ?? []).length || holder || added.has(`clp:${o.id}`)) {
-      const bars: TLBar[] = (tracks[o.id] ?? []).map((b) => ({ id: `blk:${b.id}`, from: b.start, to: blockEnd(b), className: `block${blockErrors[b.id] ? ' failed' : ''}`, drag: true, data: { block: b.id },
-        label: `${b.source.clip || 'animation'}${b.loops > 1 ? ` ×${b.loops}` : b.loops === 0 ? ' · along its path' : ''}`,
-        title: blockErrors[b.id] ? `${b.source.clip}: ${blockErrors[b.id]}` : `${b.source.clip || 'an animation'}: frames ${b.start}–${blockEnd(b)}${blockEnd(b) > end ? " (past the shot's range)" : ''} — drag to move it, its edges to trim or loop it (Alt: slide the clip in it); right-click: speed, loops, blend, bake, save` }))
+      const all = tracks[o.id] ?? [], picked = selected === o.id ? pickedBid : null
+      const bar = (b: MotionBlock): TLBar => ({ id: `blk:${b.id}`, from: b.start, to: blockEnd(b), className: `block${liesOver(b) ? ' over' : ''}${b.lies === 'on_top' ? ' top' : ''}${bare && b.id === picked ? ' picked' : ''}${blockErrors[b.id] ? ' failed' : ''}`, drag: true, data: { block: b.id },
+        ...(liesOver(b) ? { style: { '--in': `${Math.round(Math.min(1, b.blend_in / Math.max(1, b.length)) * 100)}%`, '--out': `${Math.round((1 - Math.min(1, b.blend_out / Math.max(1, b.length))) * 100)}%` } as React.CSSProperties } : {}),
+        label: liesOver(b) ? barLabel(b) : `${b.source.clip || w('animation', 'motion')}${b.loops > 1 ? ` ×${b.loops}` : b.loops === 0 ? ' · along its path' : ''}`,
+        title: blockErrors[b.id] ? `${b.source.clip}: ${blockErrors[b.id]}` : `${b.source.clip || 'an animation'}: frames ${b.start}–${blockEnd(b)}${blockEnd(b) > end ? " (past the shot's range)" : ''}${liesOver(b) ? `, moves ${barWords(b)}` : ''} — ${bare ? `a click: its settings; drag it along, or up and down to another row, ${isOwn(b) ? 'its ends to make it longer or shorter (Alt: its keys in it)' : 'its ends to trim or repeat it (Alt: slide the motion in it)'}; right-click: everything else`
+          : 'drag to move it, its edges to trim or loop it (Alt: slide the clip in it); right-click: speed, loops, blend, bake, save'}` })
+      // S4 (D315): a row for each height motions lie at, the uppermost first; a motion's own keys, or the corrections in it, on its row
+      const inRow = (n: number) => { const bs = all.filter((b) => (b.row ?? 0) === n)
+        const words = [...new Set(bs.flatMap((b) => partsMoved(b) ?? []))], says = words.length && bs.every((b) => b.parts) ? barWords({ parts: words as MotionBlock['parts'] }) : ''
+        return { bars: bs.map(bar), keys: bs.flatMap((b) => (b.keys as unknown as { frame: number; ease: string; holds?: string[] }[]).map((x) => ({ frame: x.frame + b.start, className: isOwn(b) ? 'part' : 'correction', title: isOwn(b) ? `${x.holds ? `${heldWords(x)}: ` : ''}${keyTitle([{ ...x, frame: x.frame + b.start }])({ frame: x.frame + b.start })}` : `a correction in ${barLabel(b)} at frame ${x.frame + b.start}: ${correctionWords(x as never)} — drag: move it; right-click: remove it` }))),
+          label: says ? `over: ${says.split(', ')[0]}${says.includes(', ') ? ` +${says.split(', ').length - 1}` : ''}` : w(`clips ${n + 1}`, `motions ${n + 1}`), title: says ? `Over the rows below, for ${says}` : 'Over the rows below' } }
+      const own = [...(bare ? [{ label: 'A motion of its own here', items: [{ label: 'Everything', run: () => ownHere(o.id, null, 'instead', 24) }, sep, ...KEY_PARTS.map((p) => ({ label: keyPartWord(p), run: () => ownHere(o.id, [p], 'instead', 24) }))] }] : [])]
+      const menuItems = (e: React.MouseEvent): MenuItem[] => { const bid = (e.target as HTMLElement).closest('[data-block]')?.getAttribute('data-block')
+        return bid ? (bare ? barMenu : blockMenu)(o.id, bid) : [...own, { label: w(`Save ${o.name}'s motion in the shot's range as an animation…`, `Save how ${o.name} moves as a motion…`), run: () => void saveRangeAsAnimation(o.id) }] }
+      const onSelect = (e?: React.MouseEvent) => { const bid = (e?.target as HTMLElement | undefined)?.closest('[data-block]')?.getAttribute('data-block'); if (bid) st().pickBar(o.id, bid); else st().select(o.id) }
+      for (const n of [...new Set(all.map((b) => b.row ?? 0))].filter((x) => x > 0).sort((a, b) => b - a)) { const r = inRow(n)
+        ls.push({ id: `clp:${o.id}|${n}`, label: r.label, title: r.title, lane: 'clp', empty: false, selected: selected === o.id && all.some((b) => b.id === picked && b.row === n), onSelect, data: { kind: 'clp', row: `${n}` }, bars: r.bars, keys: r.keys, menuItems }) }
+      const { bars, keys } = inRow(0)
       if (holder) bars.push({ id: 'held', from: start, to: end, className: 'held', label: `in ${holder.name}'s ${o.parent_joint === 'r_hand' ? 'right' : 'left'} hand`,
         title: `${o.name} is held by ${holder.name} — it moves with the hand (its right-click on the stage: put it down)` })
-      ls.push({ id: `clp:${o.id}`, label: w('clips', 'motions'), lane: 'clp', empty: !(tracks[o.id] ?? []).length, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'clp' }, bars,
+      ls.push({ id: `clp:${o.id}`, label: w('clips', 'motions'), lane: 'clp', empty: !(tracks[o.id] ?? []).length, selected: selected === o.id, onSelect, data: { kind: 'clp' }, bars, ...(keys.length ? { keys } : {}),
         title: (tracks[o.id] ?? []).length ? undefined : w('no clips yet — drop one from the Library here', 'no motion yet: drag one here'),
-        menuItems: (e) => { const bid = (e.target as HTMLElement).closest('[data-block]')?.getAttribute('data-block')
-          return bid ? blockMenu(o.id, bid) : [{ label: w(`Save ${o.name}'s motion in the shot's range as an animation…`, `Save how ${o.name} moves as a motion…`), run: () => void saveRangeAsAnimation(o.id) }] } })
+        menuItems })
     }
     const ks = skeletonOf(o.id)
     if (ks.length || added.has(`skl:${o.id}`)) {                                  // CS3: a skeleton key a diamond, its transition a bar after it
@@ -1510,24 +1528,26 @@ export function useSceneTimeline(bare = false) {
     const id = r.slice(4)
     const [pid, ppath] = r.startsWith('prp:') ? id.split('|') : ['', '']                                    // K7c: a property key's ease
     const pkey = pid ? propKeysOf(current)[pid]?.[ppath]?.find((x) => x.frame === f) : undefined
-    const okey = r.startsWith('obj:') || r.startsWith('prt:') ? (k.objects[id.split('|')[0]] ?? []).find((x) => x.frame === f) : r.startsWith('cam:') ? (k.camera[id] ?? []).find((x) => x.frame === f) : undefined
+    const inBar = rowBar(r), mine = inBar && barOf(current, ...inBar)                                                  // S4: a key of a motion's own
+    const okey = mine ? (mine.keys as unknown as ObjectKey[]).find((x) => x.frame === f - mine.start) : r.startsWith('obj:') || r.startsWith('prt:') ? (k.objects[id.split('|')[0]] ?? []).find((x) => x.frame === f) : r.startsWith('cam:') ? (k.camera[id] ?? []).find((x) => x.frame === f) : undefined
     const ways = okey && !(okey as { correction?: boolean }).correction ? [sep, ...WAYS.map((x) => ({ label: x.label, checked: okey.ease === x.ease, run: () => st().setKeyEase(r, f, x.ease) }))] : []   // CV1 (D242)
     const eases = pkey && keyable(ppath)?.kind !== 'bool' ? [sep, ...(['linear', 'ease', 'hold'] as const).map((ease) => ({ label: ease === 'hold' ? 'Hold until this key' : ease === 'ease' ? 'Ease into this key' : 'Straight into this key',
       checked: pkey.ease === ease, run: () => st().setPropEase(pid, ppath, f, ease) }))] : []
     showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
       { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().moveKey(r, f, frame) },   // D32: the drag's menu equivalent
-      ...(plainly() && /^(obj|prt|cam):/.test(r) ? [{ label: `Copy this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().copyKey(r, f, frame) }] : []),   // S2d (D315)
+      ...(plainly() && /^(obj|prt|cam|bar):/.test(r) && !(okey as { correction?: boolean } | undefined)?.correction ? [{ label: `Copy this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().copyKey(r, f, frame) }] : []),   // S2d (D315)
       ...(skl ? [sep, ...[0, 12, 24, 48].map((n) => ({ label: n ? `Reached over ${n} frames` : 'A cut', checked: skl.transition === n, run: () => st().setSkeletonKey(id, { ...skl, transition: n }) })), sep,
         { label: w("World's skeleton from here", 'The body the cast has, from here'), checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
         { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...ways, ...eases,
       ...(r.startsWith('skt:') && !bare ? [sep, { label: 'Use as a shot key (drawn from this sketch)', run: () => void st().takeShotKey(undefined, { frame: f, sketchLayer: r.slice(4) }) }] : []),   // KQ5 (D246)
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(r, f) }])
   }
-  const onKeyDrag = (r: string, from: number, to: number) => { if (r.startsWith('shk:')) { const sk = shotKeys.find((x) => x.frame === from); if (sk) void st().moveShotKey(sk.id, to) } else st().moveKey(keyRowOf(r), from, to) }
-  const onKeyMenu = (e: React.MouseEvent, r: string, f: number) => (r.startsWith('shk:') ? shotKeyMenu(e, f) : keyMenu(e, keyRowOf(r), f))
-  const onBarDrag = (r: string, bar: string, mode: BarDrag, delta: number) => { if (r.startsWith('clp:') && bar.startsWith('blk:')) dragBlock(r.slice(4), bar.slice(4), mode, delta) }
+  const onKeyDrag = (r: string, from: number, to: number) => { if (r.startsWith('shk:')) { const sk = shotKeys.find((x) => x.frame === from); if (sk) void st().moveShotKey(sk.id, to) } else st().moveKey(keyRowOf(r, from, current, pickedBid), from, to) }
+  const onKeyMenu = (e: React.MouseEvent, r: string, f: number) => (r.startsWith('shk:') ? shotKeyMenu(e, f) : keyMenu(e, keyRowOf(r, f, current, pickedBid), f))
+  const onBarDrag = (r: string, bar: string, mode: BarDrag, delta: number) => { if (r.startsWith('clp:') && bar.startsWith('blk:')) dragBlock(r.slice(4).split('|')[0], bar.slice(4), mode, delta) }
+  const onBarRow = (r: string, bar: string, way: 1 | -1) => { if (bare && r.startsWith('clp:') && bar.startsWith('blk:')) shiftRow(r.slice(4).split('|')[0], bar.slice(4), way) }   // S4
   const acceptDrop = (p: DragPayload, r: string) => (r.startsWith('obj:') || r.startsWith('clp:')) && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))
-  return { current, frame, playing, selected, timelineView, start, end, span, keyed, rows, hiddenIds, lanesMenu, shotKeys, keyStates, first: kr0, shotKeyMenu, onKeyDrag, onKeyMenu, onBarDrag, acceptDrop, onDrop: dropOnTrack }
+  return { current, frame, playing, selected, timelineView, start, end, span, keyed, rows, hiddenIds, lanesMenu, shotKeys, keyStates, first: kr0, shotKeyMenu, onKeyDrag, onKeyMenu, onBarDrag, onBarRow, acceptDrop, onDrop: dropOnTrack }
 }
 /** How the key at the playhead is reached, and a key between the two around it: the transport's two menus. */
 export const KeyWays = () => { const frame = useStage((s) => s.frame); useStage((s) => s.current); useStage((s) => s.selected)
@@ -1574,11 +1594,17 @@ function Timeline() {
 }
 
 /** D247: a figure's corrections are its keys (a lane of their own): moved, eased and removed as the figure's keys. */
-const keyRowOf = (r: string): string => (r.startsWith('cor:') ? `obj:${r.slice(4)}` : r)
+function keyRowOf(r: string, frame: number, doc: StageDoc, picked: string | null): string {
+  if (r.startsWith('cor:')) return `obj:${r.slice(4)}`
+  if (!r.startsWith('clp:')) return r
+  const [oid, n] = r.slice(4).split('|'), here = (doc.tracks?.[oid] ?? []).filter((b) => (b.row ?? 0) === Number(n ?? 0) && b.keys?.some((x) => (x as { frame: number }).frame + b.start === frame))   // S4: a key of the motion that has it there
+  const b = here.find((x) => x.id === picked) ?? here[0]
+  return b ? barRow(oid, b.id) : r
+}
 
 /** C2 (P10): a clip or a template dropped on a figure's track lands where it was let go. */
 function dropOnTrack(row: string, frame: number, p: DragPayload): void {
-  const oid = row.slice(4)
+  const oid = row.slice(4).split('|')[0]
   const it = p.items.find((i) => i.kind === 'preset'), d = it ? clipDrop(it.id) : null
   if (!d) return
   if (d.kind === 'clip') { void useMotion.getState().applyAt(oid, frame, d.file, d.clip); return }
@@ -1770,7 +1796,7 @@ export function Viewport({ look = false, own }: { look?: boolean; own?: ViewOwn 
     }
     if (!current.objects.some((o) => o.id === trail.id)) { e.setTrail(null); return }
     e.setTrail({ id: trail.id, end: trail.end === 'picked' ? endOfJoint(trailJoint) : trail.end, samples: frames.map((f) => ({ frame: f, doc: shownInViewport(sampleDoc(current, f)) })),
-      keys: (k.objects[trail.id] ?? []).filter((x) => !x.correction).map((x) => x.frame), frame, every: trailEvery, span: trailSpan })
+      keys: [...new Set([...(k.objects[trail.id] ?? []).filter((x) => !x.correction).map((x) => x.frame), ...barFrames({ tracks: { [trail.id]: (current.tracks?.[trail.id] ?? []).filter(isOwn) } })])], frame, every: trailEvery, span: trailSpan })
   }, [current, blocksVersion, trail, trailSpan, trailEvery, trailJoint]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { engineRef.current?.setTrailFrame(frame) }, [frame])
   const trailDrag = useRef<{ id: string; frame: number; x: number; y: number; moved: boolean } | null>(null)

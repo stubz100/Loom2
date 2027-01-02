@@ -14,6 +14,7 @@ import { useSession } from '../../../store/session'
 import { applyPose, clay, mannequin, POSES } from '../builders'
 import { useStage } from '../stageStore'
 import { retargetClip, type MotionClip, type MotionFile } from './library'
+import { BarPanel, NextLies, OwnMotion } from './BarPanel'
 import { singleClip, useMotion, type MotionFilter } from './motionStore'
 import type { Retargeted } from './retarget'
 import { azimuth, clipYaw, facingWords } from './facing'
@@ -30,8 +31,9 @@ export function MotionLibrary() {
   markUsed('stage.motion.apply'); markUsed('stage.motion.refresh')
   const files = useMemo(() => m.files.filter((f) => (m.filter === 'all' || f.source === m.filter) && (!m.q || f.name.toLowerCase().includes(m.q.toLowerCase()) ||
     (Array.isArray(m.clips[f.id]) && (m.clips[f.id] as MotionClip[]).some((c) => c.name.toLowerCase().includes(m.q.toLowerCase()))))), [m.files, m.filter, m.q, m.clips])
-  const p = m.picked
-  return (
+  const p = m.picked, ours = plainly()
+  return (<>
+    {ours && <BarPanel />}
     <div className="stage-panel motion-lib">
       <div className="head"><b>{say('Motion library', 'Motions')}</b><span className="hint">{m.files.length} file{m.files.length === 1 ? '' : 's'}</span><CommandButton id="stage.motion.refresh" size={13} /></div>
       <div className="motion-bar">
@@ -62,14 +64,17 @@ export function MotionLibrary() {
           {fig?.path && fig.path.length >= 2
             ? <label className="hint check"><input type="checkbox" checked={m.alongPath} onChange={(e) => m.set({ alongPath: e.target.checked })} /> along {fig.name}'s path ({fig.path.length} points; a loop repeats to its end)</label>
             : <label className="hint check"><input type="checkbox" checked={m.inPlace} onChange={(e) => m.set({ inPlace: e.target.checked })} /> in place (no travel)</label>}
-          <div className="kv"><span>blend in</span><span><input type="number" aria-label="blend in frames" min={0} max={24} step={1} value={m.blend} onChange={(e) => m.set({ blend: Math.max(0, Math.min(24, Number(e.target.value) || 0)) })} /> frames from what the figure was doing</span></div>
+          <div className="kv"><span>{w('blend in')}</span><span><input type="number" aria-label="blend in frames" min={0} max={24} step={1} value={m.blend} onChange={(e) => m.set({ blend: Math.max(0, Math.min(24, Number(e.target.value) || 0)) })} /> frames from what the figure was doing</span></div>
+          {ours && <NextLies />}
           {fig && <div className="verbs"><CommandButton id="stage.tool.path" text label={fig.path?.length ? 'Add to the path (click the floor)' : 'Draw a path (click the floor)'} /><CommandButton id="stage.path.clear" text /></div>}
           <div className="verbs"><CommandButton id="stage.motion.apply" text label={m.applying ? 'Applying…' : fig ? `Apply to ${fig.name}` : say('Apply (select a figure)', 'Apply (pick somebody first)')} />{plainly() && <CommandButton id="stage.motion.applyHere" text label="From the playhead" />}
             <Help text={w("Apply puts the clip after the figure's last clip, or at the shot's start — never silently at the playhead. To put it elsewhere, drag the clip's name onto the figure's track: it lands at the frame under the mouse (C2, P10).")} /></div>
         </div>
       )}
+      {ours && !p && <NextLies />}
+      {ours && <OwnMotion who={fig?.name ?? null} />}
     </div>
-  )
+  </>)
 }
 
 /** U5c (G9): *Mine* — the project's animations and the author's library, each applied as a block to the selected figure at the playhead. */

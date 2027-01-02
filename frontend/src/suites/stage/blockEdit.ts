@@ -9,20 +9,25 @@ import { motionly as w, say } from '../../frame/say'
 import { isTauri, pickFiles } from '../../shell/tauri'
 import { askText, useSession } from '../../store/session'
 import { keyframesOf, sampleFigure, type ObjectKey } from './anim'
-import { blockKeys, blockRuns, blocksReady, hipOf, templatesChanged, useBlocks, type AnimationTemplate, type MotionBlock } from './blocks'
+import { blockKeys, blockRun, blockRuns, blocksReady, liesOver, WHOLE_BODY, hipOf, templatesChanged, useBlocks, type AnimationTemplate, type MotionBlock } from './blocks'
 import { thinKeys } from './motion/bake'
 import { nextStart } from './corrections'
+import { KEY_PARTS, partsOf, type KeyPart } from './partKeys'
+import { endOf, isOwn, newBar, ownKeys } from './motionBars'
 import { st } from './stageStore'
 
 const toast = (t: string, kind: 'success' | 'error' | 'info' = 'info') => useSession.getState().toast(t, kind)
 const blockOf = (doc: StageDoc | null, oid: string, bid: string) => doc?.tracks?.[oid]?.find((b) => b.id === bid) ?? null
-const newId = (p: string) => `${p}_${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`
+export const newId = (p: string) => `${p}_${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`
 
+/** What of a block is not read when it is worked out (blocks.ts blockKey). */
+const HOW_IT_LIES: ReadonlySet<string> = new Set(['parts', 'row', 'lies', 'strength', 'blend_in', 'blend_out', 'keys'])
 /** A block changed: evaluated with the change first, then written with its new length (one undo step); a change it cannot be evaluated
  *  with is not made. */
 export async function editBlock(oid: string, bid: string, patch: Partial<MotionBlock>): Promise<boolean> {
   const doc = st().current, b = blockOf(doc, oid, bid)
   if (!doc || !b) return false
+  if (isOwn(b) || Object.keys(patch).every((k) => HOW_IT_LIES.has(k))) { st().patchBlock(oid, bid, patch); return true }     // S4: nothing to work out again
   const next = { ...b, ...patch }
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [oid]: (doc.tracks?.[oid] ?? []).map((x) => (x.id === bid ? next : x)) } }
   const keys = await blockKeys(probe, oid, bid)
@@ -38,6 +43,13 @@ const perLoop = (b: MotionBlock) => Math.max(1, Math.round(Math.max(1, b.length)
  *  or, on a looping clip, sets how many times it loops —, Alt slides the clip inside it. `delta` in stage frames. */
 export function dragPatch(b: MotionBlock, mode: 'move' | 'in' | 'out' | 'slip', delta: number, fps: number): Partial<MotionBlock> | null {
   if (!delta) return null
+  if (isOwn(b) && mode !== 'move') {                                    // S4: its keys stay at their moments; an end is pulled no further than the key next to it
+    const at = (b.keys as unknown as ObjectKey[]).map((k) => k.frame), first = at[0] ?? b.length - 1, last = at[at.length - 1] ?? 0
+    const keysBy = (d: number) => (b.keys as unknown as ObjectKey[]).map((k) => ({ ...k, frame: k.frame + d })) as unknown as MotionBlock['keys']
+    if (mode === 'out') { const length = Math.max(last + 1, 1, b.length + delta); return length === b.length ? null : { length } }
+    const d = mode === 'in' ? Math.max(-b.start, Math.min(first, delta)) : Math.max(-first, Math.min(b.length - 1 - last, delta))
+    return !d ? null : mode === 'in' ? { start: b.start + d, length: b.length - d, keys: keysBy(-d) } : { keys: keysBy(d) }
+  }
   const spf = b.speed / Math.max(1, fps || 24)                          // seconds of clip a frame of the stage holds
   if (mode === 'move') return { start: Math.max(0, b.start + delta) }
   if (mode === 'in') {
@@ -66,6 +78,11 @@ export async function bakeBlock(oid: string, bid: string): Promise<void> {
   st().bakeBlock(oid, bid, thinKeys(keys))
 }
 
+/** S4: what the *Motions* tab says about how a motion is to lie on what is there (motionStore.ts); nothing in today's version. */
+export interface Lay { parts: KeyPart[] | null; lies: MotionBlock['lies']; strength: number; blend_in: number; blend_out: number }
+let lay: (() => Lay | 'nothing' | null) | null = null
+export const setLay = (f: () => Lay | 'nothing' | null): void => { lay = f }
+
 // ---- templates: the project's and the author's library (*Mine*) ----
 interface TemplatesState { revision: number; items: AnimationTemplate[]; library: AnimationTemplate[]; loaded: boolean; load: () => Promise<void> }
 export const useTemplates = create<TemplatesState>()((set) => ({
@@ -88,11 +105,11 @@ export async function putTemplates(items: AnimationTemplate[]): Promise<boolean>
 /** Keys re-based to frame 0 (a template's own time). */
 const rebased = (keys: ObjectKey[]): ObjectKey[] => { const f0 = keys[0]?.frame ?? 0; return keys.map((k) => ({ ...k, frame: k.frame - f0 })) }
 
-async function saveTemplate(name: string, keys: ObjectKey[], oid: string, from: { start: number; end: number }): Promise<void> {
+async function saveTemplate(name: string, keys: ObjectKey[], oid: string, from: { start: number; end: number }, lies: MotionBlock['lies'] = 'instead'): Promise<void> {
   const doc = st().current, o = doc?.objects.find((x) => x.id === oid)
   if (!doc || !o || !keys.length) return
   await useTemplates.getState().load()
-  const t = { id: newId('anm'), name, rig: 'mannequin', frames: keys[keys.length - 1].frame - keys[0].frame + 1, fps: doc.size.fps || 24, hip: hipOf(o), keys: rebased(keys),
+  const t = { id: newId('anm'), name, rig: 'mannequin', frames: keys[keys.length - 1].frame - keys[0].frame + 1, fps: doc.size.fps || 24, hip: hipOf(o), keys: rebased(keys), ...(lies === 'on_top' ? { lies } : {}),
     source: { stage_id: doc.id, object_id: oid, start: from.start, end: from.end } } as unknown as AnimationTemplate
   if (await putTemplates([...useTemplates.getState().items, t])) toast(`${name} saved — under Mine in the ${say('motion library', 'motions')}; it applies to any figure`, 'success')
 }
@@ -103,6 +120,12 @@ export async function saveBlockAsAnimation(oid: string, bid: string): Promise<vo
   if (!doc || !b) return
   const name = await askText({ title: say('Save as an animation', 'Save as a motion'), text: say('Kept in the project, in the stage\'s own keys: it applies to any figure, its root scaled to that figure\'s hips.', 'Kept in the project, for anybody: it is fitted to their legs.'), initial: b.source.clip || w('Animation') })
   if (!name?.trim()) return
+  if (liesOver(b)) {                                                      // S4: what it moves, and nothing else
+    const run = await blockRun(doc, oid, bid), o = doc.objects.find((x) => x.id === oid), own = (k: ObjectKey) => ({ ...k, frame: k.frame })
+    const keys = !run || !o ? [] : isOwn(b) ? (b.keys as unknown as ObjectKey[]).map(own) : ownKeys(o, run)
+    if (keys.length) await saveTemplate(name.trim(), keys, oid, { start: b.start, end: endOf(b) }, b.lies)
+    return
+  }
   // D286: as it plays on a level floor — it follows whatever ground it is put on next
   const level = { ...doc, tracks: { ...doc.tracks, [oid]: (doc.tracks?.[oid] ?? []).map((x) => (x.id === bid ? { ...x, follow_ground: false } : x)) } }
   const keys = await blockKeys(level, oid, bid)
@@ -136,8 +159,18 @@ export async function applyTemplate(t: AnimationTemplate, oid?: string, start?: 
   const doc = st().current, o = oid ? doc?.objects.find((x) => x.id === oid) : st().object(st().selected)
   if (!doc || !o || o.kind !== 'mannequin') { toast(say('Select a figure to apply the animation to', 'Pick somebody to apply the motion to'), 'info'); return }
   const had = (keyframesOf(doc).objects[o.id]?.length ?? 0) > 0 || (doc.tracks?.[o.id]?.length ?? 0) > 0
-  const block = { id: newId('blk'), source: { kind: 'template', id: t.id, clip: t.name }, start: start ?? nextStart(doc, o.id), trim_in: 0, trim_out: null, loops: 1, speed: 1,
-    blend_in: had ? 6 : 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: true, mirror: false, path: false, length: 0 } as MotionBlock
+  const from = lay?.() ?? null
+  if (from === 'nothing') return
+  const held = t.keys.every((k) => k.holds) ? new Set(t.keys.flatMap((k) => partsOf(k)!)) : null                 // S4: one of a part of the body, or that lies on top
+  const saved = held && KEY_PARTS.filter((p) => held.has(p)), parts = (from?.parts ? from.parts.filter((p) => !saved || saved.includes(p)) : saved) as MotionBlock['parts']
+  const over = { parts: parts?.length ? parts : saved as MotionBlock['parts'], lies: t.lies ?? from?.lies ?? 'instead', strength: from?.strength ?? 1, blend_out: from?.blend_out ?? 0 } as const, lies = !!over.parts || over.lies === 'on_top' || over.strength !== 1
+  if (t.lies === 'on_top') {                                               // what it adds is its own: kept as keys, from the moment it is put on
+    st().addBlock(o.id, newBar({ source: { kind: 'own', id: '', clip: t.name }, start: start ?? nextStart(doc, o.id), length: t.frames, ...over, blend_in: from?.blend_in ?? 6, keys: JSON.parse(JSON.stringify(t.keys)) as MotionBlock['keys'] }))
+    toast(`${t.name} on ${o.name}`, 'success')
+    return
+  }
+  const block: MotionBlock = { id: newId('blk'), source: { kind: 'template', id: t.id, clip: t.name }, start: start ?? nextStart(doc, o.id), trim_in: 0, trim_out: null, loops: 1, speed: 1,
+    blend_in: had ? 6 : 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: true, mirror: false, path: false, length: 0, ...WHOLE_BODY, ...(lies ? { ...over, blend_in: from?.blend_in ?? 6 } : {}) }
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [o.id]: [...(doc.tracks?.[o.id] ?? []), block] } }
   const keys = await blockKeys(probe, o.id, block.id)
   if (!keys?.length) { toast(`${t.name} was not applied: ${useBlocks.getState().errors[block.id] ?? 'it could not be evaluated'}`, 'error'); return }

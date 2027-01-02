@@ -9,6 +9,10 @@ export interface Placement { pos: number[]; rot: number[]; scale: number[] }
 /** RG2b: a key's pose gains the frame's foot turns as `extra` (none without them). */
 export const withFeet = (f: Pick<MotionFrame, 'feet'>): { extra?: Record<string, number[]> } => { const extra = feetExtra(f); return extra ? { extra } : {} }
 
+/** A frame's joints as a key has them (hundredths of a degree); S4: its wrists and fingers too, when it has them. */
+export const jointsIn = (f: Pick<MotionFrame, 'joints' | 'hands'>): Record<string, number[]> =>
+  Object.fromEntries([...Object.entries(f.joints), ...Object.entries(f.hands ?? {})].map(([j, e]) => [j, e!.map((v) => Math.round(v * 100) / 100)]))
+
 /** One key per frame from `start`: the root motion turned by the figure's yaw and scaled with it, the joints as retargeted. */
 export function bakeKeys(frames: MotionFrame[], base: Placement, start: number): ObjectKey[] {
   const yaw = ((base.rot[1] ?? 0) * Math.PI) / 180
@@ -18,7 +22,7 @@ export function bakeKeys(frames: MotionFrame[], base: Placement, start: number):
     return {
       frame: start + i, ease: 'linear',
       transform: { pos: [base.pos[0] + (x * c + z * s) * k, base.pos[1] + y * k, base.pos[2] + (-x * s + z * c) * k], rot: [...base.rot], scale: [...base.scale] },
-      pose: { preset: 'stand', joints: Object.fromEntries(Object.entries(f.joints).map(([j, e]) => [j, e.map((v) => Math.round(v * 100) / 100)])), ...withFeet(f) },
+      pose: { preset: 'stand', joints: jointsIn(f), ...withFeet(f) },
     }
   })
 }
@@ -40,7 +44,7 @@ export function bakeAlongPath(frames: MotionFrame[], base: Placement, start: num
     if (i > 0) dist += ((f.offset[0] - frames[i - 1].offset[0]) * ux + (f.offset[2] - frames[i - 1].offset[2]) * uz) * k
     const a = along(m, Math.max(0, dist))
     out.push({ frame: start + i, ease: 'linear', transform: { pos: [a.pos[0], base.pos[1] + f.offset[1] * k, a.pos[1]], rot: [base.rot[0] ?? 0, a.yaw - turn, base.rot[2] ?? 0], scale: [...base.scale] },
-      pose: { preset: 'stand', joints: Object.fromEntries(Object.entries(f.joints).map(([j, e]) => [j, e.map((v) => Math.round(v * 100) / 100)])), ...withFeet(f) } })
+      pose: { preset: 'stand', joints: jointsIn(f), ...withFeet(f) } })
     if (dist >= m.length) break
   }
   return out
@@ -77,6 +81,8 @@ const lerpDeg = (a: number, b: number, w: number) => { let d = (b - a) % 360; if
 function rebuilt(a: ObjectKey, b: ObjectKey, m: ObjectKey, deg: number, metres: number): boolean {
   const w = (m.frame - a.frame) / (b.frame - a.frame)
   for (let i = 0; i < 3; i++) if (Math.abs(a.transform.pos[i] + (b.transform.pos[i] - a.transform.pos[i]) * w - m.transform.pos[i]) > metres) return false
+  const down = [a, b, m].map((k) => k.pose?.ground ?? 0)
+  if (Math.abs(down[0] + (down[1] - down[0]) * w - down[2]) > metres) return false
   for (const field of ['joints', 'extra'] as const) {                        // RG2b: the feet's turns too — a thinned walk keeps its heel-to-toe roll
     const ja = a.pose?.[field] ?? {}, jb = b.pose?.[field] ?? {}, jm = m.pose?.[field] ?? {}
     for (const n of Object.keys(jm)) {

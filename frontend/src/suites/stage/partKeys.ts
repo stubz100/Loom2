@@ -45,7 +45,7 @@ export function touched(was: State, now: State): Held[] {
   return [PLACE, ...SKELETON].filter((h) => out.has(h as Held)) as Held[]
 }
 /** The parts those are in, whole. */
-const widened = (what: Held[]): Held[] => { const ps = new Set(what.map(partHeld)); return [...(ps.has(PLACE) ? [PLACE as Held] : []), ...BODY_PARTS.filter((p) => ps.has(p)).flatMap((p) => jointsOf(p))] }
+export const widened = (what: Held[]): Held[] => { const ps = new Set(what.map(partHeld)); return [...(ps.has(PLACE) ? [PLACE as Held] : []), ...BODY_PARTS.filter((p) => ps.has(p)).flatMap((p) => jointsOf(p))] }
 
 /** A key at `frame` with `what` of a figure as it is now, on top of what the key there already holds. A key for everything there stays one. */
 export function partKey(way: KeyWay, frame: number, ease: Ease, now: State, what: Held[], there: ObjectKey | undefined): ObjectKey {
@@ -66,13 +66,13 @@ export function only(k: ObjectKey, holds: Held[]): ObjectKey {
     ground: parts.has('r_leg') || parts.has('l_leg') ? p?.ground ?? 0 : 0, pins: pick(p?.pins) as never, contacts: pick(p?.contacts as never) as never, gaze: parts.has('head') ? p?.gaze ?? null : null } : null }
 }
 /** What a key for everything holds when it is told one by one (a finger only where the key speaks of it). */
-const everything = (k: ObjectKey): Held[] => (k.pose ? [PLACE, ...SKELETON.filter((j) => !isFinger(j) || k.pose?.joints?.[j])] : [PLACE]) as Held[]
+export const everything = (k: ObjectKey): Held[] => (k.pose ? [PLACE, ...SKELETON.filter((j) => !isFinger(j) || k.pose?.joints?.[j])] : [PLACE]) as Held[]
 /** A key without some of what it holds; null: nothing is left of it. */
 export function keyWithout(k: ObjectKey, drop: (h: Held) => boolean): ObjectKey | null {
   const had = holdsOf(k) ?? everything(k), left = had.filter((h) => !drop(h))
   return left.length === had.length ? k : left.length ? only(k, left) : null
 }
-const keyWith = (k: ObjectKey, into: ObjectKey | undefined): ObjectKey => {
+export const keyWith = (k: ObjectKey, into: ObjectKey | undefined): ObjectKey => {
   if (!into) return k
   if (!into.holds) return { ...into, pose: into.pose || k.pose ? { ...(into.pose ?? k.pose!), joints: inOrder({ ...(into.pose?.joints ?? {}), ...(k.pose?.joints ?? {}) }) } : into.pose, transform: holdsOf(k)?.includes(PLACE) ? k.transform : into.transform }
   const a = holdsOf(into)!, b = holdsOf(k)!, holds = [PLACE, ...SKELETON].filter((h) => (a as string[]).includes(h) || (b as string[]).includes(h)) as Held[]

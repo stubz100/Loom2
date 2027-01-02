@@ -10,7 +10,7 @@ import type { StageDoc } from '../../api/types'
 import { askText, useSession } from '../../store/session'
 import { keyframesOf, sampleFigure, type ObjectKey } from './anim'
 import { putTemplates, rangeKeys, removeTemplate, templateToLibrary, useTemplates } from './blockEdit'
-import { blockKeys, blockRuns, blocksReady, hipOf, templatesChanged, type AnimationTemplate, type MotionBlock } from './blocks'
+import { blockKeys, blockRuns, blocksReady, hipOf, templatesChanged, WHOLE_BODY, type AnimationTemplate, type MotionBlock } from './blocks'
 import { thinKeys } from './motion/bake'
 import { clipsOf, type MotionClip, type MotionFile } from './motion/library'
 import { useMotion } from './motion/motionStore'
@@ -69,7 +69,7 @@ export async function openAnimationBench(ref: AnimRef): Promise<boolean> {
   const fig = doc?.objects.find((o) => o.kind === 'mannequin')
   if (!doc || !fig || doc.id !== stage.id) return false
   const block: MotionBlock = { id: newId('blk'), source: t ? { kind: 'template', id: t.id, clip: t.name } : { kind: 'library', id: c!.file.id, clip: c!.clip.name },
-    start: 0, trim_in: 0, trim_out: null, loops: 1, speed: 1, blend_in: 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: false, mirror: false, path: false, length: 0 } as MotionBlock
+    start: 0, trim_in: 0, trim_out: null, loops: 1, speed: 1, blend_in: 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: false, mirror: false, path: false, length: 0, ...WHOLE_BODY }
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [fig.id]: [block] } }
   const keys = await blockKeys(probe, fig.id, block.id)
   if (!keys?.length) { toast(`${name} could not be played on the bench`, 'error'); return false }

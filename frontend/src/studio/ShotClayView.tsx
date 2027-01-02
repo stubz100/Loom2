@@ -8,7 +8,8 @@ import { CommandButton, MenuButton } from '../frame/CommandButton'
 import { MotionLibrary } from '../suites/stage/motion/MotionLibrary'
 import { CurvesView, KeyWays, useSceneTimeline, useStageLoad, Viewport, type ViewOwn } from '../suites/stage/StageParts'
 import { KEY_WAYS } from '../suites/stage/partKeys'
-import { useStage } from '../suites/stage/stageStore'
+import { barLabel, endOf, isOwn } from '../suites/stage/motionBars'
+import { pickedBar, useStage } from '../suites/stage/stageStore'
 import { profilesForMentions } from '../suites/story/storyStore'
 import { Add, CameraPart, InIt, Picked, PictureThere, PosesPart, Tools } from './BesideClay'
 import { Framed } from './Board'
@@ -29,7 +30,8 @@ const TABS: [ClayTab, string][] = [['about', 'shot'], ['picked', 'picked'], ['in
 /** S2c (D315): what a key of somebody gets when a joint is turned or *Key* is pressed. */
 function KeyHolds() {
   const way = useStage((s) => s.keyHolds)
-  return <MenuButton label={`A key holds ${KEY_WAYS.find((x) => x.way === way)!.holds}`} text items={keyHoldItems} />
+  const into = useStage((s) => { const b = pickedBar(s); return b && isOwn(b) && s.frame >= b.start && s.frame <= endOf(b) ? barLabel(b) : null })          // S4: the picked motion takes them
+  return <MenuButton label={`A key holds ${KEY_WAYS.find((x) => x.way === way)!.holds}${into ? ` · in ${into}` : ''}`} text items={keyHoldItems} />
 }
 /** What plays it, the keys, and its lanes under the keyframes. */
 function Times({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | null }) {
@@ -38,7 +40,7 @@ function Times({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | 
     <Transport b={b}><i className="st-bar" />
       <CommandButton id="stage.anim.keyCamera" text label="Key the camera" /><CommandButton id="stage.anim.keyObject" text label="Key what is picked" /><KeyHolds /><CommandButton id="stage.anim.removeKey" label="Take the keys at this frame out" active={keyed} /><CommandButton id="studio.shot.clay.keyOut" /><KeyWays />
       <i className="st-bar" /><MenuButton label={t.hiddenIds.length ? `Lanes · ${t.hiddenIds.length} hidden` : 'Lanes'} icon={Rows3} text items={t.lanesMenu} /><CommandButton id="stage.timeline.curves" text active={curves} /></Transport>
-    <ShotTimeline b={b} view={view} clip={clip} lanes={{ rows: curves ? [] : t.rows, span: t.span, onKeyDrag: t.onKeyDrag, onKeyMenu: t.onKeyMenu, onBarDrag: t.onBarDrag, acceptDrop: t.acceptDrop, onDrop: t.onDrop }} />
+    <ShotTimeline b={b} view={view} clip={clip} lanes={{ rows: curves ? [] : t.rows, span: t.span, onKeyDrag: t.onKeyDrag, onKeyMenu: t.onKeyMenu, onBarDrag: t.onBarDrag, onBarRow: t.onBarRow, acceptDrop: t.acceptDrop, onDrop: t.onDrop }} />
     {curves && <div className="st-curves"><CurvesView doc={t.current} span={spanOf(b, t.span[1])} frame={t.frame} focus={t.selected} gutter={120} right={8} /></div>}
   </>
 }
@@ -47,9 +49,11 @@ function Times({ b, view, clip }: { b: BoardShot; view: BoardView; clip: Clip | 
 export function ShotClay({ b, view, clip, head, about }: { b: BoardShot; view: BoardView; clip: Clip | null; head: ReactNode; about: ReactNode }) {
   const tab = useStudio((s) => s.clayTab), steer = useOwnClay((s) => s.steer), ready = useStage((s) => s.current?.id === b.scene), picked = useStage((s) => s.selected ?? s.selectedCamera), rev = useStage((s) => s.current?.revision), drawn = useStage(() => drawnHere()), poses = useOwnClay(posesNow), onPicture = useOwnClay((s) => s.poses && s.posesHow === 'picture'), onClip = useOwnClay((s) => s.poses && s.posesHow === 'clip')
   const k = useShots(() => keyframeNow(b))
+  const bar = useStage((s) => s.selectedBar)
   useStageLoad()
   useEffect(() => { profilesForMentions() }, [])
   useEffect(() => { if (picked && useStudio.getState().clayTab === 'about') useStudio.setState({ clayTab: 'picked' }) }, [picked])                       // something picked: what it is, beside it
+  useEffect(() => { if (bar) useStudio.setState({ clayTab: 'motions' }) }, [bar])                                                                        // S4: a motion picked on the timeline: its settings
   useEffect(() => { if (ready && clayNow()?.taken?.stage_id === b.scene) { const h = setTimeout(() => void drawAgain(), 400); return () => clearTimeout(h) } }, [rev, ready, b.scene])   // it stands behind the next picture: drawn as it is now
   const own: ViewOwn = { over: onClip && clip ? <div className="st-laid" data-testid="clip-under-poses"><ClipView b={b} c={clip} /></div> : k && onPicture ? <PictureThere k={k} view={view} /> : undefined, poses, steer, menu: (on) => (on === 'thing' ? clayThingMenu() : on === 'camera' ? clayCameraMenu() : clayFloorMenu()) }
   return <div className="st-two">

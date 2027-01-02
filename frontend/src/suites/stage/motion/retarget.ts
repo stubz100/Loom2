@@ -5,11 +5,14 @@
 // rest, after the rest directions are aligned (a T-pose arm along X and the figure's hanging arm along −Y are the same limb). The spine
 // follows the chest; the clavicles, wrists, ankles, toes and fingers fold into their neighbours (01 step 5: the pose pass needs none of
 // them). The hips' travel is the **root motion**, scaled by the hip heights, so a 1.2 m child takes shorter steps than the source.
+// S4 (proto05/23): asked for with its hands, the wrists and every finger joint come along too, in the joints' own axes.
 // The source's facing is read from its rest pose (the right shoulder against the left) and turned to the figure's (+Z), so a rig that
 // faces another way still walks forward.
 import * as THREE from 'three'
 import type { Joint } from '../builders'
 import { eulerDeg } from '../ik'
+import { FINGERS, SIDES, type Finger, type Side, type SkeletonJoint } from '../jointNames'
+import { aim, palmOf, THUMB_ACROSS, THUMB_UP, turnOf } from '../modelSkeleton'
 
 export type RigName = 'rigify' | 'unreal' | 'mixamo'
 export type Part = 'hips' | 'spineBase' | 'chest' | 'neck' | 'head' | 'r_upper' | 'r_lower' | 'r_hand' | 'l_upper' | 'l_lower' | 'l_hand'
@@ -65,7 +68,8 @@ export function segmentFrame(dir: THREE.Vector3, forward: THREE.Vector3): THREE.
  *  twelve joints fold the ankle into the shin; these ride on a pose as `extra` (r_ankle, r_ball, l_ankle, l_ball), turning the Detailed
  *  figure's feet (the guide's heel and toes) and a shell's rigged shoe. */
 export interface FootTurns { r: [number, number]; l: [number, number] }
-export interface MotionFrame { joints: Record<Joint, number[]>; offset: [number, number, number]; feet?: FootTurns }
+export interface MotionFrame { joints: Record<Joint, number[]>; offset: [number, number, number]; feet?: FootTurns
+  /** S4: wrists and fingers, only when asked for (`hands`) and only the ones the recording has */ hands?: Partial<Record<SkeletonJoint, number[]>> }
 /** RG2b: the toe bone of each rig (the ball's turn); a rig without it gives the ankle alone. */
 export const TOES: Record<RigName, { r: string; l: string }> = {
   unreal: { r: 'ball_r', l: 'ball_l' }, rigify: { r: 'DEF-toe.R', l: 'DEF-toe.L' }, mixamo: { r: 'mixamorig:RightToeBase', l: 'mixamorig:LeftToeBase' },
@@ -83,6 +87,7 @@ export interface RetargetOptions {
   speed?: number                                 // 1 = as made; 0.5 = half speed (twice the frames)
   hip?: number                                   // the figure's hip above its ankles, metres (0.91 for the default dummy)
   inPlace?: boolean                              // drop the horizontal travel (a path gives it instead, CA1 step 3)
+  hands?: boolean                                // S4: the wrists and fingers too
 }
 
 /** Which rig a set of bone names is (the one whose every mapped bone is present), or null. */
@@ -103,6 +108,14 @@ function bonesOf(root: THREE.Object3D, rig: RigName): Record<Part, THREE.Object3
 export interface Snap { pos: Record<Part, THREE.Vector3>; rot: Record<Part, THREE.Quaternion>; toe?: { r: THREE.Quaternion | null; l: THREE.Quaternion | null } }
 /** What a skeleton at rest gives every pose of it. */
 export interface Rest { inv: Record<Part, THREE.Quaternion>; toeInv: { r: THREE.Quaternion | null; l: THREE.Quaternion | null }; align: Map<Joint, THREE.Quaternion> }
+
+/** A bone's turn and place in the source root's space. */
+function worldTurn(b: THREE.Object3D, root: THREE.Object3D): THREE.Quaternion {
+  const q = new THREE.Quaternion()
+  new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(b.matrixWorld).decompose(new THREE.Vector3(), q, new THREE.Vector3())
+  return q
+}
+const placeIn = (b: THREE.Object3D, root: THREE.Object3D): THREE.Vector3 => b.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert())
 
 /** World pose of the mapped bones in the source root's space, turned to the figure's facing by `turn`. */
 function snapshot(root: THREE.Object3D, bones: Record<Part, THREE.Object3D>, turn: THREE.Quaternion): Snap {
@@ -132,8 +145,48 @@ export function restOf(at: Snap): Rest {
   return { inv, toeInv: { r: at.toe?.r?.clone().invert() ?? null, l: at.toe?.l?.clone().invert() ?? null }, align }
 }
 
+// ---- S4: the hands ----
+/** A rig's own name of a finger joint (k = 1 the knuckle … 3 the tip joint, 4 its very end where the rig has one). */
+export function fingerName(rig: RigName, side: Side, finger: Finger, k: number): string {
+  if (rig === 'unreal') return k === 4 ? `${finger}_04_leaf_${side}` : `${finger}_0${k}_${side}`
+  if (rig === 'rigify') return finger === 'thumb' ? `DEF-thumb.0${k}.${side.toUpperCase()}` : `DEF-f_${finger}.0${k}.${side.toUpperCase()}`
+  const S = side === 'r' ? 'Right' : 'Left'
+  return `mixamorig:${S}Hand${finger[0].toUpperCase()}${finger.slice(1)}${k}`
+}
+/** Where the joints of a hand's fingers are, four points each (the fourth the finger's end), from the wrist, as the hand stands at rest. */
+export type HandPoints = Partial<Record<Finger, THREE.Vector3[]>>
+/** Each finger laid straight into the palm it has at rest: what its angles count from, as in a model's own skeleton (modelSkeleton.ts). */
+export function straightFingers(side: Side, at: HandPoints): Map<Finger, THREE.Quaternion> {
+  const out = new Map<Finger, THREE.Quaternion>()
+  if (!at.index || !at.middle || !at.pinky) return out
+  const { up, normal, toPinky } = palmOf(side, new THREE.Vector3(), at.index[0], at.middle[0], at.pinky[0])
+  for (const f of FINGERS) {
+    const p = at[f]
+    if (!p) continue
+    const flat = p[1].clone().sub(p[0]).normalize()
+    if (f !== 'thumb') flat.addScaledVector(normal, -flat.dot(normal)).normalize()
+    const toward = f === 'thumb' ? normal.clone().addScaledVector(toPinky, THUMB_ACROSS).addScaledVector(up, THUMB_UP) : normal.clone()
+    toward.addScaledVector(flat, -toward.dot(flat)).normalize()
+    out.set(f, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(flat.clone().cross(toward), flat, toward)))
+  }
+  return out
+}
+/** A hand's fingers as angles of their joints: how far each bends to the palm and to the side from the one before it. */
+export function fingerAngles(side: Side, straight: Map<Finger, THREE.Quaternion>, at: HandPoints): Partial<Record<SkeletonJoint, number[]>> {
+  const out: Partial<Record<SkeletonJoint, number[]>> = {}
+  for (const [f, from] of straight) {
+    const p = at[f], frame = from.clone()
+    if (p) for (const k of [1, 2, 3] as const) {
+      const e = aim(p[k].clone().sub(p[k - 1]).applyQuaternion(frame.clone().invert()))
+      out[`${side}_${f}${k}`] = e
+      frame.multiply(turnOf(e))
+    }
+  }
+  return out
+}
+
 /** One moment of a skeleton as the figure's twelve joints and its feet's turns. */
-export function poseOf(rest: Rest, now: Snap): { joints: Record<Joint, number[]>; feet: FootTurns } {
+export function poseOf(rest: Rest, now: Snap): { joints: Record<Joint, number[]>; feet: FootTurns; wrists: Record<Side, number[]> } {
   const world = new Map<Joint, THREE.Quaternion>()
   world.set('root', now.rot.hips.clone().multiply(rest.inv.hips))             // the hips' turn from rest is the root joint's
   for (const l of LINKS) {
@@ -174,7 +227,9 @@ export function poseOf(rest: Rest, now: Snap): { joints: Record<Joint, number[]>
     const local = world.get(l.parent!)!.clone().invert().multiply(world.get(l.joint)!)
     joints[l.joint] = eulerDeg(local)
   }
-  return { joints, feet: turns }
+  // S4: a wrist's turn in the figure's axes, as the forearm's are: how the hand is turned from where it rests on the forearm
+  const wrist = (s: Side) => eulerDeg(world.get(`${s}_elbow`)!.clone().invert().multiply(now.rot[`${s}_hand`]).multiply(rest.inv[`${s}_hand`]).multiply(rest.align.get(`${s}_elbow`)!))
+  return { joints, feet: turns, wrists: { r: wrist('r'), l: wrist('l') } }
 }
 
 /** The clip, sampled at the stage's rate and retargeted onto the figure's 12 joints, with its root motion. */
@@ -198,6 +253,21 @@ export function retarget(root: THREE.Object3D, clip: THREE.AnimationClip, opts: 
   const toeRot = (b: THREE.Object3D) => { root.updateMatrixWorld(true); const q = new THREE.Quaternion(); new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(b.matrixWorld).decompose(new THREE.Vector3(), q, new THREE.Vector3()); return turn.clone().multiply(q) }
   const toe = () => ({ r: toes.r ? toeRot(toes.r) : null, l: toes.l ? toeRot(toes.l) : null })
   const from = restOf({ ...rest, toe: toe() })
+  // S4: the hands' points from the wrist, turned back to how the hand stands at rest
+  const chains = opts.hands ? SIDES.map((side) => ({ side, hand: bones[`${side}_hand`], fingers: FINGERS.flatMap((f) => {
+    const own = [1, 2, 3].map((k) => byName.get(norm(fingerName(rig, side, f, k)))), end = byName.get(norm(fingerName(rig, side, f, 4))) ?? null
+    return own.every(Boolean) ? [{ f, own: own as THREE.Object3D[], end }] : []
+  }) })) : []
+  const handAt = (c: (typeof chains)[number], was: THREE.Quaternion): HandPoints => {
+    const back = worldTurn(c.hand, root).multiply(was).invert(), wrist = placeIn(c.hand, root)
+    return Object.fromEntries(c.fingers.map(({ f, own, end }) => {
+      const p = own.map((b) => placeIn(b, root))
+      // a finger's last bone without an end points along itself (a bone runs along its own y)
+      p.push(end ? placeIn(end, root) : p[2].clone().add(new THREE.Vector3(0, p[2].distanceTo(p[1]) * 0.8, 0).applyQuaternion(worldTurn(own[2], root))))
+      return [f, p.map((v) => v.sub(wrist).applyQuaternion(back).applyQuaternion(turn))]
+    }))
+  }
+  const resting = chains.map((c) => { const inv = worldTurn(c.hand, root).invert(); return { ...c, inv, straight: straightFingers(c.side, handAt(c, inv)) } })
   // scale: hip above the ankles, source against the figure
   const srcHip = rest.pos.hips.y - Math.min(rest.pos.r_foot.y, rest.pos.l_foot.y)
   const s = srcHip > 1e-6 ? (opts.hip ?? 0.91) / srcHip : 1
@@ -214,11 +284,12 @@ export function retarget(root: THREE.Object3D, clip: THREE.AnimationClip, opts: 
     const t = Math.min(t1, t0 + (i / opts.fps) * speed)
     mixer.setTime(t)
     const now = { ...snapshot(root, bones, turn), toe: toe() }
-    const { joints, feet } = poseOf(from, now)
+    const { joints, feet, wrists } = poseOf(from, now)
+    const hands = opts.hands ? Object.assign({ r_wrist: wrists.r, l_wrist: wrists.l }, ...resting.map((c) => fingerAngles(c.side, c.straight, handAt(c, c.inv)))) as MotionFrame['hands'] : undefined
     start ??= now.pos.hips.clone()
     const d = now.pos.hips.clone().sub(start)
     const up = now.pos.hips.y - rest.pos.hips.y
-    frames.push({ joints, offset: [opts.inPlace ? 0 : d.x * s, up * s, opts.inPlace ? 0 : d.z * s], feet })
+    frames.push({ joints, offset: [opts.inPlace ? 0 : d.x * s, up * s, opts.inPlace ? 0 : d.z * s], feet, ...(hands ? { hands } : {}) })
   }
   mixer.stopAllAction(); mixer.uncacheRoot(root)
   root.updateMatrixWorld(true)
